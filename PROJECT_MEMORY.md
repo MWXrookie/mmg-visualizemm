@@ -149,6 +149,8 @@
 
 ## 6. 最近验证基线
 
+2026-11-28 单问聚焦修复、本地轻量埋点与全站视觉锐化（分支 `chore/engineering-hardening`）：`3052dc7` 修复单问聚焦视图跨分支泄漏并隔离全题/聚焦两套坐标，空分区收紧为 124px 虚线槽；`5e727f0` 新增本机 SQLite `usage_events` 表与设置页 CSV 导出/清空面板（过滤敏感键、不上传云端）；`a6ad24d` 将全局圆角收紧至 `4/6/8px`、拉开底纸/边栏/卡片明度差并重构 `#/home`、`#/university`、`#/secondary` 入口页。`npm run check` 71/71、`npm run check:syntax`、Vite 生产构建（5.27s）与 `git diff --check` 均通过；`npm run test:browser` 待在本地普通终端针对最终提交复跑。
+
 2026-11-27 思路板 Step 4 验证通过。Vite runner 构建通过，Node 测试 69 通过、0 跳过、0 失败。本机 Chrome 浏览器冒烟 49 通过、12 项真实 Pyodide 按条件跳过、0 失败。Windows 共享依赖目录和 esbuild 写入受限时，使用一次性测试启动配置将 Vite 优化缓存写入工作区。另在 1440px 浅色、深色和 390px 触屏浏览器中检查卡片尺寸、两行摘要、分区标题、小地图、连线状态和提示。
 
 2026-11-27 思路板 Step 3 验证通过。`npm run test` 69/69，`npm run check:syntax` 与 Vite 生产构建通过。4 项本机 Chrome 定向冒烟覆盖备份恢复、多上游请求、节点对话和划选追问。小墨验证使用模型替身，覆盖实际请求里的 JSON 和卡片类型提示。SQLite 隔离检查中，4 个进程并发打开同一个 v1 数据库的场景重复 5 次均通过。
