@@ -4,7 +4,7 @@
 }
 .ws.thought-workspace .thought-main {
   --thought-organizer-width: clamp(318px, 33%, 425px);
-  --thought-raised-shadow: var(--shadow), 0 8px 24px color-mix(in srgb, var(--fg) 10%, transparent);
+  --thought-raised-shadow: var(--shadow-raised);
   --node-tone: var(--tn-note);
   --node-tone-soft: var(--tn-note-soft);
   --node-tone-border: var(--tn-note-border);
@@ -66,7 +66,7 @@
   flex: none;
   padding: 14px 20px;
   border-bottom: 1px solid var(--border);
-  background: linear-gradient(110deg, var(--paper) 45%, color-mix(in srgb, var(--primary) 5%, var(--paper)));
+  background: var(--paper);
 }
 .thought-header-title { display: flex; align-items: center; gap: 10px; }
 .thought-header h1 { font-family: var(--display); font-size: 23px; line-height: 1.25; font-weight: 650; }
@@ -103,7 +103,7 @@
   overflow-x: auto;
   padding: 2px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
 }
 .thought-question-tabs .btn {
@@ -178,7 +178,7 @@
   padding: 10px 14px;
   border: 1px solid var(--node-tone-border);
   border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, var(--node-tone-soft), color-mix(in srgb, var(--node-tone-soft) 48%, var(--surface)));
+  background: color-mix(in srgb, var(--node-tone-soft) 52%, var(--surface));
 }
 .thought-area.is-empty {
   border-style: dashed;
@@ -187,7 +187,7 @@
 .thought-area::before {
   content: '';
   position: absolute;
-  inset: 0 14px auto;
+  inset: 0 0 auto;
   height: 2px;
   background: color-mix(in srgb, var(--node-tone) 62%, transparent);
   pointer-events: none;
@@ -248,7 +248,7 @@
 }
 .thought-edges path.thought-wire-preview { stroke: var(--primary); stroke-width: 2; stroke-dasharray: 5 4; }
 .thought-card {
-  --thought-card-stripe: inset 3.5px 0 0 var(--node-tone);
+  --thought-card-stripe: inset 3px 0 0 var(--node-tone);
   position: absolute;
   display: flex;
   flex-direction: column;
@@ -258,7 +258,7 @@
   height: 112px;
   padding: 8px 11px 6px 14px;
   border: 1px solid var(--node-tone-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--thought-card-stripe), var(--shadow);
   cursor: default;
@@ -338,9 +338,9 @@ button.thought-card-copy .thought-excerpt { align-self: start; max-height: 30px;
 .thought-card .thought-card-actions .thought-card-remove { color: var(--err); }
 .thought-card .thought-card-actions .thought-card-remove:hover { background: color-mix(in srgb, var(--err) 12%, var(--surface)); }
 .thought-root {
-  --thought-card-stripe: inset 5px 0 0 var(--node-tone);
+  --thought-card-stripe: inset 4px 0 0 var(--node-tone);
   padding: 13px 15px 12px 17px;
-  background: linear-gradient(140deg, var(--node-tone-soft), var(--surface) 70%);
+  background: color-mix(in srgb, var(--node-tone-soft) 58%, var(--surface));
   cursor: grab;
   user-select: none;
 }
@@ -557,7 +557,7 @@ button.thought-card-copy .thought-excerpt { align-self: start; max-height: 30px;
   flex: none;
   padding: 12px 15px;
   border-bottom: 1px solid var(--border);
-  background: linear-gradient(115deg, var(--paper), color-mix(in srgb, var(--primary) 5%, var(--paper)));
+  background: var(--paper);
 }
 .thought-context { top: 65px; width: min(460px, 100% - 40px); max-height: calc(100% - 135px); display: flex; flex-direction: column; }
 .thought-context { right: 21px; }
