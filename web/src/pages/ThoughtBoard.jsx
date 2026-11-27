@@ -50,8 +50,12 @@ function overlapsCard(x, y, card) {
 
 function edgePath(from, to) {
   const gap = to.x - from.x
-  const bend = gap >= 0 ? gap / 2 : Math.max(48, -gap / 2)
+  const bend = gap >= 0 ? Math.max(36, gap / 2) : Math.max(56, -gap / 2)
   return `M ${from.x} ${from.y} C ${from.x + bend} ${from.y}, ${to.x - bend} ${to.y}, ${to.x} ${to.y}`
+}
+
+function nodeKind(node) {
+  return Object.hasOwn(THOUGHT_NODE_TYPES, node.kind) ? node.kind : 'note'
 }
 
 function panToReveal(start, size, available) {
@@ -159,8 +163,8 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
   const visibleNodeCount = nodes.length - hiddenSourceIds.size
   const previousVisibleNodeCount = useRef(visibleNodeCount)
   const cards = mapOpen ? [
-    ...(activeQuestionId ? [] : [{ ...root, id: ROOT_NODE, width: ROOT_WIDTH, height: ROOT_HEIGHT }]),
-    ...visibleNodes.map(node => ({ ...positionOf(node.id), id: node.id, width: NODE_WIDTH, height: NODE_HEIGHT })),
+    ...(activeQuestionId ? [] : [{ ...root, id: ROOT_NODE, kind: 'root', width: ROOT_WIDTH, height: ROOT_HEIGHT }]),
+    ...visibleNodes.map(node => ({ ...positionOf(node.id), id: node.id, kind: nodeKind(node), width: NODE_WIDTH, height: NODE_HEIGHT })),
   ] : null
 
   function keepPositions(movedId, newPosition) {
@@ -472,7 +476,7 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
 
   return (
     <div className="thought-board">
-      <div ref={viewport} className={`thought-viewport ${panning ? 'is-panning' : ''}`} tabIndex={0} role="region" aria-label="思路树画布" aria-describedby={inputHelpId}
+      <div ref={viewport} className={`thought-viewport${panning ? ' is-panning' : ''}${wire || linkOrigin ? ' is-wiring' : ''}`} tabIndex={0} role="region" aria-label="思路树画布" aria-describedby={inputHelpId}
         style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${GRID_SIZE * scale}px ${GRID_SIZE * scale}px`,
           '--thought-port-size': `${Math.min(58, Math.max(32, 24 / scale))}px` }}
         onFocusCapture={event => {
@@ -513,20 +517,23 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
         }}
         onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
         <div className="thought-world" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${scale})` }}>
-          {areas.map(area => <section key={area.id} className="thought-area" aria-label={area.label}
+          {areas.map((area, index) => <section key={area.id} className="thought-area" data-area={area.id} aria-label={area.label}
             style={{ left: area.x, top: area.y, width: area.width, height: area.height }}>
-            <h2>{area.label}</h2>
+            <div className="thought-area-head">
+              <span className="thought-area-index" aria-hidden="true">0{index + 1}</span>
+              <h2>{area.label}</h2>
+            </div>
             {area.empty && <p>{area.hint}</p>}
             <div className="thought-area-actions">
               {area.kinds.map(kind => <button type="button" key={kind} className="btn btn-ghost btn-sm"
                 aria-label={`添加 ${THOUGHT_NODE_TYPES[kind].label}`} onClick={() => onCreateNode(kind)}>
-                <IconPlus size={13} />{THOUGHT_NODE_TYPES[kind].label}
+                <IconPlus size={13} /><i className="thought-kind-dot" data-kind={kind} aria-hidden="true" />{THOUGHT_NODE_TYPES[kind].label}
               </button>)}
             </div>
           </section>)}
           <svg className="thought-edges" width="100%" height="100%" aria-hidden="true">
-            <defs><marker id={arrowId} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-              <polygon points="0,0 10,5 0,10" className="thought-arrowhead" />
+            <defs><marker id={arrowId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <polygon points="0,1.5 9,5 0,8.5 2,5" className="thought-arrowhead" />
             </marker></defs>
             {visibleNodes.flatMap(node => thoughtParents(node).filter(id => id === null ? !activeQuestionId : visibleIds.has(id)).map(id => {
               const parentId = id ?? ROOT_NODE
@@ -536,7 +543,7 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
             }))}
             {wirePath && <path className="thought-wire-preview" d={wirePath} />}
           </svg>
-          {!activeQuestionId && <div className={`thought-card thought-root${wire?.target === ROOT_NODE ? ' is-link-target' : ''}`} style={{ left: root.x, top: root.y, width: ROOT_WIDTH, height: ROOT_HEIGHT }}
+          {!activeQuestionId && <div className={`thought-card thought-root${wire?.target === ROOT_NODE ? ' is-link-target' : ''}`} data-kind="root" style={{ left: root.x, top: root.y, width: ROOT_WIDTH, height: ROOT_HEIGHT }}
             onPointerDown={event => { if (!event.target.closest('button')) begin(event, ROOT_NODE) }}>
             <div className="thought-card-copy">
               <small>当前题目{questionCount > 0 ? ` · ${questionCount} 个小问` : ''}</small>
@@ -547,17 +554,17 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
           </div>}
           {visibleNodes.map(node => {
             const position = positionOf(node.id)
-            const type = THOUGHT_NODE_TYPES[node.kind]
-            const kindLabel = node.kind === 'question' ? null : type?.label
-            const excerpt = node.idea || (node.kind !== 'note' && type?.field)
+            const kind = nodeKind(node)
+            const type = THOUGHT_NODE_TYPES[kind]
+            const excerpt = node.idea || (kind !== 'note' && type?.field)
             return (
-              <div key={node.id} data-node-id={node.id} className={`thought-card ${node.kind === 'question' ? 'thought-question' : ''} ${selectedId === node.id ? 'is-selected' : ''} ${wire?.target === node.id ? 'is-link-target' : ''}`} style={{ left: position.x, top: position.y }}>
+              <div key={node.id} data-node-id={node.id} data-kind={kind} className={`thought-card ${node.kind === 'question' ? 'thought-question' : ''} ${selectedId === node.id ? 'is-selected' : ''} ${wire?.target === node.id ? 'is-link-target' : ''}`} style={{ left: position.x, top: position.y }}>
                 <button type="button" className="thought-card-copy" title={node.title} aria-label={node.title || '未命名思路'} aria-pressed={selectedId === node.id}
                   onPointerDown={event => begin(event, node.id)}
                   onPointerUp={event => { if (event.button === 0 && gesture.current?.id === node.id && !gesture.current.moved) onSelect(node.id) }}
                   onClick={event => { if (event.detail === 0) onSelect(node.id) }}
                   onDoubleClick={event => onEdit(node, event.currentTarget)}>
-                  {kindLabel && kindLabel !== node.title && <small className="thought-node-kind">{kindLabel}</small>}
+                  <small className="thought-node-kind"><i className="thought-kind-dot" aria-hidden="true" />{type?.label || '自由笔记'}</small>
                   <strong>{node.title || '未命名思路'}</strong>
                   {excerpt && <span className="thought-excerpt">{excerpt}</span>}
                 </button>
@@ -664,7 +671,7 @@ function ThoughtMinimap({ id, viewport, cards, anchor, view, selectedId, onNavig
       }}>
       <svg viewBox={`0 0 ${MAP_WIDTH} ${MAP_HEIGHT}`} aria-hidden="true">
         {cards.map(card => (
-          <rect key={card.id === ROOT_NODE ? 'root' : `node:${card.id}`} x={x(card.x)} y={y(card.y)}
+          <rect key={card.id === ROOT_NODE ? 'root' : `node:${card.id}`} data-kind={card.kind} x={x(card.x)} y={y(card.y)}
             width={card.width * scale} height={card.height * scale} rx={2}
             className={card.id === ROOT_NODE || card.id === selectedId ? 'is-marked' : undefined} />
         ))}

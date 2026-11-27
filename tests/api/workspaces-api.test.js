@@ -1,13 +1,24 @@
-import test from 'node:test'
+import test, { describe } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { spawnSync } from 'node:child_process'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createServer as createHttpServer } from 'node:http'
+import { DatabaseSync } from 'node:sqlite'
+import os from 'node:os'
 import path from 'node:path'
 import { useApiServer } from '../support/api-server.js'
 import { pdfTableFixture } from '../support/document-pdf.js'
 
 const projectRoot = path.resolve(import.meta.dirname, '..', '..')
 const request = useApiServer()
+
+function postWorkspace(body) {
+  return request('/api/workspaces', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+}
 
 test('工作区 CRUD、部分更新与表格附件导出形成完整 API 闭环', async () => {
   const workspace = {
@@ -134,7 +145,7 @@ test('工作区备份带版本导出，并以新 ID 安全恢复', async () => {
   const exported = await request(`/api/workspaces/${sourceId}/backup`)
   assert.equal(exported.response.status, 200)
   assert.equal(exported.body.format, 'mmg-workspace-backup')
-  assert.equal(exported.body.schemaVersion, 1)
+  assert.equal(exported.body.schemaVersion, 2)
   assert.equal(Number.isNaN(Date.parse(exported.body.exportedAt)), false)
   assert.equal(exported.body.workspace.id, sourceId)
   assert.equal(Object.hasOwn(exported.body.workspace, 'apiKey'), false)
@@ -146,7 +157,7 @@ test('工作区备份带版本导出，并以新 ID 安全恢复', async () => {
     body: JSON.stringify({ backup: exported.body }),
   })
   assert.equal(imported.response.status, 201)
-  assert.equal(imported.body.schemaVersion, 1)
+  assert.equal(imported.body.schemaVersion, 2)
   assert.notEqual(imported.body.id, sourceId)
   assert.equal(imported.body.workspace.title, source.title)
   assert.equal(imported.body.workspace.problemText, source.problemText)
@@ -336,4 +347,262 @@ test('本地替身上游的完成原因经流式和整段接口透传', async ()
   } finally {
     await new Promise((resolve) => provider.close(resolve))
   }
+})
+
+const sampleThoughtBoard = {
+  rootPosition: { x: 12, y: -3 },
+  sourcePositions: { 'src-a': { x: 1, y: 2 } },
+  hiddenSources: ['src-b'],
+  chat: [{ role: 'user', text: '先画因果' }],
+  note: '内部字段不校验',
+}
+
+test('thoughtBoard 往返保存，缺省更新保留原值，null 清空', async () => {
+  const id = 'thought-board-round-trip'
+  const created = await postWorkspace({
+    id,
+    title: '思路板',
+    problemText: '保留题干',
+    thoughtBoard: sampleThoughtBoard,
+  })
+  assert.equal(created.response.status, 200)
+  assert.deepEqual(created.body, { ok: true, id })
+
+  const loaded = await request(`/api/workspaces/${id}`)
+  assert.equal(loaded.response.status, 200)
+  assert.deepEqual(loaded.body.workspace.thoughtBoard, sampleThoughtBoard)
+  assert.equal(loaded.body.workspace.problemText, '保留题干')
+
+  const renamed = await postWorkspace({ id, title: '只改标题' })
+  assert.equal(renamed.response.status, 200)
+  const kept = await request(`/api/workspaces/${id}`)
+  assert.equal(kept.body.workspace.title, '只改标题')
+  assert.equal(kept.body.workspace.problemText, '保留题干')
+  assert.deepEqual(kept.body.workspace.thoughtBoard, sampleThoughtBoard)
+
+  const cleared = await postWorkspace({ id, thoughtBoard: null })
+  assert.equal(cleared.response.status, 200)
+  const afterClear = await request(`/api/workspaces/${id}`)
+  assert.equal(afterClear.body.workspace.thoughtBoard, null)
+  assert.equal(afterClear.body.workspace.title, '只改标题')
+
+  await request(`/api/workspaces/${id}`, { method: 'DELETE' })
+})
+
+test('thoughtBoard 类型错误返回 400，超过 2MB 返回 413', async () => {
+  const id = 'thought-board-reject'
+  const seeded = await postWorkspace({ id, title: '已有思路板', thoughtBoard: sampleThoughtBoard })
+  assert.equal(seeded.response.status, 200)
+
+  for (const thoughtBoard of [['not-an-object'], 'text', 1, true]) {
+    const rejected = await postWorkspace({ id, thoughtBoard })
+    assert.equal(rejected.response.status, 400)
+    assert.equal(rejected.body.ok, false)
+    assert.equal(rejected.body.code, 'BAD_THOUGHT_BOARD')
+  }
+  const stillThere = await request(`/api/workspaces/${id}`)
+  assert.deepEqual(stillThere.body.workspace.thoughtBoard, sampleThoughtBoard)
+
+  const limit = 2 * 1024 * 1024
+  const wrapper = Buffer.byteLength(JSON.stringify({ pad: '' }), 'utf8')
+  const exact = { pad: 'x'.repeat(limit - wrapper) }
+  assert.equal(Buffer.byteLength(JSON.stringify(exact), 'utf8'), limit)
+  const accepted = await postWorkspace({ id: 'thought-board-exact', thoughtBoard: exact })
+  assert.equal(accepted.response.status, 200)
+  const exactLoaded = await request('/api/workspaces/thought-board-exact')
+  assert.equal(exactLoaded.body.workspace.thoughtBoard.pad, exact.pad)
+
+  const over = { pad: `${exact.pad}y` }
+  assert.equal(Buffer.byteLength(JSON.stringify(over), 'utf8'), limit + 1)
+  const tooLarge = await postWorkspace({ id, thoughtBoard: over })
+  assert.equal(tooLarge.response.status, 413)
+  assert.equal(tooLarge.body.ok, false)
+  assert.equal(tooLarge.body.code, 'THOUGHT_BOARD_TOO_LARGE')
+  const afterOver = await request(`/api/workspaces/${id}`)
+  assert.deepEqual(afterOver.body.workspace.thoughtBoard, sampleThoughtBoard)
+
+  const cjk = { pad: '你'.repeat(700_000) }
+  const cjkJson = JSON.stringify(cjk)
+  assert.ok(cjkJson.length < limit)
+  assert.ok(Buffer.byteLength(cjkJson, 'utf8') > limit)
+  const cjkRejected = await postWorkspace({ id, thoughtBoard: cjk })
+  assert.equal(cjkRejected.response.status, 413)
+  assert.equal(cjkRejected.body.code, 'THOUGHT_BOARD_TOO_LARGE')
+
+  await request(`/api/workspaces/${id}`, { method: 'DELETE' })
+  await request('/api/workspaces/thought-board-exact', { method: 'DELETE' })
+})
+
+test('thoughtBoard 随备份导出导入，没有该字段的 v1 备份仍可导入', async () => {
+  const sourceId = 'thought-board-backup'
+  await postWorkspace({
+    id: sourceId,
+    title: '可迁移思路板',
+    problemText: '备份题干',
+    attachments: [{ type: 'text', name: '说明.txt', text: '附件' }],
+    thoughtBoard: sampleThoughtBoard,
+  })
+
+  const exported = await request(`/api/workspaces/${sourceId}/backup`)
+  assert.equal(exported.response.status, 200)
+  assert.equal(exported.body.schemaVersion, 2)
+  assert.deepEqual(exported.body.workspace.thoughtBoard, sampleThoughtBoard)
+
+  const imported = await request('/api/workspaces/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ backup: exported.body }),
+  })
+  assert.equal(imported.response.status, 201)
+  assert.equal(imported.body.schemaVersion, 2)
+  assert.notEqual(imported.body.id, sourceId)
+  assert.equal(imported.body.workspace.title, '可迁移思路板')
+  assert.equal(imported.body.workspace.problemText, '备份题干')
+  assert.deepEqual(imported.body.workspace.thoughtBoard, sampleThoughtBoard)
+  const restored = await request(`/api/workspaces/${imported.body.id}`)
+  assert.deepEqual(restored.body.workspace.thoughtBoard, sampleThoughtBoard)
+
+  const legacy = {
+    format: 'mmg-workspace-backup',
+    schemaVersion: 1,
+    exportedAt: '2026-09-01T00:00:00.000Z',
+    workspace: {
+      title: '旧版备份',
+      problemText: '没有思路板',
+      problemPages: [{ no: 1, text: '没有思路板' }],
+      attachments: [{ type: 'text', name: 'a.txt', text: '附件' }],
+      breakdown: [{ title: '一步', content: '保留' }],
+      code: 'print("old")',
+      overview: '旧解读',
+    },
+  }
+  const legacyImported = await request('/api/workspaces/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ backup: legacy }),
+  })
+  assert.equal(legacyImported.response.status, 201)
+  assert.equal(legacyImported.body.workspace.thoughtBoard, null)
+  assert.equal(legacyImported.body.workspace.title, legacy.workspace.title)
+  assert.equal(legacyImported.body.workspace.problemText, legacy.workspace.problemText)
+  assert.deepEqual(legacyImported.body.workspace.problemPages, legacy.workspace.problemPages)
+  assert.deepEqual(legacyImported.body.workspace.attachments, legacy.workspace.attachments)
+  assert.deepEqual(legacyImported.body.workspace.breakdown, legacy.workspace.breakdown)
+  assert.equal(legacyImported.body.workspace.code, legacy.workspace.code)
+  assert.equal(legacyImported.body.workspace.overview, legacy.workspace.overview)
+
+  const invalidBackup = structuredClone(exported.body)
+  invalidBackup.workspace.thoughtBoard = ['not-an-object']
+  const invalidImport = await request('/api/workspaces/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ backup: invalidBackup }),
+  })
+  assert.equal(invalidImport.response.status, 400)
+  assert.equal(invalidImport.body.code, 'BAD_THOUGHT_BOARD')
+
+  const limit = 2 * 1024 * 1024
+  const wrapper = Buffer.byteLength(JSON.stringify({ pad: '' }), 'utf8')
+  const oversizedBackup = structuredClone(exported.body)
+  oversizedBackup.workspace.thoughtBoard = { pad: 'y'.repeat(limit - wrapper + 1) }
+  const oversizedImport = await request('/api/workspaces/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ backup: oversizedBackup }),
+  })
+  assert.equal(oversizedImport.response.status, 413)
+  assert.equal(oversizedImport.body.code, 'THOUGHT_BOARD_TOO_LARGE')
+
+  await request(`/api/workspaces/${sourceId}`, { method: 'DELETE' })
+  await request(`/api/workspaces/${imported.body.id}`, { method: 'DELETE' })
+  await request(`/api/workspaces/${legacyImported.body.id}`, { method: 'DELETE' })
+})
+
+describe('工作区数据库迁移', () => {
+  const legacyWorkspace = {
+    id: 'legacy-v1-workspace',
+    title: '迁移前工作区',
+    problemText: '迁移题干',
+    problemSourceKind: 'text',
+    problemPages: [{ no: 1, text: '迁移题干' }],
+    problemDocument: null,
+    attachments: [{ type: 'text', name: 'a.txt', text: '迁移附件' }],
+    breakdown: [{ title: '旧块', content: '保留拆解' }],
+    code: 'print("legacy")',
+    overview: '旧解读',
+    createdAt: 1_700_000_000_000,
+    updatedAt: 1_700_000_001_000,
+  }
+  let databasePath
+  const migratedRequest = useApiServer({
+    prepareDataDir(dataDir) {
+      databasePath = path.join(dataDir, 'mmg.db')
+      const database = new DatabaseSync(databasePath)
+      try {
+        database.exec(`
+          CREATE TABLE workspaces (
+            id TEXT PRIMARY KEY, title TEXT DEFAULT '', problem_text TEXT DEFAULT '',
+            problem_source_kind TEXT DEFAULT '', problem_pages TEXT DEFAULT '[]',
+            attachments TEXT DEFAULT '[]', breakdown TEXT DEFAULT '[]', code TEXT DEFAULT '',
+            created_at INTEGER, updated_at INTEGER, overview TEXT DEFAULT '', problem_document TEXT DEFAULT 'null'
+          );
+          PRAGMA user_version = 1;
+        `)
+        const legacy = legacyWorkspace
+        database.prepare(`
+          INSERT INTO workspaces (id, title, problem_text, problem_source_kind, problem_pages, attachments,
+            breakdown, code, created_at, updated_at, overview, problem_document)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(legacy.id, legacy.title, legacy.problemText, legacy.problemSourceKind, JSON.stringify(legacy.problemPages),
+          JSON.stringify(legacy.attachments), JSON.stringify(legacy.breakdown), legacy.code,
+          legacy.createdAt, legacy.updatedAt, legacy.overview, JSON.stringify(legacy.problemDocument))
+      } finally {
+        database.close()
+      }
+    },
+  })
+
+  test('v1 数据库补上 thought_board 后保留原数据，user_version 变为 2', async () => {
+    const loaded = await migratedRequest(`/api/workspaces/${legacyWorkspace.id}`)
+    assert.equal(loaded.response.status, 200)
+    assert.deepEqual(loaded.body.workspace, { ...legacyWorkspace, thoughtBoard: null })
+
+    const migrated = new DatabaseSync(databasePath, { readOnly: true })
+    try {
+      assert.equal(migrated.prepare('PRAGMA user_version').get().user_version, 2)
+      const column = migrated.prepare('PRAGMA table_info(workspaces)').all().find(({ name }) => name === 'thought_board')
+      assert.equal(column?.type, 'TEXT')
+      assert.equal(column.dflt_value, "'null'")
+      const row = migrated.prepare('SELECT thought_board FROM workspaces WHERE id = ?').get(legacyWorkspace.id)
+      assert.equal(row.thought_board, 'null')
+    } finally {
+      migrated.close()
+    }
+  })
+})
+
+test('高于程序支持版本的数据库拒绝启动且不改写', async (t) => {
+  const dataDir = await mkdtemp(path.join(os.tmpdir(), 'mmg-thought-downgrade-'))
+  t.after(() => rm(dataDir, { recursive: true, force: true }))
+  const databasePath = path.join(dataDir, 'mmg.db')
+  const database = new DatabaseSync(databasePath)
+  try {
+    database.exec(`CREATE TABLE workspaces (id TEXT PRIMARY KEY, title TEXT);
+      PRAGMA user_version = 3;
+      INSERT INTO workspaces (id, title) VALUES ('future-ws', '未来数据');`)
+  } finally {
+    database.close()
+  }
+  const original = await readFile(databasePath)
+  const result = spawnSync(process.execPath, ['server/index.js'], {
+    cwd: projectRoot,
+    env: { ...process.env, PORT: '0', MMG_DATA_DIR: dataDir, MMG_FORCE_LOCAL_EMBEDDING: '1' },
+    encoding: 'utf8',
+    timeout: 10_000,
+    windowsHide: true,
+  })
+  assert.ifError(result.error)
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /数据库 schema 版本 3 高于当前程序支持的版本 2/)
+  assert.deepEqual(await readFile(databasePath), original)
 })

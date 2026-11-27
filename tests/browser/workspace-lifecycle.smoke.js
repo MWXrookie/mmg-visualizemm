@@ -12,6 +12,12 @@ import { pdfTableFixture } from '../support/document-pdf.js'
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const problemText = '浏览器冒烟题：在给定预算约束下，选择方案使总收益最大。'
 
+function readThoughtContext(prompt) {
+  const block = prompt.match(/```json\n([\s\S]+?)\n```/)
+  expect(block).not.toBeNull()
+  return JSON.parse(block[1])
+}
+
 async function addFreeNote(modeling) {
   await addTypedNode(modeling, '自由笔记')
 }
@@ -316,7 +322,7 @@ test('本地工作区可上传题干、跨工作台持久化并完成备份恢�
   const download = await downloadPromise
   const backup = JSON.parse(await readFile(await download.path(), 'utf8'))
   expect(backup.format).toBe('mmg-workspace-backup')
-  expect(backup.schemaVersion).toBe(1)
+  expect(backup.schemaVersion).toBe(2)
   expect(backup.workspace.problemText).toBe(problemText)
   expect(backup.workspace.breakdown).toHaveLength(1)
   expect(backup).not.toHaveProperty('apiKey')
@@ -1086,11 +1092,13 @@ test('小问分区保留独立卡片，小墨从多条连线读取上游', async
     await inputBox.fill('这条做法用了什么依据？')
     await inputBox.press('Enter')
     await expect(chat).toContainText('可以先核对观测间隔。')
-    const prompt = requests[0].messages.at(-1).content
-    expect(prompt).toContain('附件记录高潮时刻')
-    expect(prompt).toContain('相邻高潮间隔近似稳定')
-    expect(prompt).not.toContain('观测表覆盖哪些日期')
-    expect(prompt).not.toContain('另有一条全题便签')
+    const messages = requests[0].messages
+    const context = readThoughtContext(messages.at(-1).content)
+    expect(context.scope).toBe('node')
+    expect(context.currentNode.title).toBe('用近期间隔预测')
+    expect(context.upstreamNodes.map(node => node.title)).toEqual(['附件记录高潮时刻', '相邻高潮间隔近似稳定'])
+    expect(context.currentNode.parents).toEqual(context.upstreamNodes.map(node => node.id))
+    expect(messages[0].content).toContain('首个可执行步骤')
     await chat.getByRole('button', { name: '关闭浮窗' }).click()
     await navigation.getByRole('button', { name: '聚焦 问题 2' }).click()
     await expect(board.getByRole('button', { name: '观测表覆盖哪些日期', exact: true })).toHaveCount(0)
@@ -1284,7 +1292,7 @@ test('划选后临时问小墨继承原对话，关闭清掉分支', async ({ pa
     await expect(tempChat).toContainText(branchReply)
     expect(requests[1].some(message => message.content === originalQuestion)).toBe(true)
     expect(requests[1].some(message => message.content === initialReply)).toBe(true)
-    expect(requests[1].at(-1).content).toContain(`本轮针对的节点】核对数据`)
+    expect(readThoughtContext(requests[1].at(-1).content).currentNode.title).toBe('核对数据')
     expect(requests[1].at(-1).content).toContain(quote)
     expect(requests[1].at(-1).content).toContain(branchQuestion)
     await tempInput.fill('那怎样检验？')
@@ -1452,7 +1460,8 @@ test('思路树右侧整理保留草稿与节点位置，小墨可以独立对�
     await composer.fill('我可以先检查什么？')
     await composer.press('Enter')
     await expect(chat).toContainText('先核对观测记录的时间单位。')
-    expect(requests[0].messages.at(-1).content).toMatch(/本轮针对的节点.*观测时间间隔/)
+    expect(readThoughtContext(requests[0].messages.at(-1).content).currentNode.title).toBe('观测时间间隔')
+    expect(requests[0].messages[0].content).toContain('当前卡片类型为「自由笔记」')
     expect(requests[0].messages[0].content).toContain('不要列可选方案')
     expect(requests[0].messages[0].content).toContain('与当前题目无关的问题')
     expect(requests[0].messages[0].content).toContain('节点的记录与编辑由用户在思路整理中完成')

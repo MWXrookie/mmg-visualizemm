@@ -8,7 +8,7 @@ import path from 'node:path'
 
 const projectRoot = path.resolve(import.meta.dirname, '..', '..')
 
-export function useApiServer() {
+export function useApiServer({ prepareDataDir } = {}) {
   let baseUrl = ''
   let child = null
   let testDataDir = ''
@@ -54,6 +54,7 @@ export function useApiServer() {
 
   before(async () => {
     testDataDir = await mkdtemp(path.join(os.tmpdir(), 'mmg-api-test-'))
+    await prepareDataDir?.(testDataDir)
     const port = await reservePort()
     baseUrl = `http://127.0.0.1:${port}`
     child = spawn(process.execPath, ['server/index.js'], {

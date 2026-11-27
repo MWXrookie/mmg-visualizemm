@@ -6,13 +6,15 @@ import { DatabaseSync } from 'node:sqlite'
 import { normalizeProblemDocument } from './parse.js'
 
 const WORKSPACE_BACKUP_FORMAT = 'mmg-workspace-backup'
-const WORKSPACE_SCHEMA_VERSION = 1
+const WORKSPACE_SCHEMA_VERSION = 2
+const THOUGHT_BOARD_MAX_BYTES = 2 * 1024 * 1024
 
 function migrateWorkspaceDatabase(db) {
   const currentDbSchemaVersion = workspaceSchemaVersion(db)
   if (currentDbSchemaVersion > WORKSPACE_SCHEMA_VERSION) {
     throw new Error(`数据库 schema 版本 ${currentDbSchemaVersion} 高于当前程序支持的版本 ${WORKSPACE_SCHEMA_VERSION}`)
   }
+  if (currentDbSchemaVersion === WORKSPACE_SCHEMA_VERSION) return
   db.exec(`
     CREATE TABLE IF NOT EXISTS workspaces (
       id TEXT PRIMARY KEY,
@@ -23,27 +25,24 @@ function migrateWorkspaceDatabase(db) {
       attachments TEXT DEFAULT '[]',
       breakdown TEXT DEFAULT '[]',
       code TEXT DEFAULT '',
+      overview TEXT DEFAULT '',
       created_at INTEGER,
-      updated_at INTEGER
+      updated_at INTEGER,
+      problem_document TEXT DEFAULT 'null',
+      thought_board TEXT DEFAULT 'null'
     )
   `)
-  // 轻量迁移：旧库补充 overview 列（整体解读缓存）
-  const wsCols = db.prepare(`PRAGMA table_info(workspaces)`).all().map((c) => c.name)
-  if (!wsCols.includes('overview')) {
-    db.exec(`ALTER TABLE workspaces ADD COLUMN overview TEXT DEFAULT ''`)
+  const columns = new Set(db.prepare('PRAGMA table_info(workspaces)').all().map(column => column.name))
+  for (const [name, definition] of [
+    ['overview', `TEXT DEFAULT ''`],
+    ['problem_source_kind', `TEXT DEFAULT ''`],
+    ['problem_pages', `TEXT DEFAULT '[]'`],
+    ['problem_document', `TEXT DEFAULT 'null'`],
+    ['thought_board', `TEXT DEFAULT 'null'`],
+  ]) {
+    if (!columns.has(name)) db.exec(`ALTER TABLE workspaces ADD COLUMN ${name} ${definition}`)
   }
-  if (!wsCols.includes('problem_source_kind')) {
-    db.exec(`ALTER TABLE workspaces ADD COLUMN problem_source_kind TEXT DEFAULT ''`)
-  }
-  if (!wsCols.includes('problem_pages')) {
-    db.exec(`ALTER TABLE workspaces ADD COLUMN problem_pages TEXT DEFAULT '[]'`)
-  }
-  if (!wsCols.includes('problem_document')) {
-    db.exec(`ALTER TABLE workspaces ADD COLUMN problem_document TEXT DEFAULT 'null'`)
-  }
-  if (currentDbSchemaVersion < WORKSPACE_SCHEMA_VERSION) {
-    db.exec(`PRAGMA user_version = ${WORKSPACE_SCHEMA_VERSION}`)
-  }
+  db.exec(`PRAGMA user_version = ${WORKSPACE_SCHEMA_VERSION}`)
 }
 
 export function openWorkspaceDatabase() {
@@ -54,11 +53,12 @@ export function openWorkspaceDatabase() {
   fs.mkdirSync(dataDir, { recursive: true })
   const db = new DatabaseSync(path.join(dataDir, 'mmg.db'))
   try {
-    db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;')
+    db.exec('PRAGMA busy_timeout = 5000')
     // Serialize migration across processes. Closing on failure rolls back the transaction.
     db.exec('BEGIN IMMEDIATE')
     migrateWorkspaceDatabase(db)
     db.exec('COMMIT')
+    db.exec('PRAGMA journal_mode = WAL')
     return db
   } catch (error) {
     db.close()
@@ -72,6 +72,50 @@ export function workspaceSchemaVersion(db) {
 
 function parseJsonField(s) {
   try { return JSON.parse(s || '[]') } catch { return [] }
+}
+
+function isPlainObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+function parseThoughtBoard(value) {
+  try {
+    const parsed = JSON.parse(value)
+    return isPlainObject(parsed) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function thoughtBoardError(code, message, status) {
+  return Object.assign(new Error(message), { code, status })
+}
+
+function serializeThoughtBoard(value) {
+  if (value === null) return 'null'
+  let serialized
+  try {
+    if (isPlainObject(value)) serialized = JSON.stringify(value)
+  } catch { /* 无法序列化的对象按无效数据处理 */ }
+  if (!serialized?.startsWith('{')) {
+    throw thoughtBoardError('BAD_THOUGHT_BOARD', 'thoughtBoard 必须是对象或 null', 400)
+  }
+  if (Buffer.byteLength(serialized, 'utf8') > THOUGHT_BOARD_MAX_BYTES) {
+    throw thoughtBoardError('THOUGHT_BOARD_TOO_LARGE', 'thoughtBoard 序列化后超过 2MB', 413)
+  }
+  return serialized
+}
+
+function respondWithWorkspaceError(res, error, fallbackMessage) {
+  if (error.code === 'BAD_THOUGHT_BOARD' || error.code === 'THOUGHT_BOARD_TOO_LARGE') {
+    return res.status(error.status).json({ ok: false, code: error.code, message: error.message })
+  }
+  if (typeof error.code === 'string' && error.code.startsWith('BACKUP_')) {
+    return res.status(400).json({ ok: false, code: error.code, message: error.message })
+  }
+  return res.status(500).json({ ok: false, message: fallbackMessage })
 }
 
 function newWorkspaceId() {
@@ -90,6 +134,7 @@ function workspaceFromRow(row) {
     breakdown: parseJsonField(row.breakdown),
     code: row.code,
     overview: row.overview || '',
+    thoughtBoard: parseThoughtBoard(row.thought_board),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -117,11 +162,6 @@ function validateBackup(backup) {
     error.code = 'BACKUP_VERSION_NEWER'
     throw error
   }
-  if (version !== WORKSPACE_SCHEMA_VERSION) {
-    const error = new Error(`暂不支持 schemaVersion ${version}`)
-    error.code = 'BACKUP_VERSION_UNSUPPORTED'
-    throw error
-  }
   const source = backup.workspace
   if (!source || typeof source !== 'object' || Array.isArray(source)) {
     const error = new Error('备份中缺少 workspace 对象')
@@ -145,6 +185,7 @@ function validateBackup(backup) {
     breakdown: source.breakdown || [],
     code: String(source.code || ''),
     overview: String(source.overview || ''),
+    thoughtBoard: Object.hasOwn(source, 'thoughtBoard') ? serializeThoughtBoard(source.thoughtBoard) : 'null',
   }
 }
 
@@ -193,19 +234,21 @@ export function createWorkspaceRouter(db) {
           : (existing?.breakdown ?? '[]'),
         code: has('code') ? String(b.code ?? '') : (existing?.code ?? ''),
         overview: has('overview') ? String(b.overview ?? '') : (existing?.overview ?? ''),
+        thought_board: has('thoughtBoard') ? serializeThoughtBoard(b.thoughtBoard) : (existing?.thought_board ?? 'null'),
       }
       const createdAt = existing ? existing.created_at : now
       db.prepare(`
-        INSERT INTO workspaces (id, title, problem_text, problem_source_kind, problem_pages, attachments, breakdown, code, overview, created_at, updated_at, problem_document)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO workspaces (id, title, problem_text, problem_source_kind, problem_pages, attachments, breakdown, code, overview, created_at, updated_at, problem_document, thought_board)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
           title=excluded.title, problem_text=excluded.problem_text, problem_source_kind=excluded.problem_source_kind, problem_pages=excluded.problem_pages,
           attachments=excluded.attachments, breakdown=excluded.breakdown,
-          code=excluded.code, overview=excluded.overview, updated_at=excluded.updated_at, problem_document=excluded.problem_document
-      `).run(id, merged.title, merged.problem_text, merged.problem_source_kind, merged.problem_pages, merged.attachments, merged.breakdown, merged.code, merged.overview, createdAt, now, merged.problem_document)
+          code=excluded.code, overview=excluded.overview, updated_at=excluded.updated_at, problem_document=excluded.problem_document,
+          thought_board=excluded.thought_board
+      `).run(id, merged.title, merged.problem_text, merged.problem_source_kind, merged.problem_pages, merged.attachments, merged.breakdown, merged.code, merged.overview, createdAt, now, merged.problem_document, merged.thought_board)
       res.json({ ok: true, id })
     } catch (e) {
-      res.status(500).json({ ok: false, message: `保存失败：${e.message}` })
+      respondWithWorkspaceError(res, e, `保存失败：${e.message}`)
     }
   })
 
@@ -245,8 +288,8 @@ export function createWorkspaceRouter(db) {
       const id = newWorkspaceId()
       const now = Date.now()
       db.prepare(`
-        INSERT INTO workspaces (id, title, problem_text, problem_source_kind, problem_pages, attachments, breakdown, code, overview, created_at, updated_at, problem_document)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO workspaces (id, title, problem_text, problem_source_kind, problem_pages, attachments, breakdown, code, overview, created_at, updated_at, problem_document, thought_board)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         id,
         data.title,
@@ -260,14 +303,12 @@ export function createWorkspaceRouter(db) {
         now,
         now,
         JSON.stringify(data.problemDocument),
+        data.thoughtBoard,
       )
       const row = db.prepare('SELECT * FROM workspaces WHERE id = ?').get(id)
       res.status(201).json({ ok: true, id, schemaVersion: WORKSPACE_SCHEMA_VERSION, workspace: workspaceFromRow(row) })
     } catch (e) {
-      if (e.code?.startsWith('BACKUP_')) {
-        return res.status(400).json({ ok: false, code: e.code, message: e.message })
-      }
-      res.status(500).json({ ok: false, message: `导入失败：${e.message}` })
+      respondWithWorkspaceError(res, e, `导入失败：${e.message}`)
     }
   })
 

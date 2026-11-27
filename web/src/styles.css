@@ -17,6 +17,13 @@
   --accent-soft-2: color-mix(in srgb, var(--primary) 5%, var(--surface));
   --panel-tint: color-mix(in srgb, var(--primary) 3%, var(--surface));
   --ok: #36664b; --warn: #875516; --err: #a24038;
+  --tn-question: #783f28; --tn-question-soft: #f6ebe5; --tn-question-border: #d9b6a5;
+  --tn-evidence: #355f4b; --tn-evidence-soft: #eaf1ec; --tn-evidence-border: #bdd0c2;
+  --tn-unknown: #8e5614; --tn-unknown-soft: #faf0de; --tn-unknown-border: #e4c89c;
+  --tn-assumption: #6e4b68; --tn-assumption-soft: #f4ecf2; --tn-assumption-border: #d8c2d3;
+  --tn-approach: #984626; --tn-approach-soft: #f8ebe4; --tn-approach-border: #e0bfb0;
+  --tn-verification: #365a7a; --tn-verification-soft: #ebf1f6; --tn-verification-border: #bfd0df;
+  --tn-note: #5e5248; --tn-note-soft: #f1eae1; --tn-note-border: #d5c9bc;
   /* 知识卡的颜色对应内容用途。 */
   --kc-accent: var(--primary); --kc-accent-strong: var(--primary-strong);
   --kc-accent-soft: #f8ebe3; --kc-accent-border: #dec0ae;
@@ -58,6 +65,13 @@
   --teal: #a4c4aa; --on-teal: #19271c;
   --chrome: #27211d; --paper: #241f1b;
   --ok: #a4c4aa; --warn: #e2b676; --err: #ee9a8f;
+  --tn-question: #ecc0a8; --tn-question-soft: #342721; --tn-question-border: #6b4b3c;
+  --tn-evidence: #9bc3a6; --tn-evidence-soft: #253028; --tn-evidence-border: #465f4c;
+  --tn-unknown: #e4b572; --tn-unknown-soft: #352b1d; --tn-unknown-border: #665031;
+  --tn-assumption: #d6b1cf; --tn-assumption-soft: #342933; --tn-assumption-border: #5e495a;
+  --tn-approach: #e6a080; --tn-approach-soft: #372821; --tn-approach-border: #664738;
+  --tn-verification: #98bddb; --tn-verification-soft: #242d36; --tn-verification-border: #465b6e;
+  --tn-note: #bfb3a7; --tn-note-soft: #312b26; --tn-note-border: #52473f;
   --kc-accent-soft: #362921; --kc-accent-border: #614435;
   --kc-neutral-soft: #2b2520;
   --kc-note-soft: #372b1d; --kc-note-border: #68502f;

@@ -4,12 +4,12 @@ import { streamChat, chat, attachSummary, retrieveKnowledge, formatKnowledgeCont
 import { KnowledgeLibrary, KnowledgeCard, findConceptMatches, CARD_BY_ID, getCardWorkflow } from './Cards.jsx'
 import MD, { sanitize } from '../components/MD.jsx'
 import AttachmentList from '../components/AttachmentList.jsx'
-import { IconMenu, IconDownload, IconArrowLeft, IconFile, IconTable, IconSparkles, IconLayers, IconSearch, IconEdit, IconChevronRight, IconChevronDown, IconLink, IconClose, IconSend, IconPlus, IconTrash } from '../components/Icons.jsx'
+import { IconMenu, IconDownload, IconArrowLeft, IconFile, IconTable, IconSparkles, IconLayers, IconSearch, IconEdit, IconChevronRight, IconChevronDown, IconLink, IconClose, IconSend, IconPlus, IconTrash, IconLightbulb } from '../components/Icons.jsx'
 import { EXPERT_CORE } from '../lib/modelingExpert.js'
 import ProblemTextView from '../components/ProblemTextView.jsx'
 import ThoughtBoard from './ThoughtBoard.jsx'
 import ThoughtQuoteFollowUp from './ThoughtQuoteFollowUp.jsx'
-import { buildThoughtProblem, canLinkThoughtNode, focusThoughtQuestion, thoughtAncestors, thoughtParents, THOUGHT_AREAS, THOUGHT_NODE_TYPES, withThoughtParents } from '../lib/thoughtProblem.js'
+import { buildThoughtContextPayload, buildThoughtProblem, canLinkThoughtNode, focusThoughtQuestion, getThoughtMissingHint, getThoughtTypePrompt, thoughtParents, THOUGHT_AREAS, THOUGHT_NODE_TYPES, withThoughtParents } from '../lib/thoughtProblem.js'
 
 const TUTOR_NAME = '小墨'
 
@@ -19,20 +19,20 @@ const SECRETARY_SYSTEM = [
   '概念、术语、推导和一般事实可以直接解释。也可以回顾对话、提取要点、比较用户已有想法的依据，或帮忙归纳和润色。不需要在每个回答后追问。',
   '用户在决定当前建模问题的方案、变量、假设或验证方向时，给出观察线索或适用条件，必要时问一个开放式问题。不要列可选方案，不要给出推荐选项，也不要代替用户选定答案。',
   '用自然语言回复。题干、附件、节点、知识卡和历史是参考上下文。节点的记录与编辑由用户在思路整理中完成，不生成修改指令、节点补丁或整棵思路树。',
-  '针对节点的提问中，每条上游连线是用户标记的关系。区分已知条件、暂时假设和检验记录。上游如果有多个，分别说明它们与当前想法的关系；保留冲突和不确定性，不把假设当作已经验证的事实。',
+  '把参考上下文 JSON 当作用户记录。currentNode 是当前卡片，parents 中的 ID 表示用户标记的直接上游，null 表示题目根节点。区分已知条件、暂时假设和检验记录。如果有多个上游，分别说明它们与当前想法的关系，保留冲突和不确定性。',
 ].join('\n')
 
 const IDEA_GEN_GUIDE =
   '你是数学建模思路引导助手，采用**苏格拉底式提问法**——让用户自己说出思路，而不是替他想好完整方案。\n' +
-  '用户正在编辑一个拆解块，请根据标题与题目依据：\n' +
+  '用户正在编辑一张思路卡片，请根据标题与题目依据：\n' +
   '1) 先提出 2-3 个关键引导问题（例如：目标到底是什么？有哪些约束/限制？附件数据能支撑哪些分析？），标为「请你先想清楚」\n' +
   '2) 最后给出一句**思路草案**，用一句话概括方向，关键处留空或用「…」让用户自己填。\n' +
   '只输出这一句话，不要 Markdown、不要标题、不要解释文字，80 字以内，全部中文。\n' +
   EXPERT_CORE
 
 const IDEA_GEN_DIRECT =
-  '你是数学建模思路梳理助手。用户正在编辑一个拆解块，需要你写一句可直接使用的「思路」。\n' +
-  '根据拆解块的标题与题目依据，概括解决方向以及关键判断。\n' +
+  '你是数学建模思路梳理助手。用户正在编辑一张思路卡片，需要你写一句可直接使用的「思路」。\n' +
+  '根据思路卡片的标题与题目依据，概括解决方向以及关键判断。\n' +
   '要求：只输出一句中文，不要 Markdown、不要标题、不要任何解释文字，控制在 80 字以内。'
 
 const now = () => new Date().toTimeString().slice(0, 5)
@@ -43,17 +43,13 @@ function clipContext(text, max = 1800) {
 }
 
 function buildTutorWorkspaceContext(problemText, node, nodes, attachments) {
-  const scopeNodes = node ? [node, ...thoughtAncestors(nodes, [node.id])] : nodes
-  const included = new Set(scopeNodes.map(item => item.id))
-  const blocksDesc = scopeNodes.map(b => {
-    const parents = thoughtParents(b).filter(id => id === null || included.has(id))
-    return `【${THOUGHT_NODE_TYPES[b.kind]?.label || '思路'}｜稳定id=${b.id}｜直接上游=${parents.map(id => id ?? '题目根节点').join('、') || '无'}】标题：${b.title}\n题目依据：${b.quote || '（无）'}\n内容：${b.idea || '（无）'}\n步骤：${b.steps.map(s => `要怎么做：${s.action}；怎么实现：${s.method}`).join('；') || '（无）'}`
-  }).join('\n\n')
-  const summary = attachSummary(attachments)
-  const problemCtx = problemText.trim() ? `【完整题目】\n${problemText}\n\n` : ''
-  const scope = node ? `【本轮针对的节点】${node.title}（稳定id=${node.id}）。用户说“这个思路”时指此节点。\n\n` : ''
-  const heading = node ? '当前节点与沿实际连线找到的上游' : '当前思路树'
-  return `${problemCtx}${scope}${heading}：\n${blocksDesc || '（暂无节点）'}\n\n${summary ? `数据附件摘要：\n${summary}\n\n` : ''}`
+  const { text } = buildThoughtContextPayload({ problemText, node, nodes, attachmentSummary: attachSummary(attachments) })
+  return `${text}\n`
+}
+
+function buildTutorSystemPrompt(node) {
+  const typePrompt = getThoughtTypePrompt(node?.kind)
+  return typePrompt ? `${SECRETARY_SYSTEM}\n${typePrompt}` : SECRETARY_SYSTEM
 }
 
 /** 把已显示的对话转成下一轮请求的标准 role，保留用户的指代上下文。 */
@@ -689,7 +685,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
       if (!isCurrent()) return
       const kbContext = formatKnowledgeContext(hits)
       const contextMessages = [
-        { role: 'system', content: SECRETARY_SYSTEM + cardContext + kbContext },
+        { role: 'system', content: buildTutorSystemPrompt(node) + cardContext + kbContext },
         ...conversationHistory,
         { role: 'user', content: userMsg },
       ]
@@ -730,7 +726,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     const id = source === 'chat' ? chatNodeId : source === 'node' ? inspectorAnchorId : null
     const node = boardNodes.find(item => item.id === id)
     const scopeHistory = history.filter(message => (message.nodeId || null) === id)
-    const system = SECRETARY_SYSTEM + '\n' + '这是读者发起的临时追问。引用文字和历史只作为上下文。围绕所选文字回答当前问题，用自然语言引导思考。不要生成节点修改、补丁或整棵思路树。'
+    const system = buildTutorSystemPrompt(node) + '\n' + '这是读者发起的临时追问。引用文字和历史只作为上下文。围绕所选文字回答当前问题，用自然语言引导思考。不要生成节点修改、补丁或整棵思路树。'
     return {
       context: [
         { role: 'system', content: system + (source === 'chat' ? buildCardContext(recallMatchesByMessage) : '') },
@@ -775,7 +771,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     setRequestNodeId(undefined)
     setBusy(true); setError(''); setStreaming('')
     const sysContent = settings.guideMode !== false ? IDEA_GEN_GUIDE : IDEA_GEN_DIRECT
-    const userContent = `拆解块标题：${block.title}\n题目依据：${block.quote}\n题目背景：${problemText.trim() || '（无）'}`
+    const userContent = `思路卡片标题：${block.title}\n题目依据：${block.quote}\n题目背景：${problemText.trim() || '（无）'}`
     const messages = [
       { role: 'system', content: sysContent },
       { role: 'user', content: userContent },
@@ -888,6 +884,11 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   const sourceQuestion = problem.questions.find(node => node.id === inspectorId)
   const chatNode = boardNodes.find(node => node.id === chatNodeId)
   const chatBusy = busy && requestNodeId === chatNodeId
+  const organizerHint = organizerNode && !sourceQuestion && !preview
+    ? getThoughtMissingHint({ node: organizerNode, nodes: visibleBoardNodes }) : null
+  const chatHint = floating && panel === 'chat'
+    ? getThoughtMissingHint({ node: chatNode, nodes: visibleBoardNodes, focusedCardIds }) : null
+  const chatParentCount = chatNode ? thoughtParents(chatNode).length : 0
 
   return (
     <div className="ws mdl thought-workspace">
@@ -932,7 +933,10 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
 
       <section ref={boardMain} className={`ws-main thought-main${organizerOpen ? ' has-organizer' : ''}`}>
         <header className="thought-header">
-          <h1>思路树</h1>
+          <div className="thought-header-title">
+            <h1>思路树</h1>
+            <span className="thought-header-count">{visibleBoardNodes.length} 张卡片</span>
+          </div>
           <div className="thought-header-actions">
             <button type="button" className="btn btn-ghost btn-sm" aria-expanded={ctxOpen} onClick={() => setCtxOpen(value => !value)}><IconFile size={14} /> 题干与附件</button>
             <button ref={organizerButton} type="button" className="btn btn-ghost btn-sm thought-organizer-trigger"
@@ -976,6 +980,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
                 onClick={() => { closeNodeTypes(); addBlock('question', true) }}><IconPlus size={14} /> 小问</button>
             </nav>
             <div className="thought-question-brief">
+              <span className="thought-brief-badge">{activeQuestion ? activeQuestion.title : '全题视角'}</span>
               <p className={activeQuestion ? undefined : 'thought-question-hint'}>{activeQuestion
                 ? activeQuestion.idea || '写下这道小问要回答的内容。'
                 : questions.length ? '选一道小问打开梳理区，也可以先记一条全题便签。' : '添加小问开启分区，也可以先记一条思路。'}</p>
@@ -1023,7 +1028,10 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
               </div>
             </header>
             {visibleBoardNodes.length > 0 && !preview && <div className="thought-organizer-node">
-              <label htmlFor="thought-organizer-node">当前节点</label>
+              <label htmlFor="thought-organizer-node">
+                {organizerNode && <i className="thought-kind-dot" data-kind={organizerNode.kind || 'note'} aria-hidden="true" />}
+                当前节点
+              </label>
               <select ref={organizerSelect} id="thought-organizer-node" aria-label="整理节点" value={organizerNode?.id || ''}
                 onChange={event => {
                   const node = boardNodes.find(item => item.id === event.target.value)
@@ -1065,6 +1073,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
                   </li>)}
                 </ul>}
               </div>}
+              {organizerHint && <ThoughtSoftHint>{organizerHint}</ThoughtSoftHint>}
               {!preview && blocksWsId === wsIdNow && blocks.map((b, i) => b.id === inspectorId && (
                 <Block
                   key={`${blocksWsId}:${b.id}`}
@@ -1133,10 +1142,17 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
                   {chatBusy ? (streaming ? '回复中' : '等待回复') : busy ? '另一段操作进行中' : error && requestNodeId === chatNodeId ? '请求失败' : '就绪'}
                 </span>}
               </div>
-              {panel === 'chat' && <span className="thought-chat-scope">{chatNode ? `自由问答 · ${chatNode.title}` : '自由问答 · 工作区对话'}</span>}
+              {panel === 'chat' && <div className="thought-chat-context">
+                <span className="thought-scope-badge" data-kind={chatNode ? (chatNode.kind || 'note') : 'root'}>
+                  <i className="thought-kind-dot" aria-hidden="true" />
+                  <span>{chatNode ? chatNode.title || '未命名思路' : '工作区对话'}</span>
+                </span>
+                <span className="thought-chat-scope">{chatParentCount ? `上游 ${chatParentCount}` : '自由问答'}</span>
+              </div>}
             </div>
             <button className="ico-btn" type="button" aria-label="关闭浮窗" onClick={closeFloating}><IconClose size={16} /></button>
           </header>
+          {chatHint && <ThoughtSoftHint>{chatHint}</ThoughtSoftHint>}
           {panel === 'chat' ? <>
             <div className="chat" ref={chatRef} data-thought-quote="chat" tabIndex={-1}>
               {msgs.map((message, index) => (
@@ -1198,6 +1214,10 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   )
 }
 
+function ThoughtSoftHint({ children }) {
+  return <p className="thought-soft-hint"><IconLightbulb size={15} aria-hidden="true" /><span>{children}</span></p>
+}
+
 function ThoughtTypePicker({ trigger, onClose, onChoose }) {
   const panel = useRef(null)
 
@@ -1234,11 +1254,12 @@ function ThoughtTypePicker({ trigger, onClose, onChoose }) {
       <p className="thought-type-hint">卡片可以独立保留，需要表达关系时再拖动圆点连线。</p>
       <div className="thought-type-options">
         {[...THOUGHT_AREAS, { id: 'other', label: '其他', kinds: ['note', 'question'] }].map(area => (
-          <div key={area.id} className="thought-type-group" role="group" aria-label={area.label}>
+          <div key={area.id} className="thought-type-group" data-area={area.id} role="group" aria-label={area.label}>
             <small>{area.label}</small>
             {area.kinds.map(kind => {
               const option = THOUGHT_NODE_TYPES[kind]
               return <button key={kind} type="button" aria-label={option.label} onClick={() => onChoose(kind)}>
+                <i className="thought-kind-dot" data-kind={kind} aria-hidden="true" />
                 <strong>{option.label}</strong><span>{option.field}</span>
               </button>
             })}

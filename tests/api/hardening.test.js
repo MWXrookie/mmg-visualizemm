@@ -20,7 +20,7 @@ test('health reports the server and SQLite schema status', async () => {
   assert.equal(body.name, 'mmg-visualizemm')
   assert.equal(new Date(body.time).toISOString(), body.time)
   assert.equal(body.dbOk, true)
-  assert.equal(body.schemaVersion, 1)
+  assert.equal(body.schemaVersion, 2)
 })
 
 test('relay routes reject non-HTTP and malformed base URLs', async () => {

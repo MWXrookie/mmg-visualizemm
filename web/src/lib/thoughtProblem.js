@@ -49,6 +49,107 @@ export function thoughtAncestors(nodes, ids) {
   return result
 }
 
+export function buildThoughtContextPayload({ problemText = '', node = null, nodes = [], attachmentSummary = '' }) {
+  const scopeNodes = node ? [...thoughtAncestors([...nodes, node], [node.id]), node] : nodes
+  const byId = new Map(scopeNodes.map(item => [item.id, item]))
+  const toContextNode = item => {
+    const kind = Object.hasOwn(THOUGHT_NODE_TYPES, item.kind) ? item.kind : null
+    return {
+      id: item.id,
+      kind,
+      kindLabel: THOUGHT_NODE_TYPES[kind]?.label || '思路',
+      title: item.title ?? '',
+      quote: item.quote ?? '',
+      idea: item.idea ?? '',
+      steps: (item.steps ?? []).map(step => ({ action: step?.action ?? '', method: step?.method ?? '' })),
+      parents: thoughtParents(item).filter(id => id === null || byId.has(id)),
+    }
+  }
+
+  // Visit each parent before its children, including shared ancestors only once.
+  const ordered = []
+  if (node) {
+    const seen = new Set()
+    const visit = item => {
+      if (seen.has(item.id)) return
+      seen.add(item.id)
+      for (const id of thoughtParents(item)) {
+        if (byId.has(id)) visit(byId.get(id))
+      }
+      ordered.push(toContextNode(item))
+    }
+    visit(node)
+  } else {
+    ordered.push(...nodes.map(toContextNode))
+  }
+
+  const presentKinds = [...new Set(ordered.map(item => item.kind).filter(Boolean))]
+  const payload = {
+    scope: node ? 'node' : 'workspace',
+    currentNode: node ? ordered.at(-1) : null,
+    upstreamNodes: node ? ordered.slice(0, -1) : [],
+    workspaceNodes: node ? [] : ordered,
+    branchSummary: {
+      presentKinds,
+      missingKinds: Object.keys(THOUGHT_NODE_TYPES).filter(kind => !presentKinds.includes(kind)),
+      hasApproach: presentKinds.includes('approach'),
+      hasVerification: presentKinds.includes('verification'),
+      nodeCount: ordered.length,
+    },
+    problemText,
+    attachmentSummary,
+  }
+  const scope = node ? '用户说“这个思路”时通常指 currentNode。upstreamNodes 已按依赖顺序排列。' : 'workspaceNodes 是当前工作区可见的思路卡片。'
+  const text = `【小墨参考上下文】${scope}\n\`\`\`json\n${JSON.stringify(payload, null, 2)}\n\`\`\`\n`
+  return { payload, text }
+}
+
+const THOUGHT_TYPE_QUESTIONS = {
+  question: '引导用户明确这道小问要回答什么、交付什么，以及哪些约束会改变答案。可以问“你准备用什么结果来回答这一小问？”',
+  evidence: '引导用户指出依据来自题干哪一句、附件哪一列或哪份资料，并解释它支撑哪项判断。可以问“这个数据的单位和覆盖范围是什么？”',
+  unknown: '引导用户把疑问改写成可调查的问题，弄清它会影响哪项判断。可以问“如果先查清一件事，哪条信息最可能改变你的判断？”',
+  assumption: '引导用户说清假设的适用条件和可能失效的情形。可以问“观察到什么现象时，你会修改这条假设？”',
+  approach: '引导用户用已有依据解释做法，明确首个可执行步骤及其输入和输出。可以问“你准备先做哪一步，怎样判断这一步做完了？”',
+  verification: '引导用户说明比较对象、判断标准以及结果会如何影响修正。可以问“出现什么结果时，你会回去改方案？”',
+  note: '先回应笔记里的具体想法，再引导用户挑出值得保留或继续追究的一点。可以问“这条笔记提醒了你哪件容易忽略的事？”',
+}
+
+export function getThoughtTypePrompt(kind) {
+  if (!Object.hasOwn(THOUGHT_TYPE_QUESTIONS, kind)) return ''
+  return `当前卡片类型为「${THOUGHT_NODE_TYPES[kind].label}」。当用户在讨论这张卡片时，${THOUGHT_TYPE_QUESTIONS[kind]}结合当前卡片与上游依据，按需问一个具体的开放式问题，把完整解法留给用户探索。`
+}
+
+const EMPTY_THOUGHT_HINTS = {
+  evidence: '可以先记下一条来自题干或附件的已知条件。',
+  unknown: '可以先写下一个最想弄清的问题。',
+  verification: '可以先记下一个检验方法，或已经观察到的结果。',
+  note: '可以先记下一句想保留的想法。',
+}
+
+function hasThoughtStep(node) {
+  return node.steps?.some(step => step?.action?.trim() || step?.method?.trim())
+}
+
+export function getThoughtMissingHint({ node = null, nodes = [], focusedCardIds = null }) {
+  if (node?.kind === 'approach' && !hasThoughtStep(node)) return '可以先写下方案的第一步。'
+  if (node?.kind === 'assumption') {
+    const verificationIds = nodes.filter(item => item.kind === 'verification').map(item => item.id)
+    if (!thoughtAncestors(nodes, verificationIds).some(item => item.id === node.id)) {
+      return '可以想一想，怎样检验这个假设是否成立。'
+    }
+  }
+  if (node) {
+    if (node.idea?.trim() || node.quote?.trim() || hasThoughtStep(node)) return null
+    return Object.hasOwn(EMPTY_THOUGHT_HINTS, node.kind) ? EMPTY_THOUGHT_HINTS[node.kind] : null
+  }
+
+  const scopeNodes = focusedCardIds ? nodes.filter(item => focusedCardIds.has(item.id)) : nodes
+  if (scopeNodes.some(item => item.kind === 'approach') && !scopeNodes.some(item => item.kind === 'verification')) {
+    return '可以补一条检验记录，想想怎样判断方案是否有效。'
+  }
+  return null
+}
+
 export function canLinkThoughtNode(nodes, parentId, childId) {
   const child = nodes.find(node => node.id === childId)
   if (!child || child.sourceQuestion || parentId === childId || thoughtParents(child).includes(parentId)) return false
