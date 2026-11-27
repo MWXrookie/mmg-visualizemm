@@ -399,14 +399,28 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   function updateNodeLink(parentId, childId, disconnect = false) {
     const positions = boardActions.current?.keepPositions()
     setBlocks(prev => {
+      const allNodes = [...problem.questions, ...prev]
       const child = prev.find(node => node.id === childId)
       if (!child) return prev
       const parents = thoughtParents(child)
-      if (disconnect ? !parents.includes(parentId) : !canLinkThoughtNode([...problem.questions, ...prev], parentId, childId)) return prev
+      if (disconnect ? !parents.includes(parentId) : !canLinkThoughtNode(allNodes, parentId, childId)) return prev
       const next = disconnect ? parents.filter(id => id !== parentId) : [...parents, parentId]
       return prev.map(node => {
         const placed = { ...node, position: node.position || positions?.get(node.id) }
-        return node.id === childId ? withThoughtParents(placed, next) : placed
+        if (node.id !== childId) return placed
+        const linked = withThoughtParents(placed, next)
+        if (linked.questionId) {
+          const belongsToQuestion = item => item.id === linked.questionId || item.questionId === linked.questionId
+          const byId = new Map(allNodes.map(item => [item.id, item]))
+          const stillUnderQuestion = next.length > 0
+            ? next.some(id => {
+              const p = byId.get(id)
+              return p && (belongsToQuestion(p) || thoughtAncestors(allNodes, [id]).some(belongsToQuestion))
+            })
+            : Boolean(activeQuestion)
+          if (!stillUnderQuestion) delete linked.questionId
+        }
+        return linked
       })
     })
   }
@@ -750,6 +764,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
       steps: patch.steps,
       refs: [],
       unlinked: true,
+      ...(activeQuestion ? { questionId: activeQuestion.id } : {}),
       position,
     }])
     if (!editingId) {

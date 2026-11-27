@@ -14,6 +14,17 @@ const Y_GAP = 146
 const AREA_WIDTH = 276
 const AREA_GAP = 26
 const AREA_CARD_TOP = 108
+const FOCUS_COLS_LEFT = 24
+const FOCUS_AREA_GAP = 28
+const FOCUS_QUESTION_POS = {
+  x: FOCUS_COLS_LEFT + (3 * AREA_WIDTH + 2 * FOCUS_AREA_GAP - NODE_WIDTH) / 2,
+  y: 24,
+}
+const FOCUS_AREA_TOP = 164
+const FOCUS_AREA_EMPTY_HEIGHT = 124
+const FOCUS_AREA_CARD_TOP = 84
+const FOCUS_CARD_GAP = 16
+const FOCUS_AREA_BOTTOM_PAD = 18
 const HOME_VIEW = { x: 0, y: 0, scale: 1 }
 const GRID_SIZE = 32
 const MAP_WIDTH = 184
@@ -50,6 +61,11 @@ function overlapsCard(x, y, card) {
 
 function edgePath(from, to) {
   const gap = to.x - from.x
+  if (gap < 20 && Math.abs(to.y - from.y) >= 60) {
+    const midY = (from.y + to.y) / 2
+    const midX = (from.x + to.x) / 2
+    return `M ${from.x} ${from.y} C ${from.x + 34} ${from.y}, ${from.x + 34} ${midY}, ${midX} ${midY} C ${to.x - 34} ${midY}, ${to.x - 34} ${to.y}, ${to.x} ${to.y}`
+  }
   const bend = gap >= 0 ? Math.max(36, gap / 2) : Math.max(56, -gap / 2)
   return `M ${from.x} ${from.y} C ${from.x + bend} ${from.y}, ${to.x - bend} ${to.y}, ${to.x} ${to.y}`
 }
@@ -124,11 +140,13 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
   const inputHelpId = useId()
   const rootKey = workspaceId ? `mmg_thought_root_position_v1:${workspaceId}` : null
   const sourceKey = workspaceId ? `mmg_thought_source_positions_v1:${workspaceId}` : null
+  const focusKey = workspaceId ? `mmg_thought_focus_positions_v1:${workspaceId}` : null
   const [rootPosition, setRootPosition] = useState(() => {
     const point = loadLayout(rootKey, ROOT)
     return Number.isFinite(point.x) && Number.isFinite(point.y) ? point : ROOT
   })
   const [sourcePositions, setSourcePositions] = useState(() => loadLayout(sourceKey, {}))
+  const [focusPositions, setFocusPositions] = useState(() => loadLayout(focusKey, {}))
   const [moving, setMoving] = useState(null)
   const [panning, setPanning] = useState(false)
   const [view, setView] = useState(HOME_VIEW)
@@ -141,26 +159,65 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
   const arrowId = useId()
   const [inputMode, setInputMode] = useState(() => loadLayout(INPUT_MODE_KEY, 'mouse') === 'trackpad' ? 'trackpad' : 'mouse')
   const { scale } = view
-  const positions = useMemo(() => layoutThoughtTree(nodes.map(node => {
+  const globalPositions = useMemo(() => layoutThoughtTree(nodes.map(node => {
     const point = node.sourceQuestion ? sourcePositions[node.id] : null
     return Number.isFinite(point?.x) && Number.isFinite(point?.y) ? { ...node, position: point } : node
   }), rootPosition), [nodes, sourcePositions, rootPosition])
-  const positionOf = id => moving?.id === id ? moving : positions.get(id)
-  const root = moving?.id === ROOT_NODE ? moving : rootPosition
   const visibleNodes = nodes.filter(node => !hiddenSourceIds.has(node.id) && (!focusedCardIds || focusedCardIds.has(node.id)))
   const visibleIds = new Set(visibleNodes.map(node => node.id))
-  const questionPosition = positions.get(activeQuestionId)
-  const areas = questionPosition ? THOUGHT_AREAS.map((area, index) => {
-    const x = questionPosition.x + NODE_WIDTH / 2 - (3 * AREA_WIDTH + 2 * AREA_GAP) / 2 + index * (AREA_WIDTH + AREA_GAP)
-    const y = questionPosition.y + NODE_HEIGHT + 32
-    const areaNodes = visibleNodes.filter(node => {
-      const point = positions.get(node.id)
-      return point.x + NODE_WIDTH / 2 >= x && point.x + NODE_WIDTH / 2 < x + AREA_WIDTH && point.y >= y
+  const focusLayout = useMemo(() => {
+    if (!activeQuestionId) return null
+    const overrides = focusPositions[activeQuestionId] || {}
+    const focusMap = new Map()
+    const validOverride = point => Number.isFinite(point?.x) && Number.isFinite(point?.y) ? point : null
+    const questionNode = visibleNodes.find(node => node.id === activeQuestionId)
+    if (questionNode) {
+      focusMap.set(activeQuestionId, validOverride(overrides[activeQuestionId]) || FOCUS_QUESTION_POS)
+    }
+    const areas = THOUGHT_AREAS.map((area, index) => {
+      const x = FOCUS_COLS_LEFT + index * (AREA_WIDTH + FOCUS_AREA_GAP)
+      const y = FOCUS_AREA_TOP
+      const areaNodes = visibleNodes
+        .filter(node => node.id !== activeQuestionId && area.kinds.includes(nodeKind(node)))
+        .sort((a, b) => area.kinds.indexOf(nodeKind(a)) - area.kinds.indexOf(nodeKind(b)))
+      let maxBottom = y + FOCUS_AREA_CARD_TOP + NODE_HEIGHT
+      areaNodes.forEach((node, idx) => {
+        const autoPos = {
+          x: x + (AREA_WIDTH - NODE_WIDTH) / 2,
+          y: y + FOCUS_AREA_CARD_TOP + idx * (NODE_HEIGHT + FOCUS_CARD_GAP),
+        }
+        const point = validOverride(overrides[node.id]) || autoPos
+        focusMap.set(node.id, point)
+        if (point.x + NODE_WIDTH / 2 >= x && point.x + NODE_WIDTH / 2 < x + AREA_WIDTH && point.y >= y) {
+          maxBottom = Math.max(maxBottom, point.y + NODE_HEIGHT)
+        }
+      })
+      const height = areaNodes.length === 0
+        ? FOCUS_AREA_EMPTY_HEIGHT
+        : Math.max(FOCUS_AREA_CARD_TOP + NODE_HEIGHT + FOCUS_AREA_BOTTOM_PAD, maxBottom - y + FOCUS_AREA_BOTTOM_PAD)
+      return { ...area, x, y, width: AREA_WIDTH, height, empty: areaNodes.length === 0 }
     })
-    const height = Math.max(270, ...areaNodes.map(node => positions.get(node.id).y - y + NODE_HEIGHT + 22))
-    return { ...area, x, y, width: AREA_WIDTH, height, empty: areaNodes.length === 0 }
-  }) : []
-  const visibleNodeCount = nodes.length - hiddenSourceIds.size
+    const otherNodes = visibleNodes.filter(
+      node => node.id !== activeQuestionId && !THOUGHT_AREAS.some(area => area.kinds.includes(nodeKind(node))),
+    )
+    const notesTop = Math.max(...areas.map(area => area.y + area.height)) + 28
+    otherNodes.forEach((node, idx) => {
+      const col = idx % 3
+      const row = Math.floor(idx / 3)
+      const autoPos = {
+        x: FOCUS_COLS_LEFT + col * (AREA_WIDTH + FOCUS_AREA_GAP) + (AREA_WIDTH - NODE_WIDTH) / 2,
+        y: notesTop + row * (NODE_HEIGHT + FOCUS_CARD_GAP),
+      }
+      focusMap.set(node.id, validOverride(overrides[node.id]) || autoPos)
+    })
+    return { positions: focusMap, areas }
+  }, [activeQuestionId, visibleNodes, focusPositions])
+  const displayPositions = focusLayout ? focusLayout.positions : globalPositions
+  const positionOf = id => moving?.id === id ? moving : displayPositions.get(id)
+  const root = moving?.id === ROOT_NODE ? moving : rootPosition
+  const questionPosition = displayPositions.get(activeQuestionId)
+  const areas = focusLayout ? focusLayout.areas : []
+  const visibleNodeCount = visibleNodes.length
   const previousVisibleNodeCount = useRef(visibleNodeCount)
   const cards = mapOpen ? [
     ...(activeQuestionId ? [] : [{ ...root, id: ROOT_NODE, kind: 'root', width: ROOT_WIDTH, height: ROOT_HEIGHT }]),
@@ -170,13 +227,13 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
   function keepPositions(movedId, newPosition) {
     const nextSource = { ...sourcePositions }
     for (const node of nodes) {
-      if (node.sourceQuestion) nextSource[node.id] = node.id === movedId ? newPosition : positions.get(node.id)
+      if (node.sourceQuestion) nextSource[node.id] = node.id === movedId && !activeQuestionId ? newPosition : globalPositions.get(node.id)
     }
     setSourcePositions(nextSource)
     try {
       if (sourceKey) localStorage.setItem(sourceKey, JSON.stringify(nextSource))
     } catch { /* Keep the current positions if storage is unavailable. */ }
-    return positions
+    return globalPositions
   }
 
   function findNewPosition(kind) {
@@ -187,12 +244,12 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
     }
     const occupied = [
       { ...root, width: ROOT_WIDTH, height: ROOT_HEIGHT },
-      ...Array.from(positions.values(), position => ({ ...position, width: NODE_WIDTH, height: NODE_HEIGHT })),
+      ...Array.from(globalPositions.values(), position => ({ ...position, width: NODE_WIDTH, height: NODE_HEIGHT })),
     ]
-    const area = areas.find(item => item.kinds.includes(kind))
-    if (area) {
-      const x = area.x + (AREA_WIDTH - NODE_WIDTH) / 2
-      let y = area.y + AREA_CARD_TOP
+    if (activeQuestionId) {
+      const qPos = globalPositions.get(activeQuestionId) || ROOT
+      const x = qPos.x + X_GAP
+      let y = qPos.y
       while (occupied.some(card => overlapsCard(x, y, card))) y += Y_GAP
       return { x, y }
     }
@@ -239,13 +296,15 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
     previousQuestionId.current = activeQuestionId
     viewByQuestion.current.set(previous, view)
     clearWire()
-    const removed = previous && (!positions.has(previous) || hiddenSourceIds.has(previous))
+    const removed = previous && (!globalPositions.has(previous) || hiddenSourceIds.has(previous))
     if (removed) return
     const saved = viewByQuestion.current.get(activeQuestionId)
     if (saved) setView(saved)
     else if (questionPosition) {
-      const question = { ...questionPosition, width: NODE_WIDTH, height: NODE_HEIGHT }
-      fitCards([question, ...areas.map(area => ({ ...area, height: 270 }))])
+      fitCards([
+        ...areas,
+        ...visibleNodes.map(node => ({ ...displayPositions.get(node.id), width: NODE_WIDTH, height: NODE_HEIGHT })),
+      ])
     }
   }, [activeQuestionId])
 
@@ -318,7 +377,7 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
   function fitBoard() {
     fitCards([
       ...(areas.length ? areas : [{ ...root, width: ROOT_WIDTH, height: ROOT_HEIGHT }]),
-      ...visibleNodes.map(node => ({ ...positions.get(node.id), width: NODE_WIDTH, height: NODE_HEIGHT })),
+      ...visibleNodes.map(node => ({ ...displayPositions.get(node.id), width: NODE_WIDTH, height: NODE_HEIGHT })),
     ])
   }
 
@@ -329,8 +388,10 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
 
   function resetView() {
     if (questionPosition) {
-      const question = { ...questionPosition, width: NODE_WIDTH, height: NODE_HEIGHT }
-      fitCards([question, ...areas.map(area => ({ ...area, height: 270 }))])
+      fitCards([
+        ...areas,
+        ...visibleNodes.map(node => ({ ...displayPositions.get(node.id), width: NODE_WIDTH, height: NODE_HEIGHT })),
+      ])
     } else {
       setView(HOME_VIEW)
       revealCard(viewport.current?.querySelector('.thought-root'))
@@ -346,7 +407,7 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
     }
     gesture.current = {
       id, navigation, pointer: event.pointerId, x: event.clientX, y: event.clientY,
-      position: id === ROOT_NODE ? rootPosition : id ? positions.get(id) : view,
+      position: id === ROOT_NODE ? rootPosition : id ? displayPositions.get(id) : view,
     }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
@@ -376,12 +437,23 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
     setMoving(null); setPanning(false)
     if (event.type === 'pointercancel') return
     if (active.id && active.next) {
-      keepPositions(active.id, active.next)
-      if (active.id === ROOT_NODE) setRootPosition(active.next)
-      if (nodes.some(node => !node.sourceQuestion && (node.id === active.id || !node.position))) onMove(active.id, active.next, positions)
-      try {
-        if (active.id === ROOT_NODE && rootKey) localStorage.setItem(rootKey, JSON.stringify(active.next))
-      } catch { /* Keep the current position if storage is unavailable. */ }
+      if (activeQuestionId) {
+        const nextFocus = {
+          ...focusPositions,
+          [activeQuestionId]: { ...(focusPositions[activeQuestionId] || {}), [active.id]: active.next },
+        }
+        setFocusPositions(nextFocus)
+        try {
+          if (focusKey) localStorage.setItem(focusKey, JSON.stringify(nextFocus))
+        } catch { /* Keep the current position if storage is unavailable. */ }
+      } else {
+        keepPositions(active.id, active.next)
+        if (active.id === ROOT_NODE) setRootPosition(active.next)
+        if (nodes.some(node => !node.sourceQuestion && (node.id === active.id || !node.position))) onMove(active.id, active.next, globalPositions)
+        try {
+          if (active.id === ROOT_NODE && rootKey) localStorage.setItem(rootKey, JSON.stringify(active.next))
+        } catch { /* Keep the current position if storage is unavailable. */ }
+      }
     }
     if (!active.id && !active.moved && !active.navigation) onSelect(null)
   }
@@ -517,7 +589,7 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
         }}
         onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
         <div className="thought-world" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${scale})` }}>
-          {areas.map((area, index) => <section key={area.id} className="thought-area" data-area={area.id} aria-label={area.label}
+          {areas.map((area, index) => <section key={area.id} className={`thought-area${area.empty ? ' is-empty' : ''}`} data-area={area.id} aria-label={area.label}
             style={{ left: area.x, top: area.y, width: area.width, height: area.height }}>
             <div className="thought-area-head">
               <span className="thought-area-index" aria-hidden="true">0{index + 1}</span>

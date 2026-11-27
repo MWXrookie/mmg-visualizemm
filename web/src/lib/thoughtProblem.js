@@ -158,6 +158,10 @@ export function canLinkThoughtNode(nodes, parentId, childId) {
 }
 
 export function focusThoughtQuestion(nodes, questionId) {
+  const byId = new Map(nodes.map(node => [node.id, node]))
+  const otherQuestionIds = new Set(
+    nodes.filter(node => node.kind === 'question' && node.id !== questionId).map(node => node.id),
+  )
   const children = new Map()
   for (const node of nodes) {
     for (const id of thoughtParents(node)) {
@@ -165,16 +169,59 @@ export function focusThoughtQuestion(nodes, questionId) {
       children.get(id).push(node.id)
     }
   }
-  const queue = [questionId, ...nodes.filter(node => node.questionId === questionId).map(node => node.id)]
+
+  // Identify nodes belonging to other question branches so ancestor walks never leak another question.
+  const otherQueue = [
+    ...otherQuestionIds,
+    ...nodes.filter(node => node.questionId && otherQuestionIds.has(node.questionId)).map(node => node.id),
+  ]
+  const otherBranch = new Set(otherQueue)
+  for (let i = 0; i < otherQueue.length; i++) {
+    for (const id of children.get(otherQueue[i]) || []) {
+      if (id === questionId || otherBranch.has(id)) continue
+      otherBranch.add(id)
+      otherQueue.push(id)
+    }
+  }
+
+  const seeds = [questionId]
+  for (const node of nodes) {
+    if (node.questionId !== questionId || node.id === questionId) continue
+    const parents = thoughtParents(node).filter(id => id !== null && byId.has(id))
+    if (parents.length > 0) {
+      const ancestors = thoughtAncestors(nodes, [node.id])
+      const hitsOther = ancestors.some(a => otherQuestionIds.has(a.id))
+      const hitsCurrent = ancestors.some(a => a.id === questionId || a.questionId === questionId)
+      if (hitsOther && !hitsCurrent) continue
+    }
+    seeds.push(node.id)
+  }
+
+  const queue = [...new Set(seeds)]
   const included = new Set(queue)
   for (let i = 0; i < queue.length; i++) {
     for (const id of children.get(queue[i]) || []) {
-      if (included.has(id)) continue
+      if (included.has(id) || otherQuestionIds.has(id)) continue
       included.add(id)
       queue.push(id)
     }
   }
-  for (const node of thoughtAncestors(nodes, queue)) included.add(node.id)
+
+  // Include shared/global ancestors while stopping at other question branches.
+  const upQueue = [...queue]
+  const upSeen = new Set(upQueue)
+  for (let i = 0; i < upQueue.length; i++) {
+    const current = byId.get(upQueue[i])
+    if (!current) continue
+    for (const parentId of thoughtParents(current)) {
+      if (parentId === null || upSeen.has(parentId) || !byId.has(parentId)) continue
+      upSeen.add(parentId)
+      if (otherQuestionIds.has(parentId) || (otherBranch.has(parentId) && !included.has(parentId))) continue
+      included.add(parentId)
+      upQueue.push(parentId)
+    }
+  }
+
   return nodes.filter(node => included.has(node.id))
 }
 

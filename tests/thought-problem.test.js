@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   buildThoughtContextPayload,
+  focusThoughtQuestion,
   getThoughtMissingHint,
   getThoughtTypePrompt,
   THOUGHT_NODE_TYPES,
@@ -115,4 +116,24 @@ test('workspace hints respect the focused branch and leave completed branches al
   assert.equal(getThoughtMissingHint({ nodes, focusedCardIds: new Set(['v']) }), null)
   assert.equal(getThoughtMissingHint({ nodes }), null)
   assert.equal(getThoughtMissingHint({ nodes: [] }), null)
+})
+
+test('focusThoughtQuestion isolates other question branches and stale questionId seeds', () => {
+  const q1 = { id: 'q1', kind: 'question', sourceQuestion: true }
+  const q4 = { id: 'q4', kind: 'question', sourceQuestion: true }
+  const shared = { id: 'shared-evidence', kind: 'evidence', unlinked: true }
+  const q4Evidence = { id: 'q4-e', kind: 'evidence', parentId: 'q4' }
+  const q4Unknown = { id: 'q4-u', kind: 'unknown', parentId: 'q4-e' }
+  // Simulates a card originally created under q1 (stale questionId) then re-linked under q4
+  const staleRelinked = { id: 'stale', kind: 'assumption', questionId: 'q1', parentId: 'q4-u' }
+  const q1Approach = { id: 'q1-p', kind: 'approach', parentIds: ['q1', 'shared-evidence'] }
+  const q1Standalone = { id: 'q1-note', kind: 'note', questionId: 'q1', unlinked: true }
+  const q4SharedChild = { id: 'q4-p', kind: 'approach', parentIds: ['q4', 'shared-evidence'] }
+
+  const focusedIds = focusThoughtQuestion(
+    [q1, q4, shared, q4Evidence, q4Unknown, staleRelinked, q1Approach, q1Standalone, q4SharedChild],
+    'q1',
+  ).map(node => node.id)
+
+  assert.deepEqual(focusedIds.sort(), ['q1', 'q1-note', 'q1-p', 'shared-evidence'])
 })
