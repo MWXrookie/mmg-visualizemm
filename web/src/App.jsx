@@ -1,12 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react'
-import Workbench from './pages/Workbench.jsx'
-import Modeling from './pages/Modeling.jsx'
-import Coding from './pages/Coding.jsx'
-import Settings from './pages/Settings.jsx'
-import LearningEntry from './pages/LearningEntry.jsx'
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { loadSettings, loadTheme, saveTheme, getCurrentWsId, setCurrentWsId } from './store.js'
 import { loadWorkspace, saveWorkspace, listWorkspaces, deleteWorkspace, exportWorkspaceBackup, importWorkspaceBackup } from './api.js'
 import { IconBook, IconCompass, IconCode, IconHome, IconGear, IconSun, IconMoon, IconEdit, IconTrash, IconMenu, IconClose } from './components/Icons.jsx'
+
+const Workbench = React.lazy(() => import('./pages/Workbench.jsx'))
+const Modeling = React.lazy(() => import('./pages/Modeling.jsx'))
+const Coding = React.lazy(() => import('./pages/Coding.jsx'))
+const Settings = React.lazy(() => import('./pages/Settings.jsx'))
+const LearningEntry = React.lazy(() => import('./pages/LearningEntry.jsx'))
+const pageLoading = <div className="page-loading" role="status">页面加载中…</div>
 
 const VIEWS = [
   { id: 'workbench', label: '读题工作台', compactLabel: '1 读题', icon: <IconBook size={18} /> },
@@ -75,7 +77,10 @@ function persist(w, unloading = false) {
 }
 
 export default function App() {
-  const [view, setView] = useState(getView)
+  const [{ view, visited }, setRoute] = useState(() => {
+    const view = getView()
+    return { view, visited: new Set([view]) }
+  })
   const [settings, setSettings] = useState(null)
   const [theme, setTheme] = useState(loadTheme)
   const [wsCollapsed, setWsCollapsed] = useState(() => getView() !== 'settings')
@@ -91,6 +96,12 @@ export default function App() {
   const workspaceCreatingRef = useRef(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const mobileMenuButton = useRef(null)
+  const pendingReadingFocus = useRef(false)
+  const focusReadingInput = useCallback((page) => {
+    if (!page || view !== 'workbench' || !pendingReadingFocus.current) return
+    pendingReadingFocus.current = false
+    page.querySelector('#reading-problem-input')?.focus({ preventScroll: true })
+  }, [view])
 
   function closeMobileMenu() {
     if (!mobileMenuOpen) return
@@ -132,6 +143,14 @@ export default function App() {
   }, [theme])
 
   // hash 路由
+  function setView(nextView) {
+    if (nextView !== 'workbench') pendingReadingFocus.current = false
+    setRoute((route) => route.view === nextView ? route : {
+      view: nextView,
+      visited: new Set([...route.visited, nextView]),
+    })
+  }
+
   useEffect(() => {
     const onHash = () => {
       const v = getView()
@@ -427,8 +446,8 @@ export default function App() {
 
   async function startLearning() {
     if (await newWorkspace({ fromEntry: true }) && getView() === 'university') {
+      pendingReadingFocus.current = true
       go('workbench')
-      requestAnimationFrame(() => document.getElementById('reading-problem-input')?.focus({ preventScroll: true }))
     }
   }
 
@@ -538,15 +557,24 @@ export default function App() {
       </aside>}
 
       <main className="content" inert={workspaceCreating ? '' : undefined} aria-busy={workspaceCreating} style={{ minWidth: 0, overflow: 'hidden' }}>
-        {isEntry && <LearningEntry view={view} theme={theme} onToggleTheme={toggleTheme} resumeWorkspace={resumeWorkspace} onStart={startLearning} onResume={resumeLearning} />}
-        <div className={`page-view ${view === 'workbench' ? 'active' : ''}`}>
-          <Workbench {...pageProps} workspaceCreating={workspaceCreating} onNewWorkspace={() => newWorkspace()} />
-        </div>
+        <Suspense fallback={pageLoading}>
+          {isEntry && <LearningEntry view={view} theme={theme} onToggleTheme={toggleTheme} resumeWorkspace={resumeWorkspace} onStart={startLearning} onResume={resumeLearning} />}
+        </Suspense>
+        {/* 读题、建模首次进入时加载，切页后保留已挂载的工作台状态。 */}
+        <Suspense fallback={view === 'workbench' ? pageLoading : null}>
+          <div ref={focusReadingInput} className={`page-view ${view === 'workbench' ? 'active' : ''}`}>
+            {visited.has('workbench') && <Workbench {...pageProps} workspaceCreating={workspaceCreating} onNewWorkspace={() => newWorkspace()} />}
+          </div>
+        </Suspense>
         <div className={`page-view ${view === 'modeling' ? 'active' : ''}`}>
-          <Modeling {...pageProps} />
+          <Suspense fallback={pageLoading}>
+            {visited.has('modeling') && <Modeling {...pageProps} />}
+          </Suspense>
         </div>
-        {view === 'coding' && <Coding {...pageProps} />}
-        {view === 'settings' && <Settings settings={settings} setSettings={setSettings} />}
+        <Suspense fallback={pageLoading}>
+          {view === 'coding' && <Coding {...pageProps} />}
+          {view === 'settings' && <Settings settings={settings} setSettings={setSettings} />}
+        </Suspense>
       </main>
       {workspaceCreating ? <div className="toast" role="status">正在创建新工作区，请稍候…</div>
         : saveState.id === ws?.id && saveState.status === 'error'

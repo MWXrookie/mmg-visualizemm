@@ -1,0 +1,316 @@
+import { Router } from 'express'
+import fs from 'node:fs'
+import path from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import { normalizeProblemDocument } from './parse.js'
+
+const WORKSPACE_BACKUP_FORMAT = 'mmg-workspace-backup'
+const WORKSPACE_SCHEMA_VERSION = 1
+
+function migrateWorkspaceDatabase(db) {
+  const currentDbSchemaVersion = workspaceSchemaVersion(db)
+  if (currentDbSchemaVersion > WORKSPACE_SCHEMA_VERSION) {
+    throw new Error(`数据库 schema 版本 ${currentDbSchemaVersion} 高于当前程序支持的版本 ${WORKSPACE_SCHEMA_VERSION}`)
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS workspaces (
+      id TEXT PRIMARY KEY,
+      title TEXT DEFAULT '',
+      problem_text TEXT DEFAULT '',
+      problem_source_kind TEXT DEFAULT '',
+      problem_pages TEXT DEFAULT '[]',
+      attachments TEXT DEFAULT '[]',
+      breakdown TEXT DEFAULT '[]',
+      code TEXT DEFAULT '',
+      created_at INTEGER,
+      updated_at INTEGER
+    )
+  `)
+  // 轻量迁移：旧库补充 overview 列（整体解读缓存）
+  const wsCols = db.prepare(`PRAGMA table_info(workspaces)`).all().map((c) => c.name)
+  if (!wsCols.includes('overview')) {
+    db.exec(`ALTER TABLE workspaces ADD COLUMN overview TEXT DEFAULT ''`)
+  }
+  if (!wsCols.includes('problem_source_kind')) {
+    db.exec(`ALTER TABLE workspaces ADD COLUMN problem_source_kind TEXT DEFAULT ''`)
+  }
+  if (!wsCols.includes('problem_pages')) {
+    db.exec(`ALTER TABLE workspaces ADD COLUMN problem_pages TEXT DEFAULT '[]'`)
+  }
+  if (!wsCols.includes('problem_document')) {
+    db.exec(`ALTER TABLE workspaces ADD COLUMN problem_document TEXT DEFAULT 'null'`)
+  }
+  if (currentDbSchemaVersion < WORKSPACE_SCHEMA_VERSION) {
+    db.exec(`PRAGMA user_version = ${WORKSPACE_SCHEMA_VERSION}`)
+  }
+}
+
+export function openWorkspaceDatabase() {
+  // 测试和隔离部署可显式指定数据目录；默认行为仍保持为仓库根目录下的 data/。
+  const dataDir = process.env.MMG_DATA_DIR
+    ? path.resolve(process.env.MMG_DATA_DIR)
+    : path.join(import.meta.dirname, '..', 'data')
+  fs.mkdirSync(dataDir, { recursive: true })
+  const db = new DatabaseSync(path.join(dataDir, 'mmg.db'))
+  try {
+    db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;')
+    // Serialize migration across processes. Closing on failure rolls back the transaction.
+    db.exec('BEGIN IMMEDIATE')
+    migrateWorkspaceDatabase(db)
+    db.exec('COMMIT')
+    return db
+  } catch (error) {
+    db.close()
+    throw error
+  }
+}
+
+export function workspaceSchemaVersion(db) {
+  return db.prepare('PRAGMA user_version').get().user_version
+}
+
+function parseJsonField(s) {
+  try { return JSON.parse(s || '[]') } catch { return [] }
+}
+
+function newWorkspaceId() {
+  return `ws-${Date.now()}-${randomUUID().slice(0, 8)}`
+}
+
+function workspaceFromRow(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    problemText: row.problem_text,
+    problemSourceKind: row.problem_source_kind || '',
+    problemPages: parseJsonField(row.problem_pages),
+    problemDocument: parseJsonField(row.problem_document || 'null'),
+    attachments: parseJsonField(row.attachments),
+    breakdown: parseJsonField(row.breakdown),
+    code: row.code,
+    overview: row.overview || '',
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+function validateBackup(backup) {
+  if (!backup || typeof backup !== 'object' || Array.isArray(backup)) {
+    const error = new Error('备份内容不是有效的 JSON 对象')
+    error.code = 'BACKUP_INVALID'
+    throw error
+  }
+  if (backup.format !== WORKSPACE_BACKUP_FORMAT) {
+    const error = new Error('不是 MMG 工作区备份文件')
+    error.code = 'BACKUP_FORMAT'
+    throw error
+  }
+  const version = Number(backup.schemaVersion)
+  if (!Number.isInteger(version) || version < 1) {
+    const error = new Error('备份缺少有效的 schemaVersion')
+    error.code = 'BACKUP_VERSION_INVALID'
+    throw error
+  }
+  if (version > WORKSPACE_SCHEMA_VERSION) {
+    const error = new Error(`备份版本 ${version} 高于当前支持的版本 ${WORKSPACE_SCHEMA_VERSION}，请升级 MMG 后再导入`)
+    error.code = 'BACKUP_VERSION_NEWER'
+    throw error
+  }
+  if (version !== WORKSPACE_SCHEMA_VERSION) {
+    const error = new Error(`暂不支持 schemaVersion ${version}`)
+    error.code = 'BACKUP_VERSION_UNSUPPORTED'
+    throw error
+  }
+  const source = backup.workspace
+  if (!source || typeof source !== 'object' || Array.isArray(source)) {
+    const error = new Error('备份中缺少 workspace 对象')
+    error.code = 'BACKUP_WORKSPACE_MISSING'
+    throw error
+  }
+  for (const field of ['problemPages', 'attachments', 'breakdown']) {
+    if (source[field] !== undefined && !Array.isArray(source[field])) {
+      const error = new Error(`备份字段 ${field} 必须是数组`)
+      error.code = 'BACKUP_FIELD_INVALID'
+      throw error
+    }
+  }
+  return {
+    title: String(source.title || '导入的工作区').slice(0, 200),
+    problemText: String(source.problemText || ''),
+    problemSourceKind: String(source.problemSourceKind || ''),
+    problemPages: source.problemPages || [],
+    problemDocument: normalizeProblemDocument(source.problemDocument),
+    attachments: source.attachments || [],
+    breakdown: source.breakdown || [],
+    code: String(source.code || ''),
+    overview: String(source.overview || ''),
+  }
+}
+
+function rowsToCsv(headers, rows) {
+  const esc = (v) => {
+    const s = String(v ?? '')
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
+  }
+  const lines = [headers.map(esc).join(',')]
+  for (const r of rows) lines.push(headers.map((_, i) => esc(r[i])).join(','))
+  return lines.join('\n')
+}
+
+export function createWorkspaceRouter(db) {
+  const router = Router()
+
+  // 列表（不含正文，轻量）
+  router.get('/api/workspaces', (_req, res) => {
+    try {
+      const rows = db.prepare('SELECT id, title, updated_at FROM workspaces ORDER BY updated_at DESC').all()
+      res.json({ ok: true, workspaces: rows.map((r) => ({ id: r.id, title: r.title, updatedAt: r.updated_at })) })
+    } catch (e) {
+      res.status(500).json({ ok: false, message: `读取失败：${e.message}` })
+    }
+  })
+
+  // 新建/更新（部分更新：只覆盖 body 中出现的字段，其余保留）
+  router.post('/api/workspaces', (req, res) => {
+    try {
+      const b = req.body || {}
+      const id = typeof b.id === 'string' && b.id ? b.id : newWorkspaceId()
+      const now = Date.now()
+      const existing = db.prepare('SELECT * FROM workspaces WHERE id = ?').get(id)
+      const has = (k) => Object.prototype.hasOwnProperty.call(b, k)
+      const merged = {
+        title: has('title') ? String(b.title ?? '') : (existing?.title ?? ''),
+        problem_text: has('problemText') ? String(b.problemText ?? '') : (existing?.problem_text ?? ''),
+        problem_source_kind: has('problemSourceKind') ? String(b.problemSourceKind ?? '') : (existing?.problem_source_kind ?? ''),
+        problem_document: has('problemDocument') ? JSON.stringify(normalizeProblemDocument(b.problemDocument)) : (existing?.problem_document ?? 'null'),
+        problem_pages: has('problemPages')
+          ? JSON.stringify(Array.isArray(b.problemPages) ? b.problemPages : [])
+          : (existing?.problem_pages ?? '[]'),
+        attachments: has('attachments') ? JSON.stringify(Array.isArray(b.attachments) ? b.attachments : []) : (existing?.attachments ?? '[]'),
+        breakdown: has('breakdown')
+          ? (typeof b.breakdown === 'string' ? b.breakdown : JSON.stringify(Array.isArray(b.breakdown) ? b.breakdown : []))
+          : (existing?.breakdown ?? '[]'),
+        code: has('code') ? String(b.code ?? '') : (existing?.code ?? ''),
+        overview: has('overview') ? String(b.overview ?? '') : (existing?.overview ?? ''),
+      }
+      const createdAt = existing ? existing.created_at : now
+      db.prepare(`
+        INSERT INTO workspaces (id, title, problem_text, problem_source_kind, problem_pages, attachments, breakdown, code, overview, created_at, updated_at, problem_document)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          title=excluded.title, problem_text=excluded.problem_text, problem_source_kind=excluded.problem_source_kind, problem_pages=excluded.problem_pages,
+          attachments=excluded.attachments, breakdown=excluded.breakdown,
+          code=excluded.code, overview=excluded.overview, updated_at=excluded.updated_at, problem_document=excluded.problem_document
+      `).run(id, merged.title, merged.problem_text, merged.problem_source_kind, merged.problem_pages, merged.attachments, merged.breakdown, merged.code, merged.overview, createdAt, now, merged.problem_document)
+      res.json({ ok: true, id })
+    } catch (e) {
+      res.status(500).json({ ok: false, message: `保存失败：${e.message}` })
+    }
+  })
+
+  // 读取单个
+  router.get('/api/workspaces/:id', (req, res) => {
+    try {
+      const row = db.prepare('SELECT * FROM workspaces WHERE id = ?').get(req.params.id)
+      if (!row) return res.status(404).json({ ok: false, message: '工作区不存在' })
+      res.json({ ok: true, workspace: workspaceFromRow(row) })
+    } catch (e) {
+      res.status(500).json({ ok: false, message: `读取失败：${e.message}` })
+    }
+  })
+
+  // 导出单个工作区：仅含业务数据，不包含浏览器内的 API Key、模型设置或会话偏好。
+  router.get('/api/workspaces/:id/backup', (req, res) => {
+    try {
+      const row = db.prepare('SELECT * FROM workspaces WHERE id = ?').get(req.params.id)
+      if (!row) return res.status(404).json({ ok: false, message: '工作区不存在' })
+      const workspace = workspaceFromRow(row)
+      res.setHeader('Content-Disposition', `attachment; filename="mmg-workspace-${encodeURIComponent(row.id)}.json"`)
+      res.json({
+        format: WORKSPACE_BACKUP_FORMAT,
+        schemaVersion: WORKSPACE_SCHEMA_VERSION,
+        exportedAt: new Date().toISOString(),
+        workspace,
+      })
+    } catch (e) {
+      res.status(500).json({ ok: false, message: `导出失败：${e.message}` })
+    }
+  })
+
+  // 安全导入：校验完整备份后始终创建新工作区，不覆盖现有 ID。
+  router.post('/api/workspaces/import', (req, res) => {
+    try {
+      const data = validateBackup(req.body?.backup)
+      const id = newWorkspaceId()
+      const now = Date.now()
+      db.prepare(`
+        INSERT INTO workspaces (id, title, problem_text, problem_source_kind, problem_pages, attachments, breakdown, code, overview, created_at, updated_at, problem_document)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id,
+        data.title,
+        data.problemText,
+        data.problemSourceKind,
+        JSON.stringify(data.problemPages),
+        JSON.stringify(data.attachments),
+        JSON.stringify(data.breakdown),
+        data.code,
+        data.overview,
+        now,
+        now,
+        JSON.stringify(data.problemDocument),
+      )
+      const row = db.prepare('SELECT * FROM workspaces WHERE id = ?').get(id)
+      res.status(201).json({ ok: true, id, schemaVersion: WORKSPACE_SCHEMA_VERSION, workspace: workspaceFromRow(row) })
+    } catch (e) {
+      if (e.code?.startsWith('BACKUP_')) {
+        return res.status(400).json({ ok: false, code: e.code, message: e.message })
+      }
+      res.status(500).json({ ok: false, message: `导入失败：${e.message}` })
+    }
+  })
+
+  // 删除
+  router.delete('/api/workspaces/:id', (req, res) => {
+    try {
+      db.prepare('DELETE FROM workspaces WHERE id = ?').run(req.params.id)
+      res.json({ ok: true })
+    } catch (e) {
+      res.status(500).json({ ok: false, message: `删除失败：${e.message}` })
+    }
+  })
+
+  // GET /api/workspaces/:id/attachments/:idx/data.csv —— 附件表数据转 CSV（编程台注入用）
+  router.get('/api/workspaces/:id/attachments/:idx/data.csv', (req, res) => {
+    try {
+      const row = db.prepare('SELECT attachments FROM workspaces WHERE id = ?').get(req.params.id)
+      if (!row) return res.status(404).json({ ok: false, message: '工作区不存在' })
+      const attachments = parseJsonField(row.attachments)
+      const att = attachments[Number(req.params.idx)]
+      if (!att || att.type !== 'table') return res.status(404).json({ ok: false, message: '附件不存在或非表格' })
+      const csv = rowsToCsv(att.headers || [], att.rows || [])
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+      res.setHeader('Content-Disposition', `attachment; filename="data-${req.params.idx}.csv"`)
+      res.send('\uFEFF' + csv) // BOM 兼容 Excel
+    } catch (e) {
+      res.status(500).json({ ok: false, message: `导出失败：${e.message}` })
+    }
+  })
+
+  // GET /api/workspaces/:id/attachments/:idx/data.json —— 结构化 JSON（前端/Pyodide 直用）
+  router.get('/api/workspaces/:id/attachments/:idx/data.json', (req, res) => {
+    try {
+      const row = db.prepare('SELECT attachments FROM workspaces WHERE id = ?').get(req.params.id)
+      if (!row) return res.status(404).json({ ok: false, message: '工作区不存在' })
+      const attachments = parseJsonField(row.attachments)
+      const att = attachments[Number(req.params.idx)]
+      if (!att || att.type !== 'table') return res.status(404).json({ ok: false, message: '附件不存在或非表格' })
+      res.json({ ok: true, name: att.name, headers: att.headers || [], rows: att.rows || [] })
+    } catch (e) {
+      res.status(500).json({ ok: false, message: `导出失败：${e.message}` })
+    }
+  })
+
+  return router
+}

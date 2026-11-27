@@ -1,6 +1,7 @@
 /** 本地设置存取（BYOK：Key 用 WebCrypto AES-GCM 加密后存 localStorage，密钥随机生成仅存本地） */
 const KEY = 'mmg_visualizemm_settings_v1'
 const KEY_ENC = 'mmg_visualizemm_enc_key_v1'
+const STORAGE_WARNING = '本地存储空间不足，部分设置或收藏未能保存'
 
 export const PROVIDERS = [
   { id: 'dashscope', label: '通义百炼', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
@@ -78,11 +79,17 @@ export async function loadSettings() {
 
 /** 异步保存设置：apiKey 加密后落盘 */
 export async function saveSettings(s) {
-  const toStore = { ...s }
-  if (toStore.apiKey && cryptoAvailable()) {
-    toStore.apiKey = await encryptText(toStore.apiKey)
+  try {
+    const toStore = { ...s }
+    if (toStore.apiKey && cryptoAvailable()) {
+      toStore.apiKey = await encryptText(toStore.apiKey)
+    }
+    localStorage.setItem(KEY, JSON.stringify(toStore))
+  } catch (error) {
+    console.warn('[saveSettings] 本地设置保存失败', error)
+    window.__notify?.(STORAGE_WARNING)
+    throw error
   }
-  localStorage.setItem(KEY, JSON.stringify(toStore))
 }
 
 export function applyProvider(providerId) {
@@ -96,7 +103,9 @@ const SESSION_KEY = 'mmg_session_v1'
 export function saveSession(s) {
   try {
     localStorage.setItem(SESSION_KEY, JSON.stringify(s))
-  } catch { /* 存储满时静默失败 */ }
+  } catch (error) {
+    console.warn('[saveSession] 本地会话保存失败', error)
+  }
 }
 
 export function loadSession() {
@@ -127,7 +136,9 @@ export function loadSessionList() {
 export function saveSessionList(list) {
   try {
     localStorage.setItem(SESSIONS_KEY, JSON.stringify(list.slice(0, MAX_SESSIONS)))
-  } catch { /* 超限静默 */ }
+  } catch (error) {
+    console.warn('[saveSessionList] 本地会话列表保存失败', error)
+  }
 }
 
 /* ---------- 知识卡片收藏 ---------- */
@@ -145,7 +156,10 @@ export function loadFavorites(scope = 'university') {
 export function saveFavorites(list, scope = 'university') {
   try {
     localStorage.setItem(scope === 'secondary' ? 'mmg_secondary_favs_v1' : FAV_KEY, JSON.stringify(list))
-  } catch { /* ignore */ }
+  } catch (error) {
+    console.warn('[saveFavorites] 本地收藏保存失败', error)
+    window.__notify?.(STORAGE_WARNING)
+  }
 }
 
 /* ---------- 主题（light / dark） ---------- */
@@ -162,7 +176,9 @@ export function loadTheme() {
 export function saveTheme(t) {
   try {
     localStorage.setItem(THEME_KEY, t)
-  } catch { /* ignore */ }
+  } catch (error) {
+    console.warn('[saveTheme] 本地主题保存失败', error)
+  }
 }
 
 /* ---------- 当前工作区（三台共用，后端 SQLite 为准，这里只记 id 便于刷新恢复） ---------- */
@@ -180,5 +196,7 @@ export function setCurrentWsId(id) {
   try {
     if (id) localStorage.setItem(CURRENT_WS_KEY, id)
     else localStorage.removeItem(CURRENT_WS_KEY)
-  } catch { /* ignore */ }
+  } catch (error) {
+    console.warn('[setCurrentWsId] 本地当前工作区记录更新失败', error)
+  }
 }
