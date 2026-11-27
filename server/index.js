@@ -11,18 +11,20 @@ import path from 'node:path'
 import { ensureKnowledgeBase, searchKnowledge, knowledgeStats } from './knowledge.js'
 import { parseRouter } from './parse.js'
 import { relayRouter } from './relay.js'
+import { createTelemetryRouter, initTelemetryTable } from './telemetry.js'
 import { createWorkspaceRouter, openWorkspaceDatabase, workspaceSchemaVersion } from './workspaces.js'
 
 const app = express()
 const PORT = process.env.PORT || 3088
 const db = openWorkspaceDatabase()
+initTelemetryTable(db)
 
 app.disable('x-powered-by')
 // The fallback parser skips requests already parsed by a route's upload middleware.
 app.post(['/api/parse', '/api/pdf-preview', '/api/workspaces', '/api/workspaces/import'], express.json({ limit: '100mb' }))
 app.use(express.json({ limit: '2mb' }))
 
-app.use(relayRouter, parseRouter, createWorkspaceRouter(db))
+app.use(relayRouter, parseRouter, createWorkspaceRouter(db), createTelemetryRouter(db))
 
 app.get('/api/health', (_req, res) => {
   const name = 'mmg-visualizemm'

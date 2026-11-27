@@ -1,7 +1,7 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { PROVIDERS, applyProvider, saveSettings } from '../store.js'
-import { testKey } from '../api.js'
-import { IconCheck, IconInfo, IconLightbulb, IconRefresh } from '../components/Icons.jsx'
+import { clearTelemetry, getTelemetrySummary, testKey } from '../api.js'
+import { IconCheck, IconDownload, IconInfo, IconLightbulb, IconRefresh, IconTrash } from '../components/Icons.jsx'
 
 function draftFingerprint(value) {
   return JSON.stringify({
@@ -46,6 +46,50 @@ function validateDraft({ baseUrl, apiKey, model, proxyUrl }) {
     }
   }
   return ''
+}
+
+function TelemetryCard() {
+  const [summary, setSummary] = useState(null)
+  const [loading, setLoading] = useState(false)
+
+  async function refresh() {
+    setLoading(true)
+    try {
+      setSummary(await getTelemetrySummary())
+    } catch { /* ignore */ }
+    setLoading(false)
+  }
+
+  useEffect(() => { refresh() }, [])
+
+  async function onClear() {
+    setLoading(true)
+    try {
+      await clearTelemetry()
+      await refresh()
+      window.__notify?.('本地使用记录已清空')
+    } catch { /* ignore */ }
+    setLoading(false)
+  }
+
+  const nodeAdds = Object.values(summary?.thoughtNodesByKind || {}).reduce((a, b) => a + b, 0)
+  return (
+    <section className="card settings-summary-card">
+      <div className="settings-side-title"><IconInfo size={16} /><h2>本地使用记录</h2></div>
+      <dl className="settings-summary-list">
+        <div><dt>累计操作</dt><dd>{summary ? summary.totalEvents : '—'}</dd></div>
+        <div><dt>新增思路卡</dt><dd>{summary ? nodeAdds : '—'}</dd></div>
+        <div><dt>小墨提问</dt><dd>{summary ? (summary.byAction?.tutor_ask || 0) : '—'}</dd></div>
+        <div><dt>代码运行 / 报错</dt><dd>{summary ? `${summary.codeRuns?.total || 0} / ${summary.codeRuns?.errors || 0}` : '—'}</dd></div>
+      </dl>
+      <div className="settings-actions" style={{ marginTop: 10 }}>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={refresh} disabled={loading}><IconRefresh size={13} />刷新</button>
+        <a className="btn btn-ghost btn-sm" href="/api/telemetry/export" download><IconDownload size={13} />导出 CSV</a>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onClear} disabled={loading || !summary?.totalEvents}><IconTrash size={13} />清空</button>
+      </div>
+      <p className="help-note">仅保存在本机数据库，绝不上传云端，也不记录 API Key。</p>
+    </section>
+  )
 }
 
 export default function Settings({ settings, setSettings }) {
@@ -207,6 +251,8 @@ export default function Settings({ settings, setSettings }) {
             </ol>
             <p className="help-note">国内平台通常可以直接使用国内网络完成注册和充值。</p>
           </section>
+
+          <TelemetryCard />
         </aside>
       </div>
     </div>

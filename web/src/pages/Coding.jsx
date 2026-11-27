@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { getPyodide, runPython, onPyodideState } from '../lib/pyodide.js'
-import { streamChat, chat, attachSummary, retrieveKnowledge, formatKnowledgeContext } from '../api.js'
+import { streamChat, chat, attachSummary, retrieveKnowledge, formatKnowledgeContext, trackUsage } from '../api.js'
 import { IconMenu, IconDownload, IconArrowLeft, IconSparkles, IconPlay, IconGear, IconChart, IconTable, IconFile, IconLightbulb, IconZoomIn, IconBookmark, IconClip, IconInfo, IconClock, IconClose } from '../components/Icons.jsx'
 import { SANITY_CHECK } from '../lib/modelingExpert.js'
 import { codeQualityIssues, pythonCommentIndex } from '../lib/codeQuality.js'
@@ -816,6 +816,7 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
       py.runPython(`N = ${P.N}\nNOISE = ${P.NOISE}\nDEGREE = ${P.DEGREE}`)
       const r = await runPython(sourceCode, { isCurrent })
       if (!isCurrent() || !r) return
+      trackUsage({ workspaceId: ws?.id, page: 'coding', action: r.error ? 'code_error' : 'code_run', target: r.img ? 'with_plot' : 'text_only' })
       recordRun({ img: r.img, output: r.output || '', error: r.error || '', title: plotSummary.display || '运行结果图表' })
       setRunOutput(resultOutputFromRun(r.output, r.error))
       if (r.error) { setError(r.error); setOutOpen(true) }
@@ -835,6 +836,7 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
       pushLog(r.error ? 'err' : 'ok', (r.error ? '运行结束，但代码有错误 ' : '运行完成 ') + new Date().toTimeString().slice(0, 8))
     } catch (e) {
       if (!isCurrent()) return
+      trackUsage({ workspaceId: ws?.id, page: 'coding', action: 'code_error', target: 'runtime_exception' })
       recordRun({ img: null, output: '', error: e.message, title: '运行失败' })
       setRunOutput(resultOutputFromRun('', e.message)); setOutOpen(true)
       setError(e.message)
@@ -926,6 +928,7 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
     setBusyAction('AI生成')
     if (!settings.apiKey) return setError('请先在「模型设置」配置 API Key')
     if (selected.size === 0) return setError('请至少选择一个拆解块')
+    trackUsage({ workspaceId: ws?.id, page: 'coding', action: 'code_generate', target: String(selected.size) })
     setGenOpen(false); setBusyAction('AI生成'); setRunning(true); setError('')
     const isCurrent = beginAiRequest()
     const chosen = breakdown.filter((_, i) => selected.has(i))

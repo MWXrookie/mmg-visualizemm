@@ -187,6 +187,35 @@ export async function importWorkspaceBackup(backup) {
   return post('/api/workspaces/import', { backup })
 }
 
+/* ================= 本地轻量使用记录（仅存本机 SQLite） ================= */
+
+export function trackUsage({ workspaceId = '', page, action, target = '', meta } = {}) {
+  if (!page || !action) return
+  try {
+    fetch('/api/telemetry/event', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspaceId, page, action, target, meta }),
+      keepalive: true,
+    }).catch(() => {})
+  } catch { /* 非关键埋点静默忽略，绝不打断主流程 */ }
+}
+
+export async function getTelemetrySummary(workspaceId = '') {
+  const query = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : ''
+  const res = await fetch(`/api/telemetry/summary${query}`)
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || json.ok === false) throw new Error(json.message || '读取使用记录失败')
+  return json
+}
+
+export async function clearTelemetry() {
+  const res = await fetch('/api/telemetry', { method: 'DELETE' })
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok || json.ok === false) throw new Error(json.message || '清空使用记录失败')
+  return json
+}
+
 /** 附件表数据 → CSV 下载/文本（B3 数据注入） */
 export async function fetchAttachmentCsv(wsId, idx) {
   const res = await fetch(`/api/workspaces/${wsId}/attachments/${idx}/data.csv`)

@@ -1,6 +1,6 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { loadSettings, loadTheme, saveTheme, getCurrentWsId, setCurrentWsId } from './store.js'
-import { loadWorkspace, saveWorkspace, listWorkspaces, deleteWorkspace, exportWorkspaceBackup, importWorkspaceBackup } from './api.js'
+import { loadWorkspace, saveWorkspace, listWorkspaces, deleteWorkspace, exportWorkspaceBackup, importWorkspaceBackup, trackUsage } from './api.js'
 import { IconBook, IconCompass, IconCode, IconHome, IconGear, IconSun, IconMoon, IconEdit, IconTrash, IconMenu, IconClose } from './components/Icons.jsx'
 
 const Workbench = React.lazy(() => import('./pages/Workbench.jsx'))
@@ -167,6 +167,7 @@ export default function App() {
     location.hash = `#/${v}`
     setView(v)
     setWsCollapsed(v !== 'settings')
+    trackUsage({ workspaceId: wsIdRef.current || '', page: v, action: 'view_enter' })
   }
 
   // wsId 变化 → 从后端加载工作区（刷新/新建/恢复）

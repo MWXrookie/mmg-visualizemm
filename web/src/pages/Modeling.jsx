@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { marked } from 'marked'
-import { streamChat, chat, attachSummary, retrieveKnowledge, formatKnowledgeContext } from '../api.js'
+import { streamChat, chat, attachSummary, retrieveKnowledge, formatKnowledgeContext, trackUsage } from '../api.js'
 import { KnowledgeLibrary, KnowledgeCard, findConceptMatches, CARD_BY_ID, getCardWorkflow } from './Cards.jsx'
 import MD, { sanitize } from '../components/MD.jsx'
 import AttachmentList from '../components/AttachmentList.jsx'
@@ -382,6 +382,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
       return [...prev, { id, title, quote: '', idea: '', steps: [], refs: [], unlinked: true, kind, position, ...question }]
     }
     if (kind === 'question' && (focusNewQuestion || activeQuestion)) setFocusedQuestionId(id)
+    trackUsage({ workspaceId: wsIdNow, page: 'modeling', action: 'thought_node_add', target: kind || 'note' })
     if (wsIdNow) setBlocks(add)
     else {
       pendingFirstNode.current = id
@@ -685,6 +686,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     append({ role: 'user', text, time: now() })
 
     const node = boardNodes.find(b => b.id === chatNodeId)
+    trackUsage({ workspaceId: wsIdNow, page: 'modeling', action: 'tutor_ask', target: node?.kind || 'workspace' })
     const userMsg = `${buildTutorWorkspaceContext(problemText, node, visibleBoardNodes, attachments)}用户消息：「${text}」`
     const conversationHistory = [
       ...(node ? buildConversationHistory(history.filter(message => !message.nodeId), 4, 2400) : []),
