@@ -1,14 +1,49 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { getPyodide, runPython, onPyodideState } from '../lib/pyodide.js'
 import { streamChat, chat, attachSummary, retrieveKnowledge, formatKnowledgeContext, trackUsage } from '../api.js'
-import { IconMenu, IconDownload, IconArrowLeft, IconSparkles, IconPlay, IconGear, IconChart, IconTable, IconFile, IconLightbulb, IconZoomIn, IconBookmark, IconClip, IconInfo, IconClock, IconClose } from '../components/Icons.jsx'
+import { IconDownload, IconSparkles, IconPlay, IconChart, IconTable, IconFile, IconZoomIn, IconBookmark, IconClip, IconInfo, IconClock, IconClose } from '../components/Icons.jsx'
 import { SANITY_CHECK } from '../lib/modelingExpert.js'
 import { codeQualityIssues, pythonCommentIndex } from '../lib/codeQuality.js'
 import { CODE_PRESENTATION_PROMPT } from '../lib/codePresentationPrompt.js'
 import { PYTHON_ENVIRONMENT_PROMPT, runtimeRepairContext } from '../lib/pythonEnvironment.js'
+import { buildThoughtProblem, thoughtAncestors } from '../lib/thoughtProblem.js'
 
 // Session-only, workspace-scoped snapshots survive switching between workstations.
 const runSessions = new Map()
+
+const HANDOFF_KEY = 'mmg_coding_handoff_v1'
+const BLOCK_KIND_LABELS = { evidence: '已知', assumption: '假设', approach: '方案', verification: '检验', unknown: '待弄清', note: '备注' }
+const IMPROVEMENT_INTENTS = ['修复当前报错', '优化图表配色与中文标签', '补充关键数值输出']
+const OUTPUT_TABS = [
+  { id: 'results', label: '结果与图表' },
+  { id: 'params', label: '调参' },
+  { id: 'guide', label: '代码导读' },
+  { id: 'history', label: '历次运行' },
+]
+
+function groupGenerationBlocks(nodes, questions, blocks) {
+  const groups = new Map(questions.map(node => [node.id, { id: node.id, title: node.title, indices: [] }]))
+  const general = { id: null, title: '通用思路', indices: [] }
+  const questionNumbers = new Map(questions.map(node => [String(node.questionNumber), node.id]))
+  const byNumber = node => node.questionNumber == null ? null : questionNumbers.get(String(node.questionNumber))
+
+  blocks.forEach((block, index) => {
+    const ancestors = block.id ? thoughtAncestors(nodes, [block.id]) : []
+    const linked = ancestors.filter(node => node.kind === 'question').map(node => node.id)
+    const ownQuestion = block.questionId || byNumber(block)
+    const inherited = ancestors.map(node => node.questionId || byNumber(node))
+    const owners = linked.length ? linked : groups.has(ownQuestion) ? [ownQuestion] : inherited
+    const matches = [...new Set(owners)].map(id => groups.get(id)).filter(Boolean)
+    for (const group of matches.length ? matches : [general]) group.indices.push(index)
+  })
+
+  return [...groups.values(), general].filter(group => group.indices.length)
+}
+
+function matchingHandoffIndices(blocks, handoff) {
+  const ids = new Set(handoff?.nodeIds || [])
+  return new Set(blocks.flatMap((node, index) => ids.has(node.id) ? [index] : []))
+}
 
 const GEN_SYSTEM =
   '你是数学建模编程助手。用户在浏览器内 Pyodide 环境运行 Python，可按需加载 numpy / pandas / matplotlib / scipy / sklearn / statsmodels。\n' +
@@ -489,35 +524,6 @@ function replaceTunableParam(c, param, value) {
   return lines.join('\n')
 }
 
-function workflowSteps({ breakdown, genInfo, code, summary, running, busyAction, error, runTime, runOutput, img }) {
-  const hasCode = !!String(code || '').trim()
-  const generated = !!genInfo || hasCode
-  const hasOutputTarget = !!summary && (summary.hasPrint || summary.hasAnyPlot)
-  const ran = !!runTime || !!runOutput || !!img
-  return [
-    {
-      label: '选择目标',
-      state: genInfo?.source ? 'done' : breakdown.length ? 'ready' : 'idle',
-      hint: genInfo?.source || (breakdown.length ? '可从拆解块生成代码' : '先到梳理台拆解题目'),
-    },
-    {
-      label: '生成代码',
-      state: running && busyAction !== '运行' ? 'active' : error && busyAction !== '运行' ? 'err' : generated ? 'done' : 'idle',
-      hint: running && busyAction !== '运行' ? `${busyAction}中` : hasCode ? `${String(code).split('\n').length} 行` : '等待生成或输入',
-    },
-    {
-      label: '检查产出',
-      state: hasOutputTarget ? 'done' : hasCode ? 'warn' : 'idle',
-      hint: hasOutputTarget ? '已识别输出位置' : hasCode ? '未检测到 print 或图表' : '生成后检查',
-    },
-    {
-      label: '运行验证',
-      state: running && busyAction === '运行' ? 'active' : error && busyAction === '运行' ? 'err' : ran ? 'done' : 'idle',
-      hint: running && busyAction === '运行' ? '运行中' : error && busyAction === '运行' ? '有错误' : ran ? `完成 ${runTime || ''}` : '点击运行',
-    },
-  ]
-}
-
 function resultOutputFromRun(output, error) {
   const text = String(output || '').trim()
   if (!error) return text
@@ -585,7 +591,7 @@ function normalizeOutWidthValue(v) {
   return '50%'
 }
 
-export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSidebar, saveStatus = 'idle' }) {
+export default function Coding({ settings, ws, patchWsAt, active = true, saveStatus = 'idle' }) {
   const [code, setCode] = useState('')
   // TextMate only updates the inert display layer, never the editable DOM.
   const [highlight, setHighlight] = useState(null)
@@ -614,6 +620,13 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
   const [genText, setGenText] = useState('')
   const [genPreview, setGenPreview] = useState(null) // AI 生成/改进的流式预览 {title, content}
   const [selected, setSelected] = useState(new Set())
+  const [handoff, setHandoff] = useState(null)
+  const handoffSelection = useRef(null)
+  const [improveOpen, setImproveOpen] = useState(false)
+  const [improvePreset, setImprovePreset] = useState('')
+  const [improveText, setImproveText] = useState('')
+  const improveDialog = useRef(null)
+  const improvementUndo = useRef(null)
   const [pyState, setPyState] = useState('idle') // Pyodide 加载状态（首次下载提示）
   useEffect(() => onPyodideState(setPyState), [])
   const [params, setParams] = useState({ N: 40, NOISE: 0.2, DEGREE: 3 })
@@ -622,11 +635,12 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
   }) // 右侧栏宽度（可拖拽，默认 50%，历史窄宽度会自动拉回可用范围）
   const [outMax, setOutMax] = useState(false) // 产出区最大化
   const [outOpen, setOutOpen] = useState(false) // 运行输出展开
+  const [outTab, setOutTab] = useState('results')
   const [imgModal, setImgModal] = useState(false) // 图表放大查看
   const chartZoomTrigger = useRef(null)
   const chartModalClose = useRef(null)
   useEffect(() => {
-    if (!imgModal) return
+    if (!active || !imgModal) return
     chartModalClose.current?.focus({ preventScroll: true })
     const onKey = (event) => {
       if (event.key === 'Escape') { event.preventDefault(); setImgModal(false) }
@@ -637,7 +651,13 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
       window.removeEventListener('keydown', onKey)
       if (chartZoomTrigger.current?.isConnected) chartZoomTrigger.current.focus({ preventScroll: true })
     }
-  }, [imgModal])
+  }, [active, imgModal])
+  useEffect(() => {
+    const dialog = improveDialog.current
+    if (!active || !improveOpen || !dialog) return
+    dialog.showModal()
+    return () => dialog.close()
+  }, [active, improveOpen])
   const [genInfo, setGenInfo] = useState(null) // AI 生成/改进详情 {action, source, lines, time}
   const [activeCodeLine, setActiveCodeLine] = useState(null) // 导读定位到代码行时的短暂高亮
   const [chartInfo, setChartInfo] = useState(null) // 最近一次图表摘要
@@ -677,6 +697,7 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
    * AI 生成、改进、中文化和调参属于离散操作，立即写回共享工作区，避免快速切页时丢失；
    * 工作区载入只更新本地编辑器，不能反向覆盖刚切换的数据。 */
   function applyCode(t, { persist = true } = {}) {
+    if (t !== codeRef.current) improvementUndo.current = null
     codeRef.current = t
     setCode(t)
     if (editRef.current) editRef.current.textContent = t
@@ -709,6 +730,21 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
   /** 纯文本换行与缩进使用浏览器编辑事务，保留光标和原生撤销。 */
   function onKeyDownCode(e) {
     if (e.nativeEvent.isComposing || e.keyCode === 229) return
+    const shortcut = e.ctrlKey || e.metaKey
+    if (shortcut && e.key === 'Enter') {
+      e.preventDefault()
+      if (!e.repeat && codeRef.current.trim()) doRun()
+      return
+    }
+    const undo = improvementUndo.current
+    if (shortcut && !e.shiftKey && e.key.toLowerCase() === 'z' && undo?.after === codeRef.current) {
+      e.preventDefault()
+      if (aiPending.current) invalidateAiRequest()
+      applyCode(undo.before)
+      setGenInfo(undo.genInfo)
+      pushLog('core', '已撤销 AI 改进')
+      return
+    }
     if (e.key === 'Enter') {
       e.preventDefault()
       document.execCommand('insertText', false, '\n')
@@ -747,6 +783,13 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
 
   const wsIdNow = ws?.id
   const breakdown = useMemo(() => (ws?.breakdown || []).filter(node => node.kind !== 'question'), [ws?.breakdown])
+  const blockGroups = useMemo(() => {
+    if (!genOpen) return []
+    const sourceQuestions = buildThoughtProblem(ws?.problemText || '', ws?.problemSourceKind, ws?.problemPages).questions
+    const nodes = [...sourceQuestions, ...(ws?.breakdown || [])]
+    return groupGenerationBlocks(nodes, nodes.filter(node => node.kind === 'question'), breakdown)
+  }, [genOpen, ws?.problemText, ws?.problemSourceKind, ws?.problemPages, ws?.breakdown, breakdown])
+  const handoffIndices = useMemo(() => matchingHandoffIndices(breakdown, handoff), [breakdown, handoff])
   const attachments = ws?.attachments || []
   const dataFiles = useMemo(() => attachmentDataFiles(attachments), [attachments])
 
@@ -755,7 +798,9 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
 
   // 工作区切换 → 载入该工作区已保存的代码
   useEffect(() => {
-    invalidateAiRequest(); setGenOpen(false)
+    invalidateAiRequest(); setGenOpen(false); setImproveOpen(false)
+    improvementUndo.current = null
+    handoffSelection.current = null
     runRequest.current += 1
     setRunning(false)
     clearTimeout(runTimer.current)
@@ -766,10 +811,49 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
     const session = runSessions.get(wsIdNow)
     const latest = session?.latest || session?.records?.[0] || null
     setLatestRun(latest); setSelectedRuns(new Set()); setDeletedRuns(null)
-    setRunHistory(session?.records || []); setHistoryImage(null); setImgModal(false)
+    setRunHistory(session?.records || []); setHistoryImage(null); setImgModal(false); setOutTab('results')
+    setHandoff(null); setGenText('')
     setLog([]); setImg(null); setError(''); setChartTitle(''); setChartInfo(null); setRunOutput(''); setRunTime(''); setGenInfo(null); setOutOpen(false); setSelected(new Set())
     if (latest) { setImg(latest.img || null); setError(latest.error || ''); setRunOutput(resultOutputFromRun(latest.output, latest.error)); setRunTime(new Date(latest.startedAt).toTimeString().slice(0, 8)); setBusyAction('运行'); setOutOpen(Boolean(latest.error)) }
   }, [wsIdNow, ws?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!wsIdNow) return
+    let raw = null
+    let next = null
+    try {
+      raw = sessionStorage.getItem(`${HANDOFF_KEY}:${wsIdNow}`)
+      const value = JSON.parse(raw)
+      if (typeof value?.questionId === 'string' && typeof value.questionTitle === 'string' && Array.isArray(value.nodeIds)) {
+        next = value
+      }
+    } catch (error) {
+      console.warn('无法读取编程接力信息', error)
+    }
+    const previous = handoffSelection.current
+    handoffSelection.current = { workspaceId: wsIdNow, raw, breakdown, active }
+    const handoffChanged = previous?.workspaceId !== wsIdNow || previous.raw !== raw
+    if (handoffChanged || (next && active && !previous.active)) {
+      setHandoff(next)
+      setSelected(matchingHandoffIndices(breakdown, next))
+      if (handoffChanged && next) setGenText('')
+    } else if (previous.breakdown !== breakdown) {
+      setSelected(current => {
+        const ids = new Set([...current].map(index => previous.breakdown[index]?.id).filter(Boolean))
+        return matchingHandoffIndices(breakdown, { nodeIds: ids })
+      })
+    }
+  }, [active, wsIdNow, breakdown])
+
+  function dismissHandoff() {
+    try {
+      sessionStorage.removeItem(`${HANDOFF_KEY}:${wsIdNow}`)
+      handoffSelection.current.raw = null
+    } catch (error) {
+      console.warn('无法清除编程接力信息', error)
+    }
+    setHandoff(null)
+  }
 
   function pushLog(cls, text) {
     setLog((prev) => [...prev, { time: now(), cls, text }])
@@ -924,14 +1008,15 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
     else if (e.key === 'End') setOutWidth(window.innerWidth * 0.68)
   }
 
-  async function generateCode() {
+  async function generateCode(indices = selected, questionTitle = '') {
+    if (running) return
     setBusyAction('AI生成')
     if (!settings.apiKey) return setError('请先在「模型设置」配置 API Key')
-    if (selected.size === 0) return setError('请至少选择一个拆解块')
-    trackUsage({ workspaceId: ws?.id, page: 'coding', action: 'code_generate', target: String(selected.size) })
+    const chosen = breakdown.filter((_, i) => indices.has(i))
+    if (chosen.length === 0) return setError('请至少选择一个拆解块')
+    trackUsage({ workspaceId: ws?.id, page: 'coding', action: 'code_generate', target: String(chosen.length) })
     setGenOpen(false); setBusyAction('AI生成'); setRunning(true); setError('')
     const isCurrent = beginAiRequest()
-    const chosen = breakdown.filter((_, i) => selected.has(i))
     const blocksDesc = chosen.map((b) => {
       const idea = typeof b.idea === 'string' ? b.idea : (b.body || '')
       const steps = (b.steps || []).map((s) => {
@@ -944,7 +1029,8 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
     const summary = attachSummary(attachments)
     // 题目全文注入：让 AI 生成代码时能读到完整题干（不只拆解块+附件摘要）
     const problemCtx = (ws?.problemText || '').trim() ? `【完整题目】\n${ws.problemText}\n\n` : ''
-    const user = `${problemCtx}建模环节：\n${blocksDesc}\n\n${summary ? `数据附件摘要：\n${summary}\n\n` : ''}${dataFilePrompt(dataFiles)}\n产出目标：${genText || '请根据所选拆解块，自动决定需要输出的文字结果、表格结果和图表结果，并在代码开头注释说明。'}`
+    const questionCtx = questionTitle ? `当前小问：${questionTitle}\n\n` : ''
+    const user = `${problemCtx}${questionCtx}建模环节：\n${blocksDesc}\n\n${summary ? `数据附件摘要：\n${summary}\n\n` : ''}${dataFilePrompt(dataFiles)}\n产出目标：${genText || '请根据所选拆解块，自动决定需要输出的文字结果、表格结果和图表结果，并在代码开头注释说明。'}`
     setLog((prev) => [...prev, { time: now(), cls: 'core', text: '✨ AI 生成代码中…' }])
     setGenPreview({ title: '✨ AI 生成代码中…（实时输出）', content: '' })
     try {
@@ -1058,7 +1144,20 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
     setRunning(false)
   }
 
-  async function improveCode() {
+  function openImprovement() {
+    if (running || !code.trim()) return
+    setImprovePreset('')
+    setImproveText('')
+    setImproveOpen(true)
+  }
+
+  function closeImprovement() {
+    improveDialog.current?.close()
+    setImproveOpen(false)
+  }
+
+  async function improveCode(intent) {
+    if (running || !code.trim() || !intent) return
     setBusyAction('AI改进')
     if (!settings.apiKey) return setError('请先在「模型设置」配置 API Key')
     const isCurrent = beginAiRequest()
@@ -1069,7 +1168,7 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
       let content = ''
       const msgs = [
         { role: 'system', content: IMPROVE_SYSTEM },
-        { role: 'user', content: `${runtimeRepairContext(latestRun, code, dataFiles)}\n\n当前代码：\n\`\`\`python\n${code}\n\`\`\`` },
+        { role: 'user', content: `用户的改进意图：\n${intent}\n\n${runtimeRepairContext(latestRun, code, dataFiles)}\n\n当前代码：\n\`\`\`python\n${code}\n\`\`\`` },
       ]
       try {
         await streamChat(settings, msgs, { onDelta: (t) => { content = t; if (isCurrent()) setGenPreview((p) => (p ? { ...p, content: t } : p)) } })
@@ -1100,7 +1199,10 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
             setLog((prev) => [...prev, { time: now(), cls: 'err', text: `批注中文化失败：${localizeError.message}` }])
           }
         }
-        applyCode(nextCode)
+        if (nextCode !== code) {
+          applyCode(nextCode)
+          improvementUndo.current = { before: code, after: nextCode, genInfo }
+        }
         setGenInfo({ action: '改进', source: '当前编辑器代码', lines: nextCode.split('\n').length, time: now(), summary: summarizeGeneratedCode(nextCode, [{ title: '当前编辑器代码' }], dataFiles) })
         setLog((prev) => [...prev, { time: now(), cls: 'ok', text: '✓ 代码已优化' }])
       } else {
@@ -1198,10 +1300,24 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
     () => chartInfo || currentCodeSummary?.plotSummary || inferPlotSummary(code, dataFiles),
     [chartInfo, currentCodeSummary, code, dataFiles],
   )
-  const steps = useMemo(
-    () => workflowSteps({ breakdown, genInfo, code, summary: currentCodeSummary, running, busyAction, error, runTime, runOutput, img }),
-    [breakdown, genInfo, code, currentCodeSummary, running, busyAction, error, runTime, runOutput, img],
-  )
+  const hasCode = Boolean(code.trim())
+  const visibleError = error || latestRun?.error
+  const improvementIntent = [improvePreset, improveText.trim()].filter(Boolean).join('\n')
+  const tabCounts = { params: tunableParams.length, history: runHistory.length }
+
+  function onOutputTabKeyDown(event, index) {
+    const last = OUTPUT_TABS.length - 1
+    const nextIndex = {
+      ArrowLeft: index === 0 ? last : index - 1,
+      ArrowRight: index === last ? 0 : index + 1,
+      Home: 0,
+      End: last,
+    }[event.key]
+    if (nextIndex === undefined) return
+    event.preventDefault()
+    event.currentTarget.parentElement.children[nextIndex].focus()
+    setOutTab(OUTPUT_TABS[nextIndex].id)
+  }
 
   const loadingPython = pyState === 'loading-script' || pyState === 'loading-pyodide'
   const activityText = running
@@ -1210,39 +1326,39 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
 
   return (
     <div className="code-split" style={{ '--out-w': outW }}>
-      {/* 左图标窄栏 */}
-      <aside className="rail">
-        <button className="rail-btn" onClick={onExpandSidebar} title="展开侧栏"><IconMenu size={16} /></button>
-        <button className="rail-btn" onClick={exportCode} title="导出代码 .py"><IconDownload size={16} /></button>
-        <div style={{ flex: 1 }} />
-        <button className="rail-btn rail-back" onClick={() => { location.hash = '#/modeling' }} title="返回梳理台"><IconArrowLeft size={16} /></button>
-      </aside>
-
       {/* 左 50%：代码区 */}
       <section className="code-pane">
         <div className="code-head">
           <span className="panel-tag" style={{ fontFamily: 'var(--mono)', fontSize: 11, letterSpacing: '.12em', color: 'var(--coding)', textTransform: 'uppercase' }}>代码区 · Python</span>
           <div className="code-head-spacer" style={{ flex: 1 }} />
           <div className="code-actions">
-          <button className="btn btn-primary btn-sm" onClick={() => setGenOpen(true)} disabled={running}><IconSparkles size={13} /> AI生成</button>
-          <button className="btn btn-ghost btn-sm" onClick={improveCode} disabled={running}><IconSparkles size={13} /> AI改进</button>
-          <button className="btn btn-ghost btn-sm" onClick={localizeCurrentCodeComments} disabled={running || !code.trim()}>中文化批注</button>
-          <button className="btn btn-ghost btn-sm btn-run" onClick={doRun} disabled={running}>{running && busyAction === '运行' ? '运行中…' : <><IconPlay size={13} /> 运行</>}</button>
+            <button className={`btn btn-sm ${hasCode ? 'btn-ghost' : 'btn-primary'}`} onClick={() => setGenOpen(true)} disabled={running}><IconSparkles size={13} /> AI生成</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => openImprovement()} disabled={running || !hasCode}><IconSparkles size={13} /> AI改进</button>
+            <button className="btn btn-ghost btn-sm" onClick={localizeCurrentCodeComments} disabled={running || !hasCode}>中文化批注</button>
+            <button className="btn btn-ghost btn-sm" onClick={exportCode} disabled={!hasCode} title="导出代码 .py"><IconDownload size={13} /> 导出</button>
+            <button className={`btn btn-sm ${hasCode ? 'btn-primary' : 'btn-ghost'}`} onClick={() => doRun()} disabled={running || !hasCode}
+              aria-keyshortcuts="Control+Enter Meta+Enter" title="运行（Ctrl/Cmd + Enter）">{running && busyAction === '运行' ? '运行中…' : <><IconPlay size={13} /> 运行</>}</button>
           </div>
         </div>
+
+        {!hasCode && handoff && (
+          <div className="coding-handoff-banner">
+            <p role="status">已从思路树带入：<strong>{handoff.questionTitle}</strong>（含 {handoffIndices.size} 张思路卡）</p>
+            <div className="coding-handoff-actions">
+              <button type="button" className="btn btn-primary btn-sm" disabled={running || !handoffIndices.size} onClick={() => generateCode(handoffIndices, handoff.questionTitle)}>按这套思路生成初版代码</button>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={running} onClick={() => setGenOpen(true)}>调整选卡</button>
+            </div>
+            <button type="button" className="ico-btn coding-handoff-close" aria-label="关闭接力提示" onClick={dismissHandoff}><IconClose size={14} /></button>
+          </div>
+        )}
 
         <div className="editor-wrap">
           <div className="ed-tabs">
             <div className="ed-tab active"><span className={`ed-dot save-${saveStatus}`} title={{pending:'修改待保存',saving:'正在保存',saved:'已保存到工作区',error:'保存失败'}[saveStatus] || 'main.py'} />main.py</div>
           </div>
-          <div className="editor">
+          <div className={`editor${hasCode ? '' : ' is-empty'}`}>
             <div className="gutter">{gutter}</div>
             <div className="code-body">
-              {!code.trim() && (
-                <div className="code-empty-hint">
-                  这里先是空白的。直接输入代码，或者点右上角「AI生成」。
-                </div>
-              )}
               <div className="code-layers">
               <pre className="code-highlight" aria-hidden="true" dangerouslySetInnerHTML={{ __html: hl + '\n' }} />
               <pre
@@ -1267,6 +1383,12 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
                 />
               )}
             </div>
+            {!hasCode && (
+              <div className="code-empty-card">
+                <button type="button" className="btn btn-ghost btn-sm" disabled={running} onClick={() => setGenOpen(true)}><IconSparkles size={14} /> AI 生成初版代码</button>
+                <button type="button" className="code-empty-edit" onClick={() => editRef.current?.focus()}>也可以直接输入 Python 代码</button>
+              </div>
+            )}
           </div>
           <div className="ed-status">
             <span className={`save-indicator save-${saveStatus}`}>●</span><span className="ed-save-state" role="status">Python · {{pending:'待保存',saving:'保存中…',saved:'已保存',error:'保存失败'}[saveStatus] || 'Pyodide'}</span>
@@ -1314,238 +1436,262 @@ export default function Coding({ settings, ws, patchWs, patchWsAt, onExpandSideb
       {/* 右 50%：可视化 */}
       <section className="out-pane">
         <div className="out-pane-head">
-          <span className="panel-tag" style={{ fontFamily: 'var(--mono)', fontSize: 11, letterSpacing: '.12em', color: 'var(--teal)', textTransform: 'uppercase' }}>产出区 · 运行结果</span>
+          <span className="panel-tag" style={{ fontFamily: 'var(--mono)', fontSize: 11, letterSpacing: '.12em', color: 'var(--teal)', textTransform: 'uppercase' }}>产出区</span>
           <button className="out-max-btn" onClick={toggleOutMax} title={outMax ? '还原分栏宽度' : '最大化产出区（看结果更方便）'}>
             {outMax ? '⇥ 还原' : '⇤ 最大化'}
           </button>
         </div>
-        {error && <div className="alert error" role="alert">{error}{latestRun?.error && <button type="button" className="btn btn-ghost btn-sm" onClick={improveCode} disabled={running} title="将当前代码及最近一次运行的错误和输出发送给已配置模型">用本次错误修复代码</button>}</div>}
+        {visibleError && (
+          <div className="alert error coding-error" role="alert">
+            <div>{visibleError}</div>
+            {latestRun?.error && hasCode && <button type="button" className="btn btn-ghost btn-sm" onClick={() => {
+              editRef.current?.focus({ preventScroll: true })
+              improveCode(IMPROVEMENT_INTENTS[0])
+            }} disabled={running} title="将当前代码和最近一次报错交给 AI，改写后可撤销">让 AI 帮我修这个错</button>}
+          </div>
+        )}
         {latestRun && <div className="latest-run-status" role="status">第 {latestRun.number} 次运行 · {new Date(latestRun.startedAt).toLocaleString('zh-CN', { hour12: false })} · {latestRun.status === 'running' ? '运行中' : latestRun.status === 'stale' ? '结果未应用' : latestRun.error ? '运行失败' : '运行完成'}{latestRun.code !== code && ' · 代码已修改，请重新运行'}</div>}
-
-        <div className="flow-card">
-          {steps.map((s, i) => (
-            <div key={s.label} className={`flow-step ${s.state}`}>
-              <span className="flow-index">{i + 1}</span>
-              <span className="flow-main"><b>{s.label}</b><small>{s.hint}</small></span>
-            </div>
+        <div className="out-tabs" role="tablist" aria-label="编程产出">
+          {OUTPUT_TABS.map(({ id, label }, index) => (
+            <button key={id} id={`coding-tab-${id}`} type="button" role="tab" aria-controls={`coding-out-${id}`}
+              aria-selected={outTab === id} tabIndex={outTab === id ? 0 : -1}
+              onClick={() => setOutTab(id)} onKeyDown={event => onOutputTabKeyDown(event, index)}>
+              {label}{tabCounts[id] > 0 && <span className="out-tab-count">{tabCounts[id]}</span>}
+            </button>
           ))}
         </div>
 
-        {/* AI 生成/改进详情 */}
-        {(genInfo || currentCodeSummary) && (
-          <details className="gen-info-card guide-card" open={!runTime}>
-            <summary className="gen-info-head"><IconSparkles size={13} /> {genInfo ? `AI ${genInfo.action}完成 · 代码导读` : '当前代码导读'}<span className="guide-disclosure hint">展开 / 收起</span></summary>
-            <div className="gen-info-grid">
-              <div className="gen-info-item"><span className="gi-label">状态</span><b>{running ? activityText : error ? '需要检查' : runTime ? '已运行' : genInfo ? genInfo.action : '待运行'}</b></div>
-              <div className="gen-info-item"><span className="gi-label">代码</span><b>{genInfo?.lines || lineCount} 行</b></div>
-              <div className="gen-info-item"><span className="gi-label">结构</span><b>{currentCodeSummary?.hasSections ? '已分区' : '普通代码'}</b></div>
-            </div>
-            {genInfo?.source && <div className="gen-info-source" style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconBookmark size={12} /> 来源：{genInfo.source}</div>}
-            {currentCodeSummary && (
-              <div className="gen-summary">
-                <div className="gen-summary-section">
-                  <span className="gen-summary-label">会读什么</span>
-                  <div className="gen-chip-list">{currentCodeSummary.data.map((x, i) => <span key={i} className="gen-chip">{x}</span>)}</div>
-                </div>
-                <div className="gen-summary-section">
-                  <span className="gen-summary-label">会做什么</span>
-                  <ul className="gen-summary-list guide-step-list">
-                    {currentCodeSummary.sections.map((item, i) => {
-                      const text = typeof item === 'string' ? item : item.text
-                      const line = typeof item === 'string' ? null : item.line
-                      return (
-                        <li key={`${line || 'item'}-${i}`}>
-                          {line ? (
-                            <button
-                              type="button"
-                              className="guide-line-link"
-                              onClick={() => jumpToCodeLine(line)}
-                              title={`跳转到第 ${line} 行`}
-                            >
-                              <span>{text}</span>
-                              <span className="guide-line-no">第 {line} 行</span>
-                            </button>
-                          ) : (
-                            text
-                          )}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </div>
-                <div className="gen-summary-section">
-                  <span className="gen-summary-label">结果看哪里</span>
-                  <ul className="gen-summary-list">{currentCodeSummary.outputs.map((x, i) => <li key={i}>{x}</li>)}</ul>
-                </div>
-                {currentCodeSummary.checks.length > 0 && (
-                  <div className="gen-chip-list">{currentCodeSummary.checks.map((x, i) => <span key={i} className="gen-chip soft">{x}</span>)}</div>
+        <div className="out-panel" id="coding-out-results" role="tabpanel" aria-labelledby="coding-tab-results" hidden={outTab !== 'results'} tabIndex={0}>
+          <div className="chart-card">
+            <div className="chart-head output-card-head">
+              <div className="chart-title-left">
+                <h3><IconChart size={15} /> 运行结果图表</h3>
+                {latestRun?.status === 'running' ? <span className="chart-badge idle">运行中</span> : latestRun?.error && !img ? <span className="chart-badge warn">本次运行失败</span> : img && latestRun?.error ? (
+                  <span className="chart-badge warn">有图但中断</span>
+                ) : img ? (
+                  <span className="chart-badge ok">● 已生成</span>
+                ) : currentCodeSummary?.hasPrint && !currentCodeSummary.hasPlotTarget ? (
+                  <span className="chart-badge text">文本输出</span>
+                ) : (
+                  <span className="chart-badge idle">○ 等待运行</span>
                 )}
               </div>
+              {img && <button className="chart-zoom output-card-action" onClick={event => { chartZoomTrigger.current = event.currentTarget; setHistoryImage(null); setImgModal(true) }} title="点击放大查看图表"><IconZoomIn size={13} /> 放大</button>}
+            </div>
+            {img && (
+              <div className="chart-params">
+                {plotSummary?.short && <span className="chart-param-chip">{plotSummary.short}</span>}
+                {plotSummary?.detail?.map((d, i) => <span key={`${i}-${d}`} className="chart-param-chip soft">{d}</span>)}
+                {runTime && <span className="chart-time">⏱ {runTime}</span>}
+              </div>
             )}
-          </details>
-        )}
-
-        {/* 运行输出（print 结果，醒目展示，可展开） */}
-        <div className="result-card">
-          <div className="result-head">
-            <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconTable size={13} /> 结果输出</span>
-            <button className="result-toggle" onClick={() => setOutOpen(!outOpen)}>{outOpen ? '收起 ▲' : '展开 ▼'}</button>
+            <div className="chart-body">
+              {img ? (
+                <img src={img} alt="运行结果" className="chart-img" onClick={event => event.currentTarget.closest('.chart-card')?.querySelector('.chart-zoom')?.click()} />
+              ) : (
+                <div className="chart-empty">
+                  <div className="chart-empty-ic"><IconChart size={36} /></div>
+                  {latestRun?.error ? <><div className="chart-empty-text">本次运行失败，未生成图像</div><div className="chart-empty-hint">请查看错误提示和结果输出。</div></> : currentCodeSummary?.hasPrint && !currentCodeSummary.hasPlotTarget ? (
+                    <>
+                      <div className="chart-empty-text">这段代码主要输出文字或表格</div>
+                      <div className="chart-empty-hint">运行后先看「结果输出（print）」</div>
+                    </>
+                  ) : (
+                    <>
+                      <div className="chart-empty-text">暂无图表</div>
+                      <div className="chart-empty-hint">代码保存 <code>/plot.png</code> 后，这里显示图表</div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
-          {runOutput ? (
-            <pre className={`result-box ${outOpen ? 'expanded' : ''}`}>{runOutput}</pre>
-          ) : (
-            <div className="result-empty">点击「<IconPlay size={12} /> 运行」后，这里显示代码的输出结果（print 的内容）。</div>
+
+          <div className="result-card">
+            <div className="result-head output-card-head">
+              <h3><IconTable size={15} /> 结果输出（print）</h3>
+              {runOutput && <button type="button" className="result-toggle output-card-action" aria-expanded={outOpen} onClick={() => setOutOpen(!outOpen)}>{outOpen ? '收起' : '展开'}</button>}
+            </div>
+            {runOutput ? (
+              <pre className={`result-box ${outOpen ? 'expanded' : ''}`}>{runOutput}</pre>
+            ) : (
+              <div className="result-empty">点击「<IconPlay size={12} /> 运行」后，这里显示代码的输出结果（print 的内容）。</div>
+            )}
+          </div>
+
+          {attachments.length > 0 && (
+            <div className="att-strip">
+              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><IconClip size={13} /> 附件：</span>
+              {attachments.map((a) => (
+                <span key={a.id} className="att-strip-chip">
+                  {a.status === 'error' ? <IconInfo size={12} /> : a.status === 'parsing' ? <IconClock size={12} /> : a.type === 'table' ? <IconTable size={12} /> : <IconFile size={12} />} {a.name}
+                </span>
+              ))}
+            </div>
           )}
         </div>
-
-        {code.trim() && tunableParams.length > 0 && (
+        <div className="out-panel" id="coding-out-params" role="tabpanel" aria-labelledby="coding-tab-params" hidden={outTab !== 'params'} tabIndex={0}>
           <div className="params code-params">
             <div className="params-head">
               <h4>调参看板</h4>
-              <span className="param-note">{tunableParams.length > 0 ? '改值会写回代码，运行后生效' : '当前代码没有可调参数'}</span>
+              {tunableParams.length > 0 && <span className="param-note">改值会写回代码，运行后生效</span>}
             </div>
-            {tunableParams.length > 0 ? (
-              tunableParams.map((p) => (
-                <div className="ctl-row code-param-row" key={`${p.name}-${p.line}`}>
-                  <div className="ctl-top">
-                    <span>{p.name}{p.note && <small> · {p.note}</small>}</span>
-                    <input
-                      type="number"
-                      className="param-input"
-                      step={p.isInt ? '1' : '0.001'}
-                      value={p.value}
-                      onChange={(e) => updateTunableParam(p, e.target.value)}
-                    />
-                  </div>
-                </div>
-              ))
-            ) : (
-              <div className="params-empty">
-                当前代码没有可调参数。若这段代码会画图，图的内容来自代码里的数据和绘图逻辑，不是由下面的调参面板求出来的。
-              </div>
-            )}
-            {plotSummary && <div className="params-empty">图表摘要：{plotSummary.display}</div>}
-          </div>
-        )}
-
-        {attachments.length > 0 && (
-          <div className="att-strip">
-            <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}><IconClip size={13} /> 附件：</span>
-            {attachments.map((a) => (
-              <span key={a.id} className="att-strip-chip">
-                {a.status === 'error' ? <IconInfo size={12} /> : a.status === 'parsing' ? <IconClock size={12} /> : a.type === 'table' ? <IconTable size={12} /> : <IconFile size={12} />} {a.name}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {code.trim() && <div className="viz-note" style={{ display: 'flex', gap: 10, fontSize: 13, color: 'var(--muted)', padding: '11px 14px', border: '1px dashed var(--border)', borderRadius: 10, alignItems: 'flex-start' }}>
-          <span><IconLightbulb size={14} /></span>
-          <span>
-            <>先写代码，再点「<b>运行</b>」。如果代码里有可调参数，下面会直接出现调参看板；上传的表格附件会自动挂载到 <code>/data</code>，代码可直接读取。</>
-          </span>
-        </div>}
-
-        <div className="chart-card">
-          <div className="chart-head">
-            <div className="chart-title-left">
-              <h3 style={{ display: 'flex', alignItems: 'center', gap: 6 }}><IconChart size={15} /> 运行结果图表</h3>
-              {latestRun?.status === 'running' ? <span className="chart-badge idle">运行中</span> : latestRun?.error && !img ? <span className="chart-badge warn">本次运行失败</span> : img && error ? (
-                <span className="chart-badge warn">有图但中断</span>
-              ) : img ? (
-                <span className="chart-badge ok">● 已生成</span>
-              ) : currentCodeSummary?.hasPrint && !currentCodeSummary.hasPlotTarget ? (
-                <span className="chart-badge text">文本输出</span>
-              ) : (
-                <span className="chart-badge idle">○ 等待运行</span>
-              )}
-            </div>
-            {img && <button ref={chartZoomTrigger} className="chart-zoom" onClick={() => { setHistoryImage(null); setImgModal(true) }} title="点击放大查看图表"><IconZoomIn size={13} /> 放大</button>}
-          </div>
-          {img && (
-            <div className="chart-params">
-              {plotSummary?.short && <span className="chart-param-chip">{plotSummary.short}</span>}
-              {plotSummary?.detail?.map((d, i) => <span key={`${i}-${d}`} className="chart-param-chip soft">{d}</span>)}
-              {runTime && <span className="chart-time">⏱ {runTime}</span>}
-            </div>
-          )}
-          <div className="chart-body">
-            {img ? (
-              <img src={img} alt="运行结果" className="chart-img" onClick={() => setImgModal(true)} />
-            ) : (
-              <div className="chart-empty">
-                <div className="chart-empty-ic"><IconChart size={36} /></div>
-                {latestRun?.error ? <><div className="chart-empty-text">本次运行失败，未生成图像</div><div className="chart-empty-hint">请查看上方错误和运行输出；历史成功图不代表本次运行成功。</div></> : currentCodeSummary?.hasPrint && !currentCodeSummary.hasPlotTarget ? (
-                  <>
-                    <div className="chart-empty-text">这段代码主要输出文字或表格</div>
-                    <div className="chart-empty-hint">运行后先看上方「运行输出」；这里没有图不代表失败</div>
-                  </>
-                ) : (
-                  <>
-                    <div className="chart-empty-text">暂无图表</div>
-                    <div className="chart-empty-hint">代码保存 <code>/plot.png</code> 后，这里显示图表</div>
-                  </>
-                )}
-              </div>
-            )}
+            {tunableParams.length ? tunableParams.map(p => (
+              <label className="ctl-row code-param-row" key={`${p.name}-${p.line}`}>
+                <span className="ctl-top">
+                  <span>{p.name}{p.note && <small> · {p.note}</small>}</span>
+                  <input type="number" className="param-input" step={p.isInt ? '1' : '0.001'}
+                    value={p.value} onChange={event => updateTunableParam(p, event.target.value)} />
+                </span>
+              </label>
+            )) : <p className="out-empty">当前代码没有可调参数。</p>}
           </div>
         </div>
-
-        {(runHistory.length > 0 || deletedRuns) && <section className="run-history" aria-label="历次运行对比">
-          <h3>历次运行 <span className="hint">本次打开期间 · 按工作区保留</span></h3>
-          <div className="history-actions"><span>已选 {selectedRuns.size} 条</span><button type="button" className="btn btn-ghost btn-sm" disabled={!selectedRuns.size} onClick={deleteSelectedRuns}>删除所选记录</button></div>
-          {deletedRuns && <div role="status">已删除 {deletedRuns.records.length} 条历史记录，当前结果与代码保留。<button type="button" className="btn btn-ghost btn-sm" onClick={undoDeletedRuns}>撤销删除</button></div>}
-          {runHistory.map(record => <div className="run-history-entry" key={record.number}><input type="checkbox" aria-label={'选择第 ' + record.number + ' 次运行'} checked={selectedRuns.has(record.number)} onChange={event => setSelectedRuns(previous => { const next = new Set(previous); event.target.checked ? next.add(record.number) : next.delete(record.number); return next })} /><details className="run-history-item">
-            <summary>第 {record.number} 次运行 <time dateTime={record.startedAt}>{new Date(record.startedAt).toLocaleString('zh-CN', { hour12: false })}</time><span>{record.error ? '运行失败' : record.img ? '已生成图像' : '无图像输出'}</span></summary>
-            {record.img && <><button type="button" className="btn btn-ghost btn-sm" onClick={() => { setHistoryImage(record); setImgModal(true) }}>放大第 {record.number} 次图像</button><img src={record.img} alt={'第 ' + record.number + ' 次运行图像'} loading="lazy" /></>}
-            {record.error && <p className="alert error">{record.error}</p>}
-            {!record.img && !record.error && <p className="hint">本次没有生成图像。</p>}
-          </details></div>)}
-        </section>}
-
+        <div className="out-panel" id="coding-out-guide" role="tabpanel" aria-labelledby="coding-tab-guide" hidden={outTab !== 'guide'} tabIndex={0}>
+          {(genInfo || currentCodeSummary) ? (
+            <details className="gen-info-card guide-card" open>
+              <summary className="gen-info-head"><IconSparkles size={13} /> {genInfo ? `AI ${genInfo.action}完成 · 代码导读` : '当前代码导读'}<span className="guide-disclosure hint">展开 / 收起</span></summary>
+              <div className="gen-info-grid">
+                <div className="gen-info-item"><span className="gi-label">状态</span><b>{running ? activityText : error ? '需要检查' : runTime ? '已运行' : genInfo ? genInfo.action : '待运行'}</b></div>
+                <div className="gen-info-item"><span className="gi-label">代码</span><b>{genInfo?.lines || lineCount} 行</b></div>
+                <div className="gen-info-item"><span className="gi-label">结构</span><b>{currentCodeSummary?.hasSections ? '已分区' : '普通代码'}</b></div>
+              </div>
+              {genInfo?.source && <div className="gen-info-source" style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconBookmark size={12} /> 来源：{genInfo.source}</div>}
+              {currentCodeSummary && (
+                <div className="gen-summary">
+                  <div className="gen-summary-section">
+                    <span className="gen-summary-label">会读什么</span>
+                    <div className="gen-chip-list">{currentCodeSummary.data.map((x, i) => <span key={i} className="gen-chip">{x}</span>)}</div>
+                  </div>
+                  <div className="gen-summary-section">
+                    <span className="gen-summary-label">会做什么</span>
+                    <ul className="gen-summary-list guide-step-list">
+                      {currentCodeSummary.sections.map((item, i) => {
+                        const text = typeof item === 'string' ? item : item.text
+                        const line = typeof item === 'string' ? null : item.line
+                        return (
+                          <li key={`${line || 'item'}-${i}`}>
+                            {line ? (
+                              <button
+                                type="button"
+                                className="guide-line-link"
+                                onClick={() => jumpToCodeLine(line)}
+                                title={`跳转到第 ${line} 行`}
+                              >
+                                <span>{text}</span>
+                                <span className="guide-line-no">第 {line} 行</span>
+                              </button>
+                            ) : (
+                              text
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+                  <div className="gen-summary-section">
+                    <span className="gen-summary-label">结果看哪里</span>
+                    <ul className="gen-summary-list">{currentCodeSummary.outputs.map((x, i) => <li key={i}>{x}</li>)}</ul>
+                  </div>
+                  {currentCodeSummary.checks.length > 0 && (
+                    <div className="gen-chip-list">{currentCodeSummary.checks.map((x, i) => <span key={i} className="gen-chip soft">{x}</span>)}</div>
+                  )}
+                </div>
+              )}
+            </details>
+          ) : <p className="out-empty">输入或生成代码后可查看导读。</p>}
+        </div>
+        <div className="out-panel" id="coding-out-history" role="tabpanel" aria-labelledby="coding-tab-history" hidden={outTab !== 'history'} tabIndex={0}>
+          {(runHistory.length > 0 || deletedRuns) ? <section className="run-history" aria-label="历次运行对比">
+            <h3>历次运行 <span className="hint">本次打开期间 · 按工作区保留</span></h3>
+            <div className="history-actions"><span>已选 {selectedRuns.size} 条</span><button type="button" className="btn btn-ghost btn-sm" disabled={!selectedRuns.size} onClick={deleteSelectedRuns}>删除所选记录</button></div>
+            {deletedRuns && <div role="status">已删除 {deletedRuns.records.length} 条历史记录，当前结果与代码保留。<button type="button" className="btn btn-ghost btn-sm" onClick={undoDeletedRuns}>撤销删除</button></div>}
+            {runHistory.map(record => <div className="run-history-entry" key={record.number}><input type="checkbox" aria-label={'选择第 ' + record.number + ' 次运行'} checked={selectedRuns.has(record.number)} onChange={event => setSelectedRuns(previous => { const next = new Set(previous); event.target.checked ? next.add(record.number) : next.delete(record.number); return next })} /><details className="run-history-item">
+              <summary>第 {record.number} 次运行 <time dateTime={record.startedAt}>{new Date(record.startedAt).toLocaleString('zh-CN', { hour12: false })}</time><span>{record.error ? '运行失败' : record.img ? '已生成图像' : '无图像输出'}</span></summary>
+              {record.img && <><button type="button" className="btn btn-ghost btn-sm" onClick={event => { chartZoomTrigger.current = event.currentTarget; setHistoryImage(record); setImgModal(true) }}>放大第 {record.number} 次图像</button><img src={record.img} alt={'第 ' + record.number + ' 次运行图像'} loading="lazy" /></>}
+              {record.error && <p className="alert error">{record.error}</p>}
+              {!record.img && !record.error && <p className="hint">本次没有生成图像。</p>}
+            </details></div>)}
+          </section> : <p className="out-empty">运行代码后可在这里查看和比较记录。</p>}
+        </div>
       </section>
 
       {/* AI 生成弹窗 */}
       {genOpen && (
-        <div className="scrim" onClick={() => setGenOpen(false)}>
+        <div className="scrim generation-scrim" onClick={() => setGenOpen(false)}>
           <div className="sheet generation-sheet" role="dialog" aria-modal="true" aria-label="生成代码" onClick={(e) => e.stopPropagation()}>
             <h2>生成代码</h2>
             <p className="sub">先选要解决的拆解块，再说明希望运行后看到什么结果。</p>
             <div className="generation-sheet-body">
-            <div className="fgroup-title" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-              <span>① 选择拆解块 <span style={{ color: 'var(--primary)', fontFamily: 'var(--mono)' }}>已选 {selected.size} / {breakdown.length || 0}</span></span>
-              <span style={{ display: 'flex', gap: 6 }}>
-                <button className="btn btn-ghost btn-sm" onClick={selectAllBlocks} disabled={breakdown.length === 0}>全选</button>
-                <button className="btn btn-ghost btn-sm" onClick={clearSelectedBlocks} disabled={selected.size === 0}>清空</button>
-              </span>
-            </div>
-            {breakdown.length === 0 && <div className="hint" style={{ marginBottom: 12 }}>暂无拆解块，可先在建模思路梳理台创建。</div>}
-            {breakdown.map((b, i) => (
-              <button
-                type="button"
-                key={b.id || i}
-                className={`check-opt ${selected.has(i) ? 'checked' : ''}`}
-                onClick={() => toggleSel(i)}
-                aria-pressed={selected.has(i)}
-              >
-                <span className="box">✓</span>
-                <div><div className="opt-t">{b.title}</div><div className="opt-d">{b.idea || b.body || b.quote || '尚未填写思路'}</div></div>
-              </button>
-            ))}
-            <div className="gen-scope">
-              <div><b>{selected.size || 0}</b><span>个拆解块</span></div>
-              <div><b>{dataFiles.length}</b><span>张可读表</span></div>
-              <div><b>1</b><span>份 main.py</span></div>
-            </div>
-            <div className="fgroup-title">② 希望代码产出什么</div>
-            <textarea className="nlp-input" value={genText} onChange={(e) => setGenText(e.target.value)} placeholder="例如：分别读取三个表，输出风化前后统计表和分类结果；如果画图，把关键对比合成到一张图里。" />
+              <div className="fgroup-title" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                <span>选择拆解块 <span className="generation-selection-count">已选 {selected.size} / {breakdown.length}</span></span>
+                <span style={{ display: 'flex', gap: 6 }}>
+                  <button className="btn btn-ghost btn-sm" onClick={selectAllBlocks} disabled={breakdown.length === 0}>全选</button>
+                  <button className="btn btn-ghost btn-sm" onClick={clearSelectedBlocks} disabled={selected.size === 0}>清空</button>
+                </span>
+              </div>
+              {breakdown.length === 0 && <div className="hint" style={{ marginBottom: 12 }}>暂无拆解块，可先在建模思路梳理台创建。</div>}
+              {blockGroups.map(({ id, title, indices }) => (
+                <section className="generation-group" key={id ?? 'general'} aria-label={title}>
+                  <div className="generation-group-head">
+                    <h3>{title}</h3>
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={indices.every(index => selected.has(index))}
+                      onClick={() => setSelected(current => new Set([...current, ...indices]))}>全选本问</button>
+                  </div>
+                  {indices.map(index => {
+                    const block = breakdown[index]
+                    const kind = Object.hasOwn(BLOCK_KIND_LABELS, block.kind) ? block.kind : 'note'
+                    return (
+                      <button type="button" key={block.id || index} className={`check-opt ${selected.has(index) ? 'checked' : ''}`}
+                        onClick={() => toggleSel(index)} aria-pressed={selected.has(index)}>
+                        <span className="box" aria-hidden="true">✓</span>
+                        <span className="generation-option-content">
+                          <span className="opt-t">{block.title}<span className="generation-kind" data-kind={kind}>{BLOCK_KIND_LABELS[kind]}</span></span>
+                          <span className="opt-d">{block.idea || block.body || block.quote || '尚未填写思路'}</span>
+                        </span>
+                      </button>
+                    )
+                  })}
+                </section>
+              ))}
+              {dataFiles.length > 0 && <p className="hint">生成的代码可读取 {dataFiles.length} 张附件表。</p>}
+              <label className="fgroup-title" htmlFor="coding-generation-goal">希望代码产出什么（选填）</label>
+              <textarea id="coding-generation-goal" className="nlp-input" value={genText} onChange={(e) => setGenText(e.target.value)} placeholder="例如：分别读取三个表，输出风化前后统计表和分类结果；如果画图，把关键对比合成到一张图里。" />
             </div>
             <div className="sheet-actions">
               <button className="btn btn-ghost" onClick={() => setGenOpen(false)}>取消</button>
-              <button className="btn btn-primary" onClick={generateCode} disabled={running || selected.size === 0}>生成</button>
+              <button className="btn btn-primary" onClick={() => generateCode()} disabled={running || selected.size === 0}>生成</button>
             </div>
           </div>
         </div>
+      )}
+
+      {improveOpen && (
+        <dialog className="sheet improvement-sheet" ref={improveDialog} aria-labelledby="coding-improvement-title"
+          aria-describedby="coding-improvement-note" onCancel={event => { event.preventDefault(); closeImprovement() }}>
+          <form onSubmit={event => {
+            event.preventDefault()
+            closeImprovement()
+            editRef.current?.focus({ preventScroll: true })
+            improveCode(improvementIntent)
+          }}>
+            <h2 id="coding-improvement-title">AI 改进</h2>
+            <p className="sub" id="coding-improvement-note">选择改进方向或写下具体要求。确认后 AI 会改写当前代码，改完不满意可随时 Ctrl+Z 撤销。</p>
+            <div className="improvement-intents" role="group" aria-label="快捷改进方向">
+              {IMPROVEMENT_INTENTS.map((intent, index) => (
+                <button key={intent} type="button" className="btn btn-ghost btn-sm" aria-pressed={improvePreset === intent}
+                  disabled={index === 0 && !latestRun?.error} onClick={() => setImprovePreset(current => current === intent ? '' : intent)}>{intent}</button>
+              ))}
+            </div>
+            <label className="fgroup-title" htmlFor="coding-improvement-text">自定义要求</label>
+            <textarea id="coding-improvement-text" className="nlp-input" value={improveText} onChange={event => setImproveText(event.target.value)}
+              placeholder="例如：保留现有模型，输出每组样本的平均误差。" />
+            <div className="sheet-actions">
+              <button type="button" className="btn btn-ghost" onClick={closeImprovement}>取消</button>
+              <button type="submit" className="btn btn-primary" disabled={running || !hasCode || !improvementIntent}>确认改进</button>
+            </div>
+          </form>
+        </dialog>
       )}
 
       {/* 图表放大模态 */}

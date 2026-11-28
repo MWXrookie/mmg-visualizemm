@@ -372,6 +372,29 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     })
   }
 
+  function goToCoding() {
+    if (!wsIdNow) return
+    const key = `mmg_coding_handoff_v1:${wsIdNow}`
+    try {
+      if (activeQuestion) {
+        const nodeIds = visibleBoardNodes
+          .filter(node => node.kind !== 'question' && focusedCardIds.has(node.id))
+          .map(node => node.id)
+        sessionStorage.setItem(key, JSON.stringify({
+          questionId: activeQuestion.id,
+          questionTitle: activeQuestion.title,
+          nodeIds,
+          timestamp: Date.now(),
+        }))
+      } else {
+        sessionStorage.removeItem(key)
+      }
+    } catch (error) {
+      console.warn('无法保存编程接力信息', error)
+    }
+    location.hash = '#/coding'
+  }
+
   function addBlock(kind, focusNewQuestion = false) {
     const id = nid()
     const position = boardActions.current?.findNewPosition(kind)
@@ -939,14 +962,6 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
           <button type="button" className="btn btn-primary btn-sm" onClick={() => finishEditSwitch(true)}>保存并切换</button>
         </div>
       </dialog>
-      {/* 左图标窄栏 */}
-      <aside className="rail">
-        <button className="rail-btn" onClick={onExpandSidebar} title="展开侧栏"><IconMenu size={16} /></button>
-        <button className="rail-btn" onClick={exportIdea} title="导出思路为 Markdown"><IconDownload size={16} /></button>
-        <div style={{ flex: 1 }} />
-        <button className="rail-btn rail-back" onClick={() => { location.hash = '#/workbench' }} title="返回读题工作台"><IconArrowLeft size={16} /></button>
-      </aside>
-
 
       <section ref={boardMain} className={`ws-main thought-main${organizerOpen ? ' has-organizer' : ''}`}>
         <header className="thought-header">
@@ -960,7 +975,9 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
               aria-expanded={organizerOpen} aria-controls={organizerOpen ? 'thought-organizer' : undefined}
               onClick={event => toggleOrganizer(event.currentTarget)}><IconEdit size={14} /> 思路整理</button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={exportIdea}>导出思路</button>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => { location.hash = '#/coding' }} disabled={!wsIdNow}>去编程台 <IconChevronRight size={13} /></button>
+            <button type="button" className="btn btn-primary btn-sm thought-coding-handoff" onClick={goToCoding} disabled={!wsIdNow}>
+              <span>{activeQuestion ? `带着 ${activeQuestion.title} 去编程` : '去编程台'}</span><IconChevronRight size={13} />
+            </button>
           </div>
         </header>
 
@@ -996,15 +1013,15 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
               <button type="button" className="btn btn-ghost btn-sm thought-new-question" aria-label="新增小问"
                 onClick={() => { closeNodeTypes(); addBlock('question', true) }}><IconPlus size={14} /> 小问</button>
             </nav>
-            <div className="thought-question-brief">
-              <span className="thought-brief-badge">{activeQuestion ? activeQuestion.title : '全题视角'}</span>
-              <p className={activeQuestion ? undefined : 'thought-question-hint'}>{activeQuestion
-                ? activeQuestion.idea || '写下这道小问要回答的内容。'
-                : questions.length ? '选一道小问打开梳理区，也可以先记一条全题便签。' : '添加小问开启分区，也可以先记一条思路。'}</p>
-              {activeQuestion && <button type="button" className="btn btn-ghost btn-sm" onClick={event => editBoardNode(activeQuestion, event.currentTarget)}>
-                {activeQuestion.sourceQuestion ? '查看小问' : '编辑小问'}
-              </button>}
-            </div>
+            {activeQuestion && (
+              <div className="thought-question-brief">
+                <span className="thought-brief-badge">{activeQuestion.title}</span>
+                <p>{activeQuestion.idea || '写下这道小问要回答的内容。'}</p>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={event => editBoardNode(activeQuestion, event.currentTarget)}>
+                  {activeQuestion.sourceQuestion ? '查看小问' : '编辑小问'}
+                </button>
+              </div>
+            )}
             <ThoughtBoard key={wsIdNow || 'empty'} ref={boardActions} workspaceId={wsIdNow} nodes={boardNodes} hiddenSourceIds={hiddenSourceIds}
               activeQuestionId={activeQuestion?.id} focusedCardIds={focusedCardIds} onCreateNode={addBlock} onFocusQuestion={changeQuestion}
               title={problem.title || ws?.title || '未命名题目'} summary={problem.summary}

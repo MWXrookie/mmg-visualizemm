@@ -1,11 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { marked } from 'marked'
 import { streamChat, parseFile, attachSummary, retrieveKnowledge, formatKnowledgeContext, saveWorkspace } from '../api.js'
 import { KnowledgeLibrary, KnowledgeCard, findConcepts, getCardWorkflow } from './Cards.jsx'
 import MD, { sanitize } from '../components/MD.jsx'
 import AttachmentList from '../components/AttachmentList.jsx'
 import ResizeHandle from '../components/ResizeHandle.jsx'
-import { IconSparkles, IconFile, IconTable, IconBookmark, IconBook, IconClock, IconMenu, IconPlus, IconLightbulb, IconClose, IconSearch } from '../components/Icons.jsx'
+import { IconSparkles, IconFile, IconTable, IconBookmark, IconBook, IconClock, IconMenu, IconPlus, IconLightbulb, IconClose, IconSearch, IconSend } from '../components/Icons.jsx'
 import { EXPERT_CORE, OVERVIEW_EXPERT, ROLE_GUIDE_EXPERT } from '../lib/modelingExpert.js'
 import { normalizeProblemText } from '../lib/problemText.js'
 import ProblemTextView from '../components/ProblemTextView.jsx'
@@ -26,6 +26,19 @@ const ROLE_SYSTEM =
   '{"role":"约束条件","confidence":92,"info":"这段提供的信息，一两句话","impact":"对建模的影响，一两句话","quote":"从题目原文中引用的完整原句","guide":"引导思考：给用户一个 1-2 句的引导问题，让他自己想到这段在建模中的作用（例如"想想这个约束会怎样限制你的决策变量？"）"}\n' +
   '要求：confidence 是 0-100 整数；quote 必须逐字复制原文；guide 必须是以提问形式引导用户思考（不要直接讲答案）。若无法判断，role 填"背景信息"。\n' +
   ROLE_GUIDE_EXPERT + '\n' + EXPERT_CORE
+
+const ASK_TUTOR_SYSTEM =
+  '你是数学建模读题教练「小墨」。用户正在阅读一道数学建模题目，可能会引用题干中的一句话随时向你提问。\n' +
+  '要求：用简洁、直白、好懂的中文回答；优先结合题目原文和用户引用的那段话解释含义、它在建模里的作用或常见坑；控制篇幅，重点清晰，不要长篇大论。如果用户问到建模方向，先帮他理清关键判断点，必要时给一句自然的延伸启发。\n' +
+  EXPERT_CORE
+
+const roleMeaning = {
+  '约束条件': '限制可行范围',
+  '目标': '决定优化方向',
+  '已知条件': '给出数据与口径',
+  '假设': '简化边界条件',
+  '背景信息': '交代场景语境',
+}
 
 function extractJson(text) {
   if (!text) return null
@@ -63,6 +76,7 @@ function loadWorkbenchPanelState(wsId) {
       selResults: Array.isArray(state.selResults) ? state.selResults : [],
       deposited: new Set(Array.isArray(state.deposited) ? state.deposited : []),
       cardQuery: typeof state.cardQuery === 'string' ? state.cardQuery : '',
+      askThreads: Array.isArray(state.askThreads) ? state.askThreads.filter((t) => t && typeof t.id === 'string' && typeof t.quote === 'string') : [],
     }
   } catch {
     return null
@@ -77,6 +91,7 @@ function saveWorkbenchPanelState(wsId, state) {
       selResults: state.selResults,
       deposited: [...state.deposited],
       cardQuery: state.cardQuery,
+      askThreads: (state.askThreads || []).slice(-20),
     }))
   } catch { /* ignore local cache failures */ }
 }
@@ -125,15 +140,27 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
   const [editOpen, setEditOpen] = useState(false) // 编辑题干弹窗
   const [editText, setEditText] = useState('') // 编辑题干草稿
   const [clearOpen, setClearOpen] = useState(false) // 清空题干确认弹窗
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false) // 低频题干/附件管理菜单
   const [depositOpen, setDepositOpen] = useState(false)
   const [depositMode, setDepositMode] = useState('new') // new | existing
   const [depositDraft, setDepositDraft] = useState(null)
   const [deposited, setDeposited] = useState(() => initialPanelState.current?.deposited || new Set())
   const [cardQuery, setCardQuery] = useState(() => initialPanelState.current?.cardQuery || '')
+  const [askThreads, setAskThreads] = useState(() => initialPanelState.current?.askThreads || [])
+  const [activeThreadId, setActiveThreadId] = useState(null)
+  const [activeLayerIdx, setActiveLayerIdx] = useState(null)
+  const [stackInput, setStackInput] = useState('')
+  const [askBusy, setAskBusy] = useState(false)
+  const [flashRoleIdx, setFlashRoleIdx] = useState(-1)
   const [panelW, setPanelW] = useState(loadPanelW)
   const textRef = useRef(null)
+  const aiPanelBodyRef = useRef(null)
+  const toolsMenuRef = useRef(null)
   const fileInputRef = useRef(null)
   const problemFileInputRef = useRef(null)
+  const stackInputRef = useRef(null)
+  const roleCardRefs = useRef({})
+  const askRequest = useRef(0)
   const wsIdRef = useRef(ws?.id || '')
   const readingRequest = useRef(0)
   const currentWsRef = useRef(ws)
@@ -154,29 +181,47 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
     const saved = loadWorkbenchPanelState(wsIdNow)
     restoringPanelStateRef.current = true
     readingRequest.current += 1
+    askRequest.current += 1
     setBusy(false)
+    setAskBusy(false)
     setSelResults([]); setFloatSel(null); setError(''); setStreamBuf(''); setPasteText(''); setRoleStream('')
+    setActiveThreadId(null); setActiveLayerIdx(null); setStackInput(''); setFlashRoleIdx(-1)
     setFullTableKeys(new Set())
     setDepositOpen(false); setDepositDraft(null)
     setBookmark(saved?.bookmark || '精读')
     setSelResults(saved?.selResults || [])
     setDeposited(saved?.deposited || new Set())
     setCardQuery(saved?.cardQuery || '')
+    setAskThreads(saved?.askThreads || [])
   }, [wsIdNow])
 
   useEffect(() => {
     readingRequest.current += 1
-    setBusy(false); setStreamBuf(''); setRoleStream(''); setFloatSel(null)
+    setBusy(false); setStreamBuf(''); setRoleStream(''); setFloatSel(null); setToolsMenuOpen(false)
   }, [problemText])
 
-  // 右栏状态独立于页面挂载，避免导航或热更新时丢失当前 tab、精读记录和卡片搜索。
+  useEffect(() => {
+    if (!toolsMenuOpen) return
+    const onOutside = (e) => {
+      if (toolsMenuRef.current && !toolsMenuRef.current.contains(e.target)) setToolsMenuOpen(false)
+    }
+    const onKey = (e) => { if (e.key === 'Escape') setToolsMenuOpen(false) }
+    document.addEventListener('mousedown', onOutside)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onOutside)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [toolsMenuOpen])
+
+  // 右栏状态独立于页面挂载，避免导航或热更新时丢失当前 tab、精读记录和划词提问栈。
   useEffect(() => {
     if (restoringPanelStateRef.current) {
       restoringPanelStateRef.current = false
       return
     }
-    saveWorkbenchPanelState(wsIdNow, { bookmark, selResults, deposited, cardQuery })
-  }, [wsIdNow, bookmark, selResults, deposited, cardQuery])
+    saveWorkbenchPanelState(wsIdNow, { bookmark, selResults, deposited, cardQuery, askThreads })
+  }, [wsIdNow, bookmark, selResults, deposited, cardQuery, askThreads])
 
   /** 空态"粘贴题目文本"确认：写入题干（有已有题干则追加） */
   function confirmPaste() {
@@ -267,7 +312,9 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
     try { summary = buildAttachmentContext(attachments, fullTableKeys).text }
     catch (e) { return setError(e.message) }
     setFullTableKeys(new Set())
+    setBookmark('精读')
     setBusy(true); setError(''); setStreamBuf('')
+    requestAnimationFrame(() => aiPanelBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' }))
     const sourceWsId = wsIdRef.current
     const request = ++readingRequest.current
     const ownsRequest = () => readingRequest.current === request && wsIdRef.current === sourceWsId
@@ -296,11 +343,33 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
       })).length
       if (requestBytes > 100000) throw new Error('本次解读请求超过 100000 字节，请缩短题干或减少选中的整表')
       await streamChat(settings, messages, { onDelta: (t) => { full = t; if (isCurrent()) setStreamBuf(t) } })
-      if (isCurrent()) patchWsAt?.(sourceWsId, { overview: full })
+      if (isCurrent()) {
+        patchWsAt?.(sourceWsId, { overview: full })
+        requestAnimationFrame(() => aiPanelBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' }))
+      }
     } catch (e) { if (isCurrent()) setError(e.message) }
     if (!ownsRequest()) return
     setStreamBuf('')
     setBusy(false)
+  }
+
+  function countOccurrencesBeforeRange(container, range, needle) {
+    if (!container || !range || !needle) return 0
+    try {
+      const pre = document.createRange()
+      pre.selectNodeContents(container)
+      pre.setEnd(range.startContainer, range.startOffset)
+      const beforeText = pre.toString()
+      let count = 0
+      let pos = 0
+      while ((pos = beforeText.indexOf(needle, pos)) !== -1) {
+        count += 1
+        pos += needle.length
+      }
+      return count
+    } catch {
+      return 0
+    }
   }
 
   function onSelect() {
@@ -308,15 +377,18 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
     const text = sel.toString().trim()
     const el = textRef.current
     if (text && sel.rangeCount > 0 && el) {
-      const rect = sel.getRangeAt(0).getBoundingClientRect()
+      const range = sel.getRangeAt(0)
+      const rect = range.getBoundingClientRect()
       const cRect = el.getBoundingClientRect()
+      const problemRoot = el.querySelector('.problem-shell') || el
+      const occurrence = countOccurrencesBeforeRange(problemRoot, range, text)
       // 转成 .ws-body 内容坐标系：视口差值 + 容器滚动偏移
       // → absolute 定位落在选区的真实内容位置，滚动时与文字保持相对位置不变
       const cx = rect.left - cRect.left + el.scrollLeft + rect.width / 2
       const cy = rect.top - cRect.top + el.scrollTop
       const x = Math.min(Math.max(cx, 90), Math.max(cRect.width - 90, 90))
       const y = cy >= 52 ? cy - 46 : cy + rect.height + 8
-      setFloatSel({ text, x, y })
+      setFloatSel({ text, x, y, occurrence })
     } else setFloatSel(null)
   }
 
@@ -325,6 +397,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
     if (!floatSel) return
     if (!settings.apiKey) return setError('请先在「模型设置」配置 API Key')
     const selectedText = floatSel.text
+    const selectedOccurrence = Number.isInteger(floatSel.occurrence) ? floatSel.occurrence : 0
     if (selectedText.length > 500) return setError('选中内容过长（>500 字），请缩小选区')
     setBusy(true); setError(''); setBookmark('精读'); setRoleStream('')
     const sourceWsId = wsIdRef.current
@@ -340,14 +413,159 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
       const parsed = extractJson(content)
       // 追加到精读记录列表（保留历史，不顶替之前的卡片，便于整理疑惑点）
       const record = parsed && parsed.role
-        ? { ...parsed, raw: content, time: Date.now(), selected: selectedText }
-        : { raw: content, fallback: true, time: Date.now(), selected: selectedText }
-      if (isCurrent()) setSelResults((prev) => [...prev, record])
+        ? { ...parsed, raw: content, time: Date.now(), selected: selectedText, occurrence: selectedOccurrence }
+        : { raw: content, fallback: true, time: Date.now(), selected: selectedText, occurrence: selectedOccurrence }
+      if (isCurrent()) {
+        let nextIndex = -1
+        setSelResults((prev) => {
+          nextIndex = prev.length
+          return [...prev, record]
+        })
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            if (nextIndex >= 0) {
+              setFlashRoleIdx(nextIndex)
+              roleCardRefs.current[nextIndex]?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+              window.setTimeout(() => setFlashRoleIdx((cur) => (cur === nextIndex ? -1 : cur)), 1600)
+            }
+          })
+        })
+      }
     } catch (e) { if (isCurrent()) setError(e.message) }
     if (!ownsRequest()) return
     setRoleStream('')
     setFloatSel(null); window.getSelection()?.removeAllRanges()
     setBusy(false)
+  }
+
+  function computeAnchorFromElement(el) {
+    const container = textRef.current
+    if (!container || !el) return { x: 24, y: 80 }
+    const rect = el.getBoundingClientRect()
+    const cRect = container.getBoundingClientRect()
+    const maxW = Math.max(container.clientWidth - 396, 16)
+    const x = Math.min(Math.max(rect.left - cRect.left + container.scrollLeft, 16), maxW)
+    const y = rect.bottom - cRect.top + container.scrollTop + 8
+    return { x, y }
+  }
+
+  function openAskWithQuote(quoteText, customAnchor = null, customOccurrence = null) {
+    const clean = String(quoteText || '').trim().slice(0, 500)
+    if (!clean) return
+    const container = textRef.current
+    const occ = Number.isInteger(customOccurrence) ? customOccurrence : (Number.isInteger(floatSel?.occurrence) ? floatSel.occurrence : 0)
+    const fallbackX = customAnchor?.x ?? (floatSel ? Math.min(Math.max(floatSel.x - 160, 16), Math.max((container?.clientWidth || 680) - 396, 16)) : 24)
+    const fallbackY = customAnchor?.y ?? (floatSel ? floatSel.y + 42 : (container?.scrollTop || 0) + 48)
+    const existing = askThreads.find((t) => t.quote === clean && (t.occurrence ?? 0) === occ)
+    if (existing) {
+      setAskThreads((prev) => prev.map((t) => (t.id === existing.id ? { ...t, anchor: { x: fallbackX, y: fallbackY } } : t)))
+      setActiveThreadId(existing.id)
+      setActiveLayerIdx(null)
+    } else {
+      const id = `ask-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      setAskThreads((prev) => [...prev, { id, quote: clean, occurrence: occ, anchor: { x: fallbackX, y: fallbackY }, layers: [] }])
+      setActiveThreadId(id)
+      setActiveLayerIdx(null)
+    }
+    setStackInput('')
+    setFloatSel(null)
+    window.getSelection()?.removeAllRanges()
+    requestAnimationFrame(() => stackInputRef.current?.focus({ preventScroll: true }))
+  }
+
+  function removeAskThread(threadId) {
+    setAskThreads((prev) => prev.filter((t) => t.id !== threadId))
+    if (activeThreadId === threadId) {
+      setActiveThreadId(null)
+      setActiveLayerIdx(null)
+    }
+  }
+
+  function handleAnnotationClick(ann, el) {
+    if (!ann) return
+    if (ann.kind === 'role') {
+      setBookmark('精读')
+      setFlashRoleIdx(ann.roleIndex)
+      requestAnimationFrame(() => {
+        const card = roleCardRefs.current[ann.roleIndex]
+        card?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      })
+      window.setTimeout(() => setFlashRoleIdx((cur) => (cur === ann.roleIndex ? -1 : cur)), 1500)
+      return
+    }
+    if (ann.kind === 'ask') {
+      const anchor = computeAnchorFromElement(el)
+      setAskThreads((prev) => prev.map((t) => (t.id === ann.threadId ? { ...t, anchor } : t)))
+      setActiveThreadId(ann.threadId)
+      setActiveLayerIdx(null)
+      setStackInput('')
+      requestAnimationFrame(() => stackInputRef.current?.focus({ preventScroll: true }))
+    }
+  }
+
+  async function sendStackQuestion(threadId) {
+    if (askBusy) return
+    const thread = askThreads.find((t) => t.id === threadId)
+    if (!thread) return
+    const question = stackInput.trim() || (thread.layers.length === 0 ? '请结合这道题，用大白话解释这句话在建模里的意思和作用。' : '')
+    if (!question) return
+    if (!settings.apiKey) {
+      setError('请先在「模型设置」配置 API Key')
+      return
+    }
+    const sourceWsId = wsIdRef.current
+    const req = ++askRequest.current
+    const owns = () => askRequest.current === req && wsIdRef.current === sourceWsId
+    const layerId = `layer-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`
+    const history = thread.layers.slice(-6).flatMap((l) => [
+      { role: 'user', content: l.question },
+      ...(l.reply ? [{ role: 'assistant', content: l.reply }] : []),
+    ])
+    const contextPrefix = problemText.trim() ? `【当前题目节选】\n${problemText.trim().slice(0, 2600)}\n\n` : ''
+    const userContent = `${contextPrefix}【用户划选的题干片段】\n「${thread.quote}」\n\n【用户第 ${thread.layers.length + 1} 层提问】\n${question}`
+
+    setError('')
+    setAskBusy(true)
+    setStackInput('')
+    setActiveLayerIdx(null)
+    setAskThreads((prev) => prev.map((t) => (
+      t.id === threadId ? { ...t, layers: [...t.layers, { id: layerId, question, reply: '' }] } : t
+    )))
+    try {
+      let full = ''
+      await streamChat(settings, [
+        { role: 'system', content: ASK_TUTOR_SYSTEM },
+        ...history,
+        { role: 'user', content: userContent },
+      ], {
+        onDelta: (t) => {
+          full = t
+          if (!owns()) return
+          setAskThreads((prev) => prev.map((item) => (
+            item.id === threadId
+              ? { ...item, layers: item.layers.map((l) => (l.id === layerId ? { ...l, reply: full } : l)) }
+              : item
+          )))
+        },
+      })
+      if (owns() && !full.trim()) {
+        setAskThreads((prev) => prev.map((item) => (
+          item.id === threadId
+            ? { ...item, layers: item.layers.map((l) => (l.id === layerId ? { ...l, reply: '（模型未返回内容，请重试）' } : l)) }
+            : item
+        )))
+      }
+    } catch (e) {
+      if (owns()) {
+        setAskThreads((prev) => prev.map((item) => (
+          item.id === threadId
+            ? { ...item, layers: item.layers.map((l) => (l.id === layerId ? { ...l, reply: `提问失败：${e.message}` } : l)) }
+            : item
+        )))
+      }
+    } finally {
+      if (owns()) setAskBusy(false)
+    }
   }
 
   function openDeposit(record, index) {
@@ -447,15 +665,26 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
   }
 
   const overviewHits = overview ? findConcepts(overview) : []
+  const annotations = useMemo(() => {
+    const items = []
+    askThreads.forEach((thread, idx) => {
+      if (thread.quote?.trim()) {
+        items.push({ id: thread.id, kind: 'ask', text: thread.quote, occurrence: Number.isInteger(thread.occurrence) ? thread.occurrence : 0, badge: `墨${idx + 1}`, threadId: thread.id })
+      }
+    })
+    selResults.forEach((r, idx) => {
+      const text = (r.selected || r.quote || '').trim()
+      if (!text || r.fallback) return
+      const roleClass = r.role === '约束条件' ? 'constraint' : r.role === '目标' ? 'target' : r.role === '已知条件' ? 'known' : r.role === '假设' ? 'assumption' : 'bg'
+      items.push({ id: `role-${idx}`, kind: 'role', text, occurrence: Number.isInteger(r.occurrence) ? r.occurrence : 0, badge: `解${idx + 1}`, roleClass, roleIndex: idx })
+    })
+    return items
+  }, [askThreads, selResults])
+  const activeThread = askThreads.find((t) => t.id === activeThreadId) || null
+  const activeThreadIndex = activeThread ? askThreads.findIndex((t) => t.id === activeThread.id) : -1
 
   return (
     <div className="ws reading-workspace" style={{ '--panel-w': panelW }}>
-      {/* 左侧收起图标栏 */}
-      <aside className="rail">
-        <button className="rail-btn" onClick={onExpandSidebar} title="展开侧栏"><IconMenu size={16} /></button>
-        <button className="rail-btn rail-back" onClick={onNewWorkspace} title="新建工作区"><IconPlus size={16} /></button>
-      </aside>
-
       {/* 主区 */}
       <section className="ws-main">
         <div className="ws-main-head">
@@ -465,10 +694,35 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
               <button className="btn btn-primary btn-sm" onClick={runOverview} disabled={busy}>
                 {busy ? 'AI 解读中…' : <><IconSparkles size={14} /> AI 整体解读</>}
               </button>
-              <button className="btn btn-ghost btn-sm" onClick={() => { setEditText(problemText); setEditOpen(true) }}>编辑题干</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => setClearOpen(true)}>清空</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => problemFileInputRef.current?.click()}>上传题干</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => fileInputRef.current?.click()}>上传附件</button>
+              <div className="wb-tools-menu" ref={toolsMenuRef}>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  aria-expanded={toolsMenuOpen}
+                  aria-haspopup="menu"
+                  onClick={() => setToolsMenuOpen((v) => !v)}
+                >
+                  题目与附件 ▾
+                </button>
+                {toolsMenuOpen && (
+                  <div className="wb-tools-dropdown" role="menu">
+                    <button type="button" role="menuitem" onClick={() => { setToolsMenuOpen(false); fileInputRef.current?.click() }}>
+                      <IconTable size={13} /> 上传附件
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => { setToolsMenuOpen(false); problemFileInputRef.current?.click() }}>
+                      <IconFile size={13} /> 重新上传题干
+                    </button>
+                    <button type="button" role="menuitem" onClick={() => { setToolsMenuOpen(false); setEditText(problemText); setEditOpen(true) }}>
+                      <IconBook size={13} /> 编辑题干文本
+                    </button>
+                    <div className="wb-tools-sep" />
+                    <button type="button" role="menuitem" className="danger" onClick={() => { setToolsMenuOpen(false); setClearOpen(true) }}>
+                      清空当前题干
+                    </button>
+                  </div>
+                )}
+              </div>
+              <button className="btn btn-ghost btn-sm" onClick={() => { location.hash = '#/modeling' }}>去思路树 →</button>
             </div>
           )}
         </div>
@@ -505,11 +759,21 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
                 <button className="empty-btn" aria-label="上传附件" onClick={() => fileInputRef.current?.click()}><span className="ic"><IconTable size={20} /></span><span className="empty-btn-copy">上传附件<small>表格、数据与参考资料</small></span></button>
               </div>
               <span className="hint">可以先整理题目，使用 AI 解读时再配置模型。</span>
-              {error && <div className="alert error">{error}</div>}
+              {error && (
+                <div className="alert error role-alert-row">
+                  <span>{error}</span>
+                  {error.includes('API Key') && <button type="button" className="btn btn-ghost btn-sm" onClick={() => { location.hash = '#/settings' }}>去模型设置</button>}
+                </div>
+              )}
             </div>
           ) : (
             <>
-              {error && <div className="alert error">{error}</div>}
+              {error && (
+                <div className="alert error role-alert-row">
+                  <span>{error}</span>
+                  {error.includes('API Key') && <button type="button" className="btn btn-ghost btn-sm" onClick={() => { location.hash = '#/settings' }}>去模型设置</button>}
+                </div>
+              )}
               {!hasContent && (
                 <>
                   <div className="slim-bar">
@@ -531,7 +795,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
                   </div>
                 </>
               )}
-              {hasContent && <ProblemTextView text={problemText} sourceKind={ws?.problemSourceKind || ''} pages={problemPages} document={ws?.problemDocument} />}
+              {hasContent && <ProblemTextView text={problemText} sourceKind={ws?.problemSourceKind || ''} pages={problemPages} document={ws?.problemDocument} annotations={annotations} onAnnotationClick={handleAnnotationClick} />}
               <AttachmentList attachments={attachments} onRemove={(id) => patchWs((prev) => ({ attachments: (prev?.attachments || []).filter((a) => a.id !== id) }))} />
               {fullTableOptions(attachments).some((option) => option.rows > 3) && (
                 <fieldset className="reading-table-context">
@@ -555,13 +819,127 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
             </>
           )}
 
-          {/* 划词浮动工具栏：absolute 锁定在选区旁（随正文滚动） */}
+          {/* 划词浮动工具栏：Antigravity 极简一体轻浮条 */}
           {floatSel && (
             <div className="float-toolbar" style={{ left: floatSel.x, top: floatSel.y }} onMouseDown={(e) => e.preventDefault()}>
-              <button className="btn btn-primary btn-sm" onClick={explainSelection} disabled={busy}><IconSparkles size={13} /> AI 解读</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => setFloatSel(null)}>取消</button>
+              <button type="button" className="float-action float-action-ask" onClick={() => openAskWithQuote(floatSel.text)} disabled={askBusy}><IconSparkles size={12} /> 问小墨</button>
+              <span className="float-divider" aria-hidden="true" />
+              <button type="button" className="float-action" onClick={explainSelection} disabled={busy}>AI 解读</button>
             </div>
           )}
+
+          {/* 原位悬浮：小墨可叠加栈式提问卡片 */}
+          {activeThread && (() => {
+            const layers = activeThread.layers || []
+            const shownIdx = activeLayerIdx !== null && activeLayerIdx < layers.length
+              ? activeLayerIdx
+              : Math.max(layers.length - 1, 0)
+            const shownLayer = layers[shownIdx] || null
+            const stackedAbove = layers.slice(0, shownIdx)
+            const stackedBelow = layers.slice(shownIdx + 1)
+            return (
+              <div
+                className="wb-stack-popover"
+                style={{ left: activeThread.anchor?.x ?? 24, top: activeThread.anchor?.y ?? 80 }}
+                role="dialog"
+                aria-label="小墨悬浮提问栈"
+                onMouseUp={(e) => e.stopPropagation()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.stopPropagation()
+                    setActiveThreadId(null)
+                    setActiveLayerIdx(null)
+                  }
+                }}
+              >
+                {stackedAbove.length > 0 && (
+                  <div className="wb-stack-strips">
+                    {stackedAbove.map((layer, idx) => (
+                      <button
+                        key={layer.id}
+                        type="button"
+                        className="wb-stack-strip"
+                        style={{ '--depth': stackedAbove.length - idx }}
+                        onClick={() => setActiveLayerIdx(idx)}
+                        title={layer.question}
+                      >
+                        <span className="wb-stack-layer-no">L{idx + 1}</span>
+                        <span className="wb-stack-strip-text">{layer.question}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <div className="wb-stack-card">
+                  <div className="wb-stack-head">
+                    <span className="wb-stack-badge">墨{activeThreadIndex + 1}</span>
+                    <span className="wb-stack-title">
+                      {layers.length > 0 ? `第 ${shownIdx + 1} / ${layers.length} 层追问` : '就地向小墨提问'}
+                    </span>
+                    <div className="wb-stack-head-actions">
+                      <button type="button" className="wb-stack-mini-btn" onClick={() => { setActiveThreadId(null); setActiveLayerIdx(null) }} title="收纳回题干角标 (Esc)">收起</button>
+                      <button type="button" className="wb-stack-mini-btn danger" onClick={() => removeAskThread(activeThread.id)} title="删除这条标注与问答">删除</button>
+                    </div>
+                  </div>
+                  <div className="wb-stack-quote" title={activeThread.quote}>「{activeThread.quote}」</div>
+                  {shownLayer ? (
+                    <div className="wb-stack-body">
+                      <div className="wb-stack-q">{shownLayer.question}</div>
+                      <div className="wb-stack-a">
+                        {shownLayer.reply ? <MD text={shownLayer.reply} /> : <span className="hint">小墨正在思考…</span>}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="wb-stack-empty">针对这句题干提问，回答会直接收纳在原文「墨{activeThreadIndex + 1}」角标里；继续追问会一层层叠在上方。</div>
+                  )}
+                  <div className="wb-stack-composer">
+                    <textarea
+                      ref={stackInputRef}
+                      rows={1}
+                      value={stackInput}
+                      onChange={(e) => setStackInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault()
+                          sendStackQuestion(activeThread.id)
+                        }
+                      }}
+                      placeholder={layers.length > 0 ? '继续追问，压入下一层（Enter 发送）…' : '输入你的疑问，直接 Enter 也可让小墨解释…'}
+                      disabled={askBusy}
+                    />
+                    <button
+                      type="button"
+                      className="wb-stack-send"
+                      onClick={() => sendStackQuestion(activeThread.id)}
+                      disabled={askBusy || (layers.length > 0 && !stackInput.trim())}
+                      title="发送给小墨"
+                      aria-label="发送给小墨"
+                    >
+                      <IconSend size={13} />
+                    </button>
+                  </div>
+                </div>
+                {stackedBelow.length > 0 && (
+                  <div className="wb-stack-strips is-below">
+                    {stackedBelow.map((layer, offset) => {
+                      const idx = shownIdx + 1 + offset
+                      return (
+                        <button
+                          key={layer.id}
+                          type="button"
+                          className="wb-stack-strip"
+                          onClick={() => setActiveLayerIdx(idx)}
+                          title={layer.question}
+                        >
+                          <span className="wb-stack-layer-no">L{idx + 1}</span>
+                          <span className="wb-stack-strip-text">{layer.question}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            )
+          })()}
         </div>
       </section>
 
@@ -578,7 +956,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
           <button type="button" aria-pressed={bookmark === '精读'} onClick={() => setBookmark('精读')}>选段精读</button>
           <button type="button" aria-pressed={bookmark === '卡片'} onClick={() => setBookmark('卡片')}>知识卡片</button>
         </div>
-        <div className="ai-panel-body">
+        <div className="ai-panel-body" ref={aiPanelBodyRef}>
           {bookmark === '精读' && overview && (
             <div className="card overview-card" style={{ padding: 14, marginBottom: 12 }}>
               <div className="section-label" style={{ marginBottom: 8 }}><IconBook size={14} /> 整体解读</div>
@@ -590,58 +968,100 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
             <>
               {selResults.length === 0 && !busy && !overview.trim() && <div className="reading-empty-guide">
                 <IconLightbulb size={25} />
-                <h2>让每一条条件都有依据</h2>
-                <p>选中题干中的一段文字，让 AI 帮你分辨它的作用。你可以追问、核对，再决定如何使用。</p>
+                <h2>划词批注，就地追问小墨</h2>
+                <p>选中题干任意一句话：点「问小墨」在原文旁展开栈式提问卡并自动收纳成角标；点「AI 解读」在右侧生成建模角色卡并双向定位。</p>
                 <div className="reading-role-tags"><span>目标</span><span>约束</span><span>已知条件</span><span>假设</span><span>背景</span></div>
               </div>}
-              {busy && roleStream && (
-                <div className="card" style={{ padding: 14, marginBottom: 10 }}>
-                  <div className="section-label" style={{ marginBottom: 6 }}><IconClock size={13} /> AI 正在判定…</div>
-                  <pre className="role-stream">{roleStream}</pre>
-                </div>
-              )}
+              {busy && roleStream && (() => {
+                const roleHint = roleStream.match(/"role"\s*:\s*"([^"]+)"/)?.[1] || ''
+                return (
+                  <div className="role-analyzing-card" role="status" aria-live="polite">
+                    <div className="role-analyzing-head">
+                      <span className="role-analyzing-dot" aria-hidden="true" />
+                      <span>AI 正在判定这段文字的建模作用…</span>
+                    </div>
+                    {roleHint && <div className="role-analyzing-hint">已识别角色：<b>{roleHint}</b>，正在提炼关键结论…</div>}
+                  </div>
+                )
+              })()}
               {selResults.length > 0 && (
                 <div className="sel-clear-row">
-                  <span className="hint" style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconBookmark size={13} /> 精读记录 {selResults.length} 条（划词结果累积保留，便于整理疑惑点）</span>
+                  <span className="hint" style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconBookmark size={13} /> 精读记录 {selResults.length} 条</span>
                   <button className="btn btn-ghost btn-sm" onClick={() => setSelResults([])} title="清空全部精读记录">清空</button>
                 </div>
               )}
-              {selResults.map((selResult, i) =>
-                selResult.fallback ? (
-                  <div className="card" key={i} style={{ padding: 14, marginBottom: 10 }}>
+              {selResults.map((selResult, i) => {
+                const roleClass = selResult.role === '约束条件' ? 'constraint' : selResult.role === '目标' ? 'target' : selResult.role === '已知条件' ? 'known' : selResult.role === '假设' ? 'assumption' : 'bg'
+                const excerpt = (selResult.selected || selResult.quote || '').trim()
+                const meaning = roleMeaning[selResult.role] || ''
+                const relatedConcepts = findConcepts(`${selResult.info || ''} ${selResult.impact || ''} ${selResult.guide || ''}`).slice(0, 2)
+                return selResult.fallback ? (
+                  <div className="card" key={i} ref={(el) => { roleCardRefs.current[i] = el }} style={{ padding: 14, marginBottom: 10 }}>
                     <div className="sel-index">#{i + 1} · 未解析为角色卡</div>
                     <MD text={selResult.raw} />
                   </div>
                 ) : (
-                  <div key={i} className={`role-card role-${(selResult.role === '约束条件' ? 'constraint' : selResult.role === '目标' ? 'target' : selResult.role === '已知条件' ? 'known' : selResult.role === '假设' ? 'assumption' : 'bg')}`}>
-                    <div className="sel-index">
-                      <span>#{i + 1}</span>
-                      {selResult.selected && <span className="sel-quote">「{selResult.selected.slice(0, 30)}{selResult.selected.length > 30 ? '…' : ''}」</span>}
+                  <article
+                    key={i}
+                    ref={(el) => { roleCardRefs.current[i] = el }}
+                    className={`role-card role-${roleClass}${flashRoleIdx === i ? ' is-flash' : ''}`}
+                  >
+                    <div className="role-card-head">
+                      <div className="role-head-left">
+                        <span className={`role-dot role-dot-${roleClass}`} aria-hidden="true" />
+                        <span className={`role-label role-label-${roleClass}`}>{selResult.role}</span>
+                        {meaning && <span className="role-meaning">· {meaning}</span>}
+                      </div>
+                      <span className="role-card-num">解{i + 1}</span>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-                      <span className={`tag tag-${selResult.role === '约束条件' ? 'constraint' : selResult.role === '目标' ? 'target' : selResult.role === '已知条件' ? 'known' : selResult.role === '假设' ? 'assumption' : 'bg'}`}>
-                        <span className="pt" />{selResult.role}
-                      </span>
-                      <span className="conf">置信度 <b>{selResult.confidence ?? '—'}%</b></span>
-                    </div>
-                    <div style={{ fontSize: 14, marginBottom: 6 }}><b>这段给出：</b>{selResult.info || '—'}</div>
-                    <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 8 }}><b>对建模的影响：</b>{selResult.impact || '—'}</div>
-                    {selResult.guide && (
-                      <div className="role-guide"><IconLightbulb size={13} /> 引导思考：{selResult.guide}</div>
+                    {excerpt && (
+                      <div className="role-card-excerpt" title={excerpt}>“{excerpt}”</div>
                     )}
-                    {selResult.quote && <div className="hint">引用原文：「{selResult.quote}」</div>}
+                    <p className="role-card-takeaway">{selResult.info || '—'}</p>
+                    <div className="role-card-impact">
+                      <span className="role-impact-label">落到模型</span>
+                      <p>{selResult.impact || '—'}</p>
+                    </div>
+                    {selResult.guide && (
+                      <div className="role-guide-box">
+                        <span className="role-guide-title"><IconSparkles size={12} /> 小墨追问</span>
+                        <p>{selResult.guide}</p>
+                      </div>
+                    )}
+                    {relatedConcepts.length > 0 && (
+                      <div className="role-concepts">
+                        {relatedConcepts.map((cid) => (
+                          <button
+                            key={cid}
+                            type="button"
+                            className="role-concept-chip"
+                            onClick={() => { setBookmark('卡片'); setCardQuery(cid) }}
+                          >
+                            <IconBook size={11} /> 相关概念
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     <div className="role-card-actions">
+                      {excerpt && (
+                        <button type="button" className="role-action-link is-ask" onClick={() => openAskWithQuote(excerpt)}>
+                          <IconSparkles size={12} /> 追问小墨
+                        </button>
+                      )}
                       {deposited.has(i) ? (
-                        <span className="role-deposited">已写入拆解块</span>
+                        <>
+                          <span className="role-deposited">已写入拆解块</span>
+                          <button type="button" className="role-action-link" onClick={() => { location.hash = '#/modeling' }}>去思路树 →</button>
+                        </>
                       ) : (
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => openDeposit(selResult, i)}>
-                          <IconPlus size={13} /> 写入拆解块
+                        <button type="button" className="role-action-link" onClick={() => openDeposit(selResult, i)}>
+                          <IconPlus size={12} /> 写入拆解块
                         </button>
                       )}
                     </div>
-                  </div>
-                ),
-              )}
+                  </article>
+                )
+              })}
               {busy && !roleStream && <div className="hint" style={{ textAlign: 'center', padding: 12 }}>AI 分析中…</div>}
             </>
           )}

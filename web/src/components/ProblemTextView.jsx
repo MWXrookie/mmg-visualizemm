@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { marked } from 'marked'
 import { IconFile } from './Icons.jsx'
 import { sanitize, renderMath } from './MD.jsx'
@@ -8,7 +8,203 @@ function renderBlock(text) {
   return renderMath(sanitize(marked.parse(String(text || ''))))
 }
 
-function renderPdfItem(item, index) {
+function normalizeAnnotations(annotations) {
+  return (Array.isArray(annotations) ? annotations : [])
+    .filter((a) => a && typeof a.text === 'string' && a.text.trim().length >= 2)
+    .sort((a, b) => b.text.trim().length - a.text.trim().length)
+}
+
+function markClassName(ann) {
+  if (ann.kind === 'ask') return 'pt-mark pt-mark-ask'
+  return `pt-mark pt-mark-role pt-mark-role-${ann.roleClass || 'bg'}`
+}
+
+function renderAnnotatedText(rawText, annotations, onAnnotationClick, tracker) {
+  const source = String(rawText || '')
+  if (!source || !annotations.length) return source
+  const segments = []
+  let cursor = 0
+  while (cursor < source.length) {
+    let best = null
+    for (const ann of annotations) {
+      if (tracker.done.has(ann.id)) continue
+      const needle = ann.text.trim()
+      const targetOcc = Number.isInteger(ann.occurrence) ? ann.occurrence : 0
+      let seen = tracker.seen.get(ann.id) || 0
+      let searchFrom = cursor
+      let foundIdx = -1
+      while (searchFrom < source.length) {
+        const idx = source.indexOf(needle, searchFrom)
+        if (idx === -1) break
+        if (seen === targetOcc) {
+          foundIdx = idx
+          break
+        }
+        seen += 1
+        searchFrom = idx + needle.length
+      }
+      if (foundIdx === -1) continue
+      if (!best || foundIdx < best.idx || (foundIdx === best.idx && needle.length > best.len)) {
+        best = { idx: foundIdx, len: needle.length, ann }
+      }
+    }
+    if (!best) {
+      for (const ann of annotations) {
+        if (tracker.done.has(ann.id)) continue
+        const needle = ann.text.trim()
+        let seen = tracker.seen.get(ann.id) || 0
+        let pos = cursor
+        while ((pos = source.indexOf(needle, pos)) !== -1) {
+          seen += 1
+          pos += needle.length
+        }
+        tracker.seen.set(ann.id, seen)
+      }
+      segments.push(source.slice(cursor))
+      break
+    }
+    const skippedSlice = source.slice(cursor, best.idx)
+    for (const ann of annotations) {
+      if (tracker.done.has(ann.id) || ann.id === best.ann.id) continue
+      const needle = ann.text.trim()
+      let seen = tracker.seen.get(ann.id) || 0
+      let pos = 0
+      while ((pos = skippedSlice.indexOf(needle, pos)) !== -1) {
+        seen += 1
+        pos += needle.length
+      }
+      tracker.seen.set(ann.id, seen)
+    }
+    if (best.idx > cursor) segments.push(skippedSlice)
+    const matched = source.slice(best.idx, best.idx + best.len)
+    const { ann } = best
+    tracker.done.add(ann.id)
+    segments.push(
+      <mark
+        key={`${ann.id}-${best.idx}`}
+        className={markClassName(ann)}
+        data-ann-id={ann.id}
+        data-ann-kind={ann.kind}
+        role="button"
+        tabIndex={0}
+        title={ann.kind === 'ask' ? '点击展开小墨悬浮提问栈' : '点击定位到右侧 AI 解读卡片'}
+        onClick={(e) => {
+          e.stopPropagation()
+          onAnnotationClick?.(ann, e.currentTarget)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            onAnnotationClick?.(ann, e.currentTarget)
+          }
+        }}
+      >
+        {matched}
+        {ann.badge && <sup className="pt-cite-badge">{ann.badge}</sup>}
+      </mark>,
+    )
+    cursor = best.idx + best.len
+  }
+  return segments
+}
+
+function applyDomAnnotations(container, annotations) {
+  if (!container || !annotations.length) return
+  const tracker = { seen: new Map(), done: new Set() }
+  const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT
+      const parent = node.parentElement
+      if (!parent || parent.closest('.katex, code, pre, mark.pt-mark, script, style')) {
+        return NodeFilter.FILTER_REJECT
+      }
+      return NodeFilter.FILTER_ACCEPT
+    },
+  })
+  const textNodes = []
+  let current
+  while ((current = walker.nextNode())) textNodes.push(current)
+  for (const node of textNodes) {
+    const source = node.nodeValue || ''
+    let cursor = 0
+    let matchedAny = false
+    const frag = document.createDocumentFragment()
+    while (cursor < source.length) {
+      let best = null
+      for (const ann of annotations) {
+        if (tracker.done.has(ann.id)) continue
+        const needle = ann.text.trim()
+        const targetOcc = Number.isInteger(ann.occurrence) ? ann.occurrence : 0
+        let seen = tracker.seen.get(ann.id) || 0
+        let searchFrom = cursor
+        let foundIdx = -1
+        while (searchFrom < source.length) {
+          const idx = source.indexOf(needle, searchFrom)
+          if (idx === -1) break
+          if (seen === targetOcc) {
+            foundIdx = idx
+            break
+          }
+          seen += 1
+          searchFrom = idx + needle.length
+        }
+        if (foundIdx === -1) continue
+        if (!best || foundIdx < best.idx || (foundIdx === best.idx && needle.length > best.len)) {
+          best = { idx: foundIdx, len: needle.length, ann }
+        }
+      }
+      if (!best) {
+        for (const ann of annotations) {
+          if (tracker.done.has(ann.id)) continue
+          const needle = ann.text.trim()
+          let seen = tracker.seen.get(ann.id) || 0
+          let pos = cursor
+          while ((pos = source.indexOf(needle, pos)) !== -1) {
+            seen += 1
+            pos += needle.length
+          }
+          tracker.seen.set(ann.id, seen)
+        }
+        if (matchedAny) frag.appendChild(document.createTextNode(source.slice(cursor)))
+        break
+      }
+      matchedAny = true
+      const skippedSlice = source.slice(cursor, best.idx)
+      for (const ann of annotations) {
+        if (tracker.done.has(ann.id) || ann.id === best.ann.id) continue
+        const needle = ann.text.trim()
+        let seen = tracker.seen.get(ann.id) || 0
+        let pos = 0
+        while ((pos = skippedSlice.indexOf(needle, pos)) !== -1) {
+          seen += 1
+          pos += needle.length
+        }
+        tracker.seen.set(ann.id, seen)
+      }
+      if (best.idx > cursor) frag.appendChild(document.createTextNode(skippedSlice))
+      tracker.done.add(best.ann.id)
+      const mark = document.createElement('mark')
+      mark.className = markClassName(best.ann)
+      mark.dataset.annId = best.ann.id
+      mark.dataset.annKind = best.ann.kind
+      mark.tabIndex = 0
+      mark.setAttribute('role', 'button')
+      mark.title = best.ann.kind === 'ask' ? '点击展开小墨悬浮提问栈' : '点击定位到右侧 AI 解读卡片'
+      mark.appendChild(document.createTextNode(source.slice(best.idx, best.idx + best.len)))
+      if (best.ann.badge) {
+        const sup = document.createElement('sup')
+        sup.className = 'pt-cite-badge'
+        sup.textContent = best.ann.badge
+        mark.appendChild(sup)
+      }
+      frag.appendChild(mark)
+      cursor = best.idx + best.len
+    }
+    if (matchedAny && node.parentNode) node.parentNode.replaceChild(frag, node)
+  }
+}
+
+function renderPdfItem(item, index, annotations, onAnnotationClick, tracker) {
   if (item.type === 'table') {
     const columns = Math.max(...item.rows.map((row) => row.length))
     return <div key={`table-${index}`} className="document-table-scroll" tabIndex={0} role="region" aria-label="PDF列对齐内容，可横向滚动">
@@ -19,15 +215,15 @@ function renderPdfItem(item, index) {
   }
   if (item.type === 'section') {
     const Heading = item.level === 2 ? 'h2' : 'h3'
-    return <Heading key={`section-${index}`} className="pdf-document-heading">{item.text}</Heading>
+    return <Heading key={`section-${index}`} className="pdf-document-heading">{renderAnnotatedText(item.text, annotations, onAnnotationClick, tracker)}</Heading>
   }
   if (item.type === 'body') {
-    return <p key={`body-${index}`} className={`pdf-document-paragraph${item.indent ? ' is-indented' : ''}`}>{item.text}</p>
+    return <p key={`body-${index}`} className={`pdf-document-paragraph${item.indent ? ' is-indented' : ''}`}>{renderAnnotatedText(item.text, annotations, onAnnotationClick, tracker)}</p>
   }
   return null
 }
 
-function PdfSectionCard({ page }) {
+function PdfSectionCard({ page, annotations, onAnnotationClick, tracker }) {
   const content = Array.isArray(page.items) ? page.items : []
   return (
     <section className="pdf-page-card">
@@ -37,7 +233,7 @@ function PdfSectionCard({ page }) {
       <div className="pdf-page-body">
         {content.length > 0 ? (
           <div className="pdf-page-content">
-            {content.map((item, index) => renderPdfItem(item, index))}
+            {content.map((item, index) => renderPdfItem(item, index, annotations, onAnnotationClick, tracker))}
           </div>
         ) : (
           <div className="pdf-empty">未提取到可读文本</div>
@@ -89,16 +285,41 @@ function PdfOriginal({ document }) {
   </div>
 }
 
-export default function ProblemTextView({ text, sourceKind = 'text', pages = [], document = null }) {
+export default function ProblemTextView({ text, sourceKind = 'text', pages = [], document = null, annotations = [], onAnnotationClick = null }) {
   const [original, setOriginal] = useState(false)
+  const mdRef = useRef(null)
   useEffect(() => setOriginal(false), [document?.data])
   const isPdf = sourceKind === 'pdf'
   const showOriginal = !!document?.data && (original || !String(text || '').trim())
   const textLabel = document?.data && pages.length === 0 && String(text || '').trim() ? '已编辑文本' : '提取文本'
   const analysis = analyzeProblemText(text, sourceKind, pages)
+  const normalizedAnns = useMemo(() => normalizeAnnotations(annotations), [annotations])
+  const renderedHtml = useMemo(() => (isPdf ? '' : renderBlock(analysis.raw)), [isPdf, analysis.raw])
+
+  useEffect(() => {
+    if (isPdf || !mdRef.current) return
+    mdRef.current.innerHTML = renderedHtml
+    if (normalizedAnns.length) applyDomAnnotations(mdRef.current, normalizedAnns)
+  }, [isPdf, renderedHtml, normalizedAnns])
 
   if (!isPdf) {
-    return <div className="problem-shell is-text"><div className="problem-text markdown-body" dangerouslySetInnerHTML={{ __html: renderBlock(analysis.raw) }} /></div>
+    return (
+      <div className="problem-shell is-text">
+        <div
+          ref={mdRef}
+          className="problem-text markdown-body"
+          onClick={(e) => {
+            const mark = e.target?.closest?.('mark[data-ann-id]')
+            if (!mark) return
+            const ann = normalizedAnns.find((item) => item.id === mark.dataset.annId)
+            if (ann) {
+              e.stopPropagation()
+              onAnnotationClick?.(ann, mark)
+            }
+          }}
+        />
+      </div>
+    )
   }
 
   const pageList = analysis.pages.length > 0
@@ -113,11 +334,14 @@ export default function ProblemTextView({ text, sourceKind = 'text', pages = [],
         <button className="btn btn-sm btn-ghost" aria-pressed={!showOriginal} disabled={!String(text || '').trim()} onClick={() => setOriginal(false)}>{textLabel}</button>
         <button className="btn btn-sm btn-ghost" aria-pressed={showOriginal} onClick={() => setOriginal(true)}>PDF原版</button>
       </div> : <p className="hint">此工作区未保存原PDF；重新上传后可对照原版表格与排版。</p>}
-      {showOriginal ? <PdfOriginal key={document.data.slice(-60)} document={document} /> : <div className="pdf-problem-body">
-        {pageList.map((page, i) => (
-          <PdfSectionCard key={`${page.no}-${i}`} page={page} />
-        ))}
-      </div>}
+      {showOriginal ? <PdfOriginal key={document.data.slice(-60)} document={document} /> : (() => {
+        const pdfTracker = { seen: new Map(), done: new Set() }
+        return <div className="pdf-problem-body">
+          {pageList.map((page, i) => (
+            <PdfSectionCard key={`${page.no}-${i}`} page={page} annotations={normalizedAnns} onAnnotationClick={onAnnotationClick} tracker={pdfTracker} />
+          ))}
+        </div>
+      })()}
     </div>
   )
 }

@@ -16,6 +16,11 @@
     linear-gradient(to bottom, color-mix(in srgb, var(--border) 34%, transparent) 1px, transparent 1px);
   background-size: 32px 32px;
 }
+:root[data-theme='dark'] .learning-entry {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 2.8%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 2.8%) 1px, transparent 1px);
+}
 
 .learning-entry-topbar {
   position: sticky;
@@ -58,10 +63,10 @@
   flex: none;
   display: grid;
   place-items: center;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--primary-strong);
-  background: var(--primary);
-  color: var(--on-primary);
+  border-radius: 5px;
+  border: 1px solid var(--ink-btn);
+  background: var(--ink-btn);
+  color: var(--on-ink-btn);
   font-family: var(--display);
   font-size: 15px;
   font-weight: 700;

@@ -470,7 +470,28 @@ export default function App() {
   }
   const isEntry = ENTRY_VIEWS.includes(view)
   const resumeWorkspace = wsList.find((item) => item.id === wsId) || wsList[0]
-  const toggleTheme = () => setTheme((current) => current === 'dark' ? 'light' : 'dark')
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
+    if (reduceMotion) {
+      setTheme(next)
+      return
+    }
+    if (typeof document.startViewTransition === 'function') {
+      document.documentElement.classList.add('theme-vt')
+      const transition = document.startViewTransition(() => {
+        document.documentElement.setAttribute('data-theme', next)
+        setTheme(next)
+      })
+      transition.finished.finally(() => {
+        document.documentElement.classList.remove('theme-vt')
+      })
+      return
+    }
+    document.documentElement.classList.add('theme-transitioning')
+    setTheme(next)
+    window.setTimeout(() => document.documentElement.classList.remove('theme-transitioning'), 420)
+  }
 
   return (
     <div className={`app-shell ${isEntry ? 'learning-shell' : wsCollapsed && view !== 'settings' ? 'rail-only' : ''}`}>
@@ -488,6 +509,18 @@ export default function App() {
         <div className="sb-brand">
           <div className="sb-logo">M</div>
           {!wsCollapsed && <span className="sb-name">MMG_VisualizeMM</span>}
+          {view !== 'settings' && (
+            <button
+              type="button"
+              className="sb-collapse-btn"
+              onClick={() => setWsCollapsed((collapsed) => !collapsed)}
+              title={wsCollapsed ? '展开工作区侧栏' : '收起工作区侧栏'}
+              aria-label={wsCollapsed ? '展开工作区侧栏' : '收起工作区侧栏'}
+              aria-expanded={!wsCollapsed}
+            >
+              <IconMenu size={15} />
+            </button>
+          )}
         </div>
         {!wsCollapsed && <div className="sb-section sb-function-label">功 能</div>}
         <nav className="sb-nav" aria-label="主要功能">
@@ -561,7 +594,7 @@ export default function App() {
         <Suspense fallback={pageLoading}>
           {isEntry && <LearningEntry view={view} theme={theme} onToggleTheme={toggleTheme} resumeWorkspace={resumeWorkspace} onStart={startLearning} onResume={resumeLearning} />}
         </Suspense>
-        {/* 读题、建模首次进入时加载，切页后保留已挂载的工作台状态。 */}
+        {/* 工作台首次进入时加载，切页后保留已挂载的状态。 */}
         <Suspense fallback={view === 'workbench' ? pageLoading : null}>
           <div ref={focusReadingInput} className={`page-view ${view === 'workbench' ? 'active' : ''}`}>
             {visited.has('workbench') && <Workbench {...pageProps} workspaceCreating={workspaceCreating} onNewWorkspace={() => newWorkspace()} />}
@@ -572,8 +605,12 @@ export default function App() {
             {visited.has('modeling') && <Modeling {...pageProps} />}
           </Suspense>
         </div>
+        <div className={`page-view ${view === 'coding' ? 'active' : ''}`}>
+          <Suspense fallback={pageLoading}>
+            {visited.has('coding') && <Coding {...pageProps} active={view === 'coding'} />}
+          </Suspense>
+        </div>
         <Suspense fallback={pageLoading}>
-          {view === 'coding' && <Coding {...pageProps} />}
           {view === 'settings' && <Settings settings={settings} setSettings={setSettings} />}
         </Suspense>
       </main>

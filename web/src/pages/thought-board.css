@@ -1,6 +1,123 @@
 .ws.mdl.thought-workspace {
-  grid-template-columns: 52px minmax(0, 1fr);
+  --bg: #f6f6f8;
+  --chrome: #ffffff;
+  --paper: #fafafb;
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --fg: #111214;
+  --muted: #646a73;
+  --border: #e4e6eb;
+  --border-strong: #cdd2dc;
+  --ink-btn: #111214;
+  --ink-btn-hover: #272b33;
+  --on-ink-btn: #ffffff;
+  --primary: #1d4ed8;
+  --primary-strong: #1e40af;
+  --on-primary: #ffffff;
+  --ai-btn: #2563eb;
+  --ai-btn-hover: #1d4ed8;
+  --on-ai-btn: #ffffff;
+  --accent-soft: #eff4ff;
+  --tn-question: #1d4ed8; --tn-question-soft: #eff4ff; --tn-question-border: #bfdbfe;
+  --tn-evidence: #0f766e; --tn-evidence-soft: #f0fdfa; --tn-evidence-border: #99f6e4;
+  --tn-unknown: #b45309; --tn-unknown-soft: #fffbeb; --tn-unknown-border: #fde68a;
+  --tn-assumption: #6d28d9; --tn-assumption-soft: #f5f3ff; --tn-assumption-border: #ddd6fe;
+  --tn-approach: #0369a1; --tn-approach-soft: #f0f9ff; --tn-approach-border: #bae6fd;
+  --tn-verification: #15803d; --tn-verification-soft: #f0fdf4; --tn-verification-border: #bbf7d0;
+  --tn-note: #4b5563; --tn-note-soft: #f3f4f6; --tn-note-border: #d1d5db;
+  --radius-sm: 4px;
+  --radius-md: 5px;
+  --radius-lg: 6px;
+  --shadow: 0 1px 2px rgb(17 18 20 / 5%);
+  --shadow-raised: 0 10px 28px rgb(17 18 20 / 10%), 0 0 0 1px var(--border-strong);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
+}
+:root[data-theme='dark'] .ws.mdl.thought-workspace {
+  --bg: #101012;
+  --chrome: #151518;
+  --paper: #17171a;
+  --surface: #1c1c20;
+  --surface-2: #242429;
+  --fg: #e5e5e8;
+  --muted: #8a8a93;
+  --border: #27272c;
+  --border-strong: #36363d;
+  --ink-btn: #dcdce0;
+  --ink-btn-hover: #ededf0;
+  --on-ink-btn: #111113;
+  --primary: #7c98d6;
+  --primary-strong: #9cb3e6;
+  --on-primary: #101218;
+  --ai-btn: #2d4278;
+  --ai-btn-hover: #37508f;
+  --on-ai-btn: #edf1fb;
+  --accent-soft: color-mix(in srgb, #7c98d6 14%, #151518);
+  --tn-question: #7c98d6; --tn-question-soft: #1a1f2b; --tn-question-border: #354363;
+  --tn-evidence: #62a38a; --tn-evidence-soft: #17221e; --tn-evidence-border: #2d4d40;
+  --tn-unknown: #c49b5c; --tn-unknown-soft: #231e16; --tn-unknown-border: #4f3f27;
+  --tn-assumption: #9d82bd; --tn-assumption-soft: #1f1b24; --tn-assumption-border: #443754;
+  --tn-approach: #6ea3bd; --tn-approach-soft: #172025; --tn-approach-border: #2f4754;
+  --tn-verification: #6da378; --tn-verification-soft: #172219; --tn-verification-border: #2e4a34;
+  --tn-note: #8e9199; --tn-note-soft: #1d1e21; --tn-note-border: #373940;
+  --shadow: 0 1px 2px rgb(0 0 0 / 34%);
+  --shadow-raised: 0 14px 32px rgb(0 0 0 / 56%), 0 0 0 1px var(--border-strong);
+}
+:root[data-theme='dark'] .ws.mdl.thought-workspace .thought-viewport {
+  --thought-grid-line: rgb(255 255 255 / 2.8%);
+}
+:root[data-theme='dark'] .ws.mdl.thought-workspace .thought-tools .btn-primary {
+  border-color: #4560a3;
+}
+.ws.mdl.thought-workspace .rail {
+  background: var(--chrome);
+  border-right: 1px solid var(--border);
+}
+.ws.mdl.thought-workspace .rail-btn {
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  color: var(--muted);
+}
+.ws.mdl.thought-workspace .rail-btn:hover {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--fg);
+}
+.ws.mdl.thought-workspace .btn {
+  border-radius: var(--radius-sm);
+}
+.ws.mdl.thought-workspace .btn-ghost {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--fg);
+}
+.ws.mdl.thought-workspace .btn-ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+  border-color: var(--fg);
+}
+.ws.mdl.thought-workspace .thought-header-actions .btn-primary {
+  background: var(--ink-btn);
+  border-color: var(--ink-btn);
+  color: var(--on-ink-btn);
+}
+.ws.mdl.thought-workspace .thought-header-actions .btn-primary:hover:not(:disabled) {
+  background: var(--ink-btn-hover);
+  border-color: var(--ink-btn-hover);
+}
+.ws.mdl.thought-workspace .thought-header-actions .btn-primary:disabled {
+  background: var(--surface-2);
+  border-color: var(--border);
+  color: var(--muted);
+  opacity: .72;
+}
+.ws.mdl.thought-workspace .thought-tools .btn-primary {
+  background: var(--ai-btn);
+  border-color: var(--ai-btn);
+  color: var(--on-ai-btn);
+}
+.ws.mdl.thought-workspace .thought-tools .btn-primary:hover:not(:disabled) {
+  background: var(--ai-btn-hover);
+  border-color: var(--ai-btn-hover);
 }
 .ws.thought-workspace .thought-main {
   --thought-organizer-width: clamp(318px, 33%, 425px);
@@ -8,7 +125,7 @@
   --node-tone: var(--tn-note);
   --node-tone-soft: var(--tn-note-soft);
   --node-tone-border: var(--tn-note-border);
-  grid-column: 2;
+  grid-column: 1;
   grid-row: 1;
   position: relative;
   isolation: isolate;
@@ -54,7 +171,7 @@
   flex: none;
   width: 6px;
   height: 6px;
-  border-radius: 50%;
+  border-radius: 1px;
   background: var(--node-tone);
 }
 .thought-header {
@@ -64,18 +181,19 @@
   gap: 10px;
   flex-wrap: wrap;
   flex: none;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--border);
-  background: var(--paper);
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--chrome);
 }
 .thought-header-title { display: flex; align-items: center; gap: 10px; }
-.thought-header h1 { font-family: var(--display); font-size: 23px; line-height: 1.25; font-weight: 650; }
+.thought-header h1 { font-family: var(--display); font-size: 22px; line-height: 1.25; font-weight: 700; letter-spacing: .01em; }
 .thought-header-count, .thought-brief-badge {
   padding: 2px 7px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  background: var(--surface);
   color: var(--muted);
+  font-family: var(--mono);
   font-size: 11px;
   font-weight: 600;
   line-height: 1.4;
@@ -91,7 +209,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 6px 16px;
+  padding: 7px 20px;
   border-bottom: 1px solid var(--border);
   background: var(--paper);
 }
@@ -102,9 +220,9 @@
   max-width: 100%;
   overflow-x: auto;
   padding: 2px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface-2);
+  background: var(--chrome);
 }
 .thought-question-tabs .btn {
   display: inline-block;
@@ -112,16 +230,17 @@
   max-width: 180px;
   overflow: hidden;
   border-color: transparent;
+  background: transparent;
   color: var(--muted);
   text-overflow: ellipsis;
 }
-.thought-question-tabs .btn:hover:not(:disabled) { background: var(--paper); }
+.thought-question-tabs .btn:hover:not(:disabled) { background: var(--surface-2); color: var(--fg); }
 .thought-question-tabs .btn:focus-visible { outline-offset: -2px; }
 .thought-question-tabs .btn[aria-pressed="true"] {
-  color: var(--primary-strong);
+  color: var(--fg);
   background: var(--surface);
-  border-color: var(--tn-approach-border);
-  box-shadow: var(--shadow);
+  border-color: var(--border-strong);
+  box-shadow: inset 0 2px 0 var(--primary);
 }
 .thought-new-question { flex: none; }
 .thought-question-hint { color: var(--muted); }
@@ -131,15 +250,16 @@
   gap: 10px;
   height: 44px;
   flex: none;
-  padding: 4px 18px;
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--paper) 74%, var(--bg));
+  padding: 4px 20px;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--paper);
 }
 .thought-brief-badge {
   flex: none;
   max-width: min(160px, 28%);
   overflow: hidden;
   border-color: var(--tn-question-border);
+  border-left: 2px solid var(--tn-question);
   background: var(--tn-question-soft);
   color: var(--tn-question);
   text-overflow: ellipsis;
@@ -158,8 +278,7 @@
 .thought-question-brief .btn { flex: none; }
 .thought-board { flex: 1; position: relative; min-height: 0; container-type: inline-size; }
 .thought-viewport {
-  --thought-grid-line: color-mix(in srgb, var(--muted) 8%, transparent);
-  --thought-grid-dot: color-mix(in srgb, var(--muted) 29%, transparent);
+  --thought-grid-line: color-mix(in srgb, var(--border-strong) 30%, transparent);
   position: absolute;
   inset: 0;
   overflow: clip;
@@ -167,7 +286,7 @@
   touch-action: none;
   cursor: grab;
   background-color: var(--bg);
-  background-image: radial-gradient(circle at .5px .5px, var(--thought-grid-dot) .85px, transparent 1.45px),
+  background-image:
     linear-gradient(to right, var(--thought-grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--thought-grid-line) 1px, transparent 1px);
 }
@@ -176,20 +295,22 @@
 .thought-area {
   position: absolute;
   padding: 10px 14px;
-  border: 1px solid var(--node-tone-border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--node-tone-soft) 52%, var(--surface));
+  background: var(--surface);
+  box-shadow: var(--shadow);
 }
 .thought-area.is-empty {
   border-style: dashed;
-  background: color-mix(in srgb, var(--node-tone-soft) 32%, var(--surface));
+  border-color: var(--border-strong);
+  background: var(--paper);
 }
 .thought-area::before {
   content: '';
   position: absolute;
   inset: 0 0 auto;
   height: 2px;
-  background: color-mix(in srgb, var(--node-tone) 62%, transparent);
+  background: var(--node-tone);
   pointer-events: none;
 }
 .thought-area-head { display: flex; align-items: center; gap: 8px; min-height: 20px; }
@@ -199,11 +320,13 @@
   border-radius: var(--radius-sm);
   color: var(--node-tone);
   background: var(--surface);
+  font-family: var(--mono);
   font-size: 11px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.35;
 }
-.thought-area h2 { font-family: var(--display); font-weight: 650; font-size: 16px; line-height: 1.25; }
+.thought-area h2 { font-family: var(--display); font-weight: 700; font-size: 16px; line-height: 1.25; }
 .thought-area p {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -214,9 +337,17 @@
   font-size: 12px;
   line-height: 14px;
 }
-.thought-area-actions { display: flex; gap: 5px; margin-top: 8px; }
-.thought-area-actions .btn { gap: 4px; min-height: 26px; padding: 2px 6px; background: var(--surface); }
-.thought-area-actions .btn:hover { border-color: var(--node-tone); }
+.thought-area-actions { display: flex; gap: 6px; margin-top: 8px; }
+.thought-area-actions .btn {
+  gap: 4px;
+  min-height: 26px;
+  padding: 2px 7px;
+  border-color: var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: 12px;
+}
+.thought-area-actions .btn:hover { border-color: var(--node-tone); background: var(--surface-2); }
 .thought-area-nav { display: none; }
 @container (max-width: 720px) {
   .thought-area-nav {
@@ -236,15 +367,14 @@
 .thought-edges { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
 .thought-edges path {
   fill: none;
-  stroke: color-mix(in srgb, var(--muted) 57%, var(--border));
+  stroke: var(--border-strong);
   stroke-width: 1.5;
-  transition: stroke var(--motion-fast) ease-out, stroke-width var(--motion-fast) ease-out, filter var(--motion-fast) ease-out;
+  transition: stroke var(--motion-fast) ease-out, stroke-width var(--motion-fast) ease-out;
 }
 .thought-arrowhead { fill: context-stroke; stroke: none; }
 .thought-edges path.is-selected {
   stroke: var(--primary);
   stroke-width: 2;
-  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--primary) 44%, transparent));
 }
 .thought-edges path.thought-wire-preview { stroke: var(--primary); stroke-width: 2; stroke-dasharray: 5 4; }
 .thought-card {
@@ -257,17 +387,17 @@
   width: 222px;
   height: 112px;
   padding: 8px 11px 6px 14px;
-  border: 1px solid var(--node-tone-border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--surface);
   box-shadow: var(--thought-card-stripe), var(--shadow);
   cursor: default;
   transition: border-color var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out;
 }
-.thought-card:hover, .thought-card:focus-within { border-color: color-mix(in srgb, var(--node-tone) 55%, var(--node-tone-border)); }
+.thought-card:hover, .thought-card:focus-within { border-color: var(--node-tone); }
 .thought-card.is-selected {
   border-color: var(--primary);
-  box-shadow: var(--thought-card-stripe), 0 0 0 2px var(--accent-soft), var(--shadow);
+  box-shadow: var(--thought-card-stripe), 0 0 0 1px var(--primary), var(--shadow);
 }
 .thought-card-copy {
   display: flex;
@@ -318,7 +448,7 @@ button.thought-card-copy .thought-excerpt { align-self: start; max-height: 30px;
   line-height: 13px;
 }
 .thought-question {
-  background: color-mix(in srgb, var(--node-tone-soft) 40%, var(--surface));
+  background: var(--surface);
 }
 .thought-card-actions {
   display: flex;
@@ -340,7 +470,7 @@ button.thought-card-copy .thought-excerpt { align-self: start; max-height: 30px;
 .thought-root {
   --thought-card-stripe: inset 4px 0 0 var(--node-tone);
   padding: 13px 15px 12px 17px;
-  background: color-mix(in srgb, var(--node-tone-soft) 58%, var(--surface));
+  background: var(--surface);
   cursor: grab;
   user-select: none;
 }
@@ -401,13 +531,13 @@ button.thought-card-copy .thought-excerpt { align-self: start; max-height: 30px;
 .thought-tools {
   right: 21px;
   padding: 3px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
-  background: var(--paper);
+  background: var(--chrome);
   box-shadow: var(--shadow);
 }
-.thought-tools .btn-ghost { background: transparent; }
-.thought-tools .btn-ghost:hover { background: var(--surface-2); }
+.thought-tools .btn-ghost { border-color: transparent; background: transparent; }
+.thought-tools .btn-ghost:hover { border-color: var(--border-strong); background: var(--surface-2); }
 .thought-type-menu {
   position: absolute;
   z-index: 5;
@@ -488,13 +618,13 @@ button.thought-card-copy .thought-excerpt { align-self: start; max-height: 30px;
 .thought-restore-questions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 .thought-navigation { left: 21px; align-items: stretch; }
 .thought-zoom, .thought-input-mode {
-  background: var(--paper);
-  border: 1px solid var(--border);
+  background: var(--chrome);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow);
 }
-.thought-zoom { display: flex; align-items: center; padding: 2px; }
-.thought-input-mode { padding: 0 7px; color: var(--fg); font: inherit; font-size: 12px; cursor: pointer; }
+.thought-zoom { display: flex; align-items: center; padding: 2px; font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.thought-input-mode { padding: 0 9px; color: var(--fg); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .thought-input-mode:hover { background: var(--surface-2); }
 .thought-input-hint {
   position: absolute;
@@ -527,11 +657,11 @@ button.thought-card-copy .thought-excerpt { align-self: start; max-height: 30px;
   display: block;
   width: 188px;
   padding: 1px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-md);
   overflow: hidden;
-  background: linear-gradient(150deg, var(--surface-2), var(--paper));
-  box-shadow: var(--shadow);
+  background: var(--chrome);
+  box-shadow: var(--shadow-raised);
   cursor: crosshair;
   touch-action: none;
 }
@@ -544,7 +674,7 @@ button.thought-card-copy .thought-excerpt { align-self: start; max-height: 30px;
   z-index: 4;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   background: var(--paper);
   box-shadow: var(--thought-raised-shadow);
@@ -556,8 +686,8 @@ button.thought-card-copy .thought-excerpt { align-self: start; max-height: 30px;
   gap: 10px;
   flex: none;
   padding: 12px 15px;
-  border-bottom: 1px solid var(--border);
-  background: var(--paper);
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--chrome);
 }
 .thought-context { top: 65px; width: min(460px, 100% - 40px); max-height: calc(100% - 135px); display: flex; flex-direction: column; }
 .thought-context { right: 21px; }
@@ -568,8 +698,8 @@ button.thought-card-copy .thought-excerpt { align-self: start; max-height: 30px;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border-left: 1px solid var(--border);
-  background: color-mix(in srgb, var(--paper) 92%, var(--bg));
+  border-left: 1px solid var(--border-strong);
+  background: var(--paper);
 }
 .thought-organizer .thought-overlay-head { padding: 13px 16px; }
 .thought-organizer h2 { margin: 0; font-size: 16px; font-weight: 650; }
