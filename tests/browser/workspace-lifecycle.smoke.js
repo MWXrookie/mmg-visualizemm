@@ -4000,3 +4000,199 @@ test('真实 Pyodide 加载statsmodels并从失败恢复出图（显式运行）
     await page.getByRole('img',{name:'运行结果',exact:true}).screenshot({path:testInfo.outputPath('real-recovered-plot.png')})
   } finally { await page.request.delete(baseURL+'/api/workspaces/'+id) }
 })
+
+test('思路树拖线松手建卡、轻编辑保存和画布断线可持久化', async ({ page }) => {
+  const id = `thought-wire-create-${Date.now()}`
+  const url = `${baseURL}/api/workspaces/${id}`
+  await page.request.post(`${baseURL}/api/workspaces`, { data: {
+    id, title: '潮位检验', problemText: '核对潮位数据的记录间隔。',
+  } })
+  await page.addInitScript(id => localStorage.setItem('mmg_current_ws_v1', id), id)
+  try {
+    await page.goto(`${baseURL}/#/modeling`)
+    const board = page.getByRole('region', { name: '思路树画布' })
+    const port = board.getByRole('button', { name: '从 当前题目 拉出连线' })
+    const menu = page.locator('.thought-wire-menu')
+    const quick = page.locator('.thought-quick-editor')
+    await expect(port).toBeVisible()
+    const start = await port.boundingBox()
+    const box = await board.boundingBox()
+    const drop = { x: box.x + 650, y: box.y + 270 }
+    const dragToBlank = async () => {
+      await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(drop.x, drop.y, { steps: 8 })
+      await page.mouse.up()
+      await expect(menu).toBeVisible()
+    }
+    await dragToBlank()
+    await expect(menu.getByRole('button', { name: '已知条件' })).toBeFocused()
+    await expect(menu.locator('.thought-kind-dot')).toHaveCount(6)
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveCount(0)
+    await expect(port).toBeFocused()
+    await dragToBlank()
+    await page.mouse.click(box.x + 30, box.y + 80)
+    await expect(menu).toHaveCount(0)
+    await dragToBlank()
+    await menu.getByRole('button', { name: '检验记录' }).click()
+    const card = board.locator('.thought-card[data-kind="verification"]')
+    const edge = board.locator('.thought-edge-group').filter({ has: page.locator('path[data-edge-from=""]') })
+    await expect(edge).toHaveCount(1)
+    await expect(quick.getByLabel('卡片标题')).toBeFocused()
+    const cardBox = await card.boundingBox()
+    const quickBox = await quick.boundingBox()
+    expect(cardBox.x).toBeCloseTo(drop.x, 0)
+    expect(cardBox.y).toBeCloseTo(drop.y, 0)
+    expect(quickBox.x).toBeGreaterThanOrEqual(cardBox.x + cardBox.width)
+    await quick.getByLabel('卡片标题').fill('核对相邻时间差')
+    await quick.getByLabel('检验记录').fill('统计相邻记录的时间差，查看异常间隔。')
+    await quick.getByLabel('题目依据').fill('题干：核对记录间隔')
+    await quick.getByLabel('检验记录').press('Control+Enter')
+    await expect(quick).toHaveCount(0)
+    await expect(card).toContainText('有依据')
+    await expect.poll(async () => {
+      const { workspace } = await (await page.request.get(url)).json()
+      return workspace.breakdown[0]?.title
+    }).toBe('核对相邻时间差')
+    await page.reload()
+    await expect(card).toContainText('统计相邻记录的时间差')
+    await expect(edge).toHaveCount(1)
+
+    const hit = await edge.locator('path').evaluate(path => {
+      const point = path.getPointAtLength(path.getTotalLength() * .35).matrixTransform(path.getScreenCTM())
+      return { x: point.x, y: point.y }
+    })
+    await page.mouse.move(hit.x, hit.y + 3)
+    const disconnect = edge.getByRole('button', { name: '断开连线' })
+    await expect(disconnect).toHaveCSS('opacity', '1')
+    await page.mouse.click(hit.x, hit.y + 3)
+    await page.mouse.move(box.x + 25, box.y + 100)
+    await expect(disconnect).toHaveCSS('opacity', '1')
+    await disconnect.click()
+    await expect(edge).toHaveCount(0)
+    await expect.poll(async () => {
+      const { workspace } = await (await page.request.get(url)).json()
+      return workspace.breakdown[0]?.unlinked
+    }).toBe(true)
+
+    const cardTitle = card.getByRole('button', { name: '核对相邻时间差', exact: true })
+    const organizer = page.getByRole('complementary', { name: '思路整理' })
+    await page.getByRole('button', { name: '小墨', exact: true }).click()
+    const chat = page.getByRole('dialog', { name: '小墨' })
+    await cardTitle.dblclick()
+    await expect(quick).toBeVisible()
+    const [chatBox, editorBox] = await Promise.all([chat.boundingBox(), quick.boundingBox()])
+    expect(editorBox.x + editorBox.width <= chatBox.x || editorBox.y + editorBox.height <= chatBox.y
+      || editorBox.x >= chatBox.x + chatBox.width || editorBox.y >= chatBox.y + chatBox.height).toBe(true)
+    await chat.getByRole('button', { name: '关闭浮窗' }).click()
+    await page.getByRole('button', { name: '思路整理', exact: true }).click()
+    await expect(quick).toHaveCount(0)
+    await expect(organizer.locator('.decomp-block')).toBeVisible()
+    await organizer.getByRole('button', { name: '关闭思路整理' }).click()
+    await cardTitle.dblclick()
+    await expect(quick.getByLabel('题目依据')).toHaveValue('题干：核对记录间隔')
+    await quick.getByLabel('检验记录').fill('对异常间隔做详细检查。')
+    await quick.getByRole('button', { name: '详细步骤与数据 →' }).click()
+    await expect(quick).toHaveCount(0)
+    await expect(organizer.locator('.bk-idea')).toHaveValue('对异常间隔做详细检查。')
+    await expect(organizer.getByRole('list', { name: '上游连线' })).toHaveCount(0)
+  } finally {
+    await page.request.delete(url)
+  }
+})
+
+test('单问聚焦三阶段等高、卡片扩展展示并保留拖线落点', async ({ page }) => {
+  const id = `thought-lanes-${Date.now()}`
+  const url = `${baseURL}/api/workspaces/${id}`
+  await page.request.post(`${baseURL}/api/workspaces`, { data: {
+    id, title: '潮位预测', problemText: '# 潮位预测\n\n问题 1：预测下一次的高潮时刻。',
+  } })
+  await page.addInitScript(id => localStorage.setItem('mmg_current_ws_v1', id), id)
+  try {
+    await page.goto(`${baseURL}/#/modeling`)
+    const board = page.getByRole('region', { name: '思路树画布' })
+    await page.getByRole('button', { name: '聚焦 问题 1' }).click()
+    const lanes = board.locator('.thought-area')
+    const understand = board.locator('[data-area="understand"]')
+    const check = board.locator('[data-area="check"]')
+    const checkAction = check.getByRole('button', { name: '添加 检验记录' })
+    await expect(page.locator('.thought-question-brief').getByRole('button', { name: '查看小问' })).toBeVisible()
+    await expect(board.locator('.thought-area-flow')).toHaveCount(2)
+    await expect(understand).toContainText('从上方小问拖线到这里')
+    const laneHeights = () => lanes.evaluateAll(elements => elements.map(element => element.offsetHeight))
+    expect(await laneHeights()).toEqual([236, 236, 236])
+    await expect(checkAction).toBeInViewport({ ratio: 1 })
+
+    const quick = page.locator('.thought-quick-editor')
+    await understand.getByRole('button', { name: '添加 已知条件' }).click()
+    await expect(quick.getByLabel('卡片标题')).toBeFocused()
+    await quick.getByLabel('已知条件').fill('附件逐小时记录了观测站的潮位。'.repeat(14))
+    await quick.getByLabel('题目依据').fill('附件时序表')
+    await quick.getByRole('button', { name: '保存', exact: true }).click()
+    await expect(understand).not.toContainText('从上方小问拖线到这里')
+    const evidence = board.locator('.thought-card[data-kind="evidence"]')
+    await expect(evidence).toHaveCSS('width', '248px')
+    await expect(evidence).toHaveCSS('height', '136px')
+    await expect(evidence.locator('.thought-excerpt')).toHaveCSS('-webkit-line-clamp', '3')
+    await expect(evidence.locator('.thought-excerpt')).toHaveCSS('height', '45px')
+    await expect(evidence.locator('.thought-card-status')).toHaveText('有依据')
+    await understand.getByRole('button', { name: '添加 待弄清' }).click()
+    await quick.getByRole('button', { name: '取消' }).click()
+    const heights = await laneHeights()
+    expect(heights[0]).toBeGreaterThan(236)
+    expect(heights).toEqual([heights[0], heights[0], heights[0]])
+    const positions = await board.locator('.thought-card:is([data-kind="evidence"], [data-kind="unknown"])')
+      .evaluateAll(elements => elements.map(element => [element.offsetTop, element.offsetHeight]))
+    expect(positions[1][0]).toBeGreaterThanOrEqual(positions[0][0] + positions[0][1])
+
+    await page.getByRole('button', { name: '全览', exact: true }).click()
+    const start = await board.getByRole('button', { name: '从 问题 1 拉出连线' }).boundingBox()
+    const area = await check.boundingBox()
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(area.x + 25, area.y + 124, { steps: 8 })
+    await page.mouse.up()
+    await page.locator('.thought-wire-menu').getByRole('button', { name: '检验记录' }).click()
+    await expect(quick.getByLabel('检验记录')).toBeVisible()
+    await quick.getByLabel('检验记录').press('Escape')
+    await expect(quick).toHaveCount(0)
+    const verification = board.locator('.thought-card[data-kind="verification"]')
+    const originalPosition = await verification.evaluate(element => [element.offsetLeft, element.offsetTop])
+    await expect(board.locator('path[data-edge-from="source-question:1"]')).toHaveCount(1)
+    await expect.poll(async () => {
+      const { workspace } = await (await page.request.get(url)).json()
+      const item = workspace.breakdown.find(node => node.kind === 'verification')
+      return [item?.parentId, item?.questionId]
+    }).toEqual(['source-question:1', 'source-question:1'])
+    await page.reload()
+    await expect(verification).toBeVisible()
+    expect(await verification.evaluate(element => [element.offsetLeft, element.offsetTop])).toEqual(originalPosition)
+
+    const verificationId = await verification.getAttribute('data-node-id')
+    const verificationPort = await verification.getByRole('button', { name: '从 检验记录 拉出连线' }).boundingBox()
+    const plan = await board.locator('[data-area="plan"]').boundingBox()
+    await page.mouse.move(verificationPort.x + verificationPort.width / 2, verificationPort.y + verificationPort.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(plan.x + 25, plan.y + 124, { steps: 8 })
+    await page.mouse.up()
+    const menu = page.locator('.thought-wire-menu')
+    await expect(menu).toBeVisible()
+    await menu.getByRole('button', { name: '我的方案' }).click()
+    await quick.getByRole('button', { name: '取消' }).click()
+    await expect.poll(async () => {
+      const { workspace } = await (await page.request.get(url)).json()
+      const item = workspace.breakdown.find(node => node.kind === 'approach')
+      return [item?.parentId, item?.questionId]
+    }).toEqual([verificationId, 'source-question:1'])
+
+    await page.setViewportSize({ width: 430, height: 850 })
+    await page.getByRole('button', { name: '全览', exact: true }).click()
+    await expect(checkAction).toBeInViewport({ ratio: 1 })
+    await page.getByRole('group', { name: '分区定位' }).getByRole('button', { name: '检验与修正' }).press('Enter')
+    await expect(checkAction).toBeInViewport({ ratio: 1 })
+    expect((await checkAction.boundingBox()).width).toBeGreaterThan(80)
+  } finally {
+    await page.request.delete(url)
+  }
+})

@@ -9,7 +9,7 @@ import { EXPERT_CORE } from '../lib/modelingExpert.js'
 import ProblemTextView from '../components/ProblemTextView.jsx'
 import ThoughtBoard from './ThoughtBoard.jsx'
 import ThoughtQuoteFollowUp from './ThoughtQuoteFollowUp.jsx'
-import { buildThoughtContextPayload, buildThoughtProblem, canLinkThoughtNode, focusThoughtQuestion, getThoughtMissingHint, getThoughtTypePrompt, thoughtParents, THOUGHT_AREAS, THOUGHT_NODE_TYPES, withThoughtParents } from '../lib/thoughtProblem.js'
+import { buildThoughtContextPayload, buildThoughtProblem, canLinkThoughtNode, focusThoughtQuestion, getThoughtMissingHint, getThoughtTypePrompt, thoughtAncestors, thoughtParents, THOUGHT_AREAS, THOUGHT_NODE_TYPES, withThoughtParents } from '../lib/thoughtProblem.js'
 
 const TUTOR_NAME = '小墨'
 
@@ -220,6 +220,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   const [chatNodeId, setChatNodeId] = useState(null)
   const [floating, setFloating] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
+  const [quickEditId, setQuickEditId] = useState(null)
   const [organizerOpen, setOrganizerOpen] = useState(false)
   const [inspectorId, setInspectorId] = useState(null)
   const organizerTrigger = useRef(null)
@@ -303,6 +304,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     organizerTrigger.current = null
     setRemovalId(null)
     setTypeMenu(undefined)
+    setQuickEditId(b.some(node => node.id === pendingFirstNode.current && node.kind !== 'question') ? pendingFirstNode.current : null)
     setSelectedId(savedDraft?.id || (b.some(node => node.id === pendingFirstNode.current) ? pendingFirstNode.current : null))
     pendingFirstNode.current = null
     setInspectorId(savedDraft?.id || null)
@@ -367,6 +369,19 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight
   }, [msgs, streaming, floating])
 
+  useLayoutEffect(() => {
+    const canvas = boardMain.current?.querySelector('.thought-viewport')
+    if (!quickEditId || !floating || !canvas) return
+    // 小墨和轻编辑在可并排的画布宽度下同时显示。
+    function closeIfCrowded() {
+      if (canvas.clientWidth < 800) setFloating(false)
+    }
+    closeIfCrowded()
+    const observer = new ResizeObserver(closeIfCrowded)
+    observer.observe(canvas)
+    return () => observer.disconnect()
+  }, [floating, quickEditId])
+
   function toggleOpen(id) {
     setOpenSet((prev) => {
       const next = new Set(prev)
@@ -398,14 +413,36 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     location.hash = '#/coding'
   }
 
-  function addBlock(kind, focusNewQuestion = false) {
+  function openQuickEditor(id) {
+    closeNodeTypes()
+    setSelectedId(id)
+    setQuickEditId(id)
+  }
+
+  function saveQuickFields(id, fields) {
+    setBlocks(prev => prev.map(node => node.id === id ? { ...node, ...fields, title: fields.title.trim() || node.title } : node))
+    if (editingId === id) {
+      setDraft(prev => prev && { ...prev, ...fields, title: fields.title.trim() || prev.title })
+    }
+    window.__notify?.('思路卡片修改已应用，正在保存…')
+  }
+
+  function addBlock(kind, { focusNewQuestion = false, parentId, position: dropPosition } = {}) {
     const id = nid()
-    const position = boardActions.current?.findNewPosition(kind)
+    const linked = parentId !== undefined
+    const position = dropPosition && !activeQuestion ? dropPosition : boardActions.current?.findNewPosition()
+    if (activeQuestion && dropPosition) boardActions.current?.keepFocusPosition(id, dropPosition)
     const add = prev => {
       const questionNumber = kind === 'question' ? Math.max(0, ...problem.questions.map(node => node.questionNumber), ...prev.map(node => node.questionNumber || 0)) + 1 : null
       const title = questionNumber ? `问题 ${questionNumber}` : (kind && kind !== 'note' ? THOUGHT_NODE_TYPES[kind].label : `思路 ${prev.filter(node => node.kind !== 'question').length + 1}`)
-      const question = questionNumber ? { questionNumber } : activeQuestion ? { questionId: activeQuestion.id } : {}
-      return [...prev, { id, title, quote: '', idea: '', steps: [], refs: [], unlinked: true, kind, position, ...question }]
+      const allNodes = [...problem.questions, ...prev]
+      const parent = linked && allNodes.find(node => node.id === parentId)
+      const ancestor = parent && thoughtAncestors(allNodes, [parentId]).find(node => node.kind === 'question' || node.questionId)
+      const questionId = (parent?.kind === 'question' ? parent.id : parent?.questionId)
+        || (ancestor?.kind === 'question' ? ancestor.id : ancestor?.questionId) || activeQuestion?.id
+      const question = questionNumber ? { questionNumber } : questionId ? { questionId } : {}
+      const node = { id, title, quote: '', idea: '', steps: [], refs: [], kind, position, ...question }
+      return [...prev, withThoughtParents(node, linked ? [parentId] : [])]
     }
     if (kind === 'question' && (focusNewQuestion || activeQuestion)) setFocusedQuestionId(id)
     trackUsage({ workspaceId: wsIdNow, page: 'modeling', action: 'thought_node_add', target: kind || 'note' })
@@ -414,7 +451,10 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
       pendingFirstNode.current = id
       patchWs(current => ({ breakdown: add(current.breakdown || []) }))
     }
-    setSelectedId(id)
+    if (kind === 'question') {
+      setQuickEditId(null)
+      setSelectedId(id)
+    } else openQuickEditor(id)
     if (organizerOpen && !editingId) setInspectorId(id)
     setOpenSet((prev) => new Set([...prev, id]))
   }
@@ -459,6 +499,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
 
   function openOrganizer(trigger) {
     if (trigger) organizerTrigger.current = trigger
+    setQuickEditId(null)
     closeNodeTypes()
     if (matchMedia('(max-width: 900px)').matches) setFloating(false)
     setOrganizerOpen(true)
@@ -473,6 +514,13 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   }
 
   function toggleOrganizer(trigger) {
+    if (quickEditId && organizerOpen) {
+      setQuickEditId(null)
+      const node = visibleBoardNodes.find(item => item.id === quickEditId)
+      if (node && !preview) viewOrganizerNode(node)
+      organizerHeading.current?.focus({ preventScroll: true })
+      return
+    }
     if (organizerOpen) return closeOrganizer()
     openOrganizer(trigger)
     const node = visibleBoardNodes.find(item => item.id === (editingId || selectedId || inspectorId))
@@ -493,14 +541,15 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
 
   function changeQuestion(id) {
     closeNodeTypes()
+    setQuickEditId(null)
     setFocusedQuestionId(id)
     setSelectedId(id)
   }
 
-  function editBoardNode(node, trigger) {
+  function editBoardNode(node, trigger, fields) {
     openOrganizer(trigger)
     if (node.sourceQuestion) viewOrganizerNode(node)
-    else startEdit(node)
+    else startEdit(node, false, fields)
   }
 
   useEffect(() => {
@@ -564,6 +613,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   }
 
   function askToRemove(node, trigger) {
+    setQuickEditId(null)
     deleteTrigger.current = trigger
     setRemovalId(node.id)
   }
@@ -602,12 +652,12 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     if (!pendingEdit && dialog?.open) dialog.close()
   }, [pendingEdit])
 
-  function guardEditSwitch(b, action) {
+  function guardEditSwitch(b, action, fields) {
     if (!editingId || editingId === b.id || !draft) return false
     const original = blocks.find((block) => block.id === editingId)
     const content = (value) => JSON.stringify({ title: value.title, quote: value.quote || '', idea: value.idea || '', steps: (value.steps || []).map(normalizeStep) })
     if (!original || (content(original) === content(draft) && !draft.aiSuggestion)) return false
-    setPendingEdit({ id: b.id, action })
+    setPendingEdit({ id: b.id, action, fields })
     return true
   }
 
@@ -623,11 +673,11 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     const target = boardNodes.find(node => node.id === pendingEdit?.id)
     if (!target) return resumeDraft()
     if (save) commitEdit()
-    const { action } = pendingEdit
+    const { action, fields } = pendingEdit
     setPendingEdit(null)
     if (action === 'view') viewOrganizerNode(target, true)
     else if (action === 'add-step') startAddStep(target, true)
-    else startEdit(target, true)
+    else startEdit(target, true, fields)
   }
 
   function startAddStep(b, skipGuard = false) {
@@ -644,13 +694,16 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     setOpenSet((prev) => new Set([...prev, b.id]))
   }
 
-  function startEdit(b, skipGuard = false) {
-    if (!skipGuard && guardEditSwitch(b, 'edit')) return
+  function startEdit(b, skipGuard = false, fields) {
+    if (!skipGuard && guardEditSwitch(b, 'edit', fields)) return
     setSelectedId(b.id); setInspectorId(b.id)
-    if (editingId === b.id && draft) return
+    if (editingId === b.id && draft) {
+      if (fields) setDraft(prev => ({ ...prev, ...fields }))
+      return
+    }
     draftSession.current += 1
     setEditingId(b.id)
-    setDraft({ title: b.title, quote: b.quote || '', idea: b.idea || '', steps: (b.steps || []).map(normalizeStep) })
+    setDraft({ title: b.title, quote: b.quote || '', idea: b.idea || '', steps: (b.steps || []).map(normalizeStep), ...fields })
     setOpenSet((prev) => new Set([...prev, b.id]))
   }
 
@@ -665,6 +718,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
 
   function openChat(node, trigger) {
     closeNodeTypes()
+    setQuickEditId(null)
     if (matchMedia('(max-width: 900px)').matches) setOrganizerOpen(false)
     const nodeId = node?.id || null
     if (activeChat.current !== nodeId) {
@@ -1015,7 +1069,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
                 ))}
               </div>
               <button type="button" className="btn btn-ghost btn-sm thought-new-question" aria-label="新增小问"
-                onClick={() => { closeNodeTypes(); addBlock('question', true) }}><IconPlus size={14} /> 小问</button>
+                onClick={() => { closeNodeTypes(); addBlock('question', { focusNewQuestion: true }) }}><IconPlus size={14} /> 小问</button>
             </nav>
             {activeQuestion && (
               <div className="thought-question-brief">
@@ -1030,8 +1084,11 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
               activeQuestionId={activeQuestion?.id} focusedCardIds={focusedCardIds} onCreateNode={addBlock} onFocusQuestion={changeQuestion}
               title={problem.title || ws?.title || '未命名题目'} summary={problem.summary}
               questionCount={questions.length} selectedId={selectedId} organizerOpen={organizerOpen}
+              floating={floating} quickEditId={quickEditId} quickDraft={editingId === quickEditId ? draft : null}
+              onQuickEdit={node => openQuickEditor(node.id)} onCloseQuick={() => setQuickEditId(null)} onSaveQuick={saveQuickFields}
               onSelect={id => {
                 closeNodeTypes()
+                if (quickEditId !== id) setQuickEditId(null)
                 const node = organizerOpen && boardNodes.find(item => item.id === id)
                 if (node) viewOrganizerNode(node)
                 else setSelectedId(id)
@@ -1040,9 +1097,14 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
               onMove={moveNode} onEdit={editBoardNode} onAsk={openChat} onRemove={askToRemove} />
             <div className="thought-tools">
               <button ref={addNodeButton} type="button" className="btn btn-ghost" aria-haspopup="dialog" aria-expanded={Boolean(typeMenu)} aria-label="添加节点"
-                onClick={event => typeMenu ? closeNodeTypes() : setTypeMenu(event.currentTarget)}><IconPlus size={16} /> 节点</button>
+                onClick={event => {
+                  setQuickEditId(null)
+                  if (typeMenu) closeNodeTypes()
+                  else setTypeMenu(event.currentTarget)
+                }}><IconPlus size={16} /> 节点</button>
               <button type="button" className="btn btn-ghost" onClick={event => {
                 closeNodeTypes()
+                setQuickEditId(null)
                 if (matchMedia('(max-width: 900px)').matches) setOrganizerOpen(false)
                 floatingTrigger.current = event.currentTarget
                 setPanel('kc')
