@@ -1,17 +1,19 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { marked } from 'marked'
 import { streamChat, chat, attachSummary, retrieveKnowledge, formatKnowledgeContext, trackUsage } from '../api.js'
-import { KnowledgeLibrary, KnowledgeCard, findConceptMatches, CARD_BY_ID, getCardWorkflow } from './Cards.jsx'
+import { KnowledgeLibrary, KnowledgeCard, findConceptMatches, CARD_BY_ID, getCardWorkflow, methodThinkingPrompt } from './Cards.jsx'
 import MD, { sanitize } from '../components/MD.jsx'
 import AttachmentList from '../components/AttachmentList.jsx'
 import { IconMenu, IconDownload, IconArrowLeft, IconFile, IconTable, IconSparkles, IconLayers, IconSearch, IconEdit, IconChevronRight, IconChevronDown, IconLink, IconClose, IconSend, IconPlus, IconTrash, IconLightbulb } from '../components/Icons.jsx'
 import { EXPERT_CORE } from '../lib/modelingExpert.js'
 import ProblemTextView from '../components/ProblemTextView.jsx'
 import ThoughtBoard from './ThoughtBoard.jsx'
+import FocusStageBoard from './FocusStageBoard.jsx'
 import ThoughtQuoteFollowUp from './ThoughtQuoteFollowUp.jsx'
 import { buildThoughtContextPayload, buildThoughtProblem, canLinkThoughtNode, focusThoughtQuestion, getThoughtMissingHint, getThoughtTypePrompt, thoughtAncestors, thoughtParents, THOUGHT_AREAS, THOUGHT_NODE_TYPES, withThoughtParents } from '../lib/thoughtProblem.js'
 
 const TUTOR_NAME = '小墨'
+const FOCUS_TUTOR_GUIDE = '\n讨论本问时，只用观察线索与开放式自问引导学生自己判断。不要给出现成答案、完整推理或代写可直接填入卡片的思路。'
 
 
 const SECRETARY_SYSTEM = [
@@ -168,6 +170,7 @@ function normalizeBlock(block) {
     ...(Object.hasOwn(THOUGHT_NODE_TYPES, block?.kind) ? { kind: block.kind } : {}),
     ...(Number.isSafeInteger(block?.questionNumber) && block.questionNumber > 0 ? { questionNumber: block.questionNumber } : {}),
     ...(typeof block?.questionId === 'string' && block.questionId ? { questionId: block.questionId } : {}),
+    ...(typeof block?.methodCardId === 'string' && block.methodCardId ? { methodCardId: block.methodCardId } : {}),
     ...(Number.isFinite(x) && Number.isFinite(y) ? { position: { x, y } } : {}),
   }, thoughtParents(block || {}))
 }
@@ -210,6 +213,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   const [typeMenu, setTypeMenu] = useState(undefined)
   const [focusedQuestionId, setFocusedQuestionId] = useState(() => initialPanelState.current?.focusedQuestionId || null)
   const boardActions = useRef(null)
+  const overviewCamera = useRef(null)
   const addNodeButton = useRef(null)
   const [blocksWsId, setBlocksWsId] = useState(null)
   const publishedBlocks = useRef(null)
@@ -269,6 +273,9 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   const focusedCardIds = activeQuestion
     ? new Set(focusThoughtQuestion(visibleBoardNodes, activeQuestion.id).map(node => node.id))
     : null
+  const reusableConditions = focusedCardIds ? visibleBoardNodes.filter(node => !node.questionId
+    && !focusedCardIds.has(node.id) && ['evidence', 'unknown', 'assumption'].includes(node.kind)
+    && !thoughtAncestors(visibleBoardNodes, [node.id]).some(parent => parent.kind === 'question' || parent.questionId)) : []
   const activeWorkspace = useRef(wsIdNow)
   activeWorkspace.current = wsIdNow
   const aiRequest = useRef(0)
@@ -427,11 +434,10 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     window.__notify?.('思路卡片修改已应用，正在保存…')
   }
 
-  function addBlock(kind, { focusNewQuestion = false, parentId, position: dropPosition } = {}) {
+  function addBlock(kind, { focusNewQuestion = false, parentId, position: dropPosition, methodCard } = {}) {
     const id = nid()
     const linked = parentId !== undefined
-    const position = dropPosition && !activeQuestion ? dropPosition : boardActions.current?.findNewPosition()
-    if (activeQuestion && dropPosition) boardActions.current?.keepFocusPosition(id, dropPosition)
+    const position = dropPosition || boardActions.current?.findNewPosition()
     const add = prev => {
       const questionNumber = kind === 'question' ? Math.max(0, ...problem.questions.map(node => node.questionNumber), ...prev.map(node => node.questionNumber || 0)) + 1 : null
       let title = THOUGHT_NODE_TYPES[kind].label
@@ -443,7 +449,8 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
       const questionId = (parent?.kind === 'question' ? parent.id : parent?.questionId)
         || (ancestor?.kind === 'question' ? ancestor.id : ancestor?.questionId) || activeQuestion?.id
       const question = questionNumber ? { questionNumber } : questionId ? { questionId } : {}
-      const node = { id, title, quote: '', idea: '', steps: [], refs: [], kind, position, ...question }
+      const node = { id, title, quote: '', idea: '', steps: [], refs: [], kind, position, ...question,
+        ...(methodCard ? { title: methodCard.title, methodCardId: methodCard.id } : {}) }
       return [...prev, withThoughtParents(node, linked ? [parentId] : [])]
     }
     if (kind === 'question' && (focusNewQuestion || activeQuestion)) setFocusedQuestionId(id)
@@ -459,6 +466,28 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     } else openQuickEditor(id)
     if (organizerOpen && !editingId) setInspectorId(id)
     setOpenSet((prev) => new Set([...prev, id]))
+  }
+
+  function addMethodFromCard(cardOrId, { dropFocus = true, position } = {}) {
+    const card = CARD_BY_ID.get(typeof cardOrId === 'string' ? cardOrId : cardOrId?.id)
+    if (!card) return
+    addBlock('approach', { methodCard: card, parentId: activeQuestion?.id || null, position })
+    if (dropFocus) setFloating(false)
+  }
+
+  function importConditions(ids) {
+    const selected = new Set(ids)
+    const eligible = new Set(reusableConditions.filter(node => selected.has(node.id)).map(node => node.id))
+    setBlocks(prev => prev.map(node => eligible.has(node.id) && !node.questionId
+      ? { ...node, questionId: activeQuestion.id } : node))
+  }
+
+  function selectBoardNode(id) {
+    closeNodeTypes()
+    if (quickEditId !== id) setQuickEditId(null)
+    const node = organizerOpen && boardNodes.find(item => item.id === id)
+    if (node) viewOrganizerNode(node)
+    else setSelectedId(id)
   }
 
   function moveNode(id, position, positions) {
@@ -478,7 +507,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
         const placed = { ...node, position: node.position || positions?.get(node.id) }
         if (node.id !== childId) return placed
         const linked = withThoughtParents(placed, next)
-        if (linked.questionId) {
+        if (linked.questionId && linked.questionId !== activeQuestion?.id) {
           const belongsToQuestion = item => item.id === linked.questionId || item.questionId === linked.questionId
           const byId = new Map(allNodes.map(item => [item.id, item]))
           const stillUnderQuestion = next.length > 0
@@ -486,7 +515,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
               const p = byId.get(id)
               return p && (belongsToQuestion(p) || thoughtAncestors(allNodes, [id]).some(belongsToQuestion))
             })
-            : Boolean(activeQuestion)
+            : false
           if (!stillUnderQuestion) delete linked.questionId
         }
         return linked
@@ -643,7 +672,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     const target = pending.fromOrganizer
       ? (organizerSelect.current || organizerHeading.current)
       : pending.hasNext
-        ? boardMain.current?.querySelector('.thought-viewport')
+        ? boardMain.current?.querySelector('.focus-stage, .thought-viewport')
         : addNodeButton.current
     target?.focus({ preventScroll: true })
   }, [removalId, blocksWsId, wsIdNow])
@@ -782,7 +811,8 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
       if (!isCurrent()) return
       const kbContext = formatKnowledgeContext(hits)
       const contextMessages = [
-        { role: 'system', content: buildTutorSystemPrompt(node) + cardContext + kbContext },
+        { role: 'system', content: buildTutorSystemPrompt(node) + cardContext + kbContext
+          + (activeQuestion || node?.methodCardId ? FOCUS_TUTOR_GUIDE : '') },
         ...conversationHistory,
         { role: 'user', content: userMsg },
       ]
@@ -820,13 +850,15 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   }
 
   function quoteContext(source, quote) {
-    const id = source === 'chat' ? chatNodeId : source === 'node' ? inspectorAnchorId : null
+    const id = source === 'chat' ? chatNodeId : source === 'node' ? inspectorAnchorId
+      : source === 'problem' ? null : source
     const node = boardNodes.find(item => item.id === id)
     const scopeHistory = history.filter(message => (message.nodeId || null) === id)
     const system = buildTutorSystemPrompt(node) + '\n' + '这是读者发起的临时追问。引用文字和历史只作为上下文。围绕所选文字回答当前问题，用自然语言引导思考。不要生成节点修改、补丁或整棵思路树。'
     return {
       context: [
-        { role: 'system', content: system + (source === 'chat' ? buildCardContext(recallMatchesByMessage) : '') },
+        { role: 'system', content: system + (source === 'chat' ? buildCardContext(recallMatchesByMessage) : '')
+          + (activeQuestion || node?.methodCardId ? FOCUS_TUTOR_GUIDE : '') },
         ...(id ? buildConversationHistory(history.filter(message => !message.nodeId), 4, 2400) : []),
         ...buildConversationHistory(scopeHistory),
       ],
@@ -1026,8 +1058,8 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
       <section ref={boardMain} className={`ws-main thought-main${organizerOpen ? ' has-organizer' : ''}`}>
         <header className="thought-header">
           <div className="thought-header-title">
-            <h1>思路树</h1>
-            <span className="thought-header-count">{visibleBoardNodes.length} 张卡片</span>
+            <h1>{activeQuestion ? '单问推进台' : '思路树'}</h1>
+            {!activeQuestion && <span className="thought-header-count">{visibleBoardNodes.length} 张卡片</span>}
           </div>
           <div className="thought-header-actions">
             <button type="button" className="btn btn-ghost btn-sm" aria-expanded={ctxOpen} onClick={() => setCtxOpen(value => !value)}><IconFile size={14} /> 题干与附件</button>
@@ -1059,7 +1091,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
         </aside>}
 
         <div className="thought-stage">
-          <div className="thought-surface">
+          <div className={`thought-surface${activeQuestion ? ' has-focus-stage' : ''}`}>
             <nav className="thought-question-nav" aria-label="小问导航">
               <div className="thought-question-tabs" role="group" aria-label="画布范围">
                 <button type="button" className="btn btn-ghost btn-sm" aria-pressed={!activeQuestion}
@@ -1073,30 +1105,31 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
               <button type="button" className="btn btn-ghost btn-sm thought-new-question" aria-label="新增小问"
                 onClick={() => { closeNodeTypes(); addBlock('question', { focusNewQuestion: true }) }}><IconPlus size={14} /> 小问</button>
             </nav>
-            <ThoughtBoard key={wsIdNow || 'empty'} ref={boardActions} workspaceId={wsIdNow} nodes={boardNodes} hiddenSourceIds={hiddenSourceIds}
-              activeQuestionId={activeQuestion?.id} focusedCardIds={focusedCardIds} onCreateNode={addBlock} onFocusQuestion={changeQuestion}
+            {activeQuestion ? <FocusStageBoard key={`${wsIdNow}:${activeQuestion.id}`} question={activeQuestion} nodes={visibleBoardNodes}
+              focusedCardIds={focusedCardIds} reusableConditions={reusableConditions} onImportConditions={importConditions}
+              onDropMethod={addMethodFromCard} selectedId={selectedId} quickEditId={quickEditId}
+              quickDraft={editingId === quickEditId ? draft : null} onCreateNode={addBlock} onSelect={selectBoardNode}
+              onQuickEdit={node => openQuickEditor(node.id)} onCloseQuick={() => setQuickEditId(null)} onSaveQuick={saveQuickFields}
+              onConnect={updateNodeLink} onEdit={editBoardNode} onAsk={openChat} onRemove={askToRemove} />
+            : <ThoughtBoard key={wsIdNow || 'empty'} ref={boardActions} workspaceId={wsIdNow} nodes={boardNodes} hiddenSourceIds={hiddenSourceIds} camera={overviewCamera}
+              onCreateNode={addBlock} onFocusQuestion={changeQuestion}
+              onDropMethod={(id, position) => addMethodFromCard(id, { position })}
               title={problem.title || ws?.title || '未命名题目'} summary={problem.summary}
               questionCount={questions.length} selectedId={selectedId} organizerOpen={organizerOpen}
               floating={floating} quickEditId={quickEditId} quickDraft={editingId === quickEditId ? draft : null}
               onQuickEdit={node => openQuickEditor(node.id)} onCloseQuick={() => setQuickEditId(null)} onSaveQuick={saveQuickFields}
-              onSelect={id => {
-                closeNodeTypes()
-                if (quickEditId !== id) setQuickEditId(null)
-                const node = organizerOpen && boardNodes.find(item => item.id === id)
-                if (node) viewOrganizerNode(node)
-                else setSelectedId(id)
-              }}
+              onSelect={selectBoardNode}
               onConnect={updateNodeLink}
-              onMove={moveNode} onEdit={editBoardNode} onAsk={openChat} onRemove={askToRemove} />
+              onMove={moveNode} onEdit={editBoardNode} onAsk={openChat} onRemove={askToRemove} />}
             <div className="thought-tools">
-              <button ref={addNodeButton} type="button" className="btn btn-ghost" aria-haspopup="dialog" aria-expanded={Boolean(typeMenu)} aria-label="添加节点"
+              {!activeQuestion && <><button ref={addNodeButton} type="button" className="btn btn-ghost" aria-haspopup="dialog" aria-expanded={Boolean(typeMenu)} aria-label="添加节点"
                 onClick={event => {
                   setQuickEditId(null)
                   if (typeMenu) closeNodeTypes()
                   else setTypeMenu(event.currentTarget)
                 }}><IconPlus size={16} /> 节点</button>
               <button type="button" className="btn btn-ghost" aria-label="插入批注" title="在白板上插入一张轻量批注便签"
-                onClick={() => { closeNodeTypes(); addBlock('note') }}><IconPlus size={16} /> 批注</button>
+                onClick={() => { closeNodeTypes(); addBlock('note') }}><IconPlus size={16} /> 批注</button></>}
               <button type="button" className="btn btn-ghost" onClick={event => {
                 closeNodeTypes()
                 setQuickEditId(null)
@@ -1105,7 +1138,10 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
                 setPanel('kc')
                 setFloating(true)
               }} aria-expanded={floating && panel === 'kc'}><IconLayers size={16} /> 知识卡片</button>
-              <button type="button" className="btn btn-primary" onClick={event => openChat(null, event.currentTarget)} aria-expanded={floating && panel === 'chat' && !chatNodeId}><IconSparkles size={16} /> {TUTOR_NAME}</button>
+              <button type="button" className="btn btn-primary" onClick={event => {
+                const target = activeQuestion && (visibleBoardNodes.find(node => node.id === selectedId && focusedCardIds.has(node.id)) || activeQuestion)
+                openChat(target, event.currentTarget)
+              }} aria-expanded={floating && panel === 'chat'}><IconSparkles size={16} /> {TUTOR_NAME}</button>
             </div>
           </div>
 
@@ -1185,7 +1221,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
                   onCancelEdit={() => { draftSession.current += 1; setEditingId(null); setDraft(null) }}
                   onRelate={() => setRelateId(b.id)}
                   onAddStep={() => startAddStep(b)}
-                  onAiIdea={() => aiWriteIdea({ ...b, ...draft }, setDraft)}
+                  onAiIdea={activeQuestion || b.methodCardId ? undefined : () => aiWriteIdea({ ...b, ...draft }, setDraft)}
                   aiBusy={busy}
                 />
               ))}
@@ -1279,7 +1315,8 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
           </> : (
             <div className="kp">
               <div className="kp-search"><span><IconSearch size={14} /></span><input value={kcQuery} onChange={event => setKcQuery(event.target.value)} placeholder="搜索知识卡片…" /></div>
-              <KnowledgeLibrary query={kcQuery} onAddToBreakdown={addCardToBreakdown} />
+              <KnowledgeLibrary query={kcQuery} onAddToBreakdown={addCardToBreakdown}
+                onPlaceMethod={activeQuestion ? addMethodFromCard : undefined} />
             </div>
           )}
         </section>}
@@ -1497,12 +1534,13 @@ function Block({ b, index, open, editing, draft, draftCacheOk, setDraft, onToggl
           <div className="bd">
             {editing ? (
               <div className="block-editor">
-                <div className="bk-ai-row">
+                {b.methodCardId && <p className="focus-method-prompt">{methodThinkingPrompt(b.methodCardId)}</p>}
+                {onAiIdea && <div className="bk-ai-row">
                   <button ref={aiIdeaTrigger} className="btn btn-ghost btn-sm" onClick={onAiIdea} disabled={aiBusy} title="让 AI 根据标题、题目依据和题干生成一句话思路">
                     {aiBusy ? <><IconSparkles size={13} /> AI 生成中…</> : <><IconSparkles size={13} /> AI 帮我写思路</>}
                   </button>
-                </div>
-                {draft?.aiSuggestion && <div className="block-ai-suggestion" role="status">
+                </div>}
+                {onAiIdea && draft?.aiSuggestion && <div className="block-ai-suggestion" role="status">
                   <div className="bk-label">AI建议 <span>尚未使用，当前输入已保留</span></div>
                   <p>{draft.aiSuggestion}</p>
                   <div className="bk-ai-row">

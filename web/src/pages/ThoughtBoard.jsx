@@ -1,6 +1,7 @@
 import React, { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { IconEdit, IconPlus, IconSparkles, IconTrash } from '../components/Icons.jsx'
-import { canLinkThoughtNode, thoughtParents, THOUGHT_AREAS, THOUGHT_NODE_TYPES } from '../lib/thoughtProblem.js'
+import { canLinkThoughtNode, thoughtParents, THOUGHT_NODE_TYPES } from '../lib/thoughtProblem.js'
+import { KNOWLEDGE_CARD_DRAG_TYPE, methodThinkingPrompt } from './Cards.jsx'
 import './thought-board.css'
 
 const ROOT = { x: 56, y: 144 }
@@ -9,25 +10,10 @@ const ROOT_WIDTH = 264
 const ROOT_HEIGHT = 144
 const NODE_WIDTH = 248
 const NODE_HEIGHT = 136
-const HERO_WIDTH = 540
-const HERO_HEIGHT = 92
 const NODE_SIZE = { width: NODE_WIDTH, height: NODE_HEIGHT }
-const HERO_SIZE = { width: HERO_WIDTH, height: HERO_HEIGHT }
 const FIRST_NODE_X = ROOT.x + 302
 const X_GAP = 326
 const Y_GAP = 170
-const AREA_WIDTH = 300
-const FOCUS_COLS_LEFT = 24
-const FOCUS_AREA_GAP = 38
-const FOCUS_QUESTION_POS = {
-  x: FOCUS_COLS_LEFT + (3 * AREA_WIDTH + 2 * FOCUS_AREA_GAP - HERO_WIDTH) / 2,
-  y: 16,
-}
-const FOCUS_AREA_TOP = FOCUS_QUESTION_POS.y + HERO_HEIGHT + 28
-const FOCUS_AREA_EMPTY_HEIGHT = 236
-const FOCUS_AREA_CARD_TOP = 82
-const FOCUS_CARD_GAP = 16
-const FOCUS_AREA_BOTTOM_PAD = 18
 const HOME_VIEW = { x: 0, y: 0, scale: 1 }
 const GRID_SIZE = 32
 const MAP_WIDTH = 184
@@ -63,24 +49,7 @@ function overlapsCard(x, y, card) {
     && y < card.y + card.height + 16 && y + NODE_HEIGHT + 16 > card.y
 }
 
-function edgeTurn(from, to) {
-  if (!from.vertical || to.y <= from.y + 18) return null
-  // Clear the lane heading before turning into the left edge of the card.
-  const x = to.x - 22
-  const y = Math.min(from.y + 18, (from.y + to.y) / 2)
-  const radius = Math.min(12, Math.abs(x - from.x) / 2, to.y - y)
-  return { x, y, radius }
-}
-
-function edgePath(from, to, turn = edgeTurn(from, to)) {
-  if (turn) {
-    const { x, y, radius } = turn
-    const dx = Math.sign(x - from.x) * radius
-    return `M ${from.x} ${from.y} C ${from.x} ${(from.y + y) / 2}, ${from.x} ${y}, ${from.x + dx} ${y} H ${x - dx} Q ${x} ${y}, ${x} ${y + radius} C ${x} ${to.y}, ${x} ${to.y}, ${to.x} ${to.y}`
-  }
-  if (from.vertical) {
-    return `M ${from.x} ${from.y} C ${from.x} ${from.y + 18}, ${to.x - 24} ${to.y}, ${to.x} ${to.y}`
-  }
+function edgePath(from, to) {
   const gap = to.x - from.x
   if (gap < 20 && Math.abs(to.y - from.y) >= 60) {
     const midY = (from.y + to.y) / 2
@@ -151,9 +120,9 @@ export function layoutThoughtTree(nodes, root = ROOT) {
 }
 
 const ThoughtBoard = forwardRef(function ThoughtBoard({
-  workspaceId, nodes, hiddenSourceIds, activeQuestionId, focusedCardIds, title, summary, questionCount, selectedId, organizerOpen,
+  workspaceId, nodes, hiddenSourceIds, camera, title, summary, questionCount, selectedId, organizerOpen,
   quickEditId, quickDraft, floating, onQuickEdit, onCloseQuick, onSaveQuick,
-  onCreateNode, onFocusQuestion, onSelect, onConnect, onMove, onEdit, onAsk, onRemove,
+  onCreateNode, onFocusQuestion, onDropMethod, onSelect, onConnect, onMove, onEdit, onAsk, onRemove,
 }, actions) {
   const viewport = useRef(null)
   const gesture = useRef(null)
@@ -162,23 +131,20 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
   const inputHelpId = useId()
   const rootKey = workspaceId ? `mmg_thought_root_position_v1:${workspaceId}` : null
   const sourceKey = workspaceId ? `mmg_thought_source_positions_v1:${workspaceId}` : null
-  const focusKey = workspaceId ? `mmg_thought_focus_positions_v1:${workspaceId}` : null
   const [rootPosition, setRootPosition] = useState(() => {
     const point = loadLayout(rootKey, ROOT)
     return Number.isFinite(point.x) && Number.isFinite(point.y) ? point : ROOT
   })
   const [sourcePositions, setSourcePositions] = useState(() => loadLayout(sourceKey, {}))
-  const [focusPositions, setFocusPositions] = useState(() => loadLayout(focusKey, {}))
   const [moving, setMoving] = useState(null)
   const [panning, setPanning] = useState(false)
-  const [view, setView] = useState(HOME_VIEW)
-  const viewByQuestion = useRef(new Map())
-  const previousQuestionId = useRef()
+  const savedCamera = camera.current?.workspaceId === workspaceId ? camera.current : null
+  const [view, setView] = useState(() => savedCamera?.view || HOME_VIEW)
   const [wire, setWire] = useState(null)
   const [linkOrigin, setLinkOrigin] = useState(null)
   const [wireMenu, setWireMenu] = useState(null)
   const [pinnedEdge, setPinnedEdge] = useState(null)
-  const [mapOpen, setMapOpen] = useState(false)
+  const [mapOpen, setMapOpen] = useState(() => savedCamera?.mapOpen || false)
   const mapId = useId()
   const arrowId = useId()
   const [inputMode, setInputMode] = useState(() => loadLayout(INPUT_MODE_KEY, 'mouse') === 'trackpad' ? 'trackpad' : 'mouse')
@@ -188,79 +154,25 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
     return Number.isFinite(point?.x) && Number.isFinite(point?.y) ? { ...node, position: point } : node
   }), rootPosition), [nodes, sourcePositions, rootPosition])
   const visibleNodes = useMemo(() => nodes.filter(node =>
-    !hiddenSourceIds.has(node.id) && (!focusedCardIds || focusedCardIds.has(node.id))
-  ), [nodes, hiddenSourceIds, focusedCardIds])
+    !hiddenSourceIds.has(node.id)
+  ), [nodes, hiddenSourceIds])
   const visibleIds = new Set(visibleNodes.map(node => node.id))
   const linkedOutputs = new Set(visibleNodes.flatMap(thoughtParents))
-  const focusLayout = useMemo(() => {
-    if (!activeQuestionId) return null
-    const overrides = focusPositions[activeQuestionId] || {}
-    const focusMap = new Map([[activeQuestionId, FOCUS_QUESTION_POS]])
-    const occupied = [{ ...FOCUS_QUESTION_POS, ...HERO_SIZE }]
-    function place(id, point) {
-      focusMap.set(id, point)
-      occupied.push({ ...point, width: NODE_WIDTH, height: NODE_HEIGHT })
-    }
-    for (const node of visibleNodes) {
-      if (node.id === activeQuestionId) continue
-      const point = overrides[node.id]
-      if (Number.isFinite(point?.x) && Number.isFinite(point?.y)) place(node.id, point)
-    }
-    // Reserve manual positions before filling the lanes with automatically placed cards.
-    function placeInColumn(node, x, top) {
-      if (focusMap.has(node.id)) return focusMap.get(node.id)
-      let y = top
-      while (occupied.some(card => overlapsCard(x, y, card))) y += NODE_HEIGHT + FOCUS_CARD_GAP
-      const point = { x, y }
-      place(node.id, point)
-      return point
-    }
-    const areas = THOUGHT_AREAS.map((area, index) => {
-      const x = FOCUS_COLS_LEFT + index * (AREA_WIDTH + FOCUS_AREA_GAP)
-      const y = FOCUS_AREA_TOP
-      const areaNodes = visibleNodes
-        .filter(node => node.id !== activeQuestionId && area.kinds.includes(nodeKind(node)))
-        .sort((a, b) => area.kinds.indexOf(nodeKind(a)) - area.kinds.indexOf(nodeKind(b)))
-      let maxBottom = y
-      areaNodes.forEach(node => {
-        const point = placeInColumn(node, x + (AREA_WIDTH - NODE_WIDTH) / 2, y + FOCUS_AREA_CARD_TOP)
-        if (point.x + NODE_WIDTH / 2 >= x && point.x + NODE_WIDTH / 2 < x + AREA_WIDTH && point.y >= y) {
-          maxBottom = Math.max(maxBottom, point.y + NODE_HEIGHT)
-        }
-      })
-      return { ...area, x, y, width: AREA_WIDTH, height: maxBottom - y + FOCUS_AREA_BOTTOM_PAD, empty: areaNodes.length === 0 }
-    })
-    const laneHeight = Math.max(FOCUS_AREA_EMPTY_HEIGHT, ...areas.map(area => area.height))
-    const otherNodes = visibleNodes.filter(
-      node => node.id !== activeQuestionId && !THOUGHT_AREAS.some(area => area.kinds.includes(nodeKind(node))),
-    )
-    const notesTop = FOCUS_AREA_TOP + laneHeight + 28
-    otherNodes.forEach((node, idx) => {
-      const col = idx % 3
-      const x = FOCUS_COLS_LEFT + col * (AREA_WIDTH + FOCUS_AREA_GAP) + (AREA_WIDTH - NODE_WIDTH) / 2
-      placeInColumn(node, x, notesTop)
-    })
-    return { positions: focusMap, areas: areas.map(area => ({ ...area, height: laneHeight })) }
-  }, [activeQuestionId, visibleNodes, focusPositions])
-  const displayPositions = focusLayout ? focusLayout.positions : globalPositions
-  const positionOf = id => moving?.id === id ? moving : displayPositions.get(id)
-  const sizeOf = id => id === activeQuestionId ? HERO_SIZE : NODE_SIZE
-  const cardRect = node => ({ ...positionOf(node.id), ...sizeOf(node.id) })
+  const positionOf = id => moving?.id === id ? moving : globalPositions.get(id)
+  const cardRect = node => ({ ...positionOf(node.id), ...NODE_SIZE })
   const root = moving?.id === ROOT_NODE ? moving : rootPosition
-  const questionPosition = displayPositions.get(activeQuestionId)
-  const areas = focusLayout ? focusLayout.areas : []
   const quickNode = visibleNodes.find(node => node.id === quickEditId)
   const visibleNodeCount = visibleNodes.length
   const previousVisibleNodeCount = useRef(visibleNodeCount)
   const cards = mapOpen ? [
-    ...(activeQuestionId ? [] : [{ ...root, id: ROOT_NODE, kind: 'root', width: ROOT_WIDTH, height: ROOT_HEIGHT }]),
+    { ...root, id: ROOT_NODE, kind: 'root', width: ROOT_WIDTH, height: ROOT_HEIGHT },
     ...visibleNodes.map(node => ({ ...cardRect(node), id: node.id, kind: nodeKind(node) })),
   ] : null
 
   function keepPositions(movedId, newPosition) {
     const nextSource = { ...sourcePositions }
     for (const node of nodes) {
-      if (node.sourceQuestion) nextSource[node.id] = node.id === movedId && !activeQuestionId ? newPosition : globalPositions.get(node.id)
+      if (node.sourceQuestion) nextSource[node.id] = node.id === movedId ? newPosition : globalPositions.get(node.id)
     }
     setSourcePositions(nextSource)
     try {
@@ -279,13 +191,6 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
       { ...root, width: ROOT_WIDTH, height: ROOT_HEIGHT },
       ...Array.from(globalPositions.values(), position => ({ ...position, width: NODE_WIDTH, height: NODE_HEIGHT })),
     ]
-    if (activeQuestionId) {
-      const qPos = globalPositions.get(activeQuestionId) || ROOT
-      const x = qPos.x + X_GAP
-      let y = qPos.y
-      while (occupied.some(card => overlapsCard(x, y, card))) y += Y_GAP
-      return { x, y }
-    }
     const offsets = [
       [0, 0], [0, Y_GAP], [0, -Y_GAP], [NODE_WIDTH + 32, 0], [-NODE_WIDTH - 32, 0],
       [NODE_WIDTH + 32, Y_GAP], [-NODE_WIDTH - 32, Y_GAP],
@@ -298,18 +203,7 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
     return center
   }
 
-  function keepFocusPosition(id, point) {
-    const next = {
-      ...focusPositions,
-      [activeQuestionId]: { ...focusPositions[activeQuestionId], [id]: point },
-    }
-    setFocusPositions(next)
-    try {
-      if (focusKey) localStorage.setItem(focusKey, JSON.stringify(next))
-    } catch { /* Keep the current positions if storage is unavailable. */ }
-  }
-
-  useImperativeHandle(actions, () => ({ findNewPosition, keepPositions, keepFocusPosition }))
+  useImperativeHandle(actions, () => ({ findNewPosition, keepPositions }))
 
   function revealCard(card) {
     const surface = viewport.current
@@ -328,7 +222,7 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
   }
 
   useEffect(() => {
-    if (!activeQuestionId) revealCard(viewport.current?.querySelector('.thought-root'))
+    if (!savedCamera) revealCard(viewport.current?.querySelector('.thought-root'))
   }, [])
 
   useEffect(() => {
@@ -338,18 +232,8 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
   }, [selectedId, visibleNodeCount, organizerOpen])
 
   useLayoutEffect(() => {
-    const previous = previousQuestionId.current
-    if (previous === activeQuestionId) return
-    previousQuestionId.current = activeQuestionId
-    viewByQuestion.current.set(previous, view)
-    clearWire()
-    setPinnedEdge(null)
-    const removed = previous && (!globalPositions.has(previous) || hiddenSourceIds.has(previous))
-    if (removed) return
-    const saved = viewByQuestion.current.get(activeQuestionId)
-    if (saved) setView(saved)
-    else if (questionPosition) fitBoard()
-  }, [activeQuestionId])
+    camera.current = { workspaceId, view, mapOpen }
+  }, [camera, workspaceId, view, mapOpen])
 
   useEffect(() => {
     const surface = viewport.current
@@ -424,7 +308,7 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
 
   function fitBoard() {
     fitCards([
-      ...(areas.length ? areas : [{ ...root, width: ROOT_WIDTH, height: ROOT_HEIGHT }]),
+      { ...root, width: ROOT_WIDTH, height: ROOT_HEIGHT },
       ...visibleNodes.map(cardRect),
     ])
   }
@@ -435,12 +319,8 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
   }
 
   function resetView() {
-    if (questionPosition) {
-      fitBoard()
-    } else {
-      setView(HOME_VIEW)
-      revealCard(viewport.current?.querySelector('.thought-root'))
-    }
+    setView(HOME_VIEW)
+    revealCard(viewport.current?.querySelector('.thought-root'))
   }
 
   function begin(event, id = null) {
@@ -452,7 +332,7 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
     }
     gesture.current = {
       id, navigation, pointer: event.pointerId, x: event.clientX, y: event.clientY,
-      position: id === ROOT_NODE ? rootPosition : id ? displayPositions.get(id) : view,
+      position: id === ROOT_NODE ? rootPosition : id ? globalPositions.get(id) : view,
     }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
@@ -482,16 +362,12 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
     setMoving(null); setPanning(false)
     if (event.type === 'pointercancel') return
     if (active.id && active.next) {
-      if (activeQuestionId) {
-        keepFocusPosition(active.id, active.next)
-      } else {
-        keepPositions(active.id, active.next)
-        if (active.id === ROOT_NODE) setRootPosition(active.next)
-        if (nodes.some(node => !node.sourceQuestion && (node.id === active.id || !node.position))) onMove(active.id, active.next, globalPositions)
-        try {
-          if (active.id === ROOT_NODE && rootKey) localStorage.setItem(rootKey, JSON.stringify(active.next))
-        } catch { /* Keep the current position if storage is unavailable. */ }
-      }
+      keepPositions(active.id, active.next)
+      if (active.id === ROOT_NODE) setRootPosition(active.next)
+      if (nodes.some(node => !node.sourceQuestion && (node.id === active.id || !node.position))) onMove(active.id, active.next, globalPositions)
+      try {
+        if (active.id === ROOT_NODE && rootKey) localStorage.setItem(rootKey, JSON.stringify(active.next))
+      } catch { /* Keep the current position if storage is unavailable. */ }
     }
     if (!active.id && !active.moved && !active.navigation) onSelect(null)
   }
@@ -500,10 +376,7 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
     const isRoot = id === ROOT_NODE
     const position = isRoot ? root : positionOf(id)
     if (!position) return null
-    if (id === activeQuestionId && direction === 'out') {
-      return { x: position.x + HERO_WIDTH / 2, y: position.y + HERO_HEIGHT, vertical: true }
-    }
-    const { width, height } = isRoot ? { width: ROOT_WIDTH, height: ROOT_HEIGHT } : sizeOf(id)
+    const { width, height } = isRoot ? { width: ROOT_WIDTH, height: ROOT_HEIGHT } : NODE_SIZE
     return {
       x: position.x + (direction === 'out' ? width : 0),
       y: position.y + height / 2,
@@ -636,16 +509,29 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
       else return
       event.stopPropagation()
     }}>
-      {areas.length > 0 && <div className="thought-area-nav" role="group" aria-label="分区定位">
-        {areas.map(area => <button type="button" className="btn btn-ghost btn-sm" key={area.id}
-          onClick={() => fitCards([{ ...area, height: Math.min(area.height, 270) }])}>{area.label}</button>)}
-      </div>}
       <div ref={viewport} className={`thought-viewport${panning ? ' is-panning' : ''}${wire || linkOrigin ? ' is-wiring' : ''}`} tabIndex={0} role="region" aria-label="思路树画布" aria-describedby={inputHelpId}
         style={{ backgroundPosition: `${view.x}px ${view.y}px`, backgroundSize: `${GRID_SIZE * scale}px ${GRID_SIZE * scale}px`,
           '--thought-port-size': `${Math.min(58, Math.max(32, 24 / scale))}px` }}
+        onDragOver={event => {
+          if (!event.target.closest('.thought-card, button, .thought-edge-group') && event.dataTransfer.types.includes(KNOWLEDGE_CARD_DRAG_TYPE)) {
+            event.preventDefault()
+            event.dataTransfer.dropEffect = 'copy'
+          }
+        }}
+        onDrop={event => {
+          if (event.target.closest('.thought-card, button, .thought-edge-group')) return
+          const id = event.dataTransfer.getData(KNOWLEDGE_CARD_DRAG_TYPE)
+          if (!id) return
+          event.preventDefault()
+          const rect = viewport.current.getBoundingClientRect()
+          onDropMethod(id, {
+            x: Math.round((event.clientX - rect.left - view.x) / scale),
+            y: Math.round((event.clientY - rect.top - view.y) / scale),
+          })
+        }}
         onFocusCapture={event => {
           if (event.target.matches(':focus-visible:not(.thought-card-remove)')) {
-            revealCard(event.target.closest('.thought-card, .thought-area-actions button, .thought-edge-disconnect'))
+            revealCard(event.target.closest('.thought-card, .thought-edge-disconnect'))
           }
         }}
         onKeyDown={event => {
@@ -683,29 +569,11 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
         }}
         onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}>
         <div className="thought-world" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${scale})` }}>
-          {areas.map((area, index) => <section key={area.id} className={`thought-area${area.empty ? ' is-empty' : ''}`} data-area={area.id} aria-label={area.label}
-            style={{ left: area.x, top: area.y, width: area.width, height: area.height }}>
-            <div className="thought-area-head">
-              <span className="thought-area-index" aria-hidden="true">0{index + 1}</span>
-              <h2>{area.label}</h2>
-            </div>
-            {area.empty && <p>{area.hint}<br />从上方小问拖线到这里，或点下方按钮新建。</p>}
-            <div className="thought-area-actions">
-              {area.kinds.map(kind => <button type="button" key={kind} className="btn btn-ghost btn-sm"
-                aria-label={`添加 ${THOUGHT_NODE_TYPES[kind].label}`} onClick={() => onCreateNode(kind)}>
-                <IconPlus size={13} /><i className="thought-kind-dot" data-kind={kind} aria-hidden="true" />{THOUGHT_NODE_TYPES[kind].label}
-              </button>)}
-            </div>
-          </section>)}
-          {areas.slice(0, -1).map(area => (
-            <span key={area.id} className="thought-area-flow" aria-hidden="true"
-              style={{ left: area.x + area.width, top: area.y + 21, width: FOCUS_AREA_GAP }} />
-          ))}
           <svg className="thought-edges" width="100%" height="100%">
             <defs><marker id={arrowId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
               <polygon points="0,1.5 9,5 0,8.5 2,5" className="thought-arrowhead" />
             </marker></defs>
-            {visibleNodes.flatMap(node => thoughtParents(node).filter(id => id === null ? !activeQuestionId : visibleIds.has(id)).map(id => {
+            {visibleNodes.flatMap(node => thoughtParents(node).filter(id => id === null || visibleIds.has(id)).map(id => {
               const parentId = id ?? ROOT_NODE
               const key = JSON.stringify([id, node.id])
               return <ThoughtEdge key={key} parentId={id} childId={node.id} arrowId={arrowId}
@@ -721,7 +589,7 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
             }))}
             {wirePath && <path className="thought-wire-preview" aria-hidden="true" d={wirePath} />}
           </svg>
-          {!activeQuestionId && <div className={`thought-card thought-root${wire?.target === ROOT_NODE ? ' is-link-target' : ''}`} data-kind="root" style={{ left: root.x, top: root.y, width: ROOT_WIDTH, height: ROOT_HEIGHT }}
+          <div className={`thought-card thought-root${wire?.target === ROOT_NODE ? ' is-link-target' : ''}`} data-kind="root" style={{ left: root.x, top: root.y, width: ROOT_WIDTH, height: ROOT_HEIGHT }}
             onPointerDown={event => { if (!event.target.closest('button')) begin(event, ROOT_NODE) }}>
             <div className="thought-card-copy">
               <small>当前题目{questionCount > 0 ? ` · ${questionCount} 个小问` : ''}</small>
@@ -729,25 +597,24 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
               {summary && <span className="thought-excerpt">{summary}</span>}
             </div>
             {renderPort(ROOT_NODE, 'out', '当前题目')}
-          </div>}
+          </div>
           {visibleNodes.map(node => {
             const { x, y, width, height } = cardRect(node)
-            const focused = node.id === activeQuestionId
             const kind = nodeKind(node)
             const type = THOUGHT_NODE_TYPES[kind]
-            const excerpt = node.idea || (focused ? '写下这道小问要回答的内容。' : type.field)
+            const excerpt = node.idea || methodThinkingPrompt(node.methodCardId) || type.field
             const stepCount = node.steps?.filter(step => step.action?.trim() || step.method?.trim()).length || 0
             const hasRefs = node.refs?.length > 0
             const showQuote = node.quote?.trim() && !node.sourceQuestion && (node.kind !== 'note' || node.steps?.length > 0 || hasRefs)
             return (
-              <div key={node.id} data-node-id={node.id} data-kind={kind} className={`thought-card${node.kind === 'question' ? ' thought-question' : ''}${focused ? ' is-focused-hero' : ''}${selectedId === node.id ? ' is-selected' : ''}${wire?.target === node.id ? ' is-link-target' : ''}`}
+              <div key={node.id} data-node-id={node.id} data-kind={kind} className={`thought-card${node.kind === 'question' ? ' thought-question' : ''}${selectedId === node.id ? ' is-selected' : ''}${wire?.target === node.id ? ' is-link-target' : ''}`}
                 style={{ left: x, top: y, width, height }}>
                 <button type="button" className="thought-card-copy" title={node.title} aria-label={node.title || '未命名思路'} aria-pressed={selectedId === node.id}
-                  onPointerDown={event => { if (!focused) begin(event, node.id) }}
+                  onPointerDown={event => begin(event, node.id)}
                   onPointerUp={event => { if (event.button === 0 && gesture.current?.id === node.id && !gesture.current.moved) onSelect(node.id) }}
-                  onClick={event => { if (focused || event.detail === 0) onSelect(node.id) }}
+                  onClick={event => { if (event.detail === 0) onSelect(node.id) }}
                   onDoubleClick={event => node.sourceQuestion ? onEdit(node, event.currentTarget) : onQuickEdit(node)}>
-                  {!focused && <small className="thought-node-kind"><i className="thought-kind-dot" aria-hidden="true" />{type.label}</small>}
+                  <small className="thought-node-kind"><i className="thought-kind-dot" aria-hidden="true" />{type.label}</small>
                   <strong>{node.title || '未命名思路'}</strong>
                   {excerpt && <span className="thought-excerpt">{excerpt}</span>}
                 </button>
@@ -757,22 +624,18 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
                     {stepCount > 0 && <span>{stepCount} 步</span>}
                     {hasRefs && <span>已挂表</span>}
                   </div>
-                  {node.kind === 'question' && !focused && (
+                  {node.kind === 'question' && (
                     <button type="button" className="btn btn-ghost btn-sm thought-card-focus" aria-label={`梳理 ${node.title}`}
                       onClick={() => onFocusQuestion(node.id)}>梳理</button>
                   )}
-                  {focused
-                    ? <button type="button" className="btn btn-ghost btn-sm thought-hero-edit" onClick={event => onEdit(node, event.currentTarget)}>
-                      {node.sourceQuestion ? '查看小问' : '编辑小问'}
-                    </button>
-                    : <button type="button" className="ico-btn" onClick={event => onEdit(node, event.currentTarget)} aria-label={`${node.sourceQuestion ? '查看' : '编辑'} ${node.title}`} title={node.sourceQuestion ? '查看小问原文' : '编辑节点'}><IconEdit size={14} /></button>}
+                  <button type="button" className="ico-btn" onClick={event => onEdit(node, event.currentTarget)} aria-label={`${node.sourceQuestion ? '查看' : '编辑'} ${node.title}`} title={node.sourceQuestion ? '查看小问原文' : '编辑节点'}><IconEdit size={14} /></button>
                   <button type="button" className="ico-btn thought-node-ask" onClick={event => onAsk(node, event.currentTarget)} aria-label={`询问 ${node.title}`} title="针对节点提问"><IconSparkles size={14} /></button>
                   <button type="button" className="ico-btn thought-card-remove"
                     onClick={event => onRemove(node, event.currentTarget)}
                     aria-label={`${node.sourceQuestion ? '移除' : '删除'} ${node.title}`}
                     title={node.sourceQuestion ? '从画布移除小问' : '删除节点'}><IconTrash size={14} /></button>
                 </div>
-                {!node.sourceQuestion && renderPort(node.id, 'in', node.title, thoughtParents(node).some(id => id === null ? !activeQuestionId : visibleIds.has(id)))}
+                {!node.sourceQuestion && renderPort(node.id, 'in', node.title, thoughtParents(node).some(id => id === null || visibleIds.has(id)))}
                 {renderPort(node.id, 'out', node.title, kind === 'note' && linkedOutputs.has(node.id))}
               </div>
             )
@@ -787,7 +650,7 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
       <div className="thought-navigation">
         <div className="thought-zoom" role="group" aria-label="画布缩放">
           <button type="button" aria-label="缩小画布" disabled={scale <= MIN_SCALE} onClick={() => zoomBy(-.1)}>−</button>
-          <button type="button" aria-label="重置视图" title={questionPosition ? '回到小问分区' : '回到题目并恢复 100%'} onClick={resetView}>{Math.round(scale * 100)}%</button>
+          <button type="button" aria-label="重置视图" title="回到题目并恢复 100%" onClick={resetView}>{Math.round(scale * 100)}%</button>
           <button type="button" aria-label="放大画布" disabled={scale >= MAX_SCALE} onClick={() => zoomBy(.1)}>＋</button>
           <button type="button" className="thought-fit" title="缩放到全部节点" onClick={fitBoard}>全览</button>
           <button type="button" className="thought-fit" aria-expanded={mapOpen} aria-controls={mapOpen ? mapId : undefined}
@@ -803,8 +666,7 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
         </select>
         <span className="thought-input-hint" id={inputHelpId}>{wire ? '拖到卡片连线，或从输出端拖到空白处新建 · Esc 取消' : linkOrigin ? '选择另一端口完成连线 · Esc 取消' : INPUT_HINTS[inputMode]}</span>
         {cards && <ThoughtMinimap id={mapId} viewport={viewport} cards={cards}
-          anchor={questionPosition ? { x: questionPosition.x + HERO_WIDTH / 2, y: questionPosition.y + HERO_HEIGHT / 2 }
-            : { x: root.x + ROOT_WIDTH / 2, y: root.y + ROOT_HEIGHT / 2 }} view={view} selectedId={selectedId}
+          anchor={{ x: root.x + ROOT_WIDTH / 2, y: root.y + ROOT_HEIGHT / 2 }} view={view} selectedId={selectedId}
           onNavigate={centerAt} onPan={(x, y) => setView(current => ({ ...current, x: current.x - x, y: current.y - y }))} />}
       </div>
     </div>
@@ -816,13 +678,12 @@ export default ThoughtBoard
 function ThoughtEdge({ parentId, childId, from, to, scale, arrowId, selected, pinned, onPin, onDisconnect }) {
   const pathId = useId()
   const size = 24 / scale
-  const turn = edgeTurn(from, to)
-  const x = (turn?.x ?? (from.x + to.x) / 2) - size / 2
-  const y = (turn ? turn.y + turn.radius : (from.y + to.y) / 2) - size / 2
+  const x = (from.x + to.x) / 2 - size / 2
+  const y = (from.y + to.y) / 2 - size / 2
   return (
     <g className={`thought-edge-group${selected ? ' is-selected' : ''}${pinned ? ' is-pinned' : ''}`}>
       <path id={pathId} data-edge-from={parentId ?? ''} data-edge-to={childId} aria-hidden="true"
-        className={`thought-edge${selected ? ' is-selected' : ''}`} d={edgePath(from, to, turn)} markerEnd={`url(#${arrowId})`} />
+        className={`thought-edge${selected ? ' is-selected' : ''}`} d={edgePath(from, to)} markerEnd={`url(#${arrowId})`} />
       <use href={`#${pathId}`} className="thought-edge-hit" aria-hidden="true" onClick={onPin} />
       <foreignObject x={x} y={y} width={size} height={size}>
         <button type="button" className="thought-edge-disconnect" aria-label="断开连线" title="断开连线"
@@ -863,7 +724,7 @@ function usePopupPosition(popup, viewport, anchor, avoidFloating = false) {
           { x: clearX, y: bottom + gap }, { x: clearX, y: anchor.y - height - gap },
         )
         const obstacles = Array.from(surface.closest('.thought-surface').querySelectorAll(
-          '.thought-tools, .thought-navigation, .thought-area-actions',
+          '.thought-tools, .thought-navigation',
         ), item => item.getBoundingClientRect())
         if (floatingRect) obstacles.push(floatingRect)
         const cards = Array.from(surface.querySelectorAll('.thought-card'), card => card.getBoundingClientRect())
@@ -925,15 +786,17 @@ function ThoughtQuickEditor({ node, initial, viewport, view, rect, floating, onC
   const kind = nodeKind(node)
   const type = THOUGHT_NODE_TYPES[kind]
   const isNote = node.kind === 'note'
+  const prompt = methodThinkingPrompt(node.methodCardId)
+  const promptId = useId()
   usePopupPosition(popup, viewport, {
     x: view.x + rect.x * view.scale, y: view.y + rect.y * view.scale,
     width: rect.width * view.scale, height: rect.height * view.scale,
   }, floating)
   useLayoutEffect(() => {
-    const input = isNote ? ideaInput.current : titleInput.current
+    const input = isNote || prompt ? ideaInput.current : titleInput.current
     input.focus({ preventScroll: true })
-    if (!isNote) input.select()
-  }, [isNote])
+    if (input === titleInput.current) input.select()
+  }, [isNote, prompt])
 
   function change(event) {
     const { name, value } = event.target
@@ -964,7 +827,8 @@ function ThoughtQuickEditor({ node, initial, viewport, view, rect, floating, onC
         }
       }}>
       {!isNote && <label>卡片标题<input ref={titleInput} name="title" value={fields.title} onChange={change} /></label>}
-      <label>{isNote ? '批注内容' : type.label}<textarea ref={ideaInput} name="idea" rows={isNote ? 4 : 3}
+      {prompt && <p className="focus-method-prompt" id={promptId}>{prompt}</p>}
+      <label>{isNote ? '批注内容' : type.label}<textarea aria-describedby={prompt ? promptId : undefined} ref={ideaInput} name="idea" rows={isNote ? 4 : 3}
         value={fields.idea} onChange={change} placeholder={isNote ? '随手写下想法、提醒或注意点…' : type.field} /></label>
       {!isNote && <label>题目依据<input name="quote" value={fields.quote} onChange={change} placeholder="题干原句或附件位置（选填）" /></label>}
       <div className="thought-quick-actions">

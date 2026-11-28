@@ -3240,7 +3240,22 @@ export function KnowledgeCard({ cardId, defaultOpen = false, label, reason, onAd
   </article>
 }
 
-export function KnowledgeLibrary({ query, onAddToBreakdown, deposited }) {
+export const KNOWLEDGE_CARD_DRAG_TYPE = 'application/x-mmg-knowledge-card'
+
+export function methodThinkingPrompt(cardId) {
+  const card = CARD_BY_ID.get(cardId)
+  if (!card) return ''
+  const prompt = card.try || card.when || getCardWorkflow(card)?.signal
+  return [prompt && `试着想一想：${prompt}`, '这个方法适合本问的哪一步？你打算怎么用？'].filter(Boolean).join(' · ')
+}
+
+function dragKnowledgeCard(event, card) {
+  event.dataTransfer.setData(KNOWLEDGE_CARD_DRAG_TYPE, card.id)
+  event.dataTransfer.setData('text/plain', card.title)
+  event.dataTransfer.effectAllowed = 'copy'
+}
+
+export function KnowledgeLibrary({ query, onAddToBreakdown, onPlaceMethod, deposited }) {
   const [scope, setScope] = useState('starter')
   const [selected, setSelected] = useState(null)
   const [favorites, setFavorites] = useState(loadCardFavorites)
@@ -3280,14 +3295,20 @@ export function KnowledgeLibrary({ query, onAddToBreakdown, deposited }) {
     <div className="kl-layout">
       {!card && <nav className="kl-directory" aria-label="知识卡片目录">
         <div className="kl-count">{query.trim() ? '搜索结果' : scope === 'starter' ? '从这里开始' : '方法目录'} · {matches.length}</div>
-        {matches.map((id, index) => { const item = CARD_BY_ID.get(id); return <button type="button" key={id} id={`${libraryId}-${id}`} className="kl-entry" onClick={() => { lastEntry.current = `${libraryId}-${id}`; setSelected(id) }}>
+        {matches.map((id, index) => { const item = CARD_BY_ID.get(id); return <button type="button" key={id} id={`${libraryId}-${id}`} className="kl-entry"
+          draggable={Boolean(onAddToBreakdown)} onDragStart={onAddToBreakdown ? event => dragKnowledgeCard(event, item) : undefined}
+          title={onPlaceMethod ? '可拖入方案栏' : undefined}
+          onClick={() => { lastEntry.current = `${libraryId}-${id}`; setSelected(id) }}>
           <span className="kl-number">{String(index + 1).padStart(2, '0')}</span><span><strong>{item.title}</strong><small>{item.tag}</small><span className="kl-entry-summary">{buildSummary(item)}</span></span>
         </button> })}
       </nav>}
       {card ? <article className="kl-reader" key={active} aria-label={card.title}>
-        <header className="kl-reader-head"><button type="button" className="kl-back" onClick={returnToList}>← 返回卡片</button><div className="kl-category">{card.tag}</div><h2 ref={readerHeading} tabIndex={-1}>{card.title}</h2>
+        <header className="kl-reader-head" draggable={Boolean(onAddToBreakdown)}
+          onDragStart={onAddToBreakdown ? event => dragKnowledgeCard(event, card) : undefined}>
+          <button type="button" className="kl-back" onClick={returnToList}>← 返回卡片</button><div className="kl-category">{card.tag}</div><h2 ref={readerHeading} tabIndex={-1}>{card.title}</h2>
           <button type="button" className="kl-favorite" onClick={favorite} aria-pressed={favorites.includes(active)}><IconStar size={14} filled={favorites.includes(active)} />{favorites.includes(active) ? '已收藏' : '收藏方法'}</button>
         </header>
+        {onPlaceMethod && <div className="focus-library-action"><button type="button" className="btn btn-ghost btn-sm" onClick={() => onPlaceMethod(card.id)}><IconPlus size={13} />放入我的方案</button></div>}
         <div className="kl-content"><CardDetail card={card} onAddToBreakdown={onAddToBreakdown} added={deposited?.has(`card:${active}`)} /></div>
       </article> : matches.length === 0 && <div className="kl-empty">{scope === 'favorites' ? '还没有匹配的收藏，阅读方法时可点击收藏。' : '没有匹配的方法，试试其他关键词。'}</div>}
     </div>
