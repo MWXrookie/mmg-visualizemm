@@ -127,7 +127,7 @@ function roleIdeaDraft(role, selected) {
   return `判断${subject}是否会影响问题边界，并提取其中与建模相关的信息。`
 }
 
-const DEPOSIT_NODE_KINDS = ['evidence', 'unknown', 'assumption', 'approach', 'verification', 'note']
+const DEPOSIT_NODE_KINDS = ['evidence', 'unknown', 'assumption', 'approach', 'verification']
 
 function suggestDepositKind(role, fromCard = false) {
   if (fromCard) return 'approach'
@@ -1150,7 +1150,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
                 >
                   {(ws?.breakdown || []).map((block, index) => block.kind !== 'question' && (
                     <option key={block.id || index} value={block.id || `index-${index}`}>
-                      {THOUGHT_NODE_TYPES[block.kind]?.label || '自由笔记'} · {block.title || '未命名思路卡片'}
+                      {THOUGHT_NODE_TYPES[block.kind]?.label || '白板批注'} · {block.title || '未命名思路卡片'}
                     </option>
                   ))}
                 </select>

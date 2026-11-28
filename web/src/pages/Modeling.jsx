@@ -193,7 +193,7 @@ function getBlockStatus(block) {
   const completedSteps = steps.filter((step) => String(step?.action || '').trim() && String(step?.method || '').trim()).length
   const filledMethods = steps.filter((step) => String(step?.method || '').trim()).length
   const hasContent = hasIdea || hasQuote || steps.some((step) => String(step?.action || '').trim() || String(step?.method || '').trim())
-  const stepDriven = !block?.kind || block.kind === 'approach' || block.kind === 'note' || steps.length > 0
+  const stepDriven = !block?.kind || block.kind === 'approach' || steps.length > 0
   const status = !hasContent ? '待开始' : !stepDriven ? '已记录' : hasIdea && steps.length > 0 && completedSteps === steps.length ? '已完成' : '进行中'
   return { filledMethods, completedSteps, totalSteps: steps.length, status, stepDriven }
 }
@@ -434,7 +434,9 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     if (activeQuestion && dropPosition) boardActions.current?.keepFocusPosition(id, dropPosition)
     const add = prev => {
       const questionNumber = kind === 'question' ? Math.max(0, ...problem.questions.map(node => node.questionNumber), ...prev.map(node => node.questionNumber || 0)) + 1 : null
-      const title = questionNumber ? `问题 ${questionNumber}` : (kind && kind !== 'note' ? THOUGHT_NODE_TYPES[kind].label : `思路 ${prev.filter(node => node.kind !== 'question').length + 1}`)
+      let title = THOUGHT_NODE_TYPES[kind].label
+      if (questionNumber) title = `问题 ${questionNumber}`
+      if (kind === 'note') title = `批注 ${prev.filter(node => node.kind === 'note').length + 1}`
       const allNodes = [...problem.questions, ...prev]
       const parent = linked && allNodes.find(node => node.id === parentId)
       const ancestor = parent && thoughtAncestors(allNodes, [parentId]).find(node => node.kind === 'question' || node.questionId)
@@ -1102,6 +1104,8 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
                   if (typeMenu) closeNodeTypes()
                   else setTypeMenu(event.currentTarget)
                 }}><IconPlus size={16} /> 节点</button>
+              <button type="button" className="btn btn-ghost" aria-label="插入批注" title="在白板上插入一张轻量批注便签"
+                onClick={() => { closeNodeTypes(); addBlock('note') }}><IconPlus size={16} /> 批注</button>
               <button type="button" className="btn btn-ghost" onClick={event => {
                 closeNodeTypes()
                 setQuickEditId(null)
@@ -1353,7 +1357,7 @@ function ThoughtTypePicker({ trigger, onClose, onChoose }) {
       </div>
       <p className="thought-type-hint">卡片可以独立保留，需要表达关系时再拖动圆点连线。</p>
       <div className="thought-type-options">
-        {[...THOUGHT_AREAS, { id: 'other', label: '其他', kinds: ['note', 'question'] }].map(area => (
+        {[...THOUGHT_AREAS, { id: 'other', label: '其他', kinds: ['question'] }].map(area => (
           <div key={area.id} className="thought-type-group" data-area={area.id} role="group" aria-label={area.label}>
             <small>{area.label}</small>
             {area.kinds.map(kind => {

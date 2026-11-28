@@ -7,7 +7,7 @@ export const THOUGHT_NODE_TYPES = {
   assumption: { label: '暂时假设', field: '我暂且认为…… 如果不成立，会影响什么？' },
   approach: { label: '我的方案', field: '我打算怎么做？为什么这样做？' },
   verification: { label: '检验记录', field: '我怎么检验？发现了什么？要改哪里？' },
-  note: { label: '自由笔记', field: '记下你现在的想法' },
+  note: { label: '白板批注', field: '随手写下提醒、疑点或临时笔记…' },
 }
 
 export const THOUGHT_AREAS = [
@@ -111,7 +111,7 @@ const THOUGHT_TYPE_QUESTIONS = {
   assumption: '引导用户说清假设的适用条件和可能失效的情形。可以问“观察到什么现象时，你会修改这条假设？”',
   approach: '引导用户用已有依据解释做法，明确首个可执行步骤及其输入和输出。可以问“你准备先做哪一步，怎样判断这一步做完了？”',
   verification: '引导用户说明比较对象、判断标准以及结果会如何影响修正。可以问“出现什么结果时，你会回去改方案？”',
-  note: '先回应笔记里的具体想法，再引导用户挑出值得保留或继续追究的一点。可以问“这条笔记提醒了你哪件容易忽略的事？”',
+  note: '先回应批注里的具体想法，再引导用户挑出值得保留或继续追究的一点。可以问“这条批注提醒了你哪件容易忽略的事？”',
 }
 
 export function getThoughtTypePrompt(kind) {
@@ -123,7 +123,7 @@ const EMPTY_THOUGHT_HINTS = {
   evidence: '可以先记下一条来自题干或附件的已知条件。',
   unknown: '可以先写下一个最想弄清的问题。',
   verification: '可以先记下一个检验方法，或已经观察到的结果。',
-  note: '可以先记下一句想保留的想法。',
+  note: '可以先在批注里写下一句想保留的想法。',
 }
 
 function hasThoughtStep(node) {

@@ -19,7 +19,8 @@ function readThoughtContext(prompt) {
 }
 
 async function addFreeNote(modeling) {
-  await addTypedNode(modeling, '自由笔记')
+  await modeling.getByRole('button', { name: '插入批注', exact: true }).click()
+  await modeling.getByRole('dialog', { name: '编辑白板批注' }).getByLabel('批注内容').press('Escape')
 }
 
 async function addTypedNode(modeling, type) {
@@ -281,6 +282,8 @@ test('窄屏导航可用键盘操作，设置与工作区备份入口保持可�
 })
 
 test('本地工作区可上传题干、跨工作台持久化并完成备份恢复', async ({ page }) => {
+  // 本地工作区回归使用系统字体，避免外部字体加载影响控制台错误断言。
+  await page.route('https://fonts.googleapis.com/css2?*', route => route.fulfill({ contentType: 'text/css', body: '' }))
   const browserErrors = []
   page.on('console', (message) => {
     if (message.type() === 'error') browserErrors.push(`console: ${message.text()}`)
@@ -628,7 +631,7 @@ test('正式十题在浏览器中完成导入、人工拆解、替身生成与�
     await page.getByTitle('建模思路梳理').click()
     await addFreeNote(page)
     await expect(page.locator('.thought-card:not(.thought-root):not(.thought-question)')).toHaveCount(1)
-    await page.getByRole('button', { name: '编辑 思路 1', exact: true }).click()
+    await page.getByRole('button', { name: '编辑 批注 1', exact: true }).click()
     const editor = page.locator('.decomp-block')
     await editor.getByPlaceholder('思路卡片标题').fill(`${id} 附件与约束核对`)
     await editor.locator('summary').filter({ hasText: '题目依据' }).click()
@@ -1401,9 +1404,9 @@ test('思路树右侧整理保留草稿与节点位置，小墨可以独立对�
     await expect(page.getByRole('dialog', { name: '小墨' })).toHaveCount(0)
     await addFreeNote(page)
     await board.getByRole('button', { name: '从 核对数据 拉出连线' }).press('Enter')
-    await board.getByRole('button', { name: '为 思路 2 连接上级' }).press('Enter')
+    await board.getByRole('button', { name: '为 批注 1 连接上级' }).press('Enter')
     await expect(board.locator('.thought-edges path')).toHaveCount(2)
-    await board.getByRole('button', { name: '从 思路 2 拉出连线' }).press('Enter')
+    await board.getByRole('button', { name: '从 批注 1 拉出连线' }).press('Enter')
     const parentInput = board.getByRole('button', { name: '为 核对数据 连接上级' })
     await parentInput.press('Enter')
     await parentInput.press('Escape')
@@ -1421,7 +1424,7 @@ test('思路树右侧整理保留草稿与节点位置，小墨可以独立对�
     expect(rail.x + rail.width).toBeCloseTo(fullBoard.x + fullBoard.width, 0)
     await inspector.getByRole('button', { name: '关闭思路整理' }).click()
     await expect(organizer).toBeFocused()
-    await board.getByRole('button', { name: '编辑 思路 2', exact: true }).click()
+    await board.getByRole('button', { name: '编辑 批注 1', exact: true }).click()
     const titleInput = inspector.getByPlaceholder('思路卡片标题')
     await titleInput.fill('观测时间间隔')
     await titleInput.press('Escape')
@@ -1462,7 +1465,7 @@ test('思路树右侧整理保留草稿与节点位置，小墨可以独立对�
     await composer.press('Enter')
     await expect(chat).toContainText('先核对观测记录的时间单位。')
     expect(readThoughtContext(requests[0].messages.at(-1).content).currentNode.title).toBe('观测时间间隔')
-    expect(requests[0].messages[0].content).toContain('当前卡片类型为「自由笔记」')
+    expect(requests[0].messages[0].content).toContain('当前卡片类型为「白板批注」')
     expect(requests[0].messages[0].content).toContain('不要列可选方案')
     expect(requests[0].messages[0].content).toContain('与当前题目无关的问题')
     expect(requests[0].messages[0].content).toContain('节点的记录与编辑由用户在思路整理中完成')
@@ -1651,6 +1654,7 @@ test('未确认草稿按工作区恢复，刷新不应用草稿且取消后不�
     await expect(block.locator('.step-method-field')).toHaveValue('A未确认方法\n保留换行')
     await expect(block.locator('.step-method-field')).toBeFocused()
     await page.reload()
+    await expect(modeling.getByRole('button', { name: '原标题', exact: true })).toBeVisible()
     await expect(modeling.getByRole('complementary', { name: '思路整理' })).toHaveCount(0)
     await modeling.getByRole('button', { name: '思路整理', exact: true }).click()
     await expect(block.locator('.bk-idea')).toHaveValue('A未确认思路')
@@ -4001,6 +4005,81 @@ test('真实 Pyodide 加载statsmodels并从失败恢复出图（显式运行）
   } finally { await page.request.delete(baseURL+'/api/workspaces/'+id) }
 })
 
+test('白板批注可轻量编辑、刷新恢复并转为正式思路卡片', async ({ page }, testInfo) => {
+  const id = `thought-note-${Date.now()}`
+  const url = `${baseURL}/api/workspaces/${id}`
+  await page.request.post(`${baseURL}/api/workspaces`, { data: {
+    id, title: '潮位批注', problemText: '比较潮位数据与题干约定。',
+  } })
+  await page.addInitScript(id => {
+    localStorage.setItem('mmg_current_ws_v1', id)
+    localStorage.setItem('mmg_theme_v1', 'light')
+  }, id)
+  try {
+    await page.goto(`${baseURL}/#/modeling`)
+    const board = page.getByRole('region', { name: '思路树画布' })
+    const note = board.locator('.thought-card[data-kind="note"]')
+    const quick = page.getByRole('dialog', { name: '编辑白板批注' })
+    const content = quick.getByRole('textbox', { name: '批注内容' })
+    const types = page.getByRole('dialog', { name: '节点类型' })
+    await page.getByRole('button', { name: '添加节点', exact: true }).click()
+    await expect(types.getByRole('button', { name: '白板批注' })).toHaveCount(0)
+    await page.getByRole('button', { name: '插入批注', exact: true }).click()
+    await expect(types).toHaveCount(0)
+    await expect(note).toContainText('随手写下提醒、疑点或临时笔记…')
+    await expect(note).toHaveCSS('background-color', 'rgb(255, 251, 232)')
+    await expect(note).toHaveCSS('width', '248px')
+    await expect(note).toHaveCSS('height', '136px')
+    await expect(note.locator('.thought-port-in')).toHaveCSS('opacity', '0.35')
+    await expect(content).toBeFocused()
+    await expect(quick.getByRole('textbox')).toHaveCount(1)
+    await expect(quick.getByLabel('卡片标题')).toHaveCount(0)
+    await expect(quick.getByLabel('题目依据')).toHaveCount(0)
+
+    const firstLine = '先核对附件的采样时间与题干约定是否一致'
+    const idea = `${firstLine}\n再比对记录单位。`
+    const title = '先核对附件的采样时间与题干约定是…'
+    await content.fill(idea)
+    await page.screenshot({ path: testInfo.outputPath('note-quick-editor.png'), animations: 'disabled' })
+    await content.press('Control+Enter')
+    await expect(quick).toHaveCount(0)
+    await expect(note.locator('.thought-excerpt')).toContainText(firstLine)
+    await expect(note.getByRole('button', { name: title, exact: true })).toBeFocused()
+    await expect(note).not.toContainText('有依据')
+    await expect.poll(async () => {
+      const { workspace } = await (await page.request.get(url)).json()
+      return workspace.breakdown[0]
+    }).toMatchObject({ kind: 'note', title, idea, steps: [], refs: [] })
+
+    await page.reload()
+    await expect(note.locator('.thought-excerpt')).toContainText('再比对记录单位。')
+    await page.getByTitle('切换深色').click()
+    await expect(note).toHaveCSS('background-color', 'rgb(38, 34, 23)')
+    await note.getByRole('button', { name: title, exact: true }).dblclick()
+    await expect(content).toHaveValue(idea)
+    await page.screenshot({ path: testInfo.outputPath('note-quick-editor-dark.png'), animations: 'disabled' })
+    await quick.getByRole('button', { name: '转为正式卡片 / 详细整理 →' }).click()
+    await expect(quick).toHaveCount(0)
+    const organizer = page.getByRole('complementary', { name: '思路整理' })
+    const kind = organizer.getByRole('combobox', { name: '节点类型' })
+    await expect(kind).toHaveValue('note')
+    await organizer.getByRole('button', { name: '保存卡片', exact: true }).click()
+    await expect(organizer.locator('.block-status')).toHaveText('已记录')
+    await kind.selectOption({ label: '已知条件' })
+    const evidence = board.locator('.thought-card[data-kind="evidence"]')
+    await expect(evidence.locator('.thought-excerpt')).toContainText(firstLine)
+    await expect.poll(async () => {
+      const { workspace } = await (await page.request.get(url)).json()
+      return workspace.breakdown[0]
+    }).toMatchObject({ kind: 'evidence', title, idea })
+    await page.reload()
+    await expect(note).toHaveCount(0)
+    await expect(evidence.locator('.thought-node-kind')).toHaveText('已知条件')
+  } finally {
+    await page.request.delete(url)
+  }
+})
+
 test('思路树拖线松手建卡、轻编辑保存和画布断线可持久化', async ({ page }) => {
   const id = `thought-wire-create-${Date.now()}`
   const url = `${baseURL}/api/workspaces/${id}`
@@ -4027,7 +4106,7 @@ test('思路树拖线松手建卡、轻编辑保存和画布断线可持久化',
     }
     await dragToBlank()
     await expect(menu.getByRole('button', { name: '已知条件' })).toBeFocused()
-    await expect(menu.locator('.thought-kind-dot')).toHaveCount(6)
+    await expect(menu.locator('.thought-kind-dot')).toHaveCount(5)
     await page.keyboard.press('Escape')
     await expect(menu).toHaveCount(0)
     await expect(port).toBeFocused()

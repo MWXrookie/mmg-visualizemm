@@ -31,7 +31,7 @@ const MAP_HEIGHT = 110
 const INPUT_MODE_KEY = 'mmg_thought_input_mode_v1'
 const MIN_SCALE = .05
 const MAX_SCALE = 1.5
-const WIRE_TYPES = Object.keys(THOUGHT_NODE_TYPES).filter(kind => kind !== 'question')
+const WIRE_TYPES = ['evidence', 'unknown', 'assumption', 'approach', 'verification']
 const INPUT_HINTS = {
   mouse: '滚轮缩放 · 拖动空白处或按住中键平移',
   trackpad: '双指滑动平移 · 双指捏合缩放',
@@ -170,6 +170,7 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
     !hiddenSourceIds.has(node.id) && (!focusedCardIds || focusedCardIds.has(node.id))
   ), [nodes, hiddenSourceIds, focusedCardIds])
   const visibleIds = new Set(visibleNodes.map(node => node.id))
+  const linkedOutputs = new Set(visibleNodes.flatMap(thoughtParents))
   const focusLayout = useMemo(() => {
     if (!activeQuestionId) return null
     const overrides = focusPositions[activeQuestionId] || {}
@@ -705,8 +706,10 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
             const position = positionOf(node.id)
             const kind = nodeKind(node)
             const type = THOUGHT_NODE_TYPES[kind]
-            const excerpt = node.idea || (kind !== 'note' && type?.field)
+            const excerpt = node.idea || type?.field
             const stepCount = node.steps?.filter(step => step.action?.trim() || step.method?.trim()).length || 0
+            const hasRefs = node.refs?.length > 0
+            const showQuote = node.quote?.trim() && !node.sourceQuestion && (node.kind !== 'note' || node.steps?.length > 0 || hasRefs)
             return (
               <div key={node.id} data-node-id={node.id} data-kind={kind} className={`thought-card ${node.kind === 'question' ? 'thought-question' : ''} ${selectedId === node.id ? 'is-selected' : ''} ${wire?.target === node.id ? 'is-link-target' : ''}`} style={{ left: position.x, top: position.y }}>
                 <button type="button" className="thought-card-copy" title={node.title} aria-label={node.title || '未命名思路'} aria-pressed={selectedId === node.id}
@@ -714,15 +717,15 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
                   onPointerUp={event => { if (event.button === 0 && gesture.current?.id === node.id && !gesture.current.moved) onSelect(node.id) }}
                   onClick={event => { if (event.detail === 0) onSelect(node.id) }}
                   onDoubleClick={event => node.sourceQuestion ? onEdit(node, event.currentTarget) : onQuickEdit(node)}>
-                  <small className="thought-node-kind"><i className="thought-kind-dot" aria-hidden="true" />{type?.label || '自由笔记'}</small>
+                  <small className="thought-node-kind"><i className="thought-kind-dot" aria-hidden="true" />{type.label}</small>
                   <strong>{node.title || '未命名思路'}</strong>
                   {excerpt && <span className="thought-excerpt">{excerpt}</span>}
                 </button>
                 <div className="thought-card-actions">
                   <div className="thought-card-status">
-                    {node.quote?.trim() && !node.sourceQuestion && <span>有依据</span>}
+                    {showQuote && <span>有依据</span>}
                     {stepCount > 0 && <span>{stepCount} 步</span>}
-                    {node.refs?.length > 0 && <span>已挂表</span>}
+                    {hasRefs && <span>已挂表</span>}
                   </div>
                   {node.kind === 'question' && node.id !== activeQuestionId && (
                     <button type="button" className="btn btn-ghost btn-sm thought-card-focus" aria-label={`梳理 ${node.title}`}
@@ -736,7 +739,7 @@ const ThoughtBoard = forwardRef(function ThoughtBoard({
                     title={node.sourceQuestion ? '从画布移除小问' : '删除节点'}><IconTrash size={14} /></button>
                 </div>
                 {!node.sourceQuestion && renderPort(node.id, 'in', node.title, thoughtParents(node).some(id => id === null ? !activeQuestionId : visibleIds.has(id)))}
-                {renderPort(node.id, 'out', node.title)}
+                {renderPort(node.id, 'out', node.title, kind === 'note' && linkedOutputs.has(node.id))}
               </div>
             )
           })}
@@ -881,29 +884,42 @@ function ThoughtWireMenu({ viewport, point, onClose, onChoose }) {
 function ThoughtQuickEditor({ node, initial, viewport, view, position, floating, onClose, onSave, onDetails }) {
   const popup = useRef(null)
   const titleInput = useRef(null)
+  const ideaInput = useRef(null)
   const [fields, setFields] = useState(() => {
     const content = initial || node
-    return { title: content.title, idea: content.idea || '', quote: content.quote || '' }
+    return { title: content.title || '', idea: content.idea || '', quote: content.quote || '' }
   })
   const kind = nodeKind(node)
   const type = THOUGHT_NODE_TYPES[kind]
+  const isNote = node.kind === 'note'
   usePopupPosition(popup, viewport, {
     x: view.x + position.x * view.scale, y: view.y + position.y * view.scale,
     width: NODE_WIDTH * view.scale, height: NODE_HEIGHT * view.scale,
   }, floating)
   useLayoutEffect(() => {
-    titleInput.current.focus({ preventScroll: true })
-    titleInput.current.select()
-  }, [])
+    const input = isNote ? ideaInput.current : titleInput.current
+    input.focus({ preventScroll: true })
+    if (!isNote) input.select()
+  }, [isNote])
 
   function change(event) {
     const { name, value } = event.target
     setFields(current => ({ ...current, [name]: value }))
   }
 
+  function editedFields() {
+    const title = fields.title.trim()
+    if (!isNote || (title && !/^(批注|思路) \d+$/.test(title))) return fields
+    const firstLine = fields.idea.trim().split(/\r\n?|\n/, 1)[0].trim()
+    if (!firstLine) return fields
+    const characters = Array.from(firstLine)
+    return { ...fields, title: characters.length > 16 ? `${characters.slice(0, 16).join('')}…` : firstLine }
+  }
+
   return (
-    <form className="thought-quick-editor" ref={popup} data-kind={kind} role="dialog" aria-label="轻编辑思路卡片"
-      onSubmit={event => { event.preventDefault(); onSave(fields) }}
+    <form className="thought-quick-editor" ref={popup} data-kind={kind} data-quick-mode={isNote ? 'note' : undefined}
+      role="dialog" aria-label={isNote ? '编辑白板批注' : '轻编辑思路卡片'}
+      onSubmit={event => { event.preventDefault(); onSave(editedFields()) }}
       onKeyDown={event => {
         if (event.key === 'Escape') {
           event.stopPropagation()
@@ -911,14 +927,17 @@ function ThoughtQuickEditor({ node, initial, viewport, view, position, floating,
         }
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
           event.preventDefault()
-          onSave(fields)
+          onSave(editedFields())
         }
       }}>
-      <label>卡片标题<input ref={titleInput} name="title" value={fields.title} onChange={change} /></label>
-      <label>{type.label}<textarea name="idea" rows={3} value={fields.idea} onChange={change} placeholder={type.field} /></label>
-      <label>题目依据<input name="quote" value={fields.quote} onChange={change} placeholder="题干原句或附件位置（选填）" /></label>
+      {!isNote && <label>卡片标题<input ref={titleInput} name="title" value={fields.title} onChange={change} /></label>}
+      <label>{isNote ? '批注内容' : type.label}<textarea ref={ideaInput} name="idea" rows={isNote ? 4 : 3}
+        value={fields.idea} onChange={change} placeholder={isNote ? '随手写下想法、提醒或注意点…' : type.field} /></label>
+      {!isNote && <label>题目依据<input name="quote" value={fields.quote} onChange={change} placeholder="题干原句或附件位置（选填）" /></label>}
       <div className="thought-quick-actions">
-        <button type="button" className="btn btn-ghost btn-sm thought-quick-details" onClick={() => onDetails(fields)}>详细步骤与数据 →</button>
+        <button type="button" className="btn btn-ghost btn-sm thought-quick-details" onClick={() => onDetails(editedFields())}>
+          {isNote ? '转为正式卡片 / 详细整理 →' : '详细步骤与数据 →'}
+        </button>
         <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>取消</button>
         <button type="submit" className="btn btn-primary btn-sm" title="Ctrl 或 Cmd + Enter">保存</button>
       </div>

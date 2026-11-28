@@ -12,7 +12,7 @@ import { buildThoughtProblem, thoughtAncestors } from '../lib/thoughtProblem.js'
 const runSessions = new Map()
 
 const HANDOFF_KEY = 'mmg_coding_handoff_v1'
-const BLOCK_KIND_LABELS = { evidence: '已知', assumption: '假设', approach: '方案', verification: '检验', unknown: '待弄清', note: '备注' }
+const BLOCK_KIND_LABELS = { evidence: '已知', assumption: '假设', approach: '方案', verification: '检验', unknown: '待弄清', note: '批注' }
 const IMPROVEMENT_INTENTS = ['修复当前报错', '优化图表配色与中文标签', '补充关键数值输出']
 const OUTPUT_TABS = [
   { id: 'results', label: '结果与图表' },

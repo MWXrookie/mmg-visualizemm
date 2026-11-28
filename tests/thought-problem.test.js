@@ -80,6 +80,7 @@ test('each of the seven card kinds receives distinct Socratic guidance', () => {
   assert.match(getThoughtTypePrompt('evidence'), /单位和覆盖范围/)
   assert.match(getThoughtTypePrompt('approach'), /首个可执行步骤/)
   assert.match(getThoughtTypePrompt('verification'), /比较对象、判断标准/)
+  assert.match(getThoughtTypePrompt('note'), /当前卡片类型为「白板批注」.*这条批注/)
   assert.equal(getThoughtTypePrompt(undefined), '')
 })
 
@@ -88,7 +89,7 @@ test('node hints identify empty cards and an approach with no written steps', ()
   assert.match(getThoughtMissingHint({ node: approach }), /第一步/)
   assert.equal(getThoughtMissingHint({ node: { ...approach, steps: [{ action: '比较误差' }] } }), null)
 
-  for (const [kind, cue] of Object.entries({ evidence: /已知条件/, unknown: /弄清/, verification: /检验方法/, note: /记下/ })) {
+  for (const [kind, cue] of Object.entries({ evidence: /已知条件/, unknown: /弄清/, verification: /检验方法/, note: /批注/ })) {
     const node = { id: kind, kind, title: THOUGHT_NODE_TYPES[kind].label, idea: ' ' }
     assert.match(getThoughtMissingHint({ node }), cue)
     assert.equal(getThoughtMissingHint({ node: { ...node, idea: '已记录具体内容' } }), null)
