@@ -160,7 +160,7 @@ function normalizeBlock(block) {
   const { x, y } = block?.position || {}
   return withThoughtParents({
     id: typeof block?.id === 'string' && block.id ? block.id : nid(),
-    title: typeof block?.title === 'string' ? block.title : '未命名拆解块',
+    title: typeof block?.title === 'string' ? block.title : '未命名思路卡片',
     quote: typeof block?.quote === 'string' ? block.quote : '',
     idea: typeof block?.idea === 'string' ? block.idea : (typeof block?.body === 'string' ? block.body : ''),
     steps: Array.isArray(block?.steps) ? block.steps.map(normalizeStep) : [],
@@ -178,6 +178,7 @@ function normalizeBlocks(raw) {
 
 function normalizeBlockPatch(patch) {
   return {
+    ...(Object.hasOwn(THOUGHT_NODE_TYPES, patch?.kind) ? { kind: patch.kind } : {}),
     title: typeof patch?.title === 'string' ? patch.title : '',
     quote: typeof patch?.quote === 'string' ? patch.quote : '',
     idea: typeof patch?.idea === 'string' ? patch.idea : (typeof patch?.body === 'string' ? patch.body : ''),
@@ -188,11 +189,13 @@ function normalizeBlockPatch(patch) {
 function getBlockStatus(block) {
   const steps = Array.isArray(block?.steps) ? block.steps : []
   const hasIdea = !!String(block?.idea || '').trim()
+  const hasQuote = !!String(block?.quote || '').trim()
   const completedSteps = steps.filter((step) => String(step?.action || '').trim() && String(step?.method || '').trim()).length
   const filledMethods = steps.filter((step) => String(step?.method || '').trim()).length
-  const hasContent = hasIdea || steps.some((step) => String(step?.action || '').trim() || String(step?.method || '').trim())
-  const status = !hasContent ? '待开始' : hasIdea && steps.length > 0 && completedSteps === steps.length ? '已完成' : '进行中'
-  return { filledMethods, completedSteps, totalSteps: steps.length, status }
+  const hasContent = hasIdea || hasQuote || steps.some((step) => String(step?.action || '').trim() || String(step?.method || '').trim())
+  const stepDriven = !block?.kind || block.kind === 'approach' || block.kind === 'note' || steps.length > 0
+  const status = !hasContent ? '待开始' : !stepDriven ? '已记录' : hasIdea && steps.length > 0 && completedSteps === steps.length ? '已完成' : '进行中'
+  return { filledMethods, completedSteps, totalSteps: steps.length, status, stepDriven }
 }
 
 let uid = 0
@@ -654,11 +657,10 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   function commitEdit() {
     if (!draft) return
     draftSession.current += 1
-    const nextSteps = (draft.steps || []).map(normalizeStep).filter((step, i, all) => step.action.trim() || step.method.trim() || i < all.length - 1)
-    const steps = nextSteps.length ? nextSteps : [{ action: '', method: '' }]
+    const steps = (draft.steps || []).map(normalizeStep).filter((step) => step.action.trim() || step.method.trim())
     setBlocks((prev) => prev.map((b) => (b.id === editingId ? { ...b, title: draft.title || b.title, quote: draft.quote, idea: draft.idea, steps } : b)))
     setEditingId(null); setDraft(null)
-    window.__notify?.('拆解块修改已应用，正在保存…')
+    window.__notify?.('思路卡片修改已应用，正在保存…')
   }
 
   function openChat(node, trigger) {
@@ -783,6 +785,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     const position = boardActions.current?.findNewPosition()
     setBlocks(prev => [...prev, {
       id: newId,
+      ...(patch.kind ? { kind: patch.kind } : {}),
       title: patch.title || `思路 ${prev.length + 1}`,
       quote: patch.quote,
       idea: patch.idea,
@@ -858,6 +861,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     if (!workflow) return
     setPreview({
       patch: {
+        kind: 'approach',
         title: card.title,
         quote: '',
         idea: workflow.idea,
@@ -1230,7 +1234,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
         <div className="scrim" onClick={() => setRelateId(null)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <h2>关联附件数据</h2>
-            <div className="sub">把附件挂到该拆解块上，生成代码时会一并注入数据。</div>
+            <div className="sub">把附件挂到这张思路卡片上，生成代码时会一并注入数据。</div>
             {doneTables.length === 0 && <div className="hint">暂无已解析附件，请先在读题工作台上传。</div>}
             {doneTables.map((a) => (
               <button key={a.id} type="button" className="check-opt" onClick={() => linkAttachment(relateId, a.name)}>
@@ -1321,182 +1325,6 @@ function ConceptCards({ matches = [] }) {
   )
 }
 
-function LegacyBlock({ b, index, open, preview, editing, draft, setDraft, onToggle, onEdit, onCommitEdit, onCancelEdit, onRelate, onRemove, onApply, onCancelPreview, onAiBody, aiBusy, onUpdateStep }) {
-  // 步骤展开状态：默认只展开第一步，减少初始密度；新增步骤自动展开到新增加的那一步
-  const prevStepCount = useRef(b.steps.length)
-  const [openSteps, setOpenSteps] = useState(() => (b.steps.length > 0 ? new Set([0]) : new Set()))
-  const [editStep, setEditStep] = useState(null) // 正在填写思路的步骤索引
-  const [stepDraft, setStepDraft] = useState('') // 步骤思路草稿
-  useEffect(() => {
-    setOpenSteps((prev) => {
-      const next = new Set(prev)
-      for (let i = prevStepCount.current; i < b.steps.length; i++) next.add(i)
-      return next
-    })
-    prevStepCount.current = b.steps.length
-  }, [b.steps.length]) // eslint-disable-line react-hooks/exhaustive-deps
-  function toggleStep(i) {
-    setOpenSteps((prev) => {
-      const next = new Set(prev)
-      next.has(i) ? next.delete(i) : next.add(i)
-      return next
-    })
-  }
-  function startEditStep(i, desc) {
-    setEditStep(i)
-    setStepDraft(desc || '')
-  }
-  function saveStep(i) {
-    onUpdateStep(i, stepDraft.trim())
-    setEditStep(null)
-    setStepDraft('')
-  }
-  const progress = getBlockProgress(b)
-  return (
-    <article className={`decomp-block ${open ? 'open' : ''} status-${progress.status === '已完成' ? 'done' : progress.status === '进行中' ? 'active' : 'idle'}`}>
-      <div className="block-head">
-        <button className="block-title-btn" onClick={onToggle} aria-expanded={open}>
-          <span className="block-no">{index + 1}</span>
-          <span className="block-title-wrap">
-            <span className="block-title">{b.title}</span>
-            <span className={`block-status status-${progress.status === '已完成' ? 'done' : progress.status === '进行中' ? 'active' : 'idle'}`}>
-              <span className="block-status-dot" aria-hidden="true" />{progress.status}
-            </span>
-          </span>
-        </button>
-        <span className="block-ops">
-          <button className="ico-btn" title="编辑" onClick={onEdit}><IconEdit size={14} /></button>
-          <button className="ico-btn block-toggle" title={open ? '收起' : '展开'} onClick={onToggle} aria-expanded={open}><IconChevronRight size={14} /></button>
-        </span>
-      </div>
-      <div className="block-body">
-        <div className="body-inner">
-          <div className="bd">
-            {editing ? (
-              <>
-                <input className="bk-input" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} placeholder="拆解块标题" />
-                <textarea className="bk-textarea" value={draft.quote} onChange={(e) => setDraft({ ...draft, quote: e.target.value })} placeholder="核心说明（一句话概括这块要做什么）" rows={2} />
-                <div className="bk-label">思路正文 · 支持 Markdown（自由书写）</div>
-                <textarea
-                  className="bk-textarea bk-md"
-                  value={draft.body}
-                  onChange={(e) => setDraft({ ...draft, body: e.target.value })}
-                  placeholder={'用 Markdown 自由表达思路，例如：\n**目标**：最小化总成本\n\n- 步骤一：读取数据\n- 步骤二：构造特征\n\n> 引用题干："车辆更新须满足…"'}
-                  rows={6}
-                />
-                  <div className="bk-md-hint"><IconSparkles size={12} /> 支持 Markdown：`**加粗**` · `- 列表` · `&gt; 引用` · `# 标题` · `` `代码` `` · `![图](url)`</div>
-                <div className="bk-ai-row">
-                  <button className="btn btn-ghost btn-sm" onClick={onAiBody} disabled={aiBusy} title="让 AI 根据标题与核心说明生成思路正文，填入下方输入框">
-                    {aiBusy ? <><IconSparkles size={13} /> AI 生成中…</> : <><IconSparkles size={13} /> AI 帮我写思路</>}
-                  </button>
-                </div>
-                <div className="bk-label">步骤标题（有序列表，每步展开后可分别填写思路）</div>
-                <textarea className="bk-textarea" value={draft.stepsText} onChange={(e) => setDraft({ ...draft, stepsText: e.target.value })} placeholder="每行一个步骤标题（如：数据预处理 / 建模 / 验证）。每步的思路在下方展开区分别填写。" rows={3} />
-                <div className="bk-edit-actions">
-                  <button className="btn btn-ghost btn-sm" onClick={onCancelEdit}>取消</button>
-                  <button className="btn btn-primary btn-sm" onClick={onCommitEdit}>保存</button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="block-progress-summary">
-                  <div className="block-progress-copy"><span>完成度</span><strong>{progress.ratio}%</strong><span className="block-progress-detail">{progress.filledSteps}/{progress.totalSteps} 个步骤已补充</span></div>
-                  <div className="block-progress-track" aria-label={`${progress.ratio}% 完成`}><span style={{ width: `${progress.ratio}%` }} /></div>
-                </div>
-                {b.quote && (
-                  <div className="block-quote">
-                    <span className="bk-tag tag-accent">核心</span>
-                    <MD text={b.quote} />
-                  </div>
-                )}
-                {b.body && (
-                  <div className="block-body-md">
-                    <span className="bk-tag tag-primary">思路</span>
-                    <MD text={b.body} />
-                  </div>
-                )}
-                {b.steps.length > 0 && (
-                  <div className="block-steps">
-                    <span className="bk-tag">步骤</span>
-                    <ol className="step-list">
-                      {b.steps.map((s, si) => {
-                        const sOpen = openSteps.has(si)
-                        return (
-                          <li key={si} className={`step-item ${sOpen ? 'open' : ''}`}>
-                            <button className="step-head" onClick={() => toggleStep(si)} aria-expanded={sOpen}>
-                              <span className="step-no">{si + 1}</span>
-                              <span className="step-title">{s.label}</span>
-                              <span className={`step-chev ${sOpen ? 'open' : ''}`}><IconChevronDown size={14} /></span>
-                            </button>
-                            {sOpen && (
-                              <div className="step-body">
-                                {editStep === si ? (
-                                  <>
-                                    <textarea
-                                      className="step-edit"
-                                      value={stepDraft}
-                                      onChange={(e) => setStepDraft(e.target.value)}
-                                      placeholder={'在此填写该步骤的思路（支持 Markdown）：\n**做法**：…\n- 要点一\n- 要点二\n> 引用/假设…'}
-                                      rows={4}
-                                      autoFocus
-                                    />
-                                    <div className="step-edit-actions">
-                                      <button className="btn btn-ghost btn-sm" onClick={() => setEditStep(null)}>取消</button>
-                                      <button className="btn btn-primary btn-sm" onClick={() => saveStep(si)}>保存思路</button>
-                                    </div>
-                                  </>
-                                ) : (
-                                  <>
-                                    {s.desc ? <MD text={s.desc} /> : <span className="hint">（此步骤暂无思路，点击「填写思路」补充）</span>}
-                                    <button className="step-edit-btn" onClick={() => startEditStep(si, s.desc)}>
-                                      <IconEdit size={12} /> {s.desc ? '编辑思路' : '填写思路'}
-                                    </button>
-                                  </>
-                                )}
-                              </div>
-                            )}
-                          </li>
-                        )
-                      })}
-                    </ol>
-                  </div>
-                )}
-                {b.refs?.length > 0 && (
-                  <div className="block-refs">{b.refs.map((r) => <span key={r} className="ref-chip"><IconTable size={12} /> {r}</span>)}</div>
-                )}
-                <div className="row-ops">
-                  <button className="link-btn" onClick={onEdit}><IconEdit size={13} /> 编辑</button>
-                  <button className="link-btn" onClick={onRelate}><IconLink size={13} /> 关联</button>
-                  <button className="link-btn" onClick={onToggle}>{open ? '▲ 收起' : '▼ 展开'}</button>
-                  <button className="link-btn danger" onClick={onRemove}><IconClose size={13} /> 删除</button>
-                </div>
-              </>
-            )}
-
-            {preview && (
-              <div className="modify-preview">
-                <div className="mp-head"><span className="pulse" />修改预览 · 待确认</div>
-                <div className="mp-body">
-                  <div className="preview-field"><span className="preview-label">标题</span><strong>{preview.title || b.title}</strong></div>
-                  {(preview.quote || b.quote) && <div className="preview-field"><span className="preview-label">核心</span><div className="preview-copy">{preview.quote || b.quote}</div></div>}
-                  {preview.body && <div className="preview-field"><span className="preview-label">思路</span><div className="preview-copy"><MD text={preview.body} /></div></div>}
-                  {preview.steps?.length > 0 && (
-                    <div className="preview-field"><span className="preview-label">步骤</span><ol className="preview-steps">{preview.steps.map((s, si) => <li key={si}><span>{si + 1}</span><div><strong>{s.label}</strong>{s.desc && <small>{s.desc}</small>}</div></li>)}</ol></div>
-                  )}
-                </div>
-                <div className="mp-ops">
-                  <button className="btn btn-ghost btn-sm" onClick={onCancelPreview}>取消</button>
-                  <button className="btn btn-primary btn-sm" onClick={onApply}>确认写入</button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </article>
-  )
-}
-
 function Block({ b, index, open, editing, draft, draftCacheOk, setDraft, onToggle, onEdit, onCommitEdit, onCancelEdit, onRelate, onAddStep, onAiIdea, aiBusy }) {
   const [activeStep, setActiveStep] = useState(null)
   const stepsSection = useRef(null)
@@ -1539,7 +1367,8 @@ function Block({ b, index, open, editing, draft, draftCacheOk, setDraft, onToggl
   const steps = (b.steps || []).map(normalizeStep)
   const nodeType = b.kind === 'question' ? { label: '小问内容', field: '写下这个小问要回答的内容' } : THOUGHT_NODE_TYPES[b.kind]
   const status = getBlockStatus(b)
-  const statusClass = status.status === '已完成' ? 'done' : status.status === '进行中' ? 'active' : 'idle'
+  const statusClass = (status.status === '已完成' || status.status === '已记录') ? 'done' : status.status === '进行中' ? 'active' : 'idle'
+  const showStepsInView = status.stepDriven
 
   const draftChanged = editing && draft && JSON.stringify({ title: draft.title, quote: draft.quote || '', idea: draft.idea || '', steps: (draft.steps || []).map(normalizeStep) }) !== JSON.stringify({ title: b.title, quote: b.quote || '', idea: b.idea || '', steps })
 
@@ -1579,12 +1408,12 @@ function Block({ b, index, open, editing, draft, draftCacheOk, setDraft, onToggl
           <div className="block-title-btn block-inline-editor">
             <span className="block-no">{index + 1}</span>
             <div className="block-inline-fields">
-              <label className="sr-only" htmlFor={`block-title-${b.id}`}>拆解块标题</label>
-              <input id={`block-title-${b.id}`} className="bk-input" value={draft?.title || ''} onChange={(e) => updateDraft({ title: e.target.value })} placeholder="拆解块标题" />
+              <label className="sr-only" htmlFor={`block-title-${b.id}`}>思路卡片标题</label>
+              <input id={`block-title-${b.id}`} className="bk-input" value={draft?.title || ''} onChange={(e) => updateDraft({ title: e.target.value })} placeholder="思路卡片标题" />
               <label className="bk-label" htmlFor={`block-idea-${b.id}`}>{nodeType?.label || '思路'} <span>{nodeType?.field || '用一句话说清解决方向'}</span></label>
               <textarea ref={ideaInput} id={`block-idea-${b.id}`} autoFocus={!Number.isInteger(draft?.focusStep)} className="bk-textarea bk-idea" value={draft?.idea || ''} onChange={(e) => updateDraft({ idea: e.target.value })} placeholder={nodeType?.field || '先写一句你打算怎样解决这个问题'} rows={2} />
               <div className="bk-edit-actions">
-                <button className="btn btn-primary btn-sm" onClick={onCommitEdit}>保存拆解块</button>
+                <button className="btn btn-primary btn-sm" onClick={onCommitEdit}>保存卡片</button>
                 <button className="btn btn-ghost btn-sm" onClick={onCancelEdit}>取消</button>
                 <span className="block-draft-note" role="status">{!draftCacheOk ? '草稿暂存失败，请在离开前保存' : draftChanged ? '有未应用修改 · 本标签页已暂存' : '编辑中 · 内容尚未修改'}</span>
               </div>
@@ -1594,8 +1423,8 @@ function Block({ b, index, open, editing, draft, draftCacheOk, setDraft, onToggl
           <span className="block-no">{index + 1}</span>
           <span className="block-title-wrap">
             <span className="block-title">{b.title}</span>
-            <span className="block-idea-preview">{b.idea || '还没有一句话思路'}</span>
-            <span className="block-step-preview">{steps.length} 步</span>
+            <span className="block-idea-preview">{b.idea || '还没有核心内容'}</span>
+            {showStepsInView && <span className="block-step-preview">{steps.length} 步</span>}
             <span className={`block-status status-${statusClass}`}>
               <span className="block-status-dot" aria-hidden="true" />{status.status}
             </span>
@@ -1670,9 +1499,9 @@ function Block({ b, index, open, editing, draft, draftCacheOk, setDraft, onToggl
                 </div>
                 <button type="button" className="add-step-btn" onClick={addDraftStep}><IconPlus size={14} /> 添加步骤</button>
                 <div className="bk-edit-actions block-step-actions">
-                  <span className="block-draft-note">步骤修改随整个拆解块一起保存</span>
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={onCancelEdit}>取消整块编辑</button>
-                  <button type="button" className="btn btn-primary btn-sm" onClick={onCommitEdit}>保存整个拆解块</button>
+                  <span className="block-draft-note">步骤修改随整张卡片一起保存</span>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={onCancelEdit}>取消编辑</button>
+                  <button type="button" className="btn btn-primary btn-sm" onClick={onCommitEdit}>保存整张卡片</button>
                 </div>
                 </details>
 
@@ -1686,10 +1515,10 @@ function Block({ b, index, open, editing, draft, draftCacheOk, setDraft, onToggl
                   </div>
                 )}
                 <div className="block-idea">
-                  <span className="bk-tag tag-primary">思路</span>
-                  <p>{b.idea || '还没有填写一句话思路。'}</p>
+                  <span className="bk-tag tag-primary">{nodeType?.label || '思路'}</span>
+                  <p>{b.idea || '还没有填写核心内容。'}</p>
                 </div>
-                <div className="block-steps">
+                {showStepsInView && <div className="block-steps">
                   <div className="section-line">
                     <span className="bk-tag">步骤</span>
                     <span className="section-meta">{steps.length} 步 · {status.filledMethods} 步已补充实现方式</span>
@@ -1715,12 +1544,12 @@ function Block({ b, index, open, editing, draft, draftCacheOk, setDraft, onToggl
                   ) : (
                     <div className="empty-inline">还没有步骤，先添加一个要执行的小任务。</div>
                   )}
-                </div>
+                </div>}
                 {b.refs?.length > 0 && (
                   <div className="block-refs">{b.refs.map((r) => <span key={r} className="ref-chip"><IconTable size={12} /> {r}</span>)}</div>
                 )}
                 <div className="row-ops">
-                  <button className="link-btn" onClick={onAddStep}><IconPlus size={13} /> 添加步骤</button>
+                  {showStepsInView && <button className="link-btn" onClick={onAddStep}><IconPlus size={13} /> 添加步骤</button>}
                   <button className="link-btn" onClick={onRelate}><IconLink size={13} /> 关联数据</button>
                   <button className="link-btn" onClick={onEdit}><IconEdit size={13} /> 编辑</button>
                 </div>

@@ -203,7 +203,7 @@ export default function App() {
         await persist(ws)
         if (!current) return
         setSaveState({ id: ws.id, status: 'saved' })
-        setToast((previous) => previous === '拆解块修改已应用，正在保存…' ? '拆解块已保存到工作区' : previous)
+        setToast((previous) => previous === '思路卡片修改已应用，正在保存…' ? '思路卡片已保存到工作区' : previous)
       } catch (error) {
         console.warn('[persist] 保存失败：', error)
         if (current) setSaveState({ id: ws.id, status: 'error' })

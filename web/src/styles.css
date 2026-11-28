@@ -1754,6 +1754,33 @@ pre.code, pre.code-highlight { white-space: pre; font-size: 13.5px; line-height:
 .deposit-field textarea { resize: vertical; line-height: 1.6; }
 .deposit-field input:focus, .deposit-field textarea:focus, .deposit-field select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 10%, transparent); }
 .deposit-note { margin-top: 14px; padding: 9px 11px; border-left: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); color: var(--muted); font-size: 12px; line-height: 1.55; }
+.deposit-kind-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+.deposit-kind-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 30px; padding: 0 10px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm, 6px);
+  background: var(--surface-2); color: var(--fg);
+  font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;
+  transition: border-color .14s ease, background .14s ease, color .14s ease;
+}
+.deposit-kind-chip:hover { border-color: var(--primary); }
+.deposit-kind-chip.is-active { border-color: var(--node-tone, var(--primary)); background: var(--node-tone-soft, var(--accent-soft)); font-weight: 600; }
+.deposit-kind-chip .thought-kind-dot { display: inline-block; width: 7px; height: 7px; border-radius: 2px; background: var(--node-tone, var(--muted)); }
+.deposit-kind-chip[data-kind="evidence"] { --node-tone: #0f766e; --node-tone-soft: #f0fdfa; }
+.deposit-kind-chip[data-kind="unknown"] { --node-tone: #b45309; --node-tone-soft: #fffbeb; }
+.deposit-kind-chip[data-kind="assumption"] { --node-tone: #6d28d9; --node-tone-soft: #f5f3ff; }
+.deposit-kind-chip[data-kind="approach"] { --node-tone: #0369a1; --node-tone-soft: #f0f9ff; }
+.deposit-kind-chip[data-kind="verification"] { --node-tone: #15803d; --node-tone-soft: #f0fdf4; }
+.deposit-kind-chip[data-kind="note"] { --node-tone: #4b5563; --node-tone-soft: #f3f4f6; }
+:root[data-theme='dark'] .deposit-kind-chip[data-kind="evidence"] { --node-tone: #62a38a; --node-tone-soft: #17221e; }
+:root[data-theme='dark'] .deposit-kind-chip[data-kind="unknown"] { --node-tone: #c49b5c; --node-tone-soft: #231e16; }
+:root[data-theme='dark'] .deposit-kind-chip[data-kind="assumption"] { --node-tone: #9d82bd; --node-tone-soft: #1f1b24; }
+:root[data-theme='dark'] .deposit-kind-chip[data-kind="approach"] { --node-tone: #6ea3bd; --node-tone-soft: #172025; }
+:root[data-theme='dark'] .deposit-kind-chip[data-kind="verification"] { --node-tone: #6da378; --node-tone-soft: #172219; }
+:root[data-theme='dark'] .deposit-kind-chip[data-kind="note"] { --node-tone: #8e9199; --node-tone-soft: #1d1e21; }
+.deposit-step-details { margin-top: 12px; border: 1px dashed var(--border); border-radius: 8px; padding: 8px 10px; background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
+.deposit-step-details summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--muted); user-select: none; }
+.deposit-step-details[open] summary { margin-bottom: 4px; color: var(--fg); }
 .deposit-step-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
 /* 梳理台 AI 对话气泡内 Markdown 适配 */

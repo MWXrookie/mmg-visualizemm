@@ -8,6 +8,7 @@ import ResizeHandle from '../components/ResizeHandle.jsx'
 import { IconSparkles, IconFile, IconTable, IconBookmark, IconBook, IconClock, IconMenu, IconPlus, IconLightbulb, IconClose, IconSearch, IconSend } from '../components/Icons.jsx'
 import { EXPERT_CORE, OVERVIEW_EXPERT, ROLE_GUIDE_EXPERT } from '../lib/modelingExpert.js'
 import { normalizeProblemText } from '../lib/problemText.js'
+import { buildThoughtProblem, THOUGHT_NODE_TYPES } from '../lib/thoughtProblem.js'
 import ProblemTextView from '../components/ProblemTextView.jsx'
 import { buildAttachmentContext, fullTableOptions } from '../lib/attachmentContext.js'
 
@@ -124,6 +125,24 @@ function roleIdeaDraft(role, selected) {
   if (role === '已知条件') return `整理${subject}并把它转化为模型可以使用的数据、参数或初始条件。`
   if (role === '假设') return `检验${subject}是否合理，并明确它对模型简化和结果解释的影响。`
   return `判断${subject}是否会影响问题边界，并提取其中与建模相关的信息。`
+}
+
+const DEPOSIT_NODE_KINDS = ['evidence', 'unknown', 'assumption', 'approach', 'verification', 'note']
+
+function suggestDepositKind(role, fromCard = false) {
+  if (fromCard) return 'approach'
+  if (role === '假设') return 'assumption'
+  return 'evidence'
+}
+
+function detectQuestionId(quote, questions = []) {
+  const clean = String(quote || '').replace(/\s+/g, '')
+  if (clean.length < 4 || !questions.length) return ''
+  const matched = questions.find((q) => {
+    const qText = String(q?.quote || '').replace(/\s+/g, '')
+    return qText && (qText.includes(clean) || clean.includes(qText))
+  })
+  return matched?.id || ''
 }
 
 export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSidebar, onNewWorkspace, workspaceCreating = false }) {
@@ -568,6 +587,13 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
     }
   }
 
+  const depositQuestions = useMemo(() => {
+    const parsed = buildThoughtProblem(ws?.problemText || '', ws?.problemSourceKind, ws?.problemPages).questions
+    const custom = (ws?.breakdown || []).filter((node) => node?.kind === 'question')
+    const seen = new Set(parsed.map((q) => q.id))
+    return [...parsed, ...custom.filter((q) => q?.id && !seen.has(q.id))]
+  }, [ws?.problemText, ws?.problemSourceKind, ws?.problemPages, ws?.breakdown])
+
   function openDeposit(record, index) {
     const selected = record.quote || record.selected || ''
     const role = record.role || '背景信息'
@@ -579,11 +605,13 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
       recordIndex: index,
       sourceKey: index,
       role,
+      kind: suggestDepositKind(role, false),
+      questionId: detectQuestionId(selected, depositQuestions),
       quote: selected,
       title,
-      idea: roleIdeaDraft(role, selected),
-      stepAction: '明确这条题目信息在本问题中的作用',
-      stepMethod: '回到题目目标和数据，说明它会怎样影响变量、约束或评价指标。',
+      idea: record.impact?.trim() || record.info?.trim() || roleIdeaDraft(role, selected),
+      stepAction: '',
+      stepMethod: '',
       targetId: firstBlock?.id || '',
       targetIndex: firstIndex,
     })
@@ -593,19 +621,24 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
   function openCardDeposit(card) {
     const workflow = getCardWorkflow(card)
     if (!workflow) return
+    const firstIndex = (ws?.breakdown || []).findIndex(block => block.kind !== 'question')
+    const firstBlock = (ws?.breakdown || [])[firstIndex]
     setDepositMode('new')
     setDepositDraft({
       recordIndex: `card:${card.id}`,
       sourceKey: `card:${card.id}`,
       source: 'knowledge-card',
+      cardTitle: card.title,
       role: '知识卡片',
+      kind: 'approach',
+      questionId: '',
       quote: '',
       title: card.title,
       idea: workflow.idea,
       stepAction: workflow.firstStep,
       stepMethod: '',
-      targetId: '',
-      targetIndex: -1,
+      targetId: firstBlock?.id || '',
+      targetIndex: firstIndex,
     })
     setDepositOpen(true)
   }
@@ -620,23 +653,28 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
     const quote = depositDraft.quote.trim()
     const fromCard = depositDraft.source === 'knowledge-card'
     if (!quote && !fromCard) {
-      setError('请保留题目依据，至少需要一段原文才能写入拆解块')
+      setError('请保留题目依据，至少需要一段原文才能加入思路树')
       return
     }
-    const title = depositDraft.title.trim() || '未命名拆解块'
+    const kind = Object.hasOwn(THOUGHT_NODE_TYPES, depositDraft.kind) ? depositDraft.kind : 'evidence'
+    const title = depositDraft.title.trim() || THOUGHT_NODE_TYPES[kind]?.label || '未命名思路卡片'
     const idea = depositDraft.idea.trim()
-    const stepAction = depositDraft.stepAction?.trim() || '明确这条信息在本问题中的作用'
-    const stepMethod = fromCard
-      ? depositDraft.stepMethod.trim()
-      : depositDraft.stepMethod?.trim() || '回到题目目标和数据，说明它会怎样影响变量、约束或评价指标。'
+    const stepAction = depositDraft.stepAction?.trim() || ''
+    const stepMethod = depositDraft.stepMethod?.trim() || ''
     if (depositMode === 'new') {
+      const questionId = depositDraft.questionId || ''
+      const steps = (kind === 'approach' || fromCard) && (stepAction || stepMethod)
+        ? [{ action: stepAction || '明确第一步做法', method: stepMethod }]
+        : []
       const block = {
         id: makeBreakdownId(),
+        kind,
         title,
         quote,
         idea,
-        steps: [{ action: stepAction, method: stepMethod }],
-        refs: [],
+        steps,
+        refs: fromCard ? [`知识卡片：${depositDraft.cardTitle || title}`] : [],
+        ...(questionId ? { questionId, parentId: questionId } : { unlinked: true }),
       }
       patchWs((prev) => ({ breakdown: [...(prev?.breakdown || []), block] }))
     } else {
@@ -647,21 +685,21 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
           if (!matchesTarget || block.kind === 'question') return block
           const oldQuote = String(block?.quote || '').trim()
           const existingSteps = Array.isArray(block?.steps) ? block.steps : []
-          const hasSameStep = existingSteps.some((step) => step?.action === stepAction && step?.method === stepMethod)
+          const hasSameStep = stepAction && existingSteps.some((step) => step?.action === stepAction && step?.method === stepMethod)
           const nextQuote = quote ? (oldQuote && oldQuote !== quote ? `${oldQuote}\n${quote}` : quote) : oldQuote
           return {
             ...block,
             quote: nextQuote,
             idea: block?.idea || idea,
-            steps: fromCard && !hasSameStep ? [...existingSteps, { action: stepAction, method: stepMethod }] : existingSteps,
-            refs: fromCard ? [...new Set([...(block?.refs || []), `知识卡片：${title}`])] : (block?.refs || []),
+            steps: fromCard && stepAction && !hasSameStep ? [...existingSteps, { action: stepAction, method: stepMethod }] : existingSteps,
+            refs: fromCard ? [...new Set([...(block?.refs || []), `知识卡片：${depositDraft.cardTitle || title}`])] : (block?.refs || []),
           }
         }),
       }))
     }
     setDeposited((prev) => new Set([...prev, depositDraft.sourceKey ?? depositDraft.recordIndex]))
     closeDeposit()
-    window.__notify?.(depositMode === 'new' ? '已新建拆解块，题目依据已带入' : '已将题目依据写入拆解块')
+    window.__notify?.(depositMode === 'new' ? '已加入思路树，类型与归属已同步' : '已将内容补充到目标思路卡片')
   }
 
   const overviewHits = overview ? findConcepts(overview) : []
@@ -1050,12 +1088,12 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
                       )}
                       {deposited.has(i) ? (
                         <>
-                          <span className="role-deposited">已写入拆解块</span>
+                          <span className="role-deposited">已加入思路树</span>
                           <button type="button" className="role-action-link" onClick={() => { location.hash = '#/modeling' }}>去思路树 →</button>
                         </>
                       ) : (
                         <button type="button" className="role-action-link" onClick={() => openDeposit(selResult, i)}>
-                          <IconPlus size={12} /> 写入拆解块
+                          <IconPlus size={12} /> 加入思路树
                         </button>
                       )}
                     </div>
@@ -1078,17 +1116,17 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
       </section>
       {depositOpen && depositDraft && (
         <div className="scrim" onClick={closeDeposit}>
-          <div className="sheet deposit-sheet" onClick={(e) => e.stopPropagation()}>
+          <div className="sheet deposit-sheet" role="dialog" aria-modal="true" aria-label="加入思路树" onClick={(e) => e.stopPropagation()}>
             <div className="deposit-head">
               <div>
-                <h2>写入拆解块</h2>
-                <p className="sub">把这条读题证据带到建模思路梳理台。</p>
+                <h2>加入思路树</h2>
+                <p className="sub">选好卡片类型与所属小问即可放入思路树，其余细节可稍后补充。</p>
               </div>
               <button type="button" className="ico-btn" onClick={closeDeposit} title="关闭"><IconClose size={15} /></button>
             </div>
             <div className="deposit-mode">
               <button type="button" className={`deposit-mode-btn ${depositMode === 'new' ? 'active' : ''}`} onClick={() => setDepositMode('new')}>
-                新建拆解块
+                新建思路卡片
               </button>
               <button
                 type="button"
@@ -1096,12 +1134,12 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
                 onClick={() => setDepositMode('existing')}
                 disabled={!(ws?.breakdown || []).some(block => block.kind !== 'question')}
               >
-                写入已有拆解块
+                补充到已有卡片
               </button>
             </div>
             {depositMode === 'existing' && (
               <label className="deposit-field">
-                <span>目标拆解块</span>
+                <span>目标思路卡片</span>
                 <select
                   value={depositDraft.targetId || `index-${depositDraft.targetIndex}`}
                   onChange={(e) => setDepositDraft((prev) => {
@@ -1111,48 +1149,94 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
                   })}
                 >
                   {(ws?.breakdown || []).map((block, index) => block.kind !== 'question' && (
-                    <option key={block.id || index} value={block.id || `index-${index}`}>{index + 1}. {block.title || '未命名拆解块'}</option>
+                    <option key={block.id || index} value={block.id || `index-${index}`}>
+                      {THOUGHT_NODE_TYPES[block.kind]?.label || '自由笔记'} · {block.title || '未命名思路卡片'}
+                    </option>
                   ))}
                 </select>
               </label>
             )}
             {depositMode === 'new' && (
               <>
+                <div className="deposit-field">
+                  <span>卡片类型</span>
+                  <div className="deposit-kind-grid" role="radiogroup" aria-label="卡片类型">
+                    {DEPOSIT_NODE_KINDS.map((kind) => {
+                      const activeKind = (depositDraft.kind || 'evidence') === kind
+                      return (
+                        <button
+                          key={kind}
+                          type="button"
+                          role="radio"
+                          aria-checked={activeKind}
+                          data-kind={kind}
+                          className={`deposit-kind-chip${activeKind ? ' is-active' : ''}`}
+                          onClick={() => setDepositDraft((prev) => ({ ...prev, kind }))}
+                        >
+                          <i className="thought-kind-dot" data-kind={kind} aria-hidden="true" />
+                          {THOUGHT_NODE_TYPES[kind].label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+                {depositQuestions.length > 0 && (
+                  <label className="deposit-field">
+                    <span>归属小问</span>
+                    <select
+                      value={depositDraft.questionId || ''}
+                      onChange={(e) => setDepositDraft((prev) => ({ ...prev, questionId: e.target.value }))}
+                    >
+                      <option value="">全题通用（不限小问）</option>
+                      {depositQuestions.map((q) => (
+                        <option key={q.id} value={q.id}>{q.title}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label className="deposit-field">
-                  <span>拆解块标题</span>
-                  <input value={depositDraft.title} onChange={(e) => setDepositDraft((prev) => ({ ...prev, title: e.target.value }))} placeholder="例如：目标识别" />
+                  <span>卡片标题</span>
+                  <input value={depositDraft.title} onChange={(e) => setDepositDraft((prev) => ({ ...prev, title: e.target.value }))} placeholder="例如：约束识别" />
                 </label>
                 <label className="deposit-field">
-                  <span>一句话思路</span>
-                  <textarea value={depositDraft.idea} onChange={(e) => setDepositDraft((prev) => ({ ...prev, idea: e.target.value }))} rows={2} placeholder="先写一个可修改的方向判断" />
+                  <span>{THOUGHT_NODE_TYPES[depositDraft.kind || 'evidence']?.label || '核心内容'}</span>
+                  <textarea
+                    value={depositDraft.idea}
+                    onChange={(e) => setDepositDraft((prev) => ({ ...prev, idea: e.target.value }))}
+                    rows={2}
+                    placeholder={THOUGHT_NODE_TYPES[depositDraft.kind || 'evidence']?.field || '先写一句简短判断'}
+                  />
                 </label>
               </>
             )}
             <label className="deposit-field">
               <span>题目依据 · {depositDraft.role}{depositDraft.source === 'knowledge-card' ? '（可选）' : ''}</span>
-              <textarea value={depositDraft.quote} onChange={(e) => setDepositDraft((prev) => ({ ...prev, quote: e.target.value }))} rows={4} placeholder="保留这条证据，方便回到题干核对" />
+              <textarea value={depositDraft.quote} onChange={(e) => setDepositDraft((prev) => ({ ...prev, quote: e.target.value }))} rows={2} placeholder="保留这段原文，方便回到题干核对" />
             </label>
-            {depositMode === 'new' && (
-              <div className="deposit-step-grid">
-                <label className="deposit-field">
-                  <span>要怎么做</span>
-                  <textarea value={depositDraft.stepAction} onChange={(e) => setDepositDraft((prev) => ({ ...prev, stepAction: e.target.value }))} rows={2} placeholder="这一步要完成什么" />
-                </label>
-                <label className="deposit-field">
-                  <span>怎么实现</span>
-                  <textarea value={depositDraft.stepMethod} onChange={(e) => setDepositDraft((prev) => ({ ...prev, stepMethod: e.target.value }))} rows={2} placeholder="用什么数据、方法或判断标准完成" />
-                </label>
-              </div>
+            {depositMode === 'new' && (depositDraft.kind === 'approach' || depositDraft.source === 'knowledge-card') && (
+              <details className="deposit-step-details" open={Boolean(depositDraft.stepAction)}>
+                <summary>第一步做法（选填）</summary>
+                <div className="deposit-step-grid">
+                  <label className="deposit-field">
+                    <span>要怎么做</span>
+                    <textarea value={depositDraft.stepAction} onChange={(e) => setDepositDraft((prev) => ({ ...prev, stepAction: e.target.value }))} rows={2} placeholder="这一步准备做什么" />
+                  </label>
+                  <label className="deposit-field">
+                    <span>怎么实现</span>
+                    <textarea value={depositDraft.stepMethod} onChange={(e) => setDepositDraft((prev) => ({ ...prev, stepMethod: e.target.value }))} rows={2} placeholder="可用什么数据或方法完成（可留空）" />
+                  </label>
+                </div>
+              </details>
             )}
             {depositMode === 'new' && (
-              <div className="deposit-note">先确认这条候选思路，再写入拆解块；之后仍可在梳理台继续修改。</div>
+              <div className="deposit-note">卡片会按所选类型放入思路树，之后在梳理台可以随时改类型、拖连线或补写步骤。</div>
             )}
             {depositMode === 'existing' && (
-              <div className="deposit-note">已有块的思路和步骤不会被覆盖；这段依据会追加到该块。</div>
+              <div className="deposit-note">原有卡片的思路与步骤不会被覆盖；这段依据会直接追加到卡片里。</div>
             )}
             <div className="sheet-actions">
               <button className="btn btn-ghost" onClick={closeDeposit}>取消</button>
-              <button className="btn btn-primary" onClick={saveDeposit}>确认写入</button>
+              <button className="btn btn-primary" onClick={saveDeposit}>加入思路树</button>
             </div>
           </div>
         </div>

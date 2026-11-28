@@ -95,7 +95,7 @@ for (const theme of ['light', 'dark']) for (const width of [1280, 1440]) {
     await expect(block.locator('.block-draft-note').first()).toContainText('未应用修改')
     await shot('draft-changed')
     mode = 'hold'
-    await block.getByRole('button', { name: '保存拆解块', exact: true }).click()
+    await block.getByRole('button', { name: '保存卡片', exact: true }).click()
     await expect(page.locator('.toast')).toContainText('正在保存')
     await expect(block.getByTitle('编辑', { exact: true })).toBeFocused()
     await expect.poll(() => held.length).toBe(3)
@@ -160,3 +160,85 @@ for (const theme of ['light', 'dark']) for (const width of [1280, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
   })
 }
+
+test('读题台加入思路树自动带入类型、归属小问并精简步骤表单', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const id = `deposit-tree-${Date.now()}`
+  let workspace = {
+    id,
+    title: '预算约束测试',
+    problemText: '问题 1：建立预测模型，预算上限为 100 万元。\n\n问题 2：分析不同参数下的敏感性。',
+    problemSourceKind: 'text',
+    problemPages: [],
+    attachments: [],
+    breakdown: [],
+    code: '',
+    overview: '',
+  }
+  await page.route('**/*', async route => {
+    const url = new URL(route.request().url())
+    if (!['localhost', '127.0.0.1'].includes(url.hostname)) return route.abort()
+    if (!url.pathname.startsWith('/api/')) return route.continue()
+    if (url.pathname === '/api/workspaces' && route.request().method() === 'POST') {
+      workspace = { ...workspace, ...route.request().postDataJSON() }
+      return route.fulfill({ json: { ok: true, id: workspace.id } })
+    }
+    if (url.pathname === '/api/workspaces') return route.fulfill({ json: { workspaces: [workspace] } })
+    if (url.pathname.startsWith('/api/workspaces/')) return route.fulfill({ json: { workspace } })
+    return route.fulfill({ json: { ok: true, matches: [], results: [] } })
+  })
+  await page.addInitScript(({ id }) => {
+    localStorage.setItem('mmg_current_ws_v1', id)
+    localStorage.setItem(`mmg_workbench_panel_state_v1:${id}`, JSON.stringify({
+      bookmark: '精读',
+      selResults: [{
+        role: '约束条件',
+        quote: '预算上限为 100 万元',
+        info: '给出总投入上限。',
+        impact: '总支出不能超过 100 万元，构成线性不等式约束。',
+        guide: '你会如何表示各方案的投入总额？',
+      }],
+      deposited: [],
+      cardQuery: '',
+      askThreads: [],
+    }))
+  }, { id })
+
+  await page.goto(`${baseURL}#/workbench`)
+  await page.getByRole('button', { name: '加入思路树', exact: true }).click()
+  const dialog = page.getByRole('dialog', { name: '加入思路树', exact: true })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByRole('radio', { name: '已知条件', exact: true })).toHaveAttribute('aria-checked', 'true')
+  await expect(dialog.getByLabel('归属小问')).toHaveValue('source-question:1')
+  await expect(dialog.locator('.deposit-step-details')).toHaveCount(0)
+  await expect(dialog.locator('textarea').first()).toHaveValue('总支出不能超过 100 万元，构成线性不等式约束。')
+
+  await dialog.getByRole('radio', { name: '我的方案', exact: true }).click()
+  await expect(dialog.locator('.deposit-step-details')).toHaveCount(1)
+  await dialog.getByRole('radio', { name: '已知条件', exact: true }).click()
+  await expect(dialog.locator('.deposit-step-details')).toHaveCount(0)
+
+  await dialog.getByRole('button', { name: '加入思路树', exact: true }).click()
+  await expect.poll(() => workspace.breakdown.length).toBe(1)
+  expect(workspace.breakdown[0]).toMatchObject({
+    kind: 'evidence',
+    questionId: 'source-question:1',
+    parentId: 'source-question:1',
+    steps: [],
+  })
+
+  await page.locator('.role-card').getByRole('button', { name: '去思路树 →', exact: true }).click()
+  const modeling = page.locator('.page-view.active .mdl')
+  await expect(modeling.locator('.thought-card[data-kind="evidence"]')).toHaveCount(1)
+  await modeling.getByRole('button', { name: '梳理 问题 1', exact: true }).click()
+  const evidenceCard = modeling.locator('.thought-card[data-kind="evidence"]')
+  await expect(evidenceCard).toBeVisible()
+  await evidenceCard.getByRole('button', { name: '约束：预算上限为 100 万元', exact: true }).click()
+  await modeling.getByRole('button', { name: '思路整理', exact: true }).click()
+  const block = modeling.locator('.decomp-block')
+  await expect(block.locator('.block-status')).toContainText('已记录')
+  await expect(block.locator('.block-step-preview')).toHaveCount(0)
+  await expect(block.locator('.block-steps')).toHaveCount(0)
+  await block.getByTitle('编辑', { exact: true }).click()
+  await expect(block.getByPlaceholder('思路卡片标题')).toBeVisible()
+})
