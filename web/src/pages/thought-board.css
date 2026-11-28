@@ -776,10 +776,10 @@ button.thought-card-copy .thought-excerpt { align-self: start; height: 45px; }
 }
 
 .focus-stage {
-  --focus-ground: #f6f5f2;
-  --focus-lane: #eeede9;
-  --focus-card: #fdfcf9;
-  --focus-rule: #dedbd4;
+  --focus-ground: var(--bg);
+  --focus-lane: color-mix(in srgb, var(--paper) 72%, var(--bg));
+  --focus-card: var(--surface);
+  --focus-rule: var(--border);
   --focus-gutter: clamp(12px, 2.4cqw, 32px);
   container-type: inline-size;
   position: relative;
@@ -790,12 +790,6 @@ button.thought-card-copy .thought-excerpt { align-self: start; height: 45px; }
   min-height: 0;
   color: var(--fg);
   background: var(--focus-ground);
-}
-:root[data-theme="dark"] .focus-stage {
-  --focus-ground: #1c1b19;
-  --focus-lane: #22211e;
-  --focus-card: #2a2925;
-  --focus-rule: #3e3b34;
 }
 .focus-hero {
   position: relative;
@@ -899,10 +893,10 @@ button.thought-card-copy .thought-excerpt { align-self: start; height: 45px; }
   min-width: 0;
   gap: 7px;
   padding: 11px 13px;
-  border-color: var(--focus-rule);
+  border-color: var(--border-strong);
   border-radius: 9px;
   background: var(--focus-card);
-  box-shadow: none;
+  box-shadow: var(--shadow);
 }
 .focus-card.thought-card.is-selected { border-color: var(--primary); }
 .focus-card-top { justify-content: space-between; }
