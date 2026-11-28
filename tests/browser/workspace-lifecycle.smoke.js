@@ -1027,8 +1027,9 @@ test('思路树导入小问后仍可创建独立节点并从两端手动连线',
 
 test('小问分区保留独立卡片，小墨从多条连线读取上游', async ({ page }, testInfo) => {
   const id = `thought-focus-${Date.now()}`
+  const secondQuestion = '比较两个站点的观测结果。' + '核对观测时间、采样频率和缺失时段，并说明它们会如何影响比较结论。'.repeat(4)
   await page.request.post(`${baseURL}/api/workspaces`, { data: {
-    id, title: '潮位观测', problemText: '# 潮位观测\n\n问题 1：预测下一次高潮的时刻。\n\n问题 2：比较两个站点的观测结果。',
+    id, title: '潮位观测', problemText: `# 潮位观测\n\n问题 1：预测下一次高潮的时刻。\n\n问题 2：${secondQuestion}`,
     breakdown: [{ id: 'unrelated', title: '另有一条全题便签', idea: '待更新绘图图例设置。', unlinked: true }],
   } })
   const requests = []
@@ -1052,7 +1053,10 @@ test('小问分区保留独立卡片，小墨从多条连线读取上游', async
     await expect(focus).toHaveAttribute('aria-pressed', 'true')
     await expect(board.getByRole('button', { name: '问题 2', exact: true })).toHaveCount(0)
     await expect(board.getByRole('button', { name: '另有一条全题便签', exact: true })).toHaveCount(0)
-    await expect(page.locator('.thought-question-brief')).toContainText('预测下一次高潮的时刻')
+    const question = board.locator('.thought-question')
+    await expect(question).toHaveClass(/is-focused-hero/)
+    await expect(question.locator('.thought-excerpt')).toContainText('预测下一次高潮的时刻')
+    await expect(question.getByRole('button', { name: '查看小问', exact: true })).toBeInViewport({ ratio: 1 })
     const read = board.getByRole('region', { name: '读懂问题' })
     const plan = board.getByRole('region', { name: '形成方案' })
     await expect(read).toContainText('题目给了什么？')
@@ -1089,7 +1093,25 @@ test('小问分区保留独立卡片，小墨从多条连线读取上游', async
     await expect(board.getByRole('button', { name: '观测表覆盖哪些日期', exact: true })).toBeVisible()
     await expect(branches).toHaveCount(2)
     await page.getByRole('button', { name: '全览', exact: true }).click()
-    await page.screenshot({ path: testInfo.outputPath('focused-question-with-cards.png'), animations: 'disabled' })
+    await page.getByRole('heading', { name: '思路树', exact: true }).click()
+    await expect(page.locator('.thought-input-hint')).toHaveCSS('opacity', '0')
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(theme => { document.documentElement.dataset.theme = theme }, theme)
+      await page.screenshot({ path: testInfo.outputPath(`focused-workspace-${theme}.png`), fullPage: true, animations: 'disabled' })
+    }
+    await board.getByRole('button', { name: '用近期间隔预测', exact: true }).click()
+    await page.getByRole('button', { name: '思路整理', exact: true }).click()
+    await expect(organizer.getByRole('combobox', { name: '节点类型' })).toBeVisible()
+    await expect(organizer.getByRole('list', { name: '上游连线' }).getByRole('listitem')).toHaveCount(2)
+    await expect(organizer.locator('.thought-soft-hint')).toHaveText('可以先写下方案的第一步。')
+    await page.getByRole('button', { name: '全览', exact: true }).click()
+    await page.getByRole('heading', { name: '思路树', exact: true }).click()
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(theme => { document.documentElement.dataset.theme = theme }, theme)
+      await page.screenshot({ path: testInfo.outputPath(`focused-with-organizer-${theme}.png`), fullPage: true, animations: 'disabled' })
+    }
+    await organizer.getByRole('button', { name: '关闭思路整理' }).click()
+    await page.getByRole('button', { name: '全览', exact: true }).click()
     await board.getByRole('button', { name: '询问 用近期间隔预测', exact: true }).click()
     const chat = page.getByRole('dialog', { name: '小墨' })
     const inputBox = chat.getByRole('textbox', { name: '建模对话' })
@@ -1106,10 +1128,24 @@ test('小问分区保留独立卡片，小墨从多条连线读取上游', async
     await chat.getByRole('button', { name: '关闭浮窗' }).click()
     await navigation.getByRole('button', { name: '聚焦 问题 2' }).click()
     await expect(board.getByRole('button', { name: '观测表覆盖哪些日期', exact: true })).toHaveCount(0)
+    const excerpt = question.locator('.thought-excerpt')
+    await expect(excerpt).toContainText(secondQuestion)
+    const textBounds = await excerpt.boundingBox()
+    const heroBounds = await question.boundingBox()
+    expect(textBounds.height).toBeCloseTo(13.5 * 1.48 * 3, 0)
+    expect(textBounds.y + textBounds.height).toBeLessThan(heroBounds.y + heroBounds.height)
     await page.setViewportSize({ width: 430, height: 850 })
     const locateArea = page.getByRole('group', { name: '分区定位' })
-    await locateArea.getByRole('button', { name: '检验与修正', exact: true }).click()
     const createCheck = board.getByRole('button', { name: '添加 检验记录', exact: true })
+    await page.getByRole('button', { name: '全览', exact: true }).click()
+    await expect(createCheck).toBeInViewport({ ratio: 1 })
+    await expect(question.getByRole('button', { name: '查看小问', exact: true })).toBeInViewport({ ratio: 1 })
+    const navRect = await locateArea.boundingBox()
+    const boardRect = await board.boundingBox()
+    expect(navRect.y + navRect.height).toBeLessThanOrEqual(boardRect.y)
+    await page.getByRole('heading', { name: '思路树', exact: true }).click()
+    await page.screenshot({ path: testInfo.outputPath('focused-question-narrow-overview.png'), animations: 'disabled' })
+    await locateArea.getByRole('button', { name: '检验与修正', exact: true }).click()
     await expect(createCheck).toBeInViewport({ ratio: 1 })
     expect((await createCheck.boundingBox()).width).toBeGreaterThan(80)
     await page.screenshot({ path: testInfo.outputPath('focused-question-narrow.png'), animations: 'disabled' })
@@ -2019,7 +2055,7 @@ test('整体解读开始及完成后隐藏精读空闲提示，失败保留已�
   }
 })
 
-test('Python TextMate 按VS Code深浅主题着色，未闭合引号和跨行字符串不串色', async ({ page }) => {
+test('Python TextMate 按VS Code深浅主题着色，未闭合引号和跨行字符串不串色', async ({ page }, testInfo) => {
   const id = `textmate-${Date.now()}`
   await page.request.post(`${baseURL}/api/workspaces`, { data: { id, title: id, code: 'print("hello)' } })
   try {
@@ -2036,17 +2072,17 @@ test('Python TextMate 按VS Code深浅主题着色，未闭合引号和跨行字
       await page.keyboard.insertText('print("hello)')
       await expect(token(/^print$/)).toHaveCSS('color', theme === 'dark' ? 'rgb(220, 220, 170)' : 'rgb(121, 94, 38)')
       await expect(token(/^"hello\)$/)).toHaveCSS('color', theme === 'dark' ? 'rgb(206, 145, 120)' : 'rgb(163, 21, 21)')
-      await page.screenshot({ path: path.join(repoRoot, 'docs/04-质量/records/screenshots/2026-10-09-python-textmate', `unfinished-${theme}-${width}.png`) })
+      await page.screenshot({ path: testInfo.outputPath(`unfinished-${theme}-${width}.png`) })
       await page.keyboard.press('Control+a')
       await page.keyboard.insertText('print("hello")')
       await expect(token(/^\)$/)).toHaveCSS('color', theme === 'dark' ? 'rgb(212, 212, 212)' : 'rgb(0, 0, 0)')
       await expect(editor).toBeFocused()
-      await page.screenshot({ path: path.join(repoRoot, 'docs/04-质量/records/screenshots/2026-10-09-python-textmate', `closed-${theme}-${width}.png`) })
+      await page.screenshot({ path: testInfo.outputPath(`closed-${theme}-${width}.png`) })
       await page.keyboard.press('Control+a')
       await page.keyboard.insertText('note = """first\nif print # text\n"""\nprint(1)')
       await expect(token(/^if print # text$/)).toHaveCSS('color', theme === 'dark' ? 'rgb(206, 145, 120)' : 'rgb(163, 21, 21)')
       await expect(token(/^print$/)).toHaveCSS('color', theme === 'dark' ? 'rgb(220, 220, 170)' : 'rgb(121, 94, 38)')
-      await page.screenshot({ path: path.join(repoRoot, 'docs/04-质量/records/screenshots/2026-10-09-python-textmate', `multiline-${theme}-${width}.png`) })
+      await page.screenshot({ path: testInfo.outputPath(`multiline-${theme}-${width}.png`) })
     }
   } finally {
     await page.request.delete(`${baseURL}/api/workspaces/${id}`)
@@ -3740,7 +3776,7 @@ fig.savefig('/plot.png')
 
 
 test('长图表滚动到底可见完整底部，放大关闭后仍可滚动', async ({ playwright }, testInfo) => {
-  const browser = await playwright.chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] })
+  const browser = await playwright.chromium.launch({ channel: testInfo.project.use.channel, ignoreDefaultArgs: ['--hide-scrollbars'] })
   const page = await browser.newPage()
   const id = 'chart-scroll-' + Date.now()
   const attachments = Array.from({ length: 24 }, (_, i) => ({ id: `att-${i}`, name: `长图滚动附件说明_${i + 1}.csv`, status: 'done', type: 'table', sheets: [] }))
@@ -4181,7 +4217,7 @@ test('思路树拖线松手建卡、轻编辑保存和画布断线可持久化',
   }
 })
 
-test('单问聚焦三阶段等高、卡片扩展展示并保留拖线落点', async ({ page }) => {
+test('单问聚焦三阶段等高、卡片扩展展示并保留拖线落点', async ({ page }, testInfo) => {
   const id = `thought-lanes-${Date.now()}`
   const url = `${baseURL}/api/workspaces/${id}`
   await page.request.post(`${baseURL}/api/workspaces`, { data: {
@@ -4196,7 +4232,19 @@ test('单问聚焦三阶段等高、卡片扩展展示并保留拖线落点', as
     const understand = board.locator('[data-area="understand"]')
     const check = board.locator('[data-area="check"]')
     const checkAction = check.getByRole('button', { name: '添加 检验记录' })
-    await expect(page.locator('.thought-question-brief').getByRole('button', { name: '查看小问' })).toBeVisible()
+    const question = board.locator('.thought-question')
+    await expect(question).toHaveClass(/is-focused-hero/)
+    await expect(question).toHaveCSS('width', '540px')
+    await expect(question).toHaveCSS('height', '92px')
+    await expect(question.locator('.thought-excerpt')).toHaveCSS('-webkit-line-clamp', '3')
+    await board.click({ position: { x: 24, y: 80 } })
+    await expect(question).not.toHaveClass(/is-selected/)
+    await expect(question).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(question).toContainText('预测下一次的高潮时刻')
+    await question.getByRole('button', { name: '查看小问', exact: true }).click()
+    const organizer = page.getByRole('complementary', { name: '思路整理' })
+    await expect(organizer).toContainText('预测下一次的高潮时刻')
+    await organizer.getByRole('button', { name: '关闭思路整理' }).click()
     await expect(board.locator('.thought-area-flow')).toHaveCount(2)
     await expect(understand).toContainText('从上方小问拖线到这里')
     const laneHeights = () => lanes.evaluateAll(elements => elements.map(element => element.offsetHeight))
@@ -4226,7 +4274,10 @@ test('单问聚焦三阶段等高、卡片扩展展示并保留拖线落点', as
     expect(positions[1][0]).toBeGreaterThanOrEqual(positions[0][0] + positions[0][1])
 
     await page.getByRole('button', { name: '全览', exact: true }).click()
-    const start = await board.getByRole('button', { name: '从 问题 1 拉出连线' }).boundingBox()
+    const start = await question.getByRole('button', { name: '从 问题 1 拉出连线' }).boundingBox()
+    const hero = await question.boundingBox()
+    expect(start.x + start.width / 2).toBeCloseTo(hero.x + hero.width / 2, 0)
+    expect(start.y + start.height / 2).toBeCloseTo(hero.y + hero.height, 0)
     const area = await check.boundingBox()
     await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
     await page.mouse.down()
@@ -4238,7 +4289,13 @@ test('单问聚焦三阶段等高、卡片扩展展示并保留拖线落点', as
     await expect(quick).toHaveCount(0)
     const verification = board.locator('.thought-card[data-kind="verification"]')
     const originalPosition = await verification.evaluate(element => [element.offsetLeft, element.offsetTop])
-    await expect(board.locator('path[data-edge-from="source-question:1"]')).toHaveCount(1)
+    const branch = board.locator('path[data-edge-from="source-question:1"]')
+    await expect(branch).toHaveCount(1)
+    expect(await branch.evaluate(path => {
+      const from = path.getPointAtLength(0)
+      const next = path.getPointAtLength(4)
+      return { down: next.y > from.y, straight: Math.abs(next.x - from.x) < 1 }
+    })).toEqual({ down: true, straight: true })
     await expect.poll(async () => {
       const { workspace } = await (await page.request.get(url)).json()
       const item = workspace.breakdown.find(node => node.kind === 'verification')
@@ -4247,6 +4304,13 @@ test('单问聚焦三阶段等高、卡片扩展展示并保留拖线落点', as
     await page.reload()
     await expect(verification).toBeVisible()
     expect(await verification.evaluate(element => [element.offsetLeft, element.offsetTop])).toEqual(originalPosition)
+    await verification.getByRole('button', { name: '检验记录', exact: true }).click()
+    await page.getByRole('button', { name: '全览', exact: true }).click()
+    await page.getByRole('heading', { name: '思路树', exact: true }).click()
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(theme => { document.documentElement.dataset.theme = theme }, theme)
+      await page.screenshot({ path: testInfo.outputPath(`focused-connection-${theme}.png`), fullPage: true, animations: 'disabled' })
+    }
 
     const verificationId = await verification.getAttribute('data-node-id')
     const verificationPort = await verification.getByRole('button', { name: '从 检验记录 拉出连线' }).boundingBox()
@@ -4271,6 +4335,10 @@ test('单问聚焦三阶段等高、卡片扩展展示并保留拖线落点', as
     await page.getByRole('group', { name: '分区定位' }).getByRole('button', { name: '检验与修正' }).press('Enter')
     await expect(checkAction).toBeInViewport({ ratio: 1 })
     expect((await checkAction.boundingBox()).width).toBeGreaterThan(80)
+    await checkAction.click()
+    await expect(quick.getByLabel('卡片标题')).toBeFocused()
+    expect((await quick.boundingBox()).y).toBeGreaterThan((await board.boundingBox()).y)
+    await quick.getByRole('button', { name: '取消' }).click()
   } finally {
     await page.request.delete(url)
   }

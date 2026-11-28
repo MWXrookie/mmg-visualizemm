@@ -1073,15 +1073,6 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
               <button type="button" className="btn btn-ghost btn-sm thought-new-question" aria-label="新增小问"
                 onClick={() => { closeNodeTypes(); addBlock('question', { focusNewQuestion: true }) }}><IconPlus size={14} /> 小问</button>
             </nav>
-            {activeQuestion && (
-              <div className="thought-question-brief">
-                <span className="thought-brief-badge">{activeQuestion.title}</span>
-                <p>{activeQuestion.idea || '写下这道小问要回答的内容。'}</p>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={event => editBoardNode(activeQuestion, event.currentTarget)}>
-                  {activeQuestion.sourceQuestion ? '查看小问' : '编辑小问'}
-                </button>
-              </div>
-            )}
             <ThoughtBoard key={wsIdNow || 'empty'} ref={boardActions} workspaceId={wsIdNow} nodes={boardNodes} hiddenSourceIds={hiddenSourceIds}
               activeQuestionId={activeQuestion?.id} focusedCardIds={focusedCardIds} onCreateNode={addBlock} onFocusQuestion={changeQuestion}
               title={problem.title || ws?.title || '未命名题目'} summary={problem.summary}
