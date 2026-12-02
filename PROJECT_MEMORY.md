@@ -1,7 +1,7 @@
 # MMG_VisualizeMM 项目全局记忆
 
 > 状态：当前项目上下文
-> 更新日期：2026-11-28
+> 更新日期：2026-12-02
 > 记忆范围：仅属于本仓库的项目记忆
 > 用途：为新会话和长期中断后的恢复提供最小、稳定、可核验的项目上下文。
 
@@ -148,6 +148,8 @@
 3. 按学校模板补齐立项类别、指导教师、预算和正式周期。
 
 ## 6. 最近验证基线
+
+2026-12-02 隔离分支收口至 `main` 并推送 GitHub：在 `chore/engineering-hardening` 合入 `origin/main`（`4a8eb16`）中的 Express `4.22.3` 生产依赖安全修补（锁定 `express@4.22.3`，`npm audit --omit=dev` 确认 0 high / 0 critical），保留模块化后端架构、思路卡片/三栏聚焦台/划词批注/编程台重构与全部测试。收口前在隔离目录实测 `npm run check`（Node 测试 **71/71**、`server/` 语法检查、Vite 生产构建 1.73s）、本机 Chrome 单进程 Playwright 冒烟 **53 通过 / 12 显式真实 Pyodide 跳过 / 0 失败** 与 `git diff --check` 均通过；随后将 `chore/engineering-hardening` 快进合并到主目录本地 `main`（主目录原 15 个未提交文档改动已完整备份至 `MMG项目\历史归档\main-doc-backup-2026-12-02`，本地内部素材与 `data/mmg.db` 原样保留不入库）并推送到 GitHub `origin/main` 与 `origin/chore/engineering-hardening`。
 
 2026-11-28 单问聚焦彻底切为「纯三栏结构化推进台 `FocusStageBoard`」（分支 `chore/engineering-hardening`，未改动 `server/`）：保留 `全题` 为完整自由白板（`ThoughtBoard`）；点击具体小问后彻底移除背后格子白板、缩放栏、小地图与绕圈连线，铺开满屏自适应三栏（`01 读懂问题` ｜ `02 形成方案` ｜ `03 检验与修正`；窄屏切换为独立三阶段标签页）。围绕教学红线新增聚焦能力：1）卡片内 `+ 关联前提` 标签多选本问上游依据与假设（写回 `parentIds` 并在切回 `全题` 时自动呈现连线）；2）卡片内直览推进步骤；3）顶部只做苏格拉底式缺口思考引导（禁用自动代填思路），并支持一键查看引入此前在读题台/全题写过但未挂进本问的条件；4）`知识卡片` 支持直接拖拽或点击放入 `02 形成方案`，仅创建空白 `idea` 的引导方案卡并展示适用情形自问提示，绝不替用户生成答案。全量实测 `npm run check`（Node 测试 71/71、`server/` 语法检查、Vite 构建 1.75s）、本机 Chrome 全量单进程 Playwright 冒烟 **53 通过 / 12 显式真实 Pyodide 跳过 / 0 失败**、深浅色与窄屏真实截图核验与 `git diff --check` 均通过。
 
