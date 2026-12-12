@@ -180,8 +180,9 @@ export async function loadWorkspace(id) {
 }
 
 /** 删除工作区 */
-export async function deleteWorkspace(id) {
-  const res = await fetch(`/api/workspaces/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export async function deleteWorkspace(id, updatedAt) {
+  const headers = updatedAt == null ? {} : { 'If-Match': '"' + updatedAt + '"' }
+  const res = await fetch(`/api/workspaces/${encodeURIComponent(id)}`, { method: 'DELETE', headers })
   const json = await res.json().catch(() => ({}))
   if (!res.ok || json.ok !== true) throw new Error(json.message || '删除工作区失败')
   return json

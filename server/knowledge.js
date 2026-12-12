@@ -12,6 +12,7 @@
  *
  * 缓存：data/knowledge_cache.json（含 type 标签，指纹变化时重建）
  */
+import { createHash } from 'node:crypto'
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -140,35 +141,34 @@ function localEmbed(text) {
   return Array.from(vec)
 }
 
-/**
- * 生成 embedding：优先千问 API（.env.local），失败降级本地。
- * 传入的 provider（浏览器 settings）作为第二优先（用户可在产品设置里配）。
- */
-async function embedText(text, provider = {}) {
-  // 优先级：本地 .env.local 千问 > 浏览器传入 provider > 本地哈希
-  const candidates = []
-  if (!FORCE_LOCAL_EMBEDDING && localCfg.apiKey && localCfg.baseUrl) candidates.push({ baseUrl: localCfg.baseUrl, apiKey: localCfg.apiKey, model: localCfg.embedModel, proxyUrl: localCfg.proxyUrl })
-  if (!FORCE_LOCAL_EMBEDDING && provider.baseUrl && provider.apiKey) candidates.push({ baseUrl: provider.baseUrl, apiKey: provider.apiKey, model: provider.embedModel, proxyUrl: provider.proxyUrl })
-  for (const c of candidates) {
-    const base = (c.baseUrl || '').trim().replace(/\/+$/, '').replace(/\/chat\/completions$/, '')
-    try {
-      const res = await requestUpstream({
-        url: `${base}/embeddings`,
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${c.apiKey}` },
-        body: JSON.stringify({ model: c.model || 'text-embedding-v3', input: text.slice(0, 6000), dimensions: 512 }),
-        signal: AbortSignal.timeout(30000),
-        timeout: 30000,
-        proxyUrl: c.proxyUrl || '',
-      })
-      if (res.statusCode >= 200 && res.statusCode < 300) {
-        const json = JSON.parse(await responseText(res))
-        const vec = json?.data?.[0]?.embedding
-        if (Array.isArray(vec) && vec.length > 0) return { vector: vec, source: 'api' }
-      }
-    } catch { /* try next */ }
-  }
-  return { vector: localEmbed(text), source: 'local' }
+function embeddingProviders(provider = {}) {
+  if (FORCE_LOCAL_EMBEDDING) return []
+  return [localCfg, provider].filter(p => p?.baseUrl && p?.apiKey).map(p => ({
+    baseUrl: p.baseUrl.trim().replace(/\/+$/, '').replace(/\/chat\/completions$/, ''),
+    apiKey: p.apiKey, model: p.embedModel || 'text-embedding-v3', proxyUrl: p.proxyUrl || '',
+  }))
+}
+
+async function remoteVector(text, c) {
+  try {
+    const res = await requestUpstream({
+      url: c.baseUrl + '/embeddings',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + c.apiKey },
+      body: JSON.stringify({ model: c.model, input: text.slice(0, 6000), dimensions: 512 }),
+      signal: AbortSignal.timeout(30000), timeout: 30000, proxyUrl: c.proxyUrl,
+    })
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      res.resume()
+      return null
+    }
+    const vec = JSON.parse(await responseText(res))?.data?.[0]?.embedding
+    return validVector(vec) ? vec : null
+  } catch { return null }
+}
+
+function validVector(vec) {
+  return Array.isArray(vec) && vec.length === 512 && vec.every(Number.isFinite)
 }
 
 /** 余弦相似度 */
@@ -186,7 +186,18 @@ function cosine(a, b) {
 /* ---------- 知识库构建与缓存 ---------- */
 
 let kb = null
-const CACHE_VERSION = 'v3'
+const builds = new Map()
+const cooldown = new Map()
+const digest = input => createHash('sha256').update(JSON.stringify(input)).digest('hex')
+const modelKey = c => digest(c ? [c.baseUrl, c.model] : ['local-hash'])
+let corpus
+function currentCorpus() {
+  if (!corpus) {
+    const chunks = loadAllChunks()
+    corpus = { chunks, hash: digest(chunks) }
+  }
+  return corpus
+}
 
 function loadCache() {
   try {
@@ -203,42 +214,65 @@ function saveCache(data) {
   } catch { /* ignore */ }
 }
 
-/** 构建/加载知识库（带缓存）。embedding 来源：.env.local 千问 > 浏览器 provider > 本地 */
-export async function ensureKnowledgeBase(provider) {
-  if (kb && kb.chunks.length > 0) return kb
-  const chunks = loadAllChunks()
-  if (chunks.length === 0) return { chunks: [], vecs: [], source: 'none', builtAt: null }
-
+// 一个索引只能使用同一模型。部分失败时丢弃半成品，整批切到下一个来源。
+async function buildIndex(chunks, fingerprint, candidate) {
+  const source = candidate ? 'api' : 'local'
   const cached = loadCache()
-  const fingerprint = `${CACHE_VERSION}|` + chunks.map((c) => `${c.file}#${c.type}`).join('|')
-  if (cached && cached.fingerprint === fingerprint && Array.isArray(cached.vecs) && cached.vecs.length === chunks.length) {
-    kb = { chunks, vecs: cached.vecs, source: cached.source || 'local', builtAt: cached.builtAt }
-    return kb
+  if (cached?.fingerprint === fingerprint && cached.source === source &&
+      Array.isArray(cached.vecs) && cached.vecs.length === chunks.length && cached.vecs.every(validVector)) {
+    return { chunks, fingerprint, vecs: cached.vecs, source, builtAt: cached.builtAt }
   }
-
   const vecs = new Array(chunks.length)
-  let usedApi = false
-  const CONC = 4
   let idx = 0
+  let failed = false
   async function worker() {
-    while (idx < chunks.length) {
+    while (!failed && idx < chunks.length) {
       const i = idx++
-      const r = await embedText(chunks[i].text, provider || {})
-      vecs[i] = r.vector
-      if (r.source === 'api') usedApi = true
+      vecs[i] = candidate ? await remoteVector(chunks[i].text, candidate) : localEmbed(chunks[i].text)
+      if (!vecs[i]) failed = true
     }
   }
-  await Promise.all(Array.from({ length: CONC }, worker))
-  kb = { chunks, vecs, source: usedApi ? 'api' : 'local', builtAt: new Date().toISOString() }
-  saveCache({ fingerprint, vecs, source: kb.source, builtAt: kb.builtAt })
-  return kb
+  await Promise.all(Array.from({ length: 4 }, worker))
+  if (failed) return null
+  const entry = { fingerprint, vecs, source, builtAt: new Date().toISOString() }
+  saveCache(entry)
+  return { chunks, ...entry }
 }
 
-/** 检索 top-k 相关片段（方法库 > 卡片 > 论文 优先级 + 关键词命中） */
+export async function ensureKnowledgeBase(provider) {
+  const { chunks, hash } = currentCorpus()
+  if (!chunks.length) return { chunks, vecs: [], source: 'none', builtAt: null }
+  for (const candidate of [...embeddingProviders(provider), null]) {
+    const model = modelKey(candidate)
+    const fingerprint = digest(['v4', hash, model])
+    if (kb?.fingerprint === fingerprint) return kb
+    // 凭据不参与落盘指纹，同一模型和凭据的并发首查共用一次构建。
+    const key = digest([fingerprint, candidate?.apiKey])
+    if (cooldown.get(key) > Date.now()) continue
+    if (!builds.has(key)) {
+      builds.set(key, buildIndex(chunks, fingerprint, candidate).finally(() => builds.delete(key)))
+    }
+    const built = await builds.get(key)
+    if (built) {
+      kb = { ...built, model }
+      cooldown.delete(key)
+      return kb
+    }
+    // 不支持 embedding 的对话端点不应让每次检索都重复等待超时。
+    if (cooldown.size >= 32) cooldown.delete(cooldown.keys().next().value)
+    cooldown.set(key, Date.now() + 60_000)
+  }
+}
+
 export async function searchKnowledge(query, provider, topK = 4) {
   const k = await ensureKnowledgeBase(provider)
   if (k.chunks.length === 0) return []
-  const { vector } = await embedText(query, provider || {})
+  const candidate = embeddingProviders(provider).find(c => modelKey(c) === k.model)
+  const remote = candidate && await remoteVector(query, candidate)
+  const vector = remote || localEmbed(query)
+  // 单次查询降级不替换可复用的 API 索引。
+  const vecs = k.source === 'api' && !remote
+    ? (k.localVecs ??= k.chunks.map(c => localEmbed(c.text))) : k.vecs
 
   // 查询关键词
   const qGrams = new Set()
@@ -247,7 +281,7 @@ export async function searchKnowledge(query, provider, topK = 4) {
   for (const w of query.toLowerCase().match(/[a-z][a-z0-9]{2,}/g) || []) qGrams.add(w)
 
   const scored = k.chunks.map((c, i) => {
-    const sim = cosine(vector, k.vecs[i])
+    const sim = cosine(vector, vecs[i])
     const cClean = c.text.toLowerCase().replace(/\s+/g, '')
     let hit = 0
     for (const g of qGrams) if (cClean.includes(g)) hit++
@@ -267,16 +301,17 @@ export async function searchKnowledge(query, provider, topK = 4) {
 }
 
 /** 知识库统计 */
-export function knowledgeStats() {
-  const chunks = loadAllChunks()
+export function knowledgeStats(index = kb) {
+  const { chunks } = currentCorpus()
   const byType = { method: 0, card: 0, paper: 0 }
   for (const c of chunks) byType[c.type] = (byType[c.type] || 0) + 1
   return {
     paperFiles: fs.existsSync(PAPER_DIR) ? fs.readdirSync(PAPER_DIR).filter((f) => /\.md$/.test(f) && !f.startsWith('_') && !f.startsWith('.')).length : 0,
     chunkCount: chunks.length,
     byType,
-    source: kb ? kb.source : '未构建',
-    builtAt: kb ? kb.builtAt : null,
+    source: index?.source || '未构建',
+    builtAt: index?.builtAt ?? null,
+    vecsReady: Boolean(index && index.vecs.length === chunks.length),
     embedConfig: !FORCE_LOCAL_EMBEDDING && localCfg.apiKey ? 'qwen-api' : 'local-hash',
   }
 }

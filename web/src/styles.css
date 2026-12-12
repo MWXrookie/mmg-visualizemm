@@ -2345,6 +2345,9 @@ h1, h2, h3, h4 { font-weight: 600; letter-spacing: .01em; }
 .save-indicator.save-saved { color: var(--ok); }
 .save-indicator.save-error { color: var(--err); }
 .save-error { pointer-events: auto; display: flex; align-items: center; gap: 14px; }
+.save-error[role="alert"] { width: max-content; max-width: calc(100vw - 28px); flex-wrap: wrap; gap: 10px; }
+.save-error[role="alert"] span { overflow-wrap: anywhere; }
+.save-error[role="alert"] button { min-height: 40px; }
 .save-error button { cursor: pointer; background: transparent; border: 1px solid currentColor; border-radius: 5px; color: inherit; padding: 3px 9px; font: inherit; }
 .save-error button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 .gen-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

@@ -2210,6 +2210,11 @@ test('解读刚完成即切区先保存，失败留在原区并可重试', async
       if (route.request().method() === 'POST') await route.fulfill({ status: 503, contentType: 'application/json', body: '{}' })
       else await route.continue()
     })
+    // 恢复后的干净快照无需重复写入。重新解读触发本地变更后立即切换。
+    const completed = page.waitForResponse(response => response.url().endsWith('/api/chat/stream'))
+    await root.getByRole('button', { name: /AI 整体解读|重新解读/ }).first().click()
+    await completed
+    await expect(root.getByText('模拟模型已完成整体解读，并识别了预算约束与收益目标。', { exact: true })).toBeVisible()
     await page.getByTitle(ids[1], { exact: true }).click()
     await expect(page.getByText('保存失败：HTTP 503，仍留在当前工作区，请重试切换', { exact: true })).toBeVisible()
     await expect(root.getByText('模拟模型已完成整体解读，并识别了预算约束与收益目标。', { exact: true })).toBeVisible()
@@ -4538,4 +4543,32 @@ test('使用指南在桌面和手机可完整阅读，目录指向当前工作�
   }
   await expect(page.locator('#planning')).toContainText('关联前提')
   await expect(page.locator('article')).not.toContainText('新建拆解块')
+})
+
+test('两个标签编辑同题发生冲突时保留服务器版本，旧页可另存完整副本', async ({ page, context, request }) => {
+  const id = 'two-tab-conflict'
+  const api = baseURL + '/api/workspaces/'
+  const data = { id, title: '并发验收', problemText, code: 'print(0)', thoughtBoard: { zoom: 1.5 } }
+  await request.post(baseURL + '/api/workspaces', { data })
+  await page.addInitScript(id => localStorage.setItem('mmg_current_ws_v1', id), id)
+  await page.goto(baseURL + '/#/coding')
+  const other = await context.newPage()
+  await other.goto(baseURL + '/#/coding')
+  const editor = tab => tab.getByRole('textbox', { name: 'Python 代码' })
+  for (const tab of [page, other]) await expect(editor(tab)).toContainText('print(0)')
+  const read = async id => (await (await request.get(api + id)).json()).workspace
+  await editor(page).fill('print(1)')
+  await expect.poll(async () => (await read(id)).code).toBe('print(1)')
+  await editor(other).fill('print(2)')
+  await expect(other.getByRole('alert')).toContainText('本页修改尚未保存')
+  await expect(editor(other)).toContainText('print(2)')
+  await other.setViewportSize({ width: 390, height: 844 })
+  await other.getByRole('button', { name: '另存为副本' }).click()
+  await expect(other.locator('.toast')).toContainText('本页修改已另存')
+  const copy = await other.evaluate(() => localStorage.getItem('mmg_current_ws_v1'))
+  expect(copy).not.toBe(id)
+  expect(await read(copy)).toMatchObject({ code: 'print(2)', problemText, thoughtBoard: data.thoughtBoard })
+  await other.reload()
+  await expect(editor(other)).toContainText('print(2)')
+  expect((await read(id)).code).toBe('print(1)')
 })

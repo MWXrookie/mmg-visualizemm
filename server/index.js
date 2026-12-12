@@ -8,7 +8,7 @@ import express from 'express'
 import fs from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import path from 'node:path'
-import { ensureKnowledgeBase, searchKnowledge, knowledgeStats } from './knowledge.js'
+import { searchKnowledge, knowledgeStats } from './knowledge.js'
 import { parseRouter } from './parse.js'
 import { relayRouter } from './relay.js'
 import { createTelemetryRouter, initTelemetryTable } from './telemetry.js'
@@ -38,23 +38,18 @@ app.get('/api/health', (_req, res) => {
 })
 
 // 知识库状态：论文数 / 分块数（按类型）/ embedding 来源
-app.get('/api/knowledge/stats', async (_req, res) => {
-  try {
-    const provider = { baseUrl: String(_req.query.baseUrl || ''), apiKey: String(_req.query.apiKey || ''), embedModel: String(_req.query.embedModel || ''), proxyUrl: String(_req.query.proxyUrl || '') }
-    const kb = await ensureKnowledgeBase(provider)
-    res.json({ ok: true, ...knowledgeStats(), vecsReady: !!kb && kb.vecs.length === kb.chunks.length })
-  } catch (e) {
-    res.status(500).json({ ok: false, message: `知识库状态获取失败：${e.message}` })
-  }
+app.get('/api/knowledge/stats', (_req, res) => {
+  // 只读状态，避免打开状态页触发外部向量请求或在 URL 中传递凭据。
+  res.json({ ok: true, ...knowledgeStats() })
 })
 
 // 检索：POST /api/knowledge/search { query, baseUrl, apiKey, embedModel, topK }
 app.post('/api/knowledge/search', async (req, res) => {
   try {
     const { query, baseUrl, apiKey, embedModel, proxyUrl, topK } = req.body || {}
-    if (!query || !query.trim()) return res.status(400).json({ ok: false, message: '缺少检索词 query' })
+    if (typeof query !== 'string' || !query.trim()) return res.status(400).json({ ok: false, message: '缺少检索词 query' })
     const provider = { baseUrl: String(baseUrl || ''), apiKey: String(apiKey || ''), embedModel: String(embedModel || ''), proxyUrl: String(proxyUrl || '') }
-    const hits = await searchKnowledge(query.trim(), provider, Math.min(Number(topK) || 4, 8))
+    const hits = await searchKnowledge(query.trim(), provider, Math.max(1, Math.min(Math.trunc(Number(topK)) || 4, 8)))
     res.json({ ok: true, hits, count: hits.length })
   } catch (e) {
     res.status(500).json({ ok: false, message: `检索失败：${e.message}` })
@@ -68,7 +63,7 @@ if (fs.existsSync(distDir)) {
   app.use(express.static(distDir, {
     maxAge: '7d',
     setHeaders: (res, filePath) => {
-      if (filePath.endsWith('index.html')) res.setHeader('Cache-Control', 'no-cache')
+      if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache')
     },
   }))
   app.get(/^\/(?!api\/).*/, (_req, res) => {

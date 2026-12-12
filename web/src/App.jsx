@@ -1,4 +1,5 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { persist, workspacePayload } from './lib/workspacePersistence.js'
 import { loadSettings, loadTheme, saveTheme, getCurrentWsId, setCurrentWsId } from './store.js'
 import { loadWorkspace, saveWorkspace, listWorkspaces, deleteWorkspace, exportWorkspaceBackup, importWorkspaceBackup, trackUsage } from './api.js'
 import { IconBook, IconCompass, IconCode, IconHome, IconGear, IconSun, IconMoon, IconEdit, IconTrash, IconMenu, IconClose } from './components/Icons.jsx'
@@ -23,57 +24,6 @@ function getView() {
   if (hashView === 'examples') return 'university'
   if (ENTRY_VIEWS.includes(hashView) || hashView === 'settings' || VIEWS.some(({ id }) => id === hashView)) return hashView
   return 'home'
-}
-
-function workspacePayload(w) {
-  return {
-    id: w.id,
-    title: w.title || '',
-    problemText: w.problemText || '',
-    problemSourceKind: w.problemSourceKind || '',
-    problemPages: w.problemPages || [],
-    problemDocument: w.problemDocument || null,
-    attachments: w.attachments || [],
-    breakdown: w.breakdown || [],
-    overview: w.overview || '',
-    code: w.code || '',
-  }
-}
-
-/** 常规自动保存使用普通请求；仅 pagehide 使用 keepalive 或同步兜底。 */
-function persist(w, unloading = false) {
-  if (!w || !w.id) return
-  const body = JSON.stringify(workspacePayload(w))
-  if (!unloading) {
-    return fetch('/api/workspaces', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-    }).then(async (response) => {
-      if (!response.ok) throw new Error(`保存失败：HTTP ${response.status}`)
-      const result = await response.json()
-      if (result.ok !== true || (result.id && result.id !== w.id)) throw new Error(result.message || result.error || '保存未成功')
-    })
-  }
-  // keepalive 请求体有约 64KB 上限，大工作区在 pagehide 时直接走同步兜底。
-  if (new TextEncoder().encode(body).byteLength <= 60 * 1024) {
-    fetch('/api/workspaces', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-      keepalive: true,
-    }).catch((error) => console.warn('[persist] 离页保存失败：', error))
-    return
-  }
-  try {
-    const xhr = new XMLHttpRequest()
-    xhr.open('POST', '/api/workspaces', false)
-    xhr.setRequestHeader('Content-Type', 'application/json')
-    xhr.send(body)
-    if (xhr.status < 200 || xhr.status >= 300) console.warn('[persist] 离页保存失败：HTTP', xhr.status)
-  } catch (error) {
-    console.warn('[persist] 离页保存失败：', error)
-  }
 }
 
 export default function App() {
@@ -136,6 +86,8 @@ export default function App() {
   const deleting = useRef(null)
   const writes = useRef(Promise.resolve())
   const saved = useRef(null)
+  const version = useRef(null)
+  const [conflictId, setConflictId] = useState(null)
   const switchSeqRef = useRef(0)
   const backupInputRef = useRef(null)
 
@@ -178,6 +130,8 @@ export default function App() {
   function activateWorkspace(next) {
     switchSeqRef.current++
     const id = next?.id || ''
+    version.current = next?.updatedAt ?? null
+    setConflictId(null)
     wsIdRef.current = id
     wsRef.current = next
     setWsId(id)
@@ -193,6 +147,7 @@ export default function App() {
     loadWorkspace(wsId).then(w => {
       if (!active || wsIdRef.current !== wsId || wsRef.current?.id === wsId) return
       saved.current = w
+      version.current = w.updatedAt ?? null
       setWs(w)
     }).catch(error => {
       if (active && wsIdRef.current === wsId && !wsRef.current) setLoadError(error.message)
@@ -209,13 +164,22 @@ export default function App() {
 
   function saveSnapshot(snapshot) {
     return enqueue(async () => {
-      await persist(snapshot)
-      saved.current = snapshot
+      // 排队后再读版本，连续输入时沿用上一次写入返回的版本。
       if (snapshot.id !== wsIdRef.current) return
+      if (snapshot === saved.current) return
+      let updatedAt
+      try {
+        updatedAt = await persist(snapshot, version.current)
+      } catch (error) {
+        if (error.status === 409 && snapshot.id === wsIdRef.current) setConflictId(snapshot.id)
+        throw error
+      }
+      if (snapshot.id !== wsIdRef.current) return
+      version.current = updatedAt ?? version.current
+      saved.current = snapshot
       setWsList(list => {
         const item = list.find(w => w.id === snapshot.id)
-        if (item?.title === snapshot.title) return list
-        return [{ ...item, id: snapshot.id, title: snapshot.title }, ...list.filter(w => w.id !== snapshot.id)]
+        return [{ ...item, id: snapshot.id, title: snapshot.title, updatedAt }, ...list.filter(w => w.id !== snapshot.id)]
       })
     })
   }
@@ -264,7 +228,7 @@ export default function App() {
   useEffect(() => {
     const flush = () => {
       const current = wsRef.current
-      if (current && current !== saved.current && deleting.current !== current.id) persist(current, true)
+      if (current && current !== saved.current && deleting.current !== current.id) persist(current, version.current, true)
     }
     addEventListener('pagehide', flush)
     return () => removeEventListener('pagehide', flush)
@@ -305,10 +269,10 @@ export default function App() {
     try {
       switchSeqRef.current++
       await flushWorkspace()
-      const r = await saveWorkspace({ title: '未命名题目' })
+      const r = await saveWorkspace({ title: '未命名题目', expectedUpdatedAt: null })
       if (!r.id) throw new Error('新建失败，未收到工作区编号')
       if (wsRef.current !== saved.current) await flushWorkspace()
-      const next = { id: r.id, title: '未命名题目' }
+      const next = { id: r.id, title: '未命名题目', updatedAt: r.updatedAt }
       saved.current = next
       activateWorkspace(next)
       refreshWsList()
@@ -328,11 +292,36 @@ export default function App() {
 
   /** 重命名工作区 */
   function openRenameWs(w) {
-    setWsDialog({ mode: 'rename', id: w.id, title: w.title || '未命名题目', value: w.title || '' })
+    setWsDialog({ mode: 'rename', id: w.id, updatedAt: w.updatedAt, title: w.title || '未命名题目', value: w.title || '' })
   }
 
   function openDeleteWs(w) {
-    setWsDialog({ mode: 'delete', id: w.id, title: w.title || '未命名题目' })
+    setWsDialog({ mode: 'delete', id: w.id, updatedAt: w.updatedAt, title: w.title || '未命名题目' })
+  }
+
+  async function saveConflictCopy() {
+    const current = wsRef.current
+    if (backupBusy || !current || conflictId !== current.id) return
+    setBackupBusy(true)
+    try {
+      const result = await importWorkspaceBackup({
+        format: 'mmg-workspace-backup', schemaVersion: 2,
+        workspace: { ...workspacePayload(current), thoughtBoard: current.thoughtBoard ?? null,
+          title: (current.title || '未命名题目').slice(0, 190) + '（本页副本）' },
+      })
+      if (wsRef.current !== current) {
+        refreshWsList()
+        setToast('已保存副本，当前内容又有变更，请再次保存')
+        return
+      }
+      saved.current = result.workspace
+      activateWorkspace(result.workspace)
+      setToast('本页修改已另存，原工作区未改动')
+    } catch (error) {
+      setToast(error.message || '副本保存失败，请重试')
+    } finally {
+      setBackupBusy(false)
+    }
   }
 
   async function exportCurrentWorkspace() {
@@ -399,12 +388,16 @@ export default function App() {
   async function submitWsDialog() {
     if (!wsDialog || dialogBusy) return
     setDialogBusy(true)
+    const dialogVersion = () => wsDialog.id === wsIdRef.current ? version.current : wsDialog.updatedAt
     switchSeqRef.current++
     try {
       if (wsDialog.mode === 'rename') {
         const name = (wsDialog.value || '').trim()
         if (!name) return
-        await enqueue(() => saveWorkspace({ id: wsDialog.id, title: name }))
+        await enqueue(async () => {
+          const result = await saveWorkspace({ id: wsDialog.id, title: name, expectedUpdatedAt: dialogVersion() })
+          if (wsDialog.id === wsIdRef.current) version.current = result.updatedAt
+        })
         if (wsDialog.id === wsIdRef.current) patchWs({ title: name })
         refreshWsList()
         window.__notify?.('已重命名')
@@ -412,7 +405,7 @@ export default function App() {
         return
       }
       deleting.current = wsDialog.id
-      await enqueue(() => deleteWorkspace(wsDialog.id))
+      await enqueue(() => deleteWorkspace(wsDialog.id, dialogVersion()))
       if (wsIdRef.current === wsDialog.id) {
         activateWorkspace(null)
         if (!await newWorkspace()) {
@@ -425,6 +418,7 @@ export default function App() {
       window.__notify?.('已删除工作区')
       setWsDialog(null)
     } catch (e) {
+      refreshWsList()
       setWsDialog(prev => prev && ({ ...prev, error: e.message || '操作失败' }))
       if (deleting.current === wsIdRef.current) setSaveRetry(n => n + 1)
     } finally {
@@ -646,6 +640,17 @@ export default function App() {
         </Suspense>
       </main>
       {workspaceCreating ? <div className="toast" role="status">正在创建新工作区，请稍候…</div>
+        : conflictId && conflictId === ws?.id
+          ? <div className="toast save-error" role="alert">
+              <span>其他页面已修改或删除此题，本页修改尚未保存。{toast}</span>
+              <button type="button" disabled={backupBusy} onClick={saveConflictCopy}>另存为副本</button>
+              <button type="button" disabled={backupBusy} onClick={() => {
+                if (!window.confirm('放弃本页未保存的修改并重新读取原工作区？')) return
+                saved.current = wsRef.current
+                setCurrentWsId(ws.id)
+                location.reload()
+              }}>放弃并重载</button>
+            </div>
         : saveState.id === ws?.id && saveState.status === 'error'
           ? <div className="toast save-error" role="status"><span>工作区保存失败，当前修改仍保留</span><button type="button" onClick={() => setSaveRetry((count) => count + 1)}>重试保存</button></div>
           : toast && <div className="toast" role="status">{toast}</div>}

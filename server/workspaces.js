@@ -208,6 +208,13 @@ function rowsToCsv(headers, rows) {
   return lines.join('\n')
 }
 
+function conflict(res) {
+  return res.status(409).json({
+    ok: false, code: 'WORKSPACE_CONFLICT',
+    message: '这道题已在其他页面修改或删除，请重新读取后再操作',
+  })
+}
+
 export function createWorkspaceRouter(db) {
   const router = Router()
 
@@ -223,11 +230,23 @@ export function createWorkspaceRouter(db) {
 
   // 新建/更新（部分更新：只覆盖 body 中出现的字段，其余保留）
   router.post('/api/workspaces', (req, res) => {
+    let writing = false
     try {
       const b = req.body || {}
       const id = typeof b.id === 'string' && b.id ? b.id : newWorkspaceId()
-      const now = Date.now()
+      const expected = b.expectedUpdatedAt
+      // 旧客户端可省略版本。null 代表只允许首次创建，数值代表读取时的版本。
+      if (expected != null && (!Number.isSafeInteger(expected) || expected < 0)) {
+        return res.status(400).json({ ok: false, message: '工作区版本无效' })
+      }
+      db.exec('BEGIN IMMEDIATE')
+      writing = true
       const existing = db.prepare('SELECT * FROM workspaces WHERE id = ?').get(id)
+      if (expected !== undefined && (expected === null ? existing : existing?.updated_at !== expected)) {
+        db.exec('ROLLBACK')
+        return conflict(res)
+      }
+      const now = Math.max(Date.now(), (existing?.updated_at ?? 0) + 1)
       const has = (k) => Object.prototype.hasOwnProperty.call(b, k)
       const merged = {
         title: has('title') ? String(b.title ?? '') : (existing?.title ?? ''),
@@ -255,8 +274,11 @@ export function createWorkspaceRouter(db) {
           code=excluded.code, overview=excluded.overview, updated_at=excluded.updated_at, problem_document=excluded.problem_document,
           thought_board=excluded.thought_board
       `).run(id, merged.title, merged.problem_text, merged.problem_source_kind, merged.problem_pages, merged.attachments, merged.breakdown, merged.code, merged.overview, createdAt, now, merged.problem_document, merged.thought_board)
-      res.json({ ok: true, id })
+      db.exec('COMMIT')
+      writing = false
+      res.json(expected === undefined ? { ok: true, id } : { ok: true, id, updatedAt: now })
     } catch (e) {
+      if (writing) db.exec('ROLLBACK')
       respondWithWorkspaceError(res, e, `保存失败：${e.message}`)
     }
   })
@@ -324,7 +346,18 @@ export function createWorkspaceRouter(db) {
   // 删除
   router.delete('/api/workspaces/:id', (req, res) => {
     try {
-      db.prepare('DELETE FROM workspaces WHERE id = ?').run(req.params.id)
+      const match = req.get('If-Match')
+      if (match === undefined) {
+        db.prepare('DELETE FROM workspaces WHERE id = ?').run(req.params.id)
+      } else {
+        const version = /^"(\d+)"$/.exec(match)
+        if (!version || !Number.isSafeInteger(Number(version[1]))) {
+          return res.status(400).json({ ok: false, message: '工作区版本无效' })
+        }
+        const result = db.prepare('DELETE FROM workspaces WHERE id = ? AND updated_at = ?')
+          .run(req.params.id, Number(version[1]))
+        if (!result.changes) return conflict(res)
+      }
       res.json({ ok: true })
     } catch (e) {
       res.status(500).json({ ok: false, message: `删除失败：${e.message}` })

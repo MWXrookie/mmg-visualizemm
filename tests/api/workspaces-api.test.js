@@ -293,6 +293,8 @@ test('CSV 全量解析超过预览行数时不截断，超限时明确拒绝', a
 })
 
 test('RAG 接口在强制本地模式下可构建、检索并报告状态', async () => {
+  const untouched = await request('/api/knowledge/stats')
+  assert.equal(untouched.body.vecsReady, false)
   const invalid = await request('/api/knowledge/search', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -623,4 +625,24 @@ test('高于程序支持版本的数据库拒绝启动且不改写', async (t) =
   assert.equal(result.status, 1)
   assert.match(result.stderr, /数据库 schema 版本 3 高于当前程序支持的版本 2/)
   assert.deepEqual(await readFile(databasePath), original)
+})
+
+test('同题并发更新只接受一个版本，旧页面不能删除或复活题目', async () => {
+  const id = 'versioned-workspace'
+  const created = await postWorkspace({ id, code: 'original', expectedUpdatedAt: null })
+  const first = (await request('/api/workspaces/' + id)).body.workspace
+  const expectedUpdatedAt = first.updatedAt
+  const results = await Promise.all(['a', 'b'].map(code => postWorkspace({ id, expectedUpdatedAt, code })))
+  assert.deepEqual(results.map(r => r.response.status).sort(), [200, 409])
+  assert.equal(created.body.updatedAt, expectedUpdatedAt)
+  const winner = results.find(r => r.response.status === 200)
+  assert.ok(winner.body.updatedAt > expectedUpdatedAt)
+  assert.equal(results.find(r => r !== winner).body.code, 'WORKSPACE_CONFLICT')
+  assert.equal((await postWorkspace({ id, expectedUpdatedAt: null })).response.status, 409)
+  assert.equal((await postWorkspace({ id, expectedUpdatedAt: 'bad' })).response.status, 400)
+  const remove = version => request('/api/workspaces/' + id, { method: 'DELETE', headers: { 'If-Match': '"' + version + '"' } })
+  assert.equal((await remove(expectedUpdatedAt)).response.status, 409)
+  assert.equal((await remove(winner.body.updatedAt)).response.status, 200)
+  assert.equal((await postWorkspace({ id, expectedUpdatedAt: winner.body.updatedAt, title: 'stale' })).response.status, 409)
+  assert.equal((await request('/api/workspaces/' + id)).response.status, 404)
 })
