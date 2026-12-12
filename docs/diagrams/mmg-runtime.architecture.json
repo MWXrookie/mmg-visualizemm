@@ -8,7 +8,7 @@
     "quality_profile": "showcase",
     "repository": {
       "url": "https://github.com/MWXrookie/mmg-visualizemm",
-      "revision": "05cbf6e3437edea120aaa1443b591c3b242cd8b3"
+      "revision": "a84945d5a0f60c85700da2b210f4c8923579e1c4"
     },
     "viewBox": [1380, 660],
     "views": [
@@ -34,13 +34,13 @@
         "id": "workspace-data",
         "label": "工作区数据",
         "focus": ["web_app", "api_relay", "file_parser", "workspace_db"],
-        "note": "CSV 在 5MB、2 万行内全量解析；附件与题干保存成功后才标记完成。XLSX 仍只保留前 100 行；读题台可单次选择小表的已保留行作为模型上下文，不能称原文件完整。"
+        "note": "CSV 限 5 MB、2 万行，XLSX 每表保留前 100 行。页面串行提交修改，SQLite 事务校验版本；冲突时可将本页内容另存为副本。"
       },
       {
         "id": "example-library",
         "label": "范例目录",
         "focus": ["web_app", "api_relay", "public_examples", "file_parser"],
-        "note": "十道可再分发题的题干与附件随构建产物静态提供；预览附件时使用现有解析 API。"
+        "note": "构建产物保留十道可再分发题的静态资源。大学入口以用户导入或继续学习为主，中学课堂案例筹备中。"
       }
     ]
   },
@@ -57,13 +57,13 @@
       "id": "web_app",
       "type": "frontend",
       "label": "React 前端",
-      "sublabel": "读题 / 建模 / 编程 / 范例",
+      "sublabel": "分区入口与三台联动",
       "pos": [200, 280],
       "size": [180, 76],
       "tag": "React 18 + Vite",
       "sources": [
-        { "path": "web/src/App.jsx", "line": 1 },
-        { "path": "web/src/api.js", "line": 1 }
+        { "path": "web/src/App.jsx", "line": 165 },
+        { "path": "web/src/lib/workspacePersistence.js", "line": 17 }
       ]
     },
     {
@@ -75,7 +75,7 @@
       "size": [180, 64],
       "tag": "59 张 / 41 个演示",
       "sources": [
-        { "path": "web/src/pages/Cards.jsx", "line": 2419 }
+        { "path": "web/src/pages/Cards.jsx", "line": 3258 }
       ]
     },
     {
@@ -111,7 +111,7 @@
       "size": [180, 76],
       "tag": "Node.js :3088",
       "sources": [
-        { "path": "server/index.js", "line": 48 },
+        { "path": "server/index.js", "line": 27 },
         { "path": "server/upstream.js", "line": 288 }
       ]
     },
@@ -124,8 +124,8 @@
       "size": [180, 64],
       "tag": "XLSX / CSV / PDF / TXT",
       "sources": [
-        { "path": "server/index.js", "line": 275 },
-        { "path": "server/index.js", "line": 432 }
+        { "path": "server/parse.js", "line": 232 },
+        { "path": "server/parse.js", "line": 284 }
       ]
     },
     {
@@ -141,12 +141,13 @@
       "id": "workspace_db",
       "type": "database",
       "label": "工作区数据库",
-      "sublabel": "题目 / 附件 / 拆解 / 代码",
+      "sublabel": "工作区与本地使用记录",
       "pos": [550, 460],
       "size": [180, 64],
       "tag": "data/mmg.db",
       "sources": [
-        { "path": "server/index.js", "line": 482 }
+        { "path": "server/workspaces.js", "line": 232 },
+        { "path": "server/telemetry.js", "line": 52 }
       ]
     },
     {
@@ -158,8 +159,8 @@
       "size": [180, 64],
       "tag": "top-k 命中回传",
       "sources": [
-        { "path": "server/knowledge.js", "line": 233 },
-        { "path": "web/src/api.js", "line": 208 }
+        { "path": "server/knowledge.js", "line": 267 },
+        { "path": "web/src/api.js", "line": 281 }
       ]
     },
     {
@@ -171,7 +172,7 @@
       "size": [170, 64],
       "tag": "1251 个知识块",
       "sources": [
-        { "path": "server/knowledge.js", "line": 182 }
+        { "path": "server/knowledge.js", "line": 242 }
       ]
     },
     {
@@ -183,7 +184,7 @@
       "size": [180, 70],
       "tag": "BYOK",
       "sources": [
-        { "path": "server/index.js", "line": 55 }
+        { "path": "server/relay.js", "line": 140 }
       ]
     },
     {
@@ -195,7 +196,7 @@
       "size": [180, 64],
       "tag": "失败回退本地哈希",
       "sources": [
-        { "path": "server/knowledge.js", "line": 108 }
+        { "path": "server/knowledge.js", "line": 152 }
       ]
     }
   ],
@@ -271,7 +272,7 @@
       "id": "api-to-workspace",
       "from": "api_relay",
       "to": "workspace_db",
-      "label": "读写工作区",
+      "label": "校验后写入",
       "labelDy": 24
     },
     {
@@ -316,9 +317,9 @@
       "dot": "cyan",
       "title": "浏览器与用户",
       "items": [
-        "用户从范例目录阅读题干并预览、下载附件",
+        "大学入口导入或继续学习，中学入口可查通用知识卡",
         "题目与附件进入读题工作台；整表保留行需用户本次显式选择",
-        "建模思路通过苏格拉底对话沉淀",
+        "全题思路树与小问三栏共用卡片，按小问进入编程",
         "Python 代码与图表由 Pyodide 在浏览器内完成"
       ]
     },
@@ -327,9 +328,9 @@
       "title": "服务端与知识库",
       "items": [
         "Express 提供 BYOK 中继，SSE 增量与结束原因",
-        "服务端解析 PDF、Excel、CSV 和 TXT，SQLite 保存工作区；备份导入校验版本并新建 ID",
+        "工作区按版本写入 SQLite，冲突时可另存副本；备份导入新建 ID",
         "构建时只复制已核许可的正式题题干与附件，评分资产不进入静态目录",
-        "RAG 返回论文、方法和卡片片段，由前端组装 prompt"
+        "检索按正文与模型区分索引，降级后统一使用本地向量"
       ]
     },
     {

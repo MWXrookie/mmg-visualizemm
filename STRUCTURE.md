@@ -1,6 +1,6 @@
 # MMG_VisualizeMM 项目结构说明（带中文备注）
 
-> 更新：2026-11-24（文档归档与立项入口）｜ 用途：解释每个目录/文件**为什么存在**。
+> 更新：2026-12-12（工作区一致性与服务模块）｜ 用途：解释每个目录/文件**为什么存在**。
 > 图例：📦 目录 ｜ 📄 文件 ｜ ⚠️ 工具绑定 / 🔧 工具自动 / 🧹 可清理
 
 ```
@@ -11,7 +11,7 @@ MMG_VisualizeMM/                                    📦 项目根目录
 ├── 📄 STRUCTURE.md                                 ← 本文件：项目结构说明
 ├── 📄 package.json                                 ← npm 清单：依赖（express/exceljs/pdf-parse/marked）+ 脚本
 ├── 📄 package-lock.json                            ← 依赖版本锁定（自动维护，勿手改）
-├── 📄 LICENSE                                      ← 开源许可（个人公益、非商业）
+├── 📄 LICENSE                                      ← 项目代码使用 MIT 许可证，第三方素材另见声明
 ├── 📄 THIRD_PARTY_NOTICES.md                       ← 第三方组件许可声明
 ├── 📄 .gitignore                                   ← git 忽略规则（node_modules/dist/.dsh-vision-router 等）
 │
@@ -27,10 +27,15 @@ MMG_VisualizeMM/                                    📦 项目根目录
 │       ├── 📄 store.js                             ← 本地存储：安全上下文 Key 加密/会话/收藏/主题
 │       ├── 📦 components/MD.jsx                    ← Markdown 渲染组件
 │       ├── 📦 lib/pyodide.js                       ← 浏览器内 Python 运行器
-│       └── 📦 pages/                               ← Workbench/Modeling/Coding/Settings + Cards 卡片注册表
+│       ├── 📄 lib/workspacePersistence.js          ← 工作区字段、写入版本、冲突与离页请求
+│       └── 📦 pages/                               ← LearningEntry 分区入口、三台、设置及大学与中学知识卡片
 │
 ├── 📦 server/
-│   ├── 📄 index.js                                 ← Express 入口：AI 中继/SSE、附件解析、工作区 SQLite、静态托管
+│   ├── 📄 index.js                                 ← Express 入口、路由装配、静态托管、健康检查与停机
+│   ├── 📄 workspaces.js                            ← SQLite 迁移、版本校验、工作区与备份
+│   ├── 📄 telemetry.js                             ← 本地使用记录及导出
+│   ├── 📄 parse.js / pdf-layout.js                 ← 附件解析和 PDF 原件预览、版面处理
+│   ├── 📄 relay.js                                 ← 模型连接测试、对话及流式中继
 │   ├── 📄 knowledge.js                             ← 三源 RAG：切块、Embedding、本地哈希降级、混合检索与缓存
 │   └── 📄 upstream.js                              ← 对话/Embedding 上游直连与 HTTP(S) 代理传输
 │
