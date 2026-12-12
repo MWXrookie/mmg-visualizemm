@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { marked } from 'marked'
-import { streamChat, parseFile, attachSummary, retrieveKnowledge, formatKnowledgeContext, saveWorkspace } from '../api.js'
+import { streamChat, parseFile, attachSummary, retrieveKnowledge, formatKnowledgeContext } from '../api.js'
 import { KnowledgeLibrary, KnowledgeCard, findConcepts, getCardWorkflow } from './Cards.jsx'
 import MD, { sanitize } from '../components/MD.jsx'
 import AttachmentList from '../components/AttachmentList.jsx'
@@ -145,7 +145,7 @@ function detectQuestionId(quote, questions = []) {
   return matched?.id || ''
 }
 
-export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSidebar, onNewWorkspace, workspaceCreating = false }) {
+export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWorkspace, onExpandSidebar, onNewWorkspace, workspaceCreating = false }) {
   const initialPanelState = useRef(loadWorkbenchPanelState(ws?.id))
   const [selResults, setSelResults] = useState(() => initialPanelState.current?.selResults || []) // 划词精读累积记录（角色判定卡列表，不因新划词被顶替）
   const [roleStream, setRoleStream] = useState('') // 划词精读流式输出（实时反馈）
@@ -206,6 +206,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
     setSelResults([]); setFloatSel(null); setError(''); setStreamBuf(''); setPasteText(''); setRoleStream('')
     setActiveThreadId(null); setActiveLayerIdx(null); setStackInput(''); setFlashRoleIdx(-1)
     setFullTableKeys(new Set())
+    setEditOpen(false); setClearOpen(false); setEditText('')
     setDepositOpen(false); setDepositDraft(null)
     setBookmark(saved?.bookmark || '精读')
     setSelResults(saved?.selResults || [])
@@ -258,8 +259,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
     const files = Array.from(fileList || [])
     if (!files.length) return
     setError('')
-    const sourceWsId = wsIdRef.current
-    let latestAttachments = attachments
+    const sourceWsId = ensureWorkspace()
     // 上传前先校验体积：base64 放大 ~33%，后端 100mb JSON 上限 ≈ 70MB 原始文件，提前拦截避免白传
     const MAX_FILE = 70 * 1024 * 1024
     for (const file of files) {
@@ -268,29 +268,14 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
         continue
       }
       const id = attId(file.name)
-      latestAttachments = [...latestAttachments, { id, name: file.name, status: 'parsing' }]
+      if (wsIdRef.current && wsIdRef.current !== sourceWsId) return
       patchWsAt?.(sourceWsId, (prev) => ({ attachments: [...(prev?.attachments || []), { id, name: file.name, status: 'parsing' }] }))
       try {
         const r = await parseFile(file)
-        latestAttachments = latestAttachments.map((a) => (a.id === id ? { ...a, status: 'done', ...r } : a))
-        // 完整表格可能超过 pagehide/keepalive 限额；持久化确认后才在页面标为完成。
-        if (sourceWsId) {
-          const current = currentWsRef.current?.id === sourceWsId ? currentWsRef.current : null
-          await saveWorkspace({
-            id: sourceWsId,
-            ...(current ? {
-              title: current.title,
-              problemText: current.problemText,
-              problemSourceKind: current.problemSourceKind,
-              problemPages: current.problemPages,
-            } : {}),
-            attachments: latestAttachments,
-          })
-        }
         patchWsAt?.(sourceWsId, (prev) => ({ attachments: (prev?.attachments || []).map((a) => (a.id === id ? { ...a, status: 'done', ...r } : a)) }))
       } catch (e) {
+        if (wsIdRef.current !== sourceWsId) return
         setError(e.message)
-        latestAttachments = latestAttachments.map((a) => (a.id === id ? { ...a, status: 'error', message: e.message } : a))
         patchWsAt?.(sourceWsId, (prev) => ({ attachments: (prev?.attachments || []).map((a) => (a.id === id ? { ...a, status: 'error', message: e.message } : a)) }))
       }
     }
@@ -299,28 +284,56 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
   /** 清空题干（保留附件；overview 一并清，标题重置为"未命名题目"，避免与内容不符） */
   function clearProblem() {
     patchWs({ problemText: '', problemDocument: null, problemPages: [], problemSourceKind: '', overview: '', title: '' })
-    setSelResults([])
+    resetReadingNotes()
     setClearOpen(false)
   }
 
+  const problemUpload = useRef(0)
   async function handleProblemFile(file) {
     if (!file || workspaceCreating) return
-    const sourceWsId = wsIdRef.current
+    const sourceWsId = ensureWorkspace()
+    const sequence = ++problemUpload.current
+    const isCurrent = () => sequence === problemUpload.current && wsIdRef.current === sourceWsId
     try {
       const r = await parseFile(file, { preserveOriginal: true })
+      if (!isCurrent()) return
+      if ((currentWsRef.current?.problemText || '') !== problemText) {
+        setError('解析时题干已修改，已保留当前内容。请重新选择文件。')
+        return
+      }
       if (r.type === 'text' && (r.text || r.originalDocument)) {
         const sourceKind = r.sourceKind || (file.name.toLowerCase().endsWith('.pdf') ? 'pdf' : 'text')
         const normalized = normalizeProblemText(r.text, sourceKind)
-        patchWsAt?.(sourceWsId, (prev) => ({
+        if (hasContent && !window.confirm('用新文件替换当前题干和原件，并清除原有解读、划词记录和追问？附件、思路卡片和代码将保留。')) return
+        patchWsAt?.(sourceWsId, {
           title: file.name.replace(/\.(pdf|md|txt)$/i, ''),
-          problemText: (prev?.problemText || '').trim() ? prev.problemText + '\n\n' + normalized : normalized,
+          problemText: normalized,
           problemSourceKind: sourceKind,
           problemDocument: r.originalDocument || null,
-          problemPages: sourceKind === 'pdf' && Array.isArray(r.pages) ? r.pages : (prev?.problemPages || []),
-        }))
+          problemPages: sourceKind === 'pdf' && Array.isArray(r.pages) ? r.pages : [],
+          overview: '',
+        })
+        resetReadingNotes()
         if (r.warning) setError(r.warning)
       } else setError(`「${file.name}」不是可用的题干文件`)
-    } catch (e) { setError(e.message) }
+    } catch (e) { if (isCurrent()) setError(e.message) }
+  }
+
+  function resetReadingNotes() {
+    readingRequest.current++
+    askRequest.current++
+    setBusy(false)
+    setAskBusy(false)
+    setSelResults([])
+    setDeposited(new Set())
+    setAskThreads([])
+    setStackInput('')
+    setActiveLayerIdx(null)
+    setActiveThreadId(null)
+    setFullTableKeys(new Set())
+    setStreamBuf('')
+    setRoleStream('')
+    setError('')
   }
 
   async function runOverview() {
@@ -1257,7 +1270,14 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
             />
             <div className="sheet-actions">
               <button className="btn btn-ghost" onClick={() => setEditOpen(false)}>取消</button>
-              <button className="btn btn-primary" onClick={() => { patchWs({ problemText: editText.trim(), problemPages: [], overview: '' }); setSelResults([]); setEditOpen(false) }}>保存</button>
+              <button className="btn btn-primary" disabled={!editText.trim()} onClick={() => {
+                if (editText.trim() !== problemText.trim()) {
+                  patchWs({ problemText: editText.trim(), problemPages: [], overview: '' })
+                  setSelResults([])
+                  setDeposited(new Set())
+                }
+                setEditOpen(false)
+              }}>保存</button>
             </div>
           </div>
         </div>
@@ -1266,7 +1286,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, onExpandSi
         <div className="scrim" onClick={() => setClearOpen(false)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             <h2>清空题干</h2>
-            <p className="sub">会清掉当前题干和整体解读，但保留附件与其他内容。</p>
+            <p className="sub">会清掉当前题干、原件、整体解读、划词记录和追问。附件、思路卡片和代码会保留。</p>
             <div className="sheet-actions">
               <button className="btn btn-ghost" onClick={() => setClearOpen(false)}>取消</button>
               <button className="btn btn-accent" onClick={clearProblem}>清空</button>

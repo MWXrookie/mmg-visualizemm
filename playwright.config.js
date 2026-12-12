@@ -10,6 +10,7 @@ export default defineConfig({
   reporter: 'list',
   use: {
     headless: true,
+    ...(process.env.MMG_BROWSER_CHANNEL && { channel: process.env.MMG_BROWSER_CHANNEL }),
     viewport: { width: 1440, height: 900 },
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',

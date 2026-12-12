@@ -52,7 +52,7 @@ function persist(w, unloading = false) {
     }).then(async (response) => {
       if (!response.ok) throw new Error(`保存失败：HTTP ${response.status}`)
       const result = await response.json()
-      if (result.ok === false) throw new Error(result.error || '保存未成功')
+      if (result.ok !== true || (result.id && result.id !== w.id)) throw new Error(result.message || result.error || '保存未成功')
     })
   }
   // keepalive 请求体有约 64KB 上限，大工作区在 pagehide 时直接走同步兜底。
@@ -130,8 +130,13 @@ export default function App() {
   const wsRef = useRef(null)
   wsRef.current = ws
   const wsIdRef = useRef(wsId)
-  const pendingRef = useRef(null) // 尚无工作区时的暂存数据
-  const ensurePromiseRef = useRef(null)
+  const [loadError, setLoadError] = useState('')
+  const [loadRetry, setLoadRetry] = useState(0)
+  const [dialogBusy, setDialogBusy] = useState(false)
+  const deleting = useRef(null)
+  const writes = useRef(Promise.resolve())
+  const saved = useRef(null)
+  const switchSeqRef = useRef(0)
   const backupInputRef = useRef(null)
 
   useEffect(() => { wsIdRef.current = wsId }, [wsId])
@@ -170,37 +175,79 @@ export default function App() {
     trackUsage({ workspaceId: wsIdRef.current || '', page: v, action: 'view_enter' })
   }
 
-  // wsId 变化 → 从后端加载工作区（刷新/新建/恢复）
-  // 防回退：本地已有同一 id 的工作区数据（自动创建/上传竞态）时，绝不用后端空状态覆盖
-  // 防竞态：快速连续切换工作区时，用请求序号丢弃过期响应（否则后到的旧响应会覆盖当前工作区）
-  const loadSeqRef = useRef(0)
+  function activateWorkspace(next) {
+    switchSeqRef.current++
+    const id = next?.id || ''
+    wsIdRef.current = id
+    wsRef.current = next
+    setWsId(id)
+    setCurrentWsId(id)
+    setWs(next)
+    setLoadError('')
+  }
+
+  // 恢复失败时不允许用空白内容覆盖原题。
   useEffect(() => {
-    if (!wsId) { setWs(null); return }
-    if (wsRef.current?.id === wsId) return
-    const seq = ++loadSeqRef.current
-    loadWorkspace(wsId)
-    .then((w) => {
-        if (seq !== loadSeqRef.current) return // 过期响应：已有更新的切换请求
-        if (!wsRef.current?.id || wsRef.current.id !== wsId) setWs(w)
+    if (!wsId || wsRef.current?.id === wsId) return
+    let active = true
+    loadWorkspace(wsId).then(w => {
+      if (!active || wsIdRef.current !== wsId || wsRef.current?.id === wsId) return
+      saved.current = w
+      setWs(w)
+    }).catch(error => {
+      if (active && wsIdRef.current === wsId && !wsRef.current) setLoadError(error.message)
+    })
+    return () => { active = false }
+  }, [wsId, loadRetry])
+
+  // 串行提交，避免网络延迟造成旧版本后到。失败后仍允许重试。
+  function enqueue(write) {
+    const task = writes.current.then(write)
+    writes.current = task.catch(() => {})
+    return task
+  }
+
+  function saveSnapshot(snapshot) {
+    return enqueue(async () => {
+      await persist(snapshot)
+      saved.current = snapshot
+      if (snapshot.id !== wsIdRef.current) return
+      setWsList(list => {
+        const item = list.find(w => w.id === snapshot.id)
+        if (item?.title === snapshot.title) return list
+        return [{ ...item, id: snapshot.id, title: snapshot.title }, ...list.filter(w => w.id !== snapshot.id)]
       })
-      .catch(() => {
-        if (seq !== loadSeqRef.current) return
-        if (!wsRef.current?.id) setWs(null)
-      })
-  }, [wsId])
+    })
+  }
+
+  async function flushWorkspace() {
+    let snapshot
+    do {
+      snapshot = wsRef.current
+      if (!snapshot || deleting.current === snapshot.id) return
+      if (snapshot.attachments?.some(a => a.status === 'parsing')) throw new Error('附件正在解析，请稍后重试')
+      await saveSnapshot(snapshot)
+    } while (snapshot !== wsRef.current)
+  }
 
   // 自动保存：首次获得工作区 id 时立即落库，之后防抖 800ms；pagehide 强刷
-  const hadIdRef = useRef(false)
+  const lastWorkspace = useRef(null)
   useEffect(() => {
-    if (!ws || !ws.id) { hadIdRef.current = false; return }
-    const delay = hadIdRef.current ? 800 : 0
-    hadIdRef.current = true
+    const previous = lastWorkspace.current
+    lastWorkspace.current = ws
+    if (!ws?.id) return
+    const delay = previous?.id === ws.id && previous.attachments === ws.attachments ? 800 : 0
+    if (saved.current === ws) {
+      setSaveState({ id: ws.id, status: 'saved' })
+      return
+    }
     let current = true
     setSaveState({ id: ws.id, status: 'pending' })
     const t = setTimeout(async () => {
+      if (deleting.current === ws.id || wsRef.current !== ws) return
       setSaveState({ id: ws.id, status: 'saving' })
       try {
-        await persist(ws)
+        await saveSnapshot(ws)
         if (!current) return
         setSaveState({ id: ws.id, status: 'saved' })
         setToast((previous) => previous === '思路卡片修改已应用，正在保存…' ? '思路卡片已保存到工作区' : previous)
@@ -215,58 +262,31 @@ export default function App() {
 
   // 关闭/刷新页面时强刷保存
   useEffect(() => {
-    const flush = () => persist(wsRef.current, true)
+    const flush = () => {
+      const current = wsRef.current
+      if (current && current !== saved.current && deleting.current !== current.id) persist(current, true)
+    }
     addEventListener('pagehide', flush)
     return () => removeEventListener('pagehide', flush)
   }, [])
 
-  /** 确保有工作区 id（无则自动创建；并发调用只建一次） */
-  function ensureWsId() {
-    if (wsRef.current?.id || wsIdRef.current) return Promise.resolve(wsRef.current?.id || wsIdRef.current)
-    if (!ensurePromiseRef.current) {
-      ensurePromiseRef.current = saveWorkspace({ title: '未命名题目' })
-        .then((r) => {
-          wsIdRef.current = r.id
-          setWsId(r.id)
-          setCurrentWsId(r.id)
-          // 把暂存的函数链应用到当前 ws（合并而非替换，避免覆盖已上传内容）
-          const fn = pendingRef.current
-          pendingRef.current = null
-          setWs((prev) => {
-            const base = prev?.id === r.id ? prev : { id: r.id }
-            return { ...base, ...(fn ? fn(base) : {}) }
-          })
-          return r.id
-        })
-        .finally(() => { ensurePromiseRef.current = null })
+  // 服务端支持按指定 ID 新建，首次输入即分配 ID，多次更新直接合并到同一份状态。
+  function ensureWorkspace() {
+    if (!wsIdRef.current) {
+      const bytes = crypto.getRandomValues(new Uint8Array(8))
+      const suffix = Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('')
+      activateWorkspace({ id: 'ws-' + Date.now() + '-' + suffix, title: '未命名题目' })
     }
-    return ensurePromiseRef.current
+    return wsIdRef.current
   }
 
-  /** 三台共享状态更新：支持对象或函数式；无工作区时暂存为函数链，落库时基于当前数据合并（绝不覆盖已有字段）
-   * 注意：函数式 patch 必须合并 prev —— 若直接 setWs(patch)，React 会用 patch 返回值替换整个 ws，
-   * 函数只返回部分字段（如附件）时会把题干/标题等其他字段全部冲掉（"题干和附件只能显示一个"的根因）。 */
   function patchWs(patch) {
-    const updater =
-      typeof patch === 'function'
-        ? (prev) => ({ ...(prev || {}), ...patch(prev || {}) })
-        : (prev) => ({ ...(prev || {}), ...patch })
-    if (wsRef.current?.id && wsRef.current.id === wsIdRef.current) {
-      setWs(updater)
-      return
-    }
-    // 暂存：函数链式累积（前一个的结果作为后一个的输入），保证并发上传互不丢失
-    pendingRef.current = pendingRef.current
-      ? (prev) => updater(pendingRef.current(prev))
-      : updater
-    ensureWsId().then((id) => {
-      const fn = pendingRef.current
-      pendingRef.current = null
-      if (fn) setWs((prev) => {
-        const base = prev?.id === id ? prev : { id }
-        return { ...base, ...fn(base) }
-      })
-    })
+    const id = ensureWorkspace()
+    const prev = wsRef.current
+    if (prev?.id !== id) return
+    const next = { ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) }
+    wsRef.current = next
+    setWs(next)
   }
 
   /** 仅当写回时工作区仍是发起时的那个 id，才应用 patch。 */
@@ -276,28 +296,21 @@ export default function App() {
   }
 
   /** 新建空白工作区 */
-  async function newWorkspace({ fromEntry = false } = {}) {
-    if (workspaceCreatingRef.current) return false
+  async function newWorkspace() {
+    if (workspaceCreatingRef.current || backupBusy) return false
     workspaceCreatingRef.current = true
     const trigger = document.activeElement
     setWorkspaceCreating(true)
     setToast('')
     try {
-      if (fromEntry) {
-        let snapshot
-        do {
-          snapshot = wsRef.current
-          if (snapshot?.id === wsIdRef.current) await persist(snapshot)
-        } while (snapshot !== wsRef.current)
-      }
+      switchSeqRef.current++
+      await flushWorkspace()
       const r = await saveWorkspace({ title: '未命名题目' })
-      loadSeqRef.current += 1
-      wsIdRef.current = r.id
-      wsRef.current = { id: r.id } // 异步状态提交前先对齐引用，避免紧接着的上传写进旧工作区
-      setWsId(r.id)
-      setCurrentWsId(r.id)
-      pendingRef.current = null
-      setWs({ id: r.id }) // 立即占位：wsId 效果检测到同 id 后跳过后端加载，避免覆盖后续上传
+      if (!r.id) throw new Error('新建失败，未收到工作区编号')
+      if (wsRef.current !== saved.current) await flushWorkspace()
+      const next = { id: r.id, title: '未命名题目' }
+      saved.current = next
+      activateWorkspace(next)
       refreshWsList()
       window.__notify?.('已新建工作区')
       return true
@@ -331,9 +344,9 @@ export default function App() {
     setBackupBusy(true)
     try {
       // 先显式保存最新状态，避免导出尚在 800ms 防抖队列中的旧版本。
-      await saveWorkspace(workspacePayload(current))
+      await flushWorkspace()
       const backup = await exportWorkspaceBackup(current.id)
-      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' })
+      const blob = new Blob([JSON.stringify(backup)], { type: 'application/json;charset=utf-8' })
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement('a')
       const safeTitle = (current.title || '未命名工作区')
@@ -359,8 +372,8 @@ export default function App() {
     if (!file) return
     setBackupBusy(true)
     try {
-      if (file.size > 50 * 1024 * 1024) {
-        throw new Error('备份文件过大：请控制在 50MB 以内')
+      if (file.size > 100 * 1024 * 1024) {
+        throw new Error('备份文件过大：请控制在 100MB 以内')
       }
       let backup
       try {
@@ -368,13 +381,12 @@ export default function App() {
       } catch {
         throw new Error('无法读取备份：文件不是有效 JSON')
       }
+      switchSeqRef.current++
+      await flushWorkspace()
       const result = await importWorkspaceBackup(backup)
-      loadSeqRef.current += 1
-      wsIdRef.current = result.id
-      pendingRef.current = null
-      setWsId(result.id)
-      setCurrentWsId(result.id)
-      setWs(result.workspace)
+      if (wsRef.current !== saved.current) await flushWorkspace()
+      saved.current = result.workspace
+      activateWorkspace(result.workspace)
       await refreshWsList()
       window.__notify?.('已导入为新工作区，原数据未被覆盖')
     } catch (e) {
@@ -385,68 +397,75 @@ export default function App() {
   }
 
   async function submitWsDialog() {
-    if (!wsDialog) return
+    if (!wsDialog || dialogBusy) return
+    setDialogBusy(true)
+    switchSeqRef.current++
     try {
       if (wsDialog.mode === 'rename') {
         const name = (wsDialog.value || '').trim()
         if (!name) return
-        await saveWorkspace({ id: wsDialog.id, title: name })
-        if (wsDialog.id === wsIdRef.current) setWs((prev) => ({ ...(prev || {}), title: name }))
+        await enqueue(() => saveWorkspace({ id: wsDialog.id, title: name }))
+        if (wsDialog.id === wsIdRef.current) patchWs({ title: name })
         refreshWsList()
         window.__notify?.('已重命名')
         setWsDialog(null)
         return
       }
-      await deleteWorkspace(wsDialog.id).catch(() => {})
+      deleting.current = wsDialog.id
+      await enqueue(() => deleteWorkspace(wsDialog.id))
       if (wsIdRef.current === wsDialog.id) {
-        wsIdRef.current = ''
-        setWsId('')
-        setCurrentWsId('')
-        setWs(null)
-        newWorkspace()
-      } else {
-        refreshWsList()
+        activateWorkspace(null)
+        if (!await newWorkspace()) {
+          setWsDialog(null)
+          setToast('已删除工作区，未能创建空白工作区，请重试')
+          return
+        }
       }
+      refreshWsList()
       window.__notify?.('已删除工作区')
       setWsDialog(null)
     } catch (e) {
-      window.__notify?.(e.message || '操作失败')
+      setWsDialog(prev => prev && ({ ...prev, error: e.message || '操作失败' }))
+      if (deleting.current === wsIdRef.current) setSaveRetry(n => n + 1)
+    } finally {
+      deleting.current = null
+      setDialogBusy(false)
     }
   }
 
   // 工作区列表：挂载与当前工作区变化时刷新（新建/切换/删除后保持最新）
-  const refreshWsList = () => listWorkspaces().then(setWsList).catch(() => {})
+  const listSeq = useRef(0)
+  const refreshWsList = () => {
+    const seq = ++listSeq.current
+    return listWorkspaces().then(list => {
+      if (seq === listSeq.current) setWsList(list)
+    }).catch(() => setToast('工作区列表加载失败，请刷新重试'))
+  }
   useEffect(() => { refreshWsList() }, [wsId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  /** 切换工作区 */
-  const switchSeqRef = useRef(0)
+  /** 目标读取成功后再提交切换，保留等待期间输入的修改。 */
   async function switchWs(id) {
-    if (!id) return false
-    if (id === wsIdRef.current) return true
+    if (!id || workspaceCreatingRef.current || dialogBusy || backupBusy) return false
     const sequence = ++switchSeqRef.current
+    if (id === wsRef.current?.id) { setToast(''); return true }
     setToast('正在保存并切换工作区…')
     try {
-      // 离开前保存防抖窗口中的最新内容；保存期间继续输入则再保存更新后的快照。
-      let snapshot
-      do {
-        snapshot = wsRef.current
-        await persist(snapshot)
-        if (sequence !== switchSeqRef.current) return false
-      } while (snapshot !== wsRef.current)
+      const target = await loadWorkspace(id)
+      if (sequence !== switchSeqRef.current) return false
+      await flushWorkspace()
+      if (sequence !== switchSeqRef.current) return false
+      saved.current = target
+      activateWorkspace(target)
+      setToast('')
+      return true
     } catch (error) {
-      if (sequence === switchSeqRef.current) setToast(`${error.message}，仍留在当前工作区，请重试切换`)
+      if (sequence === switchSeqRef.current) setToast(error.message + '，仍留在当前工作区，请重试切换')
       return false
     }
-    setToast('')
-    wsIdRef.current = id
-    setWsId(id)
-    setCurrentWsId(id)
-    setWs(null) // 清空当前 → wsId effect 检测到 id 变化后从后端加载
-    return true
   }
 
   async function startLearning() {
-    if (await newWorkspace({ fromEntry: true }) && getView() === 'university') {
+    if (await newWorkspace() && getView() === 'university') {
       pendingReadingFocus.current = true
       go('workbench')
     }
@@ -465,6 +484,7 @@ export default function App() {
     ws,
     patchWs,
     patchWsAt,
+    ensureWorkspace,
     saveStatus: saveState.id === ws?.id ? saveState.status : 'idle',
     onExpandSidebar: () => setWsCollapsed(false),
   }
@@ -540,21 +560,21 @@ export default function App() {
               {wsList.length === 0 && <div className="sb-ws-empty">暂无工作区</div>}
               {wsList.map((w) => (
                 <div key={w.id} className={`sb-ws-item ${wsId === w.id ? 'active' : ''}`}>
-                  <button className="sb-ws-main" disabled={workspaceCreating} onClick={() => { switchWs(w.id); closeMobileMenu() }} title={w.title || '未命名题目'} aria-current={wsId === w.id ? 'true' : undefined}>
+                  <button className="sb-ws-main" disabled={workspaceCreating || backupBusy} onClick={() => { switchWs(w.id); closeMobileMenu() }} title={w.title || '未命名题目'} aria-current={wsId === w.id ? 'true' : undefined}>
                     <span className="sb-ws-title">{w.title || '未命名题目'}</span>
                   </button>
                   <div className="sb-ws-actions">
-                    <button className="sb-ws-act" onClick={() => openRenameWs(w)} title="重命名工作区"><IconEdit size={13} /></button>
-                    <button className="sb-ws-act danger" onClick={() => openDeleteWs(w)} title="删除工作区"><IconTrash size={13} /></button>
+                    <button className="sb-ws-act" disabled={workspaceCreating || backupBusy} onClick={() => openRenameWs(w)} title="重命名工作区"><IconEdit size={13} /></button>
+                    <button className="sb-ws-act danger" disabled={workspaceCreating || backupBusy} onClick={() => openDeleteWs(w)} title="删除工作区"><IconTrash size={13} /></button>
                   </div>
                 </div>
               ))}
-              <button className="sb-ws-new" disabled={workspaceCreating} onClick={() => { newWorkspace(); closeMobileMenu() }}>＋ 新建工作区</button>
+              <button className="sb-ws-new" disabled={workspaceCreating || backupBusy} onClick={() => { newWorkspace(); closeMobileMenu() }}>＋ 新建工作区</button>
               <div className="sb-ws-backup">
-                <button className="sb-ws-tool" onClick={exportCurrentWorkspace} disabled={backupBusy || !wsId}>
+                <button className="sb-ws-tool" onClick={exportCurrentWorkspace} disabled={workspaceCreating || backupBusy || !ws}>
                   导出当前
                 </button>
-                <button className="sb-ws-tool" onClick={() => backupInputRef.current?.click()} disabled={backupBusy}>
+                <button className="sb-ws-tool" onClick={() => backupInputRef.current?.click()} disabled={workspaceCreating || backupBusy}>
                   {backupBusy ? '处理中…' : '导入备份'}
                 </button>
                 <input
@@ -590,26 +610,37 @@ export default function App() {
         </div>
       </aside>}
 
-      <main className="content" inert={workspaceCreating ? '' : undefined} aria-busy={workspaceCreating} style={{ minWidth: 0, overflow: 'hidden' }}>
+      <main className="content" inert={workspaceCreating || backupBusy ? '' : undefined} aria-busy={workspaceCreating || backupBusy} style={{ minWidth: 0, overflow: 'hidden' }}>
         <Suspense fallback={pageLoading}>
           {isEntry && <LearningEntry view={view} theme={theme} onToggleTheme={toggleTheme} resumeWorkspace={resumeWorkspace} onStart={startLearning} onResume={resumeLearning} />}
         </Suspense>
-        {/* 工作台首次进入时加载，切页后保留已挂载的状态。 */}
-        <Suspense fallback={view === 'workbench' ? pageLoading : null}>
-          <div ref={focusReadingInput} className={`page-view ${view === 'workbench' ? 'active' : ''}`}>
-            {visited.has('workbench') && <Workbench {...pageProps} workspaceCreating={workspaceCreating} onNewWorkspace={() => newWorkspace()} />}
+        {wsId && !ws && VIEWS.some(item => item.id === view) && (
+          <div className="page-loading" role="status">
+            {loadError || '正在读取工作区…'}
+            {loadError && <button className="btn btn-primary" onClick={() => {
+              setLoadError('')
+              setLoadRetry(n => n + 1)
+            }}>重新加载工作区</button>}
           </div>
-        </Suspense>
-        <div className={`page-view ${view === 'modeling' ? 'active' : ''}`}>
-          <Suspense fallback={pageLoading}>
-            {visited.has('modeling') && <Modeling {...pageProps} />}
+        )}
+        {(!wsId || ws) && <>
+          {/* 工作台首次进入时加载，切页后保留已挂载的状态。 */}
+          <Suspense fallback={view === 'workbench' ? pageLoading : null}>
+            <div ref={focusReadingInput} className={`page-view ${view === 'workbench' ? 'active' : ''}`}>
+              {visited.has('workbench') && <Workbench {...pageProps} workspaceCreating={workspaceCreating} onNewWorkspace={() => newWorkspace()} />}
+            </div>
           </Suspense>
-        </div>
-        <div className={`page-view ${view === 'coding' ? 'active' : ''}`}>
-          <Suspense fallback={pageLoading}>
-            {visited.has('coding') && <Coding {...pageProps} active={view === 'coding'} />}
-          </Suspense>
-        </div>
+          <div className={`page-view ${view === 'modeling' ? 'active' : ''}`}>
+            <Suspense fallback={pageLoading}>
+              {visited.has('modeling') && <Modeling {...pageProps} />}
+            </Suspense>
+          </div>
+          <div className={`page-view ${view === 'coding' ? 'active' : ''}`}>
+            <Suspense fallback={pageLoading}>
+              {visited.has('coding') && <Coding {...pageProps} active={view === 'coding'} />}
+            </Suspense>
+          </div>
+        </>}
         <Suspense fallback={pageLoading}>
           {view === 'settings' && <Settings settings={settings} setSettings={setSettings} />}
         </Suspense>
@@ -619,7 +650,7 @@ export default function App() {
           ? <div className="toast save-error" role="status"><span>工作区保存失败，当前修改仍保留</span><button type="button" onClick={() => setSaveRetry((count) => count + 1)}>重试保存</button></div>
           : toast && <div className="toast" role="status">{toast}</div>}
       {wsDialog && (
-        <div className="scrim" onClick={() => setWsDialog(null)}>
+        <div className="scrim" onClick={() => !dialogBusy && setWsDialog(null)}>
           <div className="sheet" onClick={(e) => e.stopPropagation()}>
             {wsDialog.mode === 'rename' ? (
               <>
@@ -642,9 +673,10 @@ export default function App() {
                 <div className="hint">这一步无法撤销。</div>
               </>
             )}
+            {wsDialog.error && <p className="alert error" role="alert">{wsDialog.error}</p>}
             <div className="sheet-actions">
-              <button className="btn btn-ghost" onClick={() => setWsDialog(null)}>取消</button>
-              <button className={`btn ${wsDialog.mode === 'delete' ? 'btn-accent' : 'btn-primary'}`} onClick={submitWsDialog}>
+              <button className="btn btn-ghost" disabled={dialogBusy} onClick={() => setWsDialog(null)}>取消</button>
+              <button className={`btn ${wsDialog.mode === 'delete' ? 'btn-accent' : 'btn-primary'}`} disabled={dialogBusy} onClick={submitWsDialog}>
                 {wsDialog.mode === 'delete' ? '删除' : '保存'}
               </button>
             </div>

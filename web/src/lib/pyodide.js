@@ -41,11 +41,15 @@ export function isPyodideReady() {
 
 function loadScript(src) {
   return new Promise((resolve, reject) => {
-    if (document.querySelector(`script[src="${src}"]`)) return resolve()
+    if (typeof window.loadPyodide === 'function') return resolve()
     const s = document.createElement('script')
     s.src = src
-    s.onload = () => resolve()
-    s.onerror = () => reject(new Error('Pyodide 加载失败：请检查网络（需要访问 jsdelivr CDN）'))
+    const fail = () => {
+      s.remove()
+      reject(new Error('Pyodide 加载失败：请检查网络（需要访问 jsdelivr CDN），恢复后可再次运行'))
+    }
+    s.onload = () => typeof window.loadPyodide === 'function' ? resolve() : fail()
+    s.onerror = fail
     document.head.appendChild(s)
   })
 }
@@ -61,6 +65,7 @@ export function getPyodide() {
         setState('ready')
         return py
       } catch (e) {
+        pyPromise = null
         setState('error')
         throw e
       }

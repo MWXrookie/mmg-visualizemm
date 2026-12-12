@@ -702,7 +702,7 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
     setCode(t)
     if (editRef.current) editRef.current.textContent = t
     const sourceWsId = wsIdRef.current
-    if (persist && sourceWsId) patchWsAt?.(sourceWsId, { code: t })
+    if (persist) patchWsAt?.(sourceWsId, { code: t })
   }
 
   function parseOutWidthPx(v) {
@@ -724,7 +724,7 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
     if (editor.lastChild?.nodeName === 'BR' && t.endsWith('\n')) t = t.slice(0, -1)
     codeRef.current = t
     setCode(t)
-    if (wsIdRef.current) patchWsAt?.(wsIdRef.current, { code: t })
+    patchWsAt?.(wsIdRef.current, { code: t })
   }
 
   /** 纯文本换行与缩进使用浏览器编辑事务，保留光标和原生撤销。 */

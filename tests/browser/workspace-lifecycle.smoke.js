@@ -122,6 +122,22 @@ async function installModelMocks(page) {
   })
 }
 
+async function pastePython(page, editor, code) {
+  await page.getByRole('button', { name: '也可以直接输入 Python 代码' }).click()
+  await expect(editor).toBeFocused()
+  // 触发实际粘贴处理程序，不改动运行测试者的系统剪贴板。
+  await editor.evaluate((element, source) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', source)
+    element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }))
+  }, code)
+  const id = await page.evaluate(() => localStorage.getItem('mmg_current_ws_v1'))
+  await expect.poll(async () => {
+    const response = await page.request.get(baseURL + '/api/workspaces/' + id)
+    return (await response.json()).workspace.code
+  }, { message: '粘贴并保存后必须保留 Python 换行与缩进' }).toBe(code)
+}
+
 async function installFakePyodide(page, imagePng) {
   const onePixelPng = imagePng || 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
   await page.route('https://cdn.jsdelivr.net/pyodide/**/pyodide.js', async (route) => {
@@ -403,6 +419,10 @@ test('模拟模型可完成整体解读与代码生成，Pyodide 断网有明确
 
   await page.getByRole('button', { name: '运行', exact: true }).click()
   await expect(page.locator('.out-pane > .alert.error')).toContainText('Pyodide 加载失败：请检查网络')
+  await page.unroute('https://cdn.jsdelivr.net/**')
+  await installFakePyodide(page)
+  await page.getByRole('button', { name: '运行', exact: true }).click()
+  await expect(page.locator('.result-box')).toContainText('模拟')
 
   await page.waitForTimeout(900)
   await page.getByTitle('展开工作区侧栏', { exact: true }).click()
@@ -2467,12 +2487,7 @@ plt.tight_layout()
 plt.savefig('/plot.png')
 `
   const editor = page.locator('pre.code[contenteditable]')
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL })
-  await page.evaluate((source) => navigator.clipboard.writeText(source), code)
-  await editor.click()
-  await editor.press('ControlOrMeta+V')
-  const editorCode = await editor.evaluate((element) => element.textContent)
-  expect(editorCode.replace(/\r\n?/g, '\n'), '编辑器必须保留 Python 换行与缩进').toBe(code)
+  await pastePython(page, editor, code)
   await page.getByRole('button', { name: '运行', exact: true }).click()
   await expect(page.locator('.result-box')).toContainText('MMG_G02_RESULT=', { timeout: 180_000 })
   const output = await page.locator('.result-box').textContent()
@@ -2574,12 +2589,7 @@ plt.tight_layout()
 plt.savefig('/plot.png')
 `
   const editor = page.locator('pre.code[contenteditable]')
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL })
-  await page.evaluate((source) => navigator.clipboard.writeText(source), code)
-  await editor.click()
-  await editor.press('ControlOrMeta+V')
-  const editorCode = await editor.evaluate((element) => element.textContent)
-  expect(editorCode.replace(/\r\n?/g, '\n'), '编辑器必须保留 Python 换行与缩进').toBe(code)
+  await pastePython(page, editor, code)
   await page.getByRole('button', { name: '运行', exact: true }).click()
   await expect(page.locator('.result-box')).toContainText('MMG_G01_RESULT=', { timeout: 180_000 })
   const output = await page.locator('.result-box').textContent()
@@ -2692,12 +2702,7 @@ plt.tight_layout()
 plt.savefig('/plot.png')
 `
   const editor = page.locator('pre.code[contenteditable]')
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL })
-  await page.evaluate((source) => navigator.clipboard.writeText(source), code)
-  await editor.click()
-  await editor.press('ControlOrMeta+V')
-  const editorCode = await editor.evaluate((element) => element.textContent)
-  expect(editorCode.replace(/\r\n?/g, '\n'), '编辑器必须保留 Python 换行与缩进').toBe(code)
+  await pastePython(page, editor, code)
   await page.getByRole('button', { name: '运行', exact: true }).click()
   await expect(page.locator('.result-box')).toContainText('MMG_G04_RESULT=', { timeout: 180_000 })
   const output = await page.locator('.result-box').textContent()
@@ -2799,12 +2804,7 @@ plt.tight_layout()
 plt.savefig('/plot.png')
 `
   const editor = page.locator('pre.code[contenteditable]')
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL })
-  await page.evaluate((source) => navigator.clipboard.writeText(source), code)
-  await editor.click()
-  await editor.press('ControlOrMeta+V')
-  const editorCode = await editor.evaluate((element) => element.textContent)
-  expect(editorCode.replace(/\r\n?/g, '\n'), '编辑器必须保留 Python 换行与缩进').toBe(code)
+  await pastePython(page, editor, code)
   await page.getByRole('button', { name: '运行', exact: true }).click()
   await expect(page.locator('.result-box')).toContainText('MMG_G03_RESULT=', { timeout: 180_000 })
   const output = await page.locator('.result-box').textContent()
@@ -2920,12 +2920,7 @@ plt.tight_layout()
 plt.savefig('/plot.png')
 `
   const editor = page.locator('pre.code[contenteditable]')
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL })
-  await page.evaluate((source) => navigator.clipboard.writeText(source), code)
-  await editor.click()
-  await editor.press('ControlOrMeta+V')
-  const editorCode = await editor.evaluate((element) => element.textContent)
-  expect(editorCode.replace(/\r\n?/g, '\n'), '编辑器必须保留 Python 换行与缩进').toBe(code)
+  await pastePython(page, editor, code)
   await page.getByRole('button', { name: '运行', exact: true }).click()
   await expect(page.locator('.result-box')).toContainText('MMG_G05_RESULT=', { timeout: 180_000 })
   const output = await page.locator('.result-box').textContent()
@@ -3071,12 +3066,7 @@ plt.tight_layout()
 plt.savefig('/plot.png')
 `
   const editor = page.locator('pre.code[contenteditable]')
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL })
-  await page.evaluate((source) => navigator.clipboard.writeText(source), code)
-  await editor.click()
-  await editor.press('ControlOrMeta+V')
-  const editorCode = await editor.evaluate((element) => element.textContent)
-  expect(editorCode.replace(/\r\n?/g, '\n'), '编辑器必须保留 Python 换行与缩进').toBe(code)
+  await pastePython(page, editor, code)
   await page.getByRole('button', { name: '运行', exact: true }).click()
   await expect(page.locator('.result-box')).toContainText('MMG_G06_RESULT=', { timeout: 180_000 })
   const output = await page.locator('.result-box').textContent()
@@ -3227,12 +3217,7 @@ fig.tight_layout()
 fig.savefig('/plot.png')
 `
   const editor = page.locator('pre.code[contenteditable]')
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL })
-  await page.evaluate((source) => navigator.clipboard.writeText(source), code)
-  await editor.click()
-  await editor.press('ControlOrMeta+V')
-  const editorCode = await editor.evaluate((element) => element.textContent)
-  expect(editorCode.replace(/\r\n?/g, '\n'), '编辑器必须保留 Python 换行与缩进').toBe(code)
+  await pastePython(page, editor, code)
   await page.getByRole('button', { name: '运行', exact: true }).click()
   await expect(page.locator('.result-box')).toContainText('MMG_G07_RESULT=', { timeout: 180_000 })
   const output = await page.locator('.result-box').textContent()
@@ -3392,11 +3377,7 @@ fig.tight_layout()
 fig.savefig('/plot.png')
 `
   const editor = page.locator('pre.code[contenteditable]')
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL })
-  await page.evaluate((source) => navigator.clipboard.writeText(source), code)
-  await editor.click()
-  await editor.press('ControlOrMeta+V')
-  expect((await editor.evaluate((element) => element.textContent)).replace(/\r\n?/g, '\n')).toBe(code)
+  await pastePython(page, editor, code)
   await page.getByRole('button', { name: '运行', exact: true }).click()
   await expect(page.locator('.result-box')).toContainText('MMG_G08_RESULT=', { timeout: 180_000 })
   const output = await page.locator('.result-box').textContent()
@@ -3554,11 +3535,7 @@ fig.tight_layout()
 fig.savefig('/plot.png')
 `
   const editor = page.locator('pre.code[contenteditable]')
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL })
-  await page.evaluate((source) => navigator.clipboard.writeText(source), code)
-  await editor.click()
-  await editor.press('ControlOrMeta+V')
-  expect((await editor.evaluate((element) => element.textContent)).replace(/\r\n?/g, '\n')).toBe(code)
+  await pastePython(page, editor, code)
   await page.getByRole('button', { name: '运行', exact: true }).click()
   await expect(page.locator('.result-box')).toContainText('MMG_G09_RESULT=', { timeout: 180_000 })
   const output = await page.locator('.result-box').textContent()
@@ -3710,11 +3687,7 @@ fig.tight_layout()
 fig.savefig('/plot.png')
 `
   const editor = page.locator('pre.code[contenteditable]')
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL })
-  await page.evaluate((source) => navigator.clipboard.writeText(source), code)
-  await editor.click()
-  await editor.press('ControlOrMeta+V')
-  expect((await editor.evaluate((element) => element.textContent)).replace(/\r\n?/g, '\n')).toBe(code)
+  await pastePython(page, editor, code)
   await page.getByRole('button', { name: '运行', exact: true }).click()
   await expect(page.locator('.result-box')).toContainText('MMG_G10_RESULT=', { timeout: 180_000 })
   const output = await page.locator('.result-box').textContent()
@@ -3867,6 +3840,7 @@ test('真实 Pyodide 中文标签与历次图像快照（显式运行）', async
       await image.screenshot({ path: testInfo.outputPath('chinese-plot-' + run + '.png') })
     }
     expect(images[0]).not.toBe(images[1])
+    await page.getByRole('tab', { name: '历次运行' }).click()
     const history = page.getByRole('region', { name: '历次运行对比' })
     await expect(history.locator('details')).toHaveCount(2)
     for (let i = 0; i < 2; i++) {
@@ -3880,7 +3854,7 @@ test('真实 Pyodide 中文标签与历次图像快照（显式运行）', async
     await page.getByRole('button', { name: '编程工作台', exact: true }).click()
     await expect(page.getByRole('region', { name: '历次运行对比' }).locator('details')).toHaveCount(2)
     const first = page.getByRole('region', { name: '历次运行对比' }).locator('details').last()
-    await first.locator('summary').click()
+    if (!await first.evaluate(element => element.open)) await first.locator('summary').click()
     await expect(first.getByRole('img')).toHaveAttribute('src', images[0])
     await first.getByRole('button', { name: '放大第 1 次图像' }).click()
     await expect(page.getByRole('dialog').getByRole('img')).toHaveAttribute('src', images[0])
@@ -4393,4 +4367,175 @@ test('单问聚焦纯三栏推进台支持留白方法、关联前提、条件�
   } finally {
     await page.request.delete(url)
   }
+})
+
+test('侧栏立即新建前保留代码，保存失败时停留在原区', async ({ page, request }) => {
+  const id = 'new-before-debounce'
+  await request.post(baseURL + '/api/workspaces', { data: { id, title: id, code: 'print(1)' } })
+  await page.addInitScript(id => localStorage.setItem('mmg_current_ws_v1', id), id)
+  await page.goto(baseURL + '/#/coding')
+  const editor = page.getByRole('textbox', { name: 'Python 代码' })
+  await expect(page.locator('.ed-save-state')).toContainText('已保存')
+  await page.getByTitle('展开工作区侧栏').click()
+  await page.route('**/api/workspaces', route => route.request().method() === 'POST' && route.request().postDataJSON().id === id
+    ? route.fulfill({ status: 503, json: {} }) : route.continue())
+  await editor.fill('print(42)')
+  await page.locator('.sb-ws-new').click()
+  await expect(page.locator('.toast')).toContainText('保存失败')
+  await expect(editor).toContainText('print(42)')
+  await page.unroute('**/api/workspaces')
+  await editor.fill('print(43)')
+  await page.locator('.sb-ws-new').click()
+  await expect(page.locator('.toast')).toContainText('已新建')
+  expect((await (await request.get(baseURL + '/api/workspaces/' + id)).json()).workspace.code).toBe('print(43)')
+})
+
+test('删除失败保留当前工作区并允许重试', async ({ page, request }) => {
+  const id = 'delete-retry'
+  await request.post(baseURL + '/api/workspaces', { data: { id, title: id, problemText } })
+  await page.addInitScript(id => localStorage.setItem('mmg_current_ws_v1', id), id)
+  await page.goto(baseURL + '/#/settings')
+  const current = page.locator('.sb-ws-item.active')
+  await expect(current).toContainText(id)
+  await page.route('**/api/workspaces/' + id, route => route.request().method() === 'DELETE'
+    ? route.fulfill({ status: 503, json: { message: '删除服务暂不可用' } }) : route.continue())
+  await current.getByTitle('删除工作区').click()
+  const confirm = page.locator('.sheet').getByRole('button', { name: '删除', exact: true })
+  await confirm.click()
+  await expect(page.getByText('删除服务暂不可用', { exact: true })).toBeVisible()
+  await expect(current).toContainText(id)
+  await page.unroute('**/api/workspaces/' + id)
+  await confirm.click()
+  await expect(confirm).toBeHidden()
+  await expect(page.getByTitle(id)).toHaveCount(0)
+  expect((await request.get(baseURL + '/api/workspaces/' + id)).status()).toBe(404)
+})
+
+test('读取失败可重试，恢复前不能用空白内容覆盖原题', async ({ page, request }) => {
+  const id = 'retry-read'
+  await request.post(baseURL + '/api/workspaces', { data: { id, title: id, problemText, code: 'print(7)' } })
+  await page.addInitScript(id => localStorage.setItem('mmg_current_ws_v1', id), id)
+  await page.route('**/api/workspaces/' + id, route => route.fulfill({ status: 503, json: {} }))
+  await page.goto(baseURL + '/#/workbench')
+  await expect(page.getByRole('button', { name: '重新加载工作区' })).toBeVisible()
+  await expect(page.locator('#reading-problem-input')).toBeHidden()
+  await page.unroute('**/api/workspaces/' + id)
+  await page.getByRole('button', { name: '重新加载工作区' }).click()
+  await expect(page.locator('.problem-shell')).toContainText(problemText.slice(0, 8))
+  expect((await (await request.get(baseURL + '/api/workspaces/' + id)).json()).workspace.code).toBe('print(7)')
+})
+
+test('首次直接打开编程台输入代码可刷新恢复', async ({ page }) => {
+  await page.goto(baseURL + '/#/coding')
+  const editor = page.getByRole('textbox', { name: 'Python 代码' })
+  await editor.fill('print(12)')
+  await expect(page.locator('.ed-save-state')).toContainText('已保存')
+  await page.reload()
+  await expect(editor).toContainText('print(12)')
+})
+
+test('并发上传时删除已有附件，晚到的结果不会恢复已删附件', async ({ page, request }) => {
+  const id = 'attachment-merge'
+  await request.post(baseURL + '/api/workspaces', { data: { id, title: id, problemText,
+    attachments: [{ id: 'old', name: 'old.txt', text: 'old', type: 'text', status: 'done' }] } })
+  await page.addInitScript(id => localStorage.setItem('mmg_current_ws_v1', id), id)
+  await page.goto(baseURL + '/#/workbench')
+  const files = page.locator('input[accept=".xlsx,.csv,.pdf,.txt,.md"]')
+  let pending
+  await page.route('**/api/parse', route => { pending = route }, { times: 1 })
+  await files.setInputFiles({ name: 'first.txt', mimeType: 'text/plain', buffer: Buffer.from('first') })
+  await expect.poll(() => Boolean(pending)).toBe(true)
+  await page.getByTitle('删除附件').click()
+  await files.setInputFiles({ name: 'second.txt', mimeType: 'text/plain', buffer: Buffer.from('second') })
+  await expect(page.locator('.text-card')).toContainText('second.txt')
+  await pending.continue()
+  await expect(page.locator('.text-card')).toHaveCount(2)
+  await expect.poll(async () => (await (await request.get(baseURL + '/api/workspaces/' + id)).json()).workspace.attachments
+    .map(a => [a.name, a.status])).toEqual([['first.txt', 'done'], ['second.txt', 'done']])
+  await page.reload()
+  await expect(page.locator('.text-card')).toHaveCount(2)
+  await expect(page.locator('.att-list')).not.toContainText('old.txt')
+})
+
+test('重新上传可取消，确认替换后不混入旧正文和解读', async ({ page, request }) => {
+  const id = 'replace-problem'
+  await request.post(baseURL + '/api/workspaces', { data: { id, title: id, problemText, overview: '旧解读', code: 'print(1)' } })
+  await page.addInitScript(id => localStorage.setItem('mmg_current_ws_v1', id), id)
+  await page.goto(baseURL + '/#/workbench')
+  const input = page.locator('input[accept=".pdf,.md,.txt"]')
+  const file = { name: 'new.txt', mimeType: 'text/plain', buffer: Buffer.from('另一道题目') }
+  for (const accept of [false, true]) {
+    const dialog = page.waitForEvent('dialog')
+    await input.setInputFiles(file)
+    const confirmation = await dialog
+    if (accept) await confirmation.accept()
+    else await confirmation.dismiss()
+    await expect(page.locator('.problem-shell')).toContainText(accept ? '另一道题目' : problemText)
+  }
+  await expect.poll(async () => (await (await request.get(baseURL + '/api/workspaces/' + id)).json()).workspace)
+    .toMatchObject({ problemText: '另一道题目', overview: '', problemPages: [], code: 'print(1)' })
+})
+
+test('旧版备份的文本附件和思路正文在读题、建模和编程台可见', async ({ page }) => {
+  const backup = {
+    format: 'mmg-workspace-backup', schemaVersion: 1,
+    workspace: {
+      title: '旧版题目', problemText,
+      attachments: [{ type: 'text', name: '任务说明.txt', text: '预算与成本单位一致' }],
+      breakdown: [{ title: '成本核对', content: '逐项汇总成本后比较预算' }],
+    },
+  }
+  await page.goto(baseURL + '/#/settings')
+  await page.locator('.sb-ws-backup input[type="file"]').setInputFiles({
+    name: 'legacy.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)),
+  })
+  await expect(page.locator('.toast')).toContainText('已导入为新工作区')
+  await page.getByTitle('读题工作台', { exact: true }).click()
+  await page.locator('.text-head').click()
+  await expect(page.locator('.text-body')).toContainText('预算与成本单位一致')
+  await page.getByTitle('建模思路梳理', { exact: true }).click()
+  await expect(page.locator('.thought-card').filter({ hasText: '成本核对' })).toContainText('逐项汇总成本后比较预算')
+  await page.getByTitle('编程工作台', { exact: true }).click()
+  await page.reload()
+  await page.getByRole('button', { name: 'AI生成', exact: true }).click()
+  await expect(page.locator('.check-opt').filter({ hasText: '成本核对' })).toContainText('逐项汇总成本后比较预算')
+})
+
+test('旧保存请求延迟时切换工作区仍以最新代码为准', async ({ page, request }) => {
+  const first = 'serial-save-a'
+  const second = 'serial-save-b'
+  for (const id of [first, second]) await request.post(baseURL + '/api/workspaces', { data: { id, title: id, code: 'print(0)' } })
+  await page.addInitScript(id => localStorage.setItem('mmg_current_ws_v1', id), first)
+  await page.goto(baseURL + '/#/coding')
+  const editor = page.getByRole('textbox', { name: 'Python 代码' })
+  await expect(editor).toContainText('print(0)')
+  await page.getByTitle('展开工作区侧栏').click()
+  let held
+  await page.route('**/api/workspaces', route => {
+    if (route.request().method() === 'POST' && route.request().postDataJSON().code === 'print(1)') held = route
+    else return route.continue()
+  })
+  await editor.fill('print(1)')
+  await expect.poll(() => Boolean(held)).toBe(true)
+  await editor.fill('print(2)')
+  const loaded = page.waitForResponse(response => response.url().endsWith('/workspaces/' + second))
+  await page.getByTitle(second).click()
+  await loaded
+  await held.continue()
+  await expect(page.getByTitle(second)).toHaveAttribute('aria-current', 'true')
+  expect((await (await request.get(baseURL + '/api/workspaces/' + first)).json()).workspace.code).toBe('print(2)')
+})
+
+test('使用指南在桌面和手机可完整阅读，目录指向当前工作流', async ({ page }) => {
+  await page.goto(baseURL + '/guide.html')
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    await expect(page.locator('nav a')).toHaveCount(5)
+    expect(await page.locator('nav a').evaluateAll(links => links.every(link => document.querySelector(link.hash)))).toBe(true)
+    await page.locator('nav a[href="#planning"]').click()
+    await expect(page.locator('#planning h2')).toBeInViewport()
+  }
+  await expect(page.locator('#planning')).toContainText('关联前提')
+  await expect(page.locator('article')).not.toContainText('新建拆解块')
 })

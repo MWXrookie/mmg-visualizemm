@@ -187,6 +187,24 @@ test('工作区备份带版本导出，并以新 ID 安全恢复', async () => {
   await request(`/api/workspaces/${imported.body.id}`, { method: 'DELETE' })
 })
 
+test('拒绝损坏的备份条目或 PDF，失败后不创建工作区', async () => {
+  const listIds = async () => (await request('/api/workspaces')).body.workspaces.map(w => w.id).sort()
+  const original = await listIds()
+  for (const workspace of [
+    { attachments: [null] }, { breakdown: [42] }, { problemPages: [[]] },
+    { problemDocument: { name: 'bad.pdf', data: 'invalid' } },
+  ]) {
+    const backup = { format: 'mmg-workspace-backup', schemaVersion: 2, workspace }
+    const result = await request('/api/workspaces/import', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ backup }),
+    })
+    assert.equal(result.response.status, 400)
+    assert.equal(result.body.code, 'BACKUP_FIELD_INVALID')
+    assert.ok(result.body.message.includes(Object.keys(workspace)[0]))
+  }
+  assert.deepEqual(await listIds(), original)
+})
+
 test('附件解析覆盖 TXT、CSV、XLSX、PDF 与常见错误', async () => {
   const upload = (name, data) => request('/api/parse', {
     method: 'POST',

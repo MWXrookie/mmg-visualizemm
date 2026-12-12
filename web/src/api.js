@@ -158,19 +158,32 @@ export async function saveWorkspace(ws) {
   return post('/api/workspaces', ws)
 }
 
+// v1 的文本附件没有状态，思路正文用 content 保存。读取和导入使用同一兼容逻辑。
+function prepareWorkspace(workspace) {
+  for (const [index, item] of (workspace.attachments || []).entries()) {
+    if (!item.id) item.id = 'legacy-attachment-' + index
+    if (!item.status && (item.type === 'text' || item.type === 'table')) item.status = 'done'
+    if (item.status === 'parsing') Object.assign(item, { status: 'error', message: '上次解析中断，请重新上传' })
+  }
+  for (const block of workspace.breakdown || []) {
+    if (block.idea == null && block.body == null && typeof block.content === 'string') block.idea = block.content
+  }
+  return workspace
+}
+
 /** 读取工作区（含题目/附件/拆解块/代码） */
 export async function loadWorkspace(id) {
-  const res = await fetch(`/api/workspaces/${id}`)
+  const res = await fetch(`/api/workspaces/${encodeURIComponent(id)}`)
   const json = await res.json().catch(() => ({}))
-  if (!res.ok || json.ok === false) throw new Error(json.message || '读取工作区失败')
-  return json.workspace
+  if (!res.ok || json.ok === false || json.workspace?.id !== id) throw new Error(json.message || '读取工作区失败')
+  return prepareWorkspace(json.workspace)
 }
 
 /** 删除工作区 */
 export async function deleteWorkspace(id) {
-  const res = await fetch(`/api/workspaces/${id}`, { method: 'DELETE' })
+  const res = await fetch(`/api/workspaces/${encodeURIComponent(id)}`, { method: 'DELETE' })
   const json = await res.json().catch(() => ({}))
-  if (!res.ok || json.ok === false) throw new Error(json.message || '删除工作区失败')
+  if (!res.ok || json.ok !== true) throw new Error(json.message || '删除工作区失败')
   return json
 }
 
@@ -184,7 +197,9 @@ export async function exportWorkspaceBackup(id) {
 
 /** 校验并导入工作区备份；服务端始终创建新工作区，不覆盖已有数据。 */
 export async function importWorkspaceBackup(backup) {
-  return post('/api/workspaces/import', { backup })
+  const result = await post('/api/workspaces/import', { backup })
+  if (!result.id || result.workspace?.id !== result.id) throw new Error('导入失败，未收到完整工作区')
+  return { ...result, workspace: prepareWorkspace(result.workspace) }
 }
 
 /* ================= 本地轻量使用记录（仅存本机 SQLite） ================= */

@@ -168,19 +168,28 @@ function validateBackup(backup) {
     error.code = 'BACKUP_WORKSPACE_MISSING'
     throw error
   }
+  function invalidField(field, reason) {
+    throw Object.assign(new Error('备份字段 ' + field + ' ' + reason), { code: 'BACKUP_FIELD_INVALID' })
+  }
   for (const field of ['problemPages', 'attachments', 'breakdown']) {
-    if (source[field] !== undefined && !Array.isArray(source[field])) {
-      const error = new Error(`备份字段 ${field} 必须是数组`)
-      error.code = 'BACKUP_FIELD_INVALID'
-      throw error
-    }
+    if (source[field] === undefined) continue
+    if (!Array.isArray(source[field])) invalidField(field, '必须是数组')
+    source[field].forEach((item, index) => {
+      if (!isPlainObject(item)) invalidField(field + '[' + index + ']', '必须是对象')
+    })
+  }
+  let problemDocument
+  try {
+    problemDocument = normalizeProblemDocument(source.problemDocument)
+  } catch (error) {
+    invalidField('problemDocument', error.message)
   }
   return {
     title: String(source.title || '导入的工作区').slice(0, 200),
     problemText: String(source.problemText || ''),
     problemSourceKind: String(source.problemSourceKind || ''),
     problemPages: source.problemPages || [],
-    problemDocument: normalizeProblemDocument(source.problemDocument),
+    problemDocument,
     attachments: source.attachments || [],
     breakdown: source.breakdown || [],
     code: String(source.code || ''),

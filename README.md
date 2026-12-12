@@ -13,8 +13,8 @@
 
 | 工作台 | 做什么 |
 |---|---|
-| **读题工作台** | 粘贴/上传题目（Excel/CSV/PDF/TXT）→ AI 整体解读 → 划词精读判定角色（约束/目标/已知/假设/背景） |
-| **建模思路台** | 拆解块管理（标题/思路/步骤）+ 苏格拉底对话引导 + 知识卡片面板 + 思路一键沉淀为拆解块 |
+| **读题工作台** | 粘贴题干或上传 PDF、Markdown、TXT，另可添加 Excel、CSV 等附件→ AI 整体解读 → 划词精读判定角色（约束/目标/已知/假设/背景） |
+| **建模思路台** | 思路卡片管理（标题/思路/步骤）+ 苏格拉底对话引导 + 知识卡片面板 + 思路一键沉淀为思路卡片 |
 | **编程工作台** | 浏览器内 Python（Pyodide）+ matplotlib 出图内嵌 + 调参看板 + 运行结果可视化 |
 
 ### 🎓 划词精读（M2）
@@ -26,7 +26,7 @@
 - **引导模式**（设置可开关）：AI 以建模专家口吻提问，**先指出题目信号 → 反问 → 等你回答 → 再给对应方法**，绝不一次性抛"方法列表"
 - **专家核心**：主动点名难点与数据陷阱、给专业倾向与理由、讲方法失效边界、对标评委评分
 - **停止短语规则**：你说"可以写代码了"之前，AI 只引导不代做
-- **思路沉淀**：引导出的思路可一键整理成拆解块
+- **思路沉淀**：引导出的思路可一键整理成思路卡片
 
 ### 🃏 知识卡片（M4 · 59 张，41 张含交互演示）
 - AI 回答提到建模概念时，**卡片就地浮现**：决策树逐层生长、K-means 拖拽迭代、遗传算法种群进化、PSO 粒子聚拢、蒙特卡洛撒点估 π、卡方检验实时算 p 值……
@@ -106,11 +106,13 @@ npm run test:browser             # 隔离数据下的 Chromium 工作区主路�
 git diff --check
 ```
 
+Windows 已安装 Chrome 时，可以在当前 PowerShell 会话设置 `$env:MMG_BROWSER_CHANNEL='chrome'`，再运行 `npm run test:browser`。默认仍使用 Playwright Chromium。若要单独复核真实 Python 计算，构建后设置 `$env:MMG_REAL_PYODIDE='1'` 并运行 `npx playwright test --grep '真实 Pyodide'`。该组测试需要访问 jsDelivr，结束后可用 `Remove-Item Env:MMG_REAL_PYODIDE` 恢复默认范围。
+
 仓库的 GitHub Actions 会在 push 和 pull request 时执行基础检查及 Playwright 浏览器冒烟。基础检查包含 10 道金标准样本的 Schema、路径、哈希、原文证据与确定性基线；其中 3 道开放数据题还会核对 CC BY 4.0 许可、DOI、原始快照和改编记录。G08 正式题为原创合成巡检分类题；已有赛题 G08 仍只作本地兼容检查。当前浏览器冒烟逐题覆盖 10 道正式题的导入、附件解析、人工拆解、生成请求上下文、替身代码运行与图表和代码刷新恢复，也覆盖无 Key 设置、备份导入导出；本地确定性替身另验证整体解读、划词角色卡和 CDN 断网提示。替身输出不代表数学答案；真实模型质量和真实 Pyodide 下载执行仍需按[质量保障与发布规范](docs/04-质量/质量保障与发布规范.md)完成人工验收。
 
 ### 工作区备份与恢复
 
-在展开的左侧栏中使用「导出当前」生成 `.mmg-workspace.json` 文件，使用「导入备份」恢复。备份包含题目、分页文本、附件解析结果、拆解块、代码、整体解读和思路板；不包含 API Key、模型设置和浏览器偏好。当前备份 `schemaVersion` 为 2。导入会先验证格式与版本，没有思路板字段的 v1 备份仍可导入；通过后创建新的工作区，原工作区不会被覆盖。
+在展开的左侧栏中使用「导出当前」生成 `.mmg-workspace.json` 文件，使用「导入备份」恢复。备份包含题目、分页文本、附件解析结果、思路卡片、代码、整体解读和思路板；不包含 API Key、模型设置和浏览器偏好。当前备份 `schemaVersion` 为 2。导入会先验证格式与版本，没有思路板字段的 v1 备份仍可导入；通过后创建新的工作区，原工作区不会被覆盖。
 
 ### 首次使用配置
 
@@ -179,7 +181,7 @@ MMG_VisualizeMM/
 
 - **前端**：React 18 + Vite 6（JavaScript）+ marked（Markdown 渲染）+ SSE 流式
 - **后端**：Node.js + Express + `node:sqlite`（单进程，静态托管前端产物）
-- **代码执行**：Pyodide（浏览器内 Python，预装 numpy/pandas/matplotlib/scipy/sklearn）
+- **代码执行**：Pyodide（浏览器内 Python，按需下载 numpy/pandas/matplotlib/scipy/sklearn/statsmodels）
 - **知识库**：RAG（切块 → embedding → 余弦+关键词混合检索 → 上下文注入）
 - **安全**：API Key 在 HTTPS/localhost 等安全上下文中以 AES-GCM 加密存入 localStorage；普通局域网 HTTP 会降级为明文并告警；服务端不持久化对话模型 Key
 
