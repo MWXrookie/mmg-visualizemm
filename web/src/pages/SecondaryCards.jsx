@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useLayoutEffect, useRef, useState } from 'react'
 import { IconStar } from '../components/Icons.jsx'
 import { loadFavorites, saveFavorites } from '../store.js'
 
@@ -202,9 +202,19 @@ export default function SecondaryCards() {
   const card = CARDS.find(({ id }) => id === selected)
   const visible = CARDS.filter((entry) => level === '收藏' ? favorites.includes(entry.id) : entry.level === level)
 
+  const restoreFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (selected) {
+      cardTitle.current?.focus()
+    } else if (restoreFocus.current) {
+      restoreFocus.current = false
+      document.getElementById(lastButton.current)?.focus()
+    }
+  }, [selected])
+
   function returnToList() {
+    restoreFocus.current = true
     setSelected(null)
-    requestAnimationFrame(() => document.getElementById(lastButton.current)?.focus())
   }
 
   function toggleFavorite() {
@@ -254,7 +264,6 @@ export default function SecondaryCards() {
             onClick={(event) => {
               lastButton.current = event.currentTarget.id
               setSelected(entry.id)
-              requestAnimationFrame(() => cardTitle.current?.focus())
             }}>
             <span><small>{entry.topic}</small><strong>{entry.title}</strong><span className="kl-entry-summary">{entry.definition}</span></span>
           </button>

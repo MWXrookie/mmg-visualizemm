@@ -151,6 +151,8 @@
 
 ## 6. 最近验证基线
 
+2026-12-12 首次推送后 [Linux Chromium 测试](https://github.com/MWXrookie/mmg-visualizemm/actions/runs/48942756106)发现周期滑块第二次按键未生效。本地新增用例复现标题在下一帧夺回焦点。中学卡片改用 useLayoutEffect 在切卡时同步聚焦，返回时恢复入口焦点。逐次验证 6、7、8 小时及焦点保持，Chrome 两项用例重复三轮共 6/6 通过，Node 74/74、语法与构建通过。
+
 2026-12-12 代码 `a84945d`。SQLite 沿用 v2，工作区条件写入使用 `expectedUpdatedAt`，删除使用 If-Match，409 时保留本页修改，可另存副本。旧接口省略版本仍不受保护。检索按语料内容和模型识别缓存，失败统一回退本地向量，状态查询不构建索引。修改语料后重启服务，旧向量缓存会失效。Node 74/74，Chrome 常规 63/63、真实 Pyodide 12/12。交互架构图已同步模块、提交和截图。未验证付费模型及真实课堂。详见[架构验收](docs/04-质量/records/2026-12-12-architecture-review.md)。
 
 2026-12-12 本地分支 `codex/workspace-repair-1212`，基线 `134d863`。修复首次直接输入、读写失败、切区与删除竞态、附件并发、题干替换、v1 备份显示与损坏条目校验，支持 Pyodide 断网后重试。后端仍使用原工作区 API 和 schema v2。Node 72/72，语法和构建通过。Chrome 常规 61 项及独立指南 1 项通过，真实 Pyodide 分组 12/12。未测试付费模型，未部署。详见[验收记录](docs/04-质量/records/2026-12-12-workspace-repair.md)。
