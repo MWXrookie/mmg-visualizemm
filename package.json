@@ -2,7 +2,7 @@
   "name": "mmg-visualizemm",
   "version": "0.1.0",
   "private": true,
-  "description": "面向数学建模新手的「AI 辅助读题 + 自主建模」辅导工具（开源自托管 + BYOK）",
+  "description": "面向大学生自学与中学课堂的开源数学建模学习与教学工具，支持 AI 引导与可视化验证",
   "type": "module",
   "engines": {
     "node": ">=23.4.0"

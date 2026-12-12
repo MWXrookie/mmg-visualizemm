@@ -1,7 +1,7 @@
 # Design System: MMG_VisualizeMM
 
 > Category: Education & AI Productivity Tool
-> 面向数学建模新手的「AI 辅助读题 + 自主建模」辅导工具：现代 SaaS 可信感 + 学习友好 + 内容专注。AI 帮你看懂题，建模由你主导。
+> MMG 面向大学生自学与中学课堂。界面应让学生看清问题、自己的假设和验证结果，能回看依据、比较方案并修改判断。区分学生输入、教师任务与 AI 建议。
 
 ## 当前视觉（2026-11-25）
 
