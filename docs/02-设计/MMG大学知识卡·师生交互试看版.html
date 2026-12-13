@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MMG 大学知识卡 · 五个可以动手的数学问题</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f5ef;color:#193b39;font:16px/1.75 "Segoe UI","Microsoft YaHei",sans-serif;--g:#08695e;--o:#a3491a;--line:#d7dfd9;--p:#e4f2ec}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer;background:white;border:1px solid #c8d6d0;border-radius:10px;padding:8px 15px;font-size:14px;font-weight:600;transition:.16s}button:hover:not(:disabled),select:hover{border-color:var(--g);background:#ecf6f0;color:var(--g)}button:disabled{opacity:.45;cursor:default}button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #df913b;outline-offset:3px}button:active:not(:disabled){transform:translateY(1px)}button.main,button[aria-pressed=true]{background:var(--g);color:white;border-color:var(--g)}a{color:var(--g)}.wrap{width:min(1140px,93%);margin:auto}header{border-bottom:1px solid var(--line);background:#ffffff8a}header div,.row,nav,.steps,.actions,.split{display:flex;gap:12px;align-items:center;flex-wrap:wrap}header div{height:66px;font-size:14px}header strong{letter-spacing:2px;font-size:19px}header small,.right{margin-left:auto}.mark{background:#15433e;padding:5px;border-radius:10px;width:36px;height:36px}nav{margin:22px 0;gap:8px}nav button{flex:1;display:flex;align-items:center;gap:12px;text-align:left;padding:12px;background:transparent;border-color:transparent}nav button svg{width:38px;flex:none}small,.muted{font-size:13px;color:#526b68;font-weight:400}nav small{display:block;font-size:12px}nav button[aria-pressed=true]{background:#163e39}nav button[aria-pressed=true] small{color:#cee6df}h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(26px,3vw,40px);line-height:1.35;letter-spacing:-.03em}h2{font-size:23px;line-height:1.45}h3{font-size:17px}p{color:#415b58}.label{color:var(--g);font-size:12px;letter-spacing:.13em;font-weight:700;margin-bottom:10px}.intro{padding:16px 0 10px;position:relative}.intro p{max-width:850px}.steps{margin:10px 0 14px;gap:6px}.steps button{border-radius:24px;padding:7px 14px}.steps .right{background:transparent;border:0}.split{align-items:stretch;gap:18px}.text,.board{border-radius:20px;padding:clamp(18px,2.4vw,32px);border:1px solid var(--line);min-width:0}.text{flex:1;background:#e6efe9;display:flex;flex-direction:column}.board{flex:1.75;background:white;box-shadow:0 6px 22px #173d3607}.text p{font-size:15px}.hint{margin-top:auto;border-top:1px solid #bcd2c7;padding-top:15px;font-size:14px}.hint b{color:var(--g)}.stats{display:flex;gap:18px;flex-wrap:wrap;border-block:1px solid var(--line);padding:12px 0;margin:14px 0}.stats div{flex:auto}.stats b{display:block;color:var(--g);font-size:24px;line-height:1.3;font-variant-numeric:tabular-nums}.note{padding:12px 16px;background:#f4f6f2;border-radius:12px;font-size:14px;margin:14px 0 0}.warn,.orange{color:var(--o)!important}.actions{margin-top:16px;justify-content:flex-end}.items,.genes{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}.items button{padding:9px 0;min-width:0;font-weight:400}.items b{display:block;font-size:19px}.items button svg{display:block;width:38px;height:38px;margin:4px auto}.items em{font-size:12px;font-style:normal;display:block}.track{height:9px;background:#edf1ed;border-radius:10px;overflow:hidden;margin-top:16px}.track div{height:100%;background:var(--g);transition:width .25s}.gene{border-radius:9px;padding:7px 0;text-align:center;background:#edf1ef;border:1px solid transparent;font-weight:bold;font-size:17px}.gene.a,.a{color:#046555;background:#d8f1e9}.gene.b,.b{color:#91400e;background:#ffead5}.gene.m{border:2px dashed #7546a2;color:#73449a;background:#f5ebff}.gene small{display:block;font-size:11px;color:inherit}.genes{margin:4px 0 12px}.tiny{font-size:13px;font-weight:600}.plan{display:grid;grid-template-columns:1fr auto auto;gap:12px;border-bottom:1px solid var(--line);padding:8px 0;align-items:center;font-size:14px}.plan button{padding:5px 9px}input[type=range]{width:100%;accent-color:var(--g);cursor:pointer;margin:10px 0}label{display:block;font-size:14px;margin-top:9px}output{float:right;color:var(--g);font-weight:bold}.chart{width:100%;display:block;max-height:288px;background:#f7f9f6;border-radius:13px;margin:10px 0}.chart text{font:13px sans-serif;fill:#425d59}details{border-top:1px solid var(--line);padding:14px 0;font-size:15px}details:first-of-type{margin-top:22px}summary{cursor:pointer;font-weight:bold}details p{max-width:880px;margin:10px 0}footer{font-size:12px;color:#55706a;padding:15px 0 42px;border-top:1px solid var(--line)}.math{font:19px/1.8 Georgia,serif;overflow-wrap:anywhere}.choices button{font-size:13px;padding:6px 10px}.choices{gap:6px;margin:0 0 15px}.price{display:flex;align-items:end;gap:8px;height:190px}.price div{flex:1;background:#89bfb0;border-radius:7px 7px 0 0;text-align:center;min-width:0;position:relative;transition:height .25s}.price span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:13px}.price div:last-child{background:#efab6a}.footnote{margin:0 0 12px;font-size:13px}#intro{animation:enter .24s ease-out}#steps{scroll-margin-top:12px}@keyframes enter{from{transform:translateY(5px);opacity:.55}}@media(max-width:900px){nav button{gap:6px;padding:8px;font-size:13px}nav button svg{width:28px}.split{display:block}.text{margin-bottom:12px}.hint{margin-top:5px}}@media(max-width:680px){header small,nav button svg{display:none}nav{gap:3px;margin:12px 0}nav button{flex:1 0 29%;justify-content:center;text-align:center;padding:7px 2px;border-color:var(--line)}nav small{font-size:10px}body{font-size:15px}.steps button{font-size:12px;padding:5px 9px}.items,.genes{gap:4px}.items button{font-size:12px}.items button svg{width:28px;height:29px}.stats{gap:9px}.stats b{font-size:19px}.stats small{font-size:12px}.board,.text{padding:16px}.actions,.row{gap:7px}.actions button{padding:8px 10px}.gene{font-size:14px}.plan{gap:6px}.plan button{font-size:12px}.price span{font-size:10px}.intro{padding-top:10px}}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body{background:#f8f7f2;color:#142f2d;font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{width:min(872px,91%)}
+header{background:transparent;border:0}header div{height:62px}header .wrap,nav{width:min(1040px,94%)}
+nav{margin:0 auto 26px;border-block:1px solid #cbd6cd;gap:0}nav button{justify-content:center;padding:13px 5px;border-radius:0;font-size:15px;gap:9px}nav button[aria-pressed=true]{background:transparent;color:#085d53;border-color:transparent;box-shadow:inset 0 -3px var(--g)}nav button[aria-pressed=true] small{color:#136b60}nav button svg{width:30px}nav small{font-size:11px}
+#intro{padding:14px 0 18px}#intro .label{font-size:15px;letter-spacing:.08em}
+h1{font-size:clamp(30px,4vw,46px);font-weight:800;line-height:1.3;letter-spacing:-.035em;margin-bottom:18px}
+#intro p,.text p,.chapter p{font-size:clamp(16px,1.55vw,19px);line-height:1.8;color:#314946;margin:8px 0;max-width:44em}
+#intro p{font-weight:550}strong,mark{font-weight:750;color:#085951}mark{background:linear-gradient(transparent 60%,#ffe0ac 60%);padding:0 2px}
+.split{display:block}.text,.chapter{padding:26px 0 16px;border:0;border-top:1px solid #c6d4c9;background:none;border-radius:0;display:block}
+.text h2,.chapter h2{font-size:clamp(23px,2.5vw,30px);letter-spacing:-.02em;line-height:1.45;font-weight:800;margin:0 0 12px;text-wrap:pretty}
+.chapter{margin-top:30px;scroll-margin:15px}.chapter:first-child{margin-top:0}.chapter .eyebrow{font-size:14px;color:#096459;font-weight:700;display:flex;align-items:center;gap:10px;margin-bottom:12px}.eyebrow i{font:700 15px/1.9 Georgia;text-align:center;border-radius:50%;width:29px;background:#15574e;color:white}
+.board{padding:clamp(16px,3vw,28px);border-radius:16px;box-shadow:0 5px 15px #16433606;margin-top:16px}
+.hint,.insight{background:#e2eee8;border:none;border-left:4px solid #13766a;color:#1d443e;padding:14px 19px;font-size:16px;border-radius:0 9px 9px 0;margin:14px 0 0}.insight{font-size:17px;font-weight:550}.board h3{font-size:18px}.note,.tiny,.footnote{font-size:15px}
+.chart{max-height:340px}details{font-size:16px}summary{font-size:17px}.row{gap:9px}.row button{min-height:42px}
+.headline{display:flex;justify-content:space-between;align-items:center;font-size:16px;gap:6px;flex-wrap:wrap;margin-bottom:13px}.headline button{padding:5px 10px;font-size:13px}
+.items{gap:9px}.items button{border:1px solid #bacac2;line-height:1.55;padding:12px 0;background:#fafbf9}.items b{font-size:15px}.items button[aria-pressed=true]{background:#e1f3ec;color:#07594e;border:2px solid #13816f;padding:11px 0}.items button em{font-size:14px}.items button em:last-child{margin-top:6px;font-weight:bold}.items button svg{width:43px;height:43px;margin:8px auto}
+.bag{display:flex;width:100%;height:31px;gap:2px;margin:16px 0 8px}.bag span{flex:1 1 0;background:#e8ece8;color:white;text-align:center;font-size:14px;font-weight:bold;line-height:31px;border-radius:4px}.bag .used{background:#197b6d}.bag .heavy{background:#ae4f24}.bag span:nth-child(even).used{background:#106558}
+.inline{display:flex;align-items:center;gap:12px;justify-content:space-between;flex-wrap:wrap}.inline b{font-size:19px}.inline output{font-weight:bold}.points{font-size:19px;font-weight:700;line-height:1.6;font-variant-numeric:tabular-nums}
+.team{display:grid;grid-template-columns:80px 1fr 110px 100px;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #e3e9e5;font-size:15px}.team:last-child{border:0}.team .toggle{font-size:14px;padding:7px 5px}.team .toggle.selected{background:#d9f1eb;color:#075b50;border-color:#8abfb5}.team .toggle.second{background:#ffead5;color:#88401c;border-color:#e0b87d}.team .score{font-size:17px;font-weight:bold}
+.pattern{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;align-items:stretch}.bit{display:grid;place-items:center;background:#f2f4f1;border-radius:8px;line-height:1.45;padding:8px 0;color:#677471;font-size:14px;border:1px solid transparent}.bit b{font-size:17px}.bit em{font-style:normal;font-size:12px}.bit.on{color:#243d39;background:#dfe9e3;font-weight:bold}.bit.green{background:#dcf3e9;color:#07594c;border-color:#9fd5bf}.bit.amber{background:#ffecd9;color:#8d4219;border-color:#ecc49e}.bit.discard{background:repeating-linear-gradient(135deg,#f6f7f5,#f6f7f5 4px,#eef1ed 4px,#eef1ed 6px);color:#687570;text-decoration:line-through}.bit.flipped{color:#623985;background:#f5effe;border:2px dashed #7549a6}.bit.flipped,.bit.green,.bit.amber{font-weight:700}.team .bit{padding:5px 0}.team .bit b{font-size:14px}
+.bridge{display:flex;align-items:center;gap:8px;margin:8px 0;color:#4b6660;font-size:14px;font-weight:bold}.bridge:after{content:'';height:1px;flex:1;background:#d9e3dd}
+.cuts{display:grid;grid-template-columns:repeat(5,1fr);margin:12px 8.333%;gap:4px}.cuts button{padding:7px 0;border-radius:7px}.cuts button[aria-pressed=true]{background:#18483f}
+.cutline{position:relative}.cutline:after{content:"";position:absolute;top:0;bottom:0;left:var(--cut);border-left:2px dashed #224e48;pointer-events:none}
+.inherit{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:9px 0;text-align:center;font-size:14px}.inherit span{font-weight:bold}.run{margin-top:15px}.run li{list-style:none;display:grid;grid-template-columns:84px 1fr 70px;gap:10px;align-items:center;margin:7px 0;font-size:14px}.run li span{height:12px;background:#e9eeeb;border-radius:6px}.run li i{background:#157a6c;display:block;height:100%;border-radius:6px}.run li:last-child i{background:#df8640}.trace{font-size:15px;margin:14px 0;color:#374f4b}.trace b{color:#115e53}.text a{font-size:13px}.summaryline{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}.summaryline span{padding:4px 10px;border-radius:7px;background:#f2f5f1;font-weight:600}
+@media(max-width:680px){.wrap{width:92%}nav{flex-wrap:nowrap;overflow:auto;gap:0;margin-bottom:15px}nav button{flex:1 0 auto;font-size:13px;padding:12px 6px}nav button small{display:none}header div{height:49px}.mark{width:29px;height:29px}#intro{padding-top:7px}.board{padding:13px}.items,.pattern,.inherit{gap:3px}.items button{border-radius:6px}.items button svg{width:27px;height:32px}.items button b,.items button em{font-size:12px}.items button em:last-child{font-size:11px}.team{grid-template-columns:48px 1fr 66px;gap:6px}.team .score{grid-column:2;grid-row:2;font-size:13px}.team .toggle{grid-column:3;grid-row:1/3;font-size:12px}.team>strong{grid-row:1/3;font-size:13px}.team .bit b{font-size:12px}.bit,.bit em,.cuts button,.inherit,.bridge{font-size:12px}.bit b{font-size:14px}.bit{border-radius:5px}.insight,.hint{font-size:15px;padding:12px}.chapter{margin-top:18px}.cuts{margin-inline:3%}.bag span{font-size:12px}.run li{grid-template-columns:65px 1fr 55px}.inline{gap:5px}.points{font-size:17px}.chapter .note{font-size:14px}.headline{font-size:14px}}#steps:empty{display:none}#steps:not(:empty){margin:0 0 18px}#steps a{font-weight:bold;text-decoration:none}#steps:not(:empty)+#area .chapter:first-child{padding-top:18px}#intro mark{background:#ffe9c2;border-radius:4px}#intro p{font-weight:500}.team button[aria-pressed=true]{box-shadow:inset 0 -3px currentColor}.team button[aria-pressed=true]:before{content:"✓";font-size:11px}.team .row{gap:3px!important}.team .toggle{padding-inline:1px}@media(max-width:420px){nav button{font-size:12px;padding-inline:3px}nav button span{white-space:nowrap}}.theorem{margin:30px 0 36px;padding:clamp(20px,4vw,36px);border-radius:16px;background:#133f3a;color:#fff;box-shadow:inset 5px 0 #ebad66}.theorem>div{color:#ffcc91;letter-spacing:.12em;font:bold 13px/1.6 system-ui}.theorem h2{font-size:30px;margin:10px 0}.theorem p{color:#fff;font-weight:650;font-size:clamp(17px,2vw,21px);line-height:1.85}.theorem strong{color:#ffd19d}.theorem small{display:block;color:#d1e6df;font-size:15px;border-top:1px solid #ffffff42;padding-top:15px;margin-top:18px}.mapping{margin:20px 0}.mapping>div{display:grid;grid-template-columns:108px 1fr;gap:10px;border-top:1px solid #ced9d2;padding:14px 0}.mapping a{font-weight:bold;text-decoration:none}.mapping a:hover{text-decoration:underline}.codejoin{display:inline-flex;font:700 20px/1.7 monospace;letter-spacing:4px;margin-top:6px}.codejoin span{padding-left:4px}.analogy{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:20px 0}.analogy div{background:#e4eee6;font-size:14px;border-radius:10px;padding:12px}.analogy b{display:block;font-size:17px}.transfer{padding-bottom:0}@media(max-width:640px){.mapping>div{grid-template-columns:1fr;gap:3px}.analogy{grid-template-columns:repeat(2,1fr)}}
+#definition,#experiment,#practice,#tabs{scroll-margin-top:18px}
+#practice{margin:26px 0 16px;padding:clamp(16px,3vw,28px);border:1px solid #cbd9d3;border-radius:16px;background:white}
+#practice h3{font-size:clamp(17px,2vw,21px);line-height:1.55}
+#practice button{white-space:normal;text-align:left}
+#end{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:24px 0 32px;font-size:14px}
+.jump{display:inline-block;font-size:14px;margin-top:14px;font-weight:600}
+#reflection{overflow-wrap:anywhere}
+#reflection mark{color:#075950;font-weight:700;background:#ffe4b2}
+#reflection .mapping>div{grid-template-columns:130px 1fr}
+@media(max-width:640px){#reflection .mapping>div{grid-template-columns:1fr}header small{display:inline;font-size:11px}header div{gap:7px;font-size:12px}header strong{font-size:15px}}
+</style>
+<header><div class="wrap"><svg class="mark" viewBox="0 0 32 32"><path d="M3 25 9 8 16 20 23 8 29 25" fill="none" stroke="white" stroke-width="2.7"/><circle cx="23" cy="8" r="3.5" fill="#ffb46c"/></svg><strong>MMG</strong> 数学实验手册<small>大学篇　/　师生交互试看版</small></div></header>
+<main class="wrap"><nav id="tabs" aria-label="五张知识卡"></nav><div id="intro" class="intro"></div><div id="steps" class="steps"></div><div id="area"></div><div id="extra"></div><section id="practice"></section><div id="end"></div><footer>MMG　·　示意数据仅供学习。切换主题保留主要参数，刷新后恢复初始状态。可离线使用。</footer></main>
+<script>
+const $=id=>document.getElementById(id),abc='ABCDEF', W=[2,3,4,5,6,7],V=[4,5,8,9,12,13]
+const topics=[
+['遗传算法','过程推演','遗传算法，到底“遗传”了什么？','<mark>遗传算法</mark>是一种寻找好方案的方法。它让新方案继承旧方案的一部分，再偶尔改一处。保留表现好的，继续试。','M5 8C30 8 12 32 37 32 M5 32C30 32 12 8 37 8 M10 9V31M16 13V27M26 13V27M32 9V31'],
+['中位数','直观对照','谁的收入能代表这五个人？','五个人中有一个人的收入突然涨了。其他四个人的生活水平没有变化，哪一个数字能看出这一点？','M6 31V24 M13 31V21 M20 31V18 M27 31V14 M34 31V5 M3 18H39'],
+['线性回归','故事与拟合','明明在预测，为什么叫“回归”？','先看看身高研究里这个名字的来历，再亲手挪一条直线，用练习时间估计成绩。','M4 33L36 7M8 24h2M14 28h2M20 12h2M28 18h2M34 13h2'],
+['相关性','反直觉实验','相关系数是零，两个量就没关系吗？','把七个点从直线变成一个碗形。观察数字的变化，再想想这个数字究竟描述了什么。','M4 8Q20 55 36 8M5 18h2M14 28h2M24 28h2M33 18h2'],
+['模拟退火','决策游戏','想走到最低点，为什么要先上坡？','每次只能走到相邻位置。试着从一个小山谷走出去，再看看“温度”怎样改变接受上坡的机会。','M3 8Q10 39 18 16T28 23Q33 39 39 20']]
+let topic=0
+const act=(s,fn,cls='')=>'<button class="'+cls+'" onclick="'+fn+'">'+s+'</button>'
+function stats(...rows){return '<div class="stats">'+rows.map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('')+'</div>'}
+function note(t){return '<div class="note">'+t+'</div>'}
+function slider(name,id,min,max,val,fn,inc=1){return '<label>'+name+'<output id="'+id+'">'+val+'</output><input type="range" min="'+min+'" max="'+max+'" step="'+inc+'" value="'+val+'" oninput="'+fn+'"></label>'}
+function show(n){
+ topic=n
+ $('tabs').innerHTML=topics.map(([a,b,,,d],i)=>'<button aria-pressed="'+(n===i)+'" onclick="show('+i+');window.scrollTo(0,0)"><svg viewBox="0 0 42 40" aria-hidden="true"><path d="'+d+'" stroke="currentColor" stroke-width="2.3" fill="none" stroke-linecap="round"/><circle cx="34" cy="7" r="3.4" fill="#ed984f"/></svg><span>'+a+'<small>0'+(i+1)+'　'+b+'</small></span></button>').join('')
+ const t=topics[n]
+ $('intro').innerHTML='<div class="label">0'+(n+1)+'　/　'+t[0]+'　 ·　'+t[1]+'</div><h1>'+t[2]+'</h1><p>'+t[3]+'</p>'
+ $('steps').innerHTML=''; if(n!==0)$('extra').innerHTML=''
+ if(n!==0)$('steps').innerHTML='<div class="muted"><a href="#experiment">动手实验 ↓</a>　<a href="#definition">定义与回顾 ↓</a>　<a href="#practice">试着判断 ↓</a></div>'
+ ;[ga,median,reg,corr,anneal][n]()
+ challenge()
+ $('end').innerHTML='<a href="#tabs">↑ 回到目录</a>'+act(n===4?'回到第一篇 · 遗传算法':'下一篇 · '+topics[n+1][0]+' →','show('+(n+1)%5+');window.scrollTo(0,0)','main')
+}
+const readings={
+ 1:['MEDIAN','中位数','把数据从小到大排列，处在正中间的数叫中位数。若数据个数为偶数，通常取中间两个数的平均值。','它描述排序的中间位置。极端值大小的变化未必改变中位数，但如果中间位置上的数发生变化，中位数也会变。','回到五个人的工资单','食堂的排队时间，应该怎样公布？','五位同学等了 2、3、4、6、35 分钟。中位数是 4 分钟，平均数是 10 分钟。','给赶时间的同学看，可以同时报出中位数和最长等待时间。只说 4 分钟会掩盖最后一位同学的经历。'],
+ 2:['SIMPLE LINEAR REGRESSION','一元线性回归','用一条直线描述自变量 x 与因变量 Y 的条件均值之间的关系。给定 x，模型用 ax + b 估计这一条件下 Y 的平均水平。','斜率 a 表示 x 每增加一个单位，模型估计的平均水平改变多少。截距 b 是 x 为零时的估计值。普通最小二乘法用残差平方和最小的直线拟合数据。','回到图里练了 3 小时的同学','多来一位顾客，需要多备多少份餐？','假设用校园活动的历史记录拟合出“预计用餐份数 = 0.8 × 报名人数 + 12”。100 人报名时，模型估计要准备 92 份。','多 10 人报名，对应平均多 8 份餐。安排实际备餐量时，还要看以往预测的偏差和缺餐的代价。'],
+ 3:['PEARSON CORRELATION','皮尔逊相关系数','皮尔逊相关系数 r 衡量两个变量的线性关系有多强、方向如何。两个变量都存在变化时，r 介于 −1 和 1 之间。','越靠近 1，正线性关系越强。越靠近 −1，负线性关系越强。r 为零时，仍可能存在明确的非线性关系。','回到这七个点','一次测量里，浇水和生长几乎不相关？','假设浇水太少会缺水，太多又会积水。花苗在中等水量下长得最高。把所有数据放在一起，相关系数可能接近零。','把浇水量画在横轴、株高画在纵轴。若呈倒 U 形，先比较不同水量区间的趋势，再考虑用曲线描述。'],
+ 4:['SIMULATED ANNEALING','模拟退火','模拟退火是一种随机优化算法。它从当前方案尝试一个邻近方案，接受更好的方案，也以一定概率接受更差的方案。随着温度逐步降低，接受相同程度变差的概率也随之降低。','让搜索有机会离开局部最优，随后在较好的区域继续寻找。通常会单独保存探索过的最佳方案。有限次尝试不能保证找到全局最优。','回到你现在站的位置','配送路线多绕了一段，要不要保留？','把路线总长当作高度，交换两个配送点的访问顺序就是迈出一步。有时暂时多走一公里，下一次交换才有机会省下更多路程。','初期可以偶尔保留较长的路线，后期逐步减少冒险。最终交付的是探索中记下的最短可行路线。']
+}
+const exercises=[
+ ['两名表演者各自参加了两个节目，演出时间也没超。能直接采纳名单吗？',['只看总评分','还要检查节目间的冲突'],1,'时间总量合格，仍可能来不及换装或转场。把冲突检查加入可行性规则，才能决定能否采用。'],
+ ['银行要估计本月给 500 人发薪的总金额。已知本月这 500 人的两种统计量，该用哪一个乘以人数？',['平均数','中位数'],0,'平均数就是工资总和除以人数，乘回人数正好还原总额。中位数只告诉你中间位置。'],
+ ['活动报名人数从 100 人增至 150 人。按刚才的模型，预计用餐量增加多少？',['增加 52 份','增加 40 份'],1,'两次预测分别为 92 份和 132 份。两次都有的 12 份相互抵消，差值为 0.8 × 50 = 40。'],
+ ['同一批花苗，测得 r 接近 0。接下来先做什么？',['看散点图有没有弯曲趋势','断言浇水量没有影响'],0,'r 主要描述直线趋势。散点图有助于发现弯曲关系，因果判断还要考虑实验设计。'],
+ ['当前路线长 28 公里，之前找到过 25 公里的可行路线。停止搜索时交付哪条？',['最后的 28 公里','记录的 25 公里'],1,'允许暂时变差是为了探索。记录历史最好值，可以避免把探索中较差的一步作为最终结果。']
+]
+const replies=[]
+function challenge(){
+ const [question,choices,correct,reason]=exercises[topic],choice=replies[topic]
+ $('practice').innerHTML='<div class="label">试着判断</div><h3>'+question+'</h3><div class="row">'+choices.map((c,i)=>'<button aria-pressed="'+(choice===i)+'" onclick="respond('+i+')">'+c+'</button>').join('')+'</div><div role="status">'+(choice===undefined?'':note('<b>'+(choice===correct?'判断正确。':'再想一步。')+'</b> '+reason))+'</div>'
+}
+function respond(i){replies[topic]=i;challenge();$('practice').querySelectorAll('button')[i].focus({preventScroll:true})}
+function reading(){
+ const [en,name,definition,boundary,back,question,example,lesson]=readings[topic]
+ return '<section id="definition" class="theorem"><div>定义　/　'+en+'</div><h2>'+name+'</h2><p>'+definition+'</p><small>'+boundary+'</small></section>'+
+ '<section class="chapter"><h2>'+back+'</h2><div id="reflection"></div><a class="jump" href="#experiment">↑ 返回实验，换个条件再看</a></section>'+
+ '<section class="chapter transfer"><div class="label">换个场景 · 实际应用</div><h2>'+question+'</h2><p>'+example+'</p><div class="insight">'+lesson+'</div></section>'
+}
+function reflect(rows,conclusion){
+ $('reflection').innerHTML='<div class="mapping">'+rows.map(([k,v])=>'<div><strong>'+k+'</strong><span>'+v+'</span></div>').join('')+'</div><div class="insight">'+conclusion+'</div>'
+}
+function medianReview(data,avg){
+ const fmt=x=>x.toLocaleString('zh-CN')
+ reflect([['先排队',data.map((v,i)=>i===2?'<mark>'+fmt(v)+'</mark>':fmt(v)).join('　')+' 元'],['中间位置','第 3 个人两侧各有两人。排在最后的人挣 '+fmt(salary)+' 元，也不会挤掉第 3 个人的位置。'],['平均分配','五个人一共挣 '+fmt(5*avg)+' 元，除以 5 得 <b>'+fmt(avg)+' 元</b>。']],avg===5000?'两个数字恰好都是 5,000 元。把第五人的收入调高，你会看到它们开始分开。':'相对第五人挣 7,000 元时，平均数增加了 <b>'+fmt(avg-5000)+' 元</b>，中位数仍是 <b>5,000 元</b>。')
+}
+function regressionReview(err){
+ const predicted=3*slope+offset,d=65-predicted
+ reflect([['看一个点','练习 3 小时的实际成绩是 <b>65 分</b>。当前直线预测 '+slope.toFixed(1)+' × 3 + '+offset.toFixed(1)+' = <b>'+predicted.toFixed(1)+' 分</b>。'],['看一条竖线','实际值减去预测值，残差是 <b>'+d.toFixed(1)+' 分</b>。'+(Math.abs(d)<.001?'直线恰好穿过这个点。':d>0?'模型低估了这次成绩。':'模型高估了这次成绩。')],['看五个点','这一个点贡献了 '+(d*d).toFixed(2)+' 分²。五个点的残差平方和为 <b>'+err.toFixed(2)+' 分²</b>。']],err<1.90001?'当前直线已经使总误差平方和最小。它照顾的是所有点，个别预测仍会偏离实际成绩。':'试试“拟合最优直线”，比较五个点的残差平方和。只让一个点的误差归零，不一定能让整体误差最小。')
+}
+function correlationReview(r,yy,avg){
+ const l=-2*(yy[1]-avg),right=2*(yy[5]-avg)
+ reflect([['比较两点','横坐标 −2 和 2 对应的纵坐标分别是 <b>'+yy[1].toFixed(2)+'</b> 和 <b>'+yy[5].toFixed(2)+'</b>。'],['各自离均值多远','横坐标均值是 0，纵坐标均值是 '+avg.toFixed(2)+'。对每个点，把横、纵坐标偏离各自均值的量相乘。'],['合在一起','这两个点的乘积之和为 '+l.toFixed(2)+' + ('+right.toFixed(2)+') = <b>'+(l+right).toFixed(2)+'</b>。七个点一起计算并标准化后，r = <b>'+r.toFixed(3)+'</b>。']],curve===100?'每一对左右对称的点都相互抵消，中心点的贡献也是 0。虽然 r = 0，仍可用 <b>y = x²</b> 准确算出 y。':curve===0?'七个点都满足 y = x + 3。每往右一格，就上升一格，所以 r = 1。':'现在仍可由 x 精确算出 y，但散点已经偏离直线。试着把滑块拉到 100%，看左右两侧如何互相抵消。')
+}
+function heatReview(){
+ const i=pos===8?pos-1:pos+1,d=heights[i]-heights[pos],p=prob(i)
+ reflect([['当前方案','位置 '+(pos+1)+' 的高度是 <b>'+heights[pos]+'</b>。从出发到现在，到过的最低高度是 <b>'+low+'</b>。'],['下一步','若向'+(i>pos?'右':'左')+'走到位置 '+(i+1)+'，高度变成 '+heights[i]+'，成本变化为 '+heights[i]+' − '+heights[pos]+' = <b>'+d+'</b>。'],['接受概率',d<=0?'成本没有增加，不论温度是多少都接受这一步。':temp===0?'现在温度为 0，按实验规则拒绝上坡。试试把温度升到 8。':'当前温度为 '+temp+'，接受概率为 exp(−'+d+' / '+temp+') ≈ <b>'+(p*100).toFixed(1)+'%</b>。概率表示机会，不保证这次能过去。']],pos===2?'这里比相邻两点都低，却比 7 号点高。只准下坡就会困在这里，这就是<b>局部最优</b>。':pos===7?'你已到达图中最低点。即使接下来又爬高了，历史纪录仍是 0。':low<heights[pos]?'你现在站得比之前更高。记住最低处，就能在探索结束时找回更好的方案。':'当前高度与历史最低相同。试试向别处走，比较当前值和历史纪录。')
+}
+
+function layout(heading,story,tip,board,math,task,answer){
+ $('area').innerHTML='<div class="split"><section class="text"><h2>'+heading+'</h2>'+story+'<div class="hint">'+tip+'</div></section><section id="experiment" class="board">'+board+'</section></div>'
+ $('extra').innerHTML=reading()+'<details><summary>把刚才的发现写成数学语言</summary>'+math+'</details><details><summary>换个问题试试　·　'+task+'</summary><p>'+answer+'</p></details>'
+}
+function pack(b){
+ const sum=a=>a.reduce((s,v,i)=>s+(b[i]==1?v:0),0)
+ return {w:sum(W),v:sum(V),name:[...b].map((v,i)=>+v?abc[i]:'').filter(Boolean).join('、')||'空包'}
+}
+function flip(b,i){return b.slice(0,i)+(1-b[i])+b.slice(i+1)}
+// The four solutions are comparable alternatives, never four bags to carry.
+const icons=['M7 12H33V32H7ZM15 12V7H25V12M20 17V27M15 22H25','M15 5H25V11L29 15V35H11V15L15 11ZM11 19H29M11 29H29','M4 13H14L17 8H24L27 13H36V32H4ZM27 22A7 7 0 1 1 13 22A7 7 0 1 1 27 22','M3 31L20 7L37 31H3M13 31L20 19L27 31','M10 7H30V33H10ZM15 15H25M15 24H25M20 20V28','M4 12H36V31H4ZM12 12V7H28V12M4 20H36M20 17V23']
+const names=['药箱','水壶','相机','帐篷','电池','工具'],people=['你','小林','小周','小陈']
+const initial=['101100','001010','010010','010100']
+let mine=initial[0],p=0,q=1,cut=3,mask='000000',history=[],verified=false
+function plans(){return [mine,...initial.slice(1)]}
+function child(){return plans()[p].slice(0,cut)+plans()[q].slice(cut)}
+function changed(){return [...child()].map((v,i)=>v^mask[i]).join('')}
+function rank(list){return list.slice().sort((a,b)=>pack(b).v-pack(a).v)}
+const chosen=(b,fn)=>[...b].flatMap((v,i)=>v==='1'?[fn(i)]:[])
+const words=b=>chosen(b,i=>names[i]).join('、')||'空包'
+const score=b=>(chosen(b,i=>V[i]).join(' + ')||'0')+' = '+pack(b).v+' 分'
+const brief=b=>pack(b).w+' kg · '+pack(b).v+' 分'
+const label=b=>words(b)+'（'+brief(b)+'）'
+const best=list=>pack(rank(list)[0]).v
+function update(){history=[];verified=false;ga()}
+function reset(){displaced=null;mine=initial[0];p=0;q=1;cut=3;mask='000000';update()}
+let displaced=null
+function play(i){
+ mine=flip(mine,i)
+ if(pack(mine).w>12){
+   if(p===0){displaced=0;p=q===1?2:1}
+   if(q===0){displaced=1;q=p===1?2:1}
+ }else if(displaced!==null){if(displaced===0)p=0;else q=0;displaced=null}
+ update()
+}
+function pick(i,side){displaced=null;if(side===0){if(q===i)q=p;p=i}else{if(p===i)p=q;q=i}update()}
+function undoFlip(){mask='000000';update()}
+function toggle(i){mask=flip(mask,i);update()}
+function chips(b,kind=()=>'',mini=false,edit=false){
+ return '<div class="pattern">'+[...b].map((v,i)=>{
+ const tag=edit?'button':'span'
+ return '<'+tag+' class="bit '+(+v?'on ':'')+kind(i)+'" '+(edit?'onclick="toggle('+i+')" aria-pressed="'+!!+v+'" aria-label="'+names[i]+(v==1?' 已装，点击取出':' 没装，点击加入')+'"':'')+'><b>'+abc[i]+(mini?'':(' '+names[i]))+'</b>'+(mini?(+v?'✓':'—'):'<em>'+(+v?'装入':'不装')+'</em>')+'</'+tag+'>'
+ }).join('')+'</div>'
+}
+function chapter(n,k,title,lead,body,insight){
+ return '<section id="g'+n+'" class="chapter"><div class="eyebrow"><i>'+n+'</i>'+k+'</div><h2>'+title+'</h2><p>'+lead+'</p><div class="board">'+body+'</div><div class="insight">'+insight+'</div></section>'
+}
+function ga(){
+ $('steps').innerHTML='<div class="muted">沿着同一份清单往下看，随时可以回头修改。也可以直接看 <a href="#g3">交叉示范 ↓</a>　<a href="#definition">定义与应用 ↓</a></div>'
+ const pool=plans(),a=pool[p],b=pool[q],x=pack(mine),z=child(),y=changed()
+ const valid=pool.filter(s=>pack(s).w<=12),base=best(valid)
+ let html=chapter(1,'先定规则','背包只能装 12 千克，怎样拿到更多分？','六件考察物资各有一件。重量占空间，分数代表任务价值。<strong>不超重，分越高越好。</strong>',
+ '<div class="headline"><b>点物品，放入或取出</b>'+act('恢复示例','reset()')+'</div><div class="items">'+W.map((w,i)=>'<button aria-pressed="'+!!+mine[i]+'" onclick="play('+i+')"><b>'+abc[i]+' '+names[i]+'</b><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><path d="'+icons[i]+'"/></svg>'+w+' kg<em>'+V[i]+' 分</em><em>'+(+mine[i]?'✓ 已装':'＋ 放入')+'</em></button>').join('')+'</div><div class="bag" aria-hidden="true">'+chosen(mine,i=>('<span class="used">'+abc[i]+'</span>').repeat(W[i])).join('')+'<span></span>'.repeat(Math.max(0,12-x.w))+'</div><div class="inline"><span>每格 1 kg　<b class="'+(x.w>12?'warn':'')+'">'+x.w+' / 12 kg</b></span><span class="points">'+score(mine)+'</span></div>'+(x.w>12?note('<strong class="warn">超重 '+(x.w-12)+' kg，暂不计分。</strong> 下方暂用其他人的合法清单。点已装物品可以取出。'):''),
+ '一份清单就是<strong>一个方案</strong>。'+(x.w<=12?'下方第一行就是你选的「'+words(mine)+'」。':'请先让背包减重，才能拿它和别人比较。'))
+ html+=chapter(2,'选择 · 选出两份参考清单','四个人各装一次，谁的办法值得借鉴？','每行代表一个人的背包，✓ 表示带上。<strong>从中挑两份清单</strong>，下一步各借一段。默认先参考你和小林。',
+ '<div class="headline"><b>四份备选方案</b><span>当前最高　<strong>'+base+' 分</strong></span></div>'+pool.map((v,i)=>'<div class="team"><strong>'+people[i]+'</strong>'+chips(v,()=>'',true)+'<span class="score">'+(pack(v).w>12?'超重':brief(v))+'</span><div class="row" style="gap:4px">'+[p,q].map((k,j)=>'<button class="toggle '+(i===k?j?'second':'selected':'')+'" style="flex:1;min-height:34px" aria-pressed="'+(i===k)+'" aria-label="'+people[i]+'作为'+(j?'乙':'甲')+'" onclick="pick('+i+','+j+')" '+(pack(v).w>12?'disabled':'')+'>'+(j?'乙':'甲')+'</button>').join('')+'</div></div>').join('')+'<p class="footnote" style="margin-top:12px">点甲选前段，点乙选后段。两人不能相同，选到对方时互换。</p>',
+ '这批方案叫<strong>种群</strong>。选出的两份叫<strong>父代</strong>。当前最高只表示这批里得分最高，还没和其他可能的装法比过。')
+  const tint=i=>i<cut?'green':'amber'
+ const prev=pack(z),after=pack(y),d=prev.v-base
+ const old=rank(valid)[0]
+ const diff=chosen(z,i=>old[i]==='0'?names[i]+' +'+V[i]:null).filter(Boolean).concat(chosen(old,i=>z[i]==='0'?names[i]+' −'+V[i]:null).filter(Boolean))
+ const comparison=diff.length?'和原最高分清单相比，'+diff.join('，')+'。':'和原最高分清单完全相同。'
+ html+= '<div>'+chapter(3,'交叉 · 看新清单从哪里来','前面照甲，后面照乙','<strong>只看有颜色的格子。</strong> 绿色来自甲，橙色来自乙。选一个切点，看看孩子继承了谁的决定。',
+ '<div class="headline"><b>切在 '+abc[cut-1]+' 后面</b>'+act('恢复 21 分和 20 分的例子','reset()')+'</div><div class="cuts">'+[1,2,3,4,5].map(i=>'<button aria-pressed="'+(i===cut)+'" onclick="cut='+i+';update()">'+abc[i-1]+' 后</button>').join('')+'</div><div class="cutline" style="--cut:'+((100*cut/6))+'%"><div class="bridge">甲 · '+people[p]+'　'+brief(a)+'</div>'+chips(a,i=>i<cut?'green':'discard')+'<div class="bridge">乙 · '+people[q]+'　'+brief(b)+'</div>'+chips(b,i=>i>=cut?'amber':'discard')+'</div><div class="inherit">'+[...abc].map((_,i)=>'<span class="'+(i<cut?'a':'b')+'">'+(i<cut?'甲':'乙')+' ↓</span>').join('')+'</div>'+chips(z,tint)+'<div class="bridge">子代 · '+words(z)+'</div><div class="inline"><b>'+prev.w+' / 12 kg</b><span class="points">'+score(z)+'</span></div>',
+ (prev.w>12?'<b class="warn">超重 '+(prev.w-12)+' kg。</b> 拼出来的清单也可能不可用。':d>0?'<strong>'+base+' 分 → '+prev.v+' 分。</strong> 提高了 '+d+' 分。':d===0?'新清单追平了纪录。':'新清单比已有纪录少 '+(-d)+' 分。交叉也可能把好方案拆散。')+' '+comparison+' 这份新清单叫<strong>子代</strong>。')
+ const omitted=[...a].findIndex((v,i)=>v==='0'&&b[i]==='0')
+ const edits=[...mask].flatMap((v,i)=>+v?[names[i]+(y[i]==1?'加入':'移除')]:[])
+ html+=chapter(4,'变异 · 给清单一个新选择','如果只靠照抄，有些选项永远不会出现',omitted>=0?'两份清单都没带<strong>'+names[omitted]+'</strong>。无论切在哪里，它都不会出现。试着直接改掉这个决定。':'试着把一个“装入”换成“不装”，看看分数与重量怎样一起变化。',
+ '<div class="bridge">刚才拼出的清单　'+brief(z)+'</div>'+chips(z)+'<div class="bridge">点下排任意一格，反转决定</div>'+chips(y,i=>+mask[i]?'flipped':'',false,true)+'<div class="summaryline"><strong>'+(edits.join('、')||'还没有改动')+'</strong><span>'+prev.w+' → '+after.w+' kg</span><span>'+prev.v+' → '+after.v+' 分</span></div><div class="row" style="margin-top:12px">'+act('随机改变一项','toggle(Math.floor(Math.random()*6))')+act('还原清单','undoFlip()')+'</div>',
+ '算法偶尔随机改变决定，这就叫<strong>变异</strong>。'+(after.w>12?'现在超重，下一轮会舍弃它。':!edits.length?'可以保留原样继续。':after.v>prev.v?'这次改变让可行方案得分提高了。':'这次没让分数提高，但它试了另一条路。'))
+ html+=chapter(5,'进化 · 让计算机接着试','哪些方案留下来，成为下一轮的起点？','把刚得到的清单放回原来那一批。<strong>淘汰超重的，按总分从高到低最多留四份</strong>。这样更新一次，就叫一代。','<div id="ev" aria-live="polite"></div>',
+ '每次都留下原来的好方案，最高分就不会下降。<strong>没有进步也可能只是暂时没找到更好的组合。</strong> 试试核对全部装法。')+'</div>'
+ const focus=document.activeElement,buttons=[...$('area').querySelectorAll('button')],idx=buttons.indexOf(focus)
+ $('area').innerHTML=html+closing()
+ if(x.w>12)document.querySelectorAll('.bag span').forEach((el,i)=>{if(i>=12)el.className='heavy'})
+ evolution()
+ if(idx>=0)$('area').querySelectorAll('button')[idx]?.focus({preventScroll:true})
+ if(!$('extra').querySelector('#mathGA'))$('extra').innerHTML='<details id="mathGA"><summary>为什么需要遗传算法？六件物品直接试完不行吗？</summary><p>可以。每件物品有两个选择，六件共 2⁶ = 64 种装法。换成 50 件就超过一千万亿种。遗传算法通过反复组合和改变已有方案，争取在有限次尝试中找到优质方案。它不保证找到全局最优。标准背包问题也可以用动态规划等方法精确求解。</p></details><details><summary>数学表达 · 什么是适应度？</summary><p>用 bᵢ = 1 表示装入第 i 件物品，0 表示留下。重量记作 wᵢ，分值记作 vᵢ。要求 Σ wᵢ bᵢ ≤ 12，且让 Σ vᵢ bᵢ 尽可能大。</p><p>适应度用来比较方案的好坏。本例用合法方案的总分作适应度。选择前两名、单点交叉、30% 概率变异都是本次演示的选择，可以有其他设计。</p></details>'
+}
+function evolve(){
+ const first=!history.length,pool=history.at(-1)?.pool||rank(plans().filter(s=>pack(s).w<=12))
+ const a=first?plans()[p]:pool[0],b=first?plans()[q]:pool[1],c=first?cut:1+Math.floor(Math.random()*5)
+ const before=a.slice(0,c)+b.slice(c),after=first?changed():Math.random()<.3?flip(before,Math.floor(Math.random()*6)):before
+ const next=pack(after).w>12?pool:rank([...pool,after]).slice(0,4)
+ const kept=pack(after).w<=12&&(pool.length<4||pack(after).v>pack(pool.at(-1)).v)
+ history.push({a,b,c,before,after,pool:next,kept})
+ evolution()
+}
+function evolution(){
+ const first=rank(plans().filter(s=>pack(s).w<=12)),h=history.at(-1),current=h?.pool||first,v=best(current)
+ const points=[first,...history.map(h=>h.pool)]
+ $('ev').innerHTML='<div class="headline"><b>第 '+history.length+' 代　·　最高 '+v+' 分</b><span>'+words(current[0])+'</span></div><div class="run">'+points.map((s,i)=>[i,best(s)]).filter(([i])=>!i||i>history.length-4).map(([i,v])=>'<li>'+(i?'第 '+i+' 代':'起点')+'<span><i style="display:block;width:'+v/24*100+'%"></i></span><b>'+v+' 分</b></li>').join('')+'</div>'+
+ (h?'<div class="trace"><b>这次怎么来的？</b><br>'+words(h.a)+' 与 '+words(h.b)+' 在 '+abc[h.c-1]+' 后交叉 → '+words(h.before)+(h.before===h.after?'（没变异）':' → 变异后 '+words(h.after))+'。<br>'+brief(h.after)+'，'+(h.kept?'进入下一代。':pack(h.after).w>12?'超重，淘汰。':'没有超过末位，原方案优先保留。')+'</div>':note('待加入　'+label(changed())+'。'))+
+ '<div class="row">'+act(h?'让电脑再试一代':'加入我的方案','evolve()','main')+(h?act('退回一代','history.pop();evolution()'):'')+act('核对全部 64 种','verified=true;evolution()')+'</div><div class="bridge">留在这一代的清单</div>'+current.map((b,i)=>'<div class="inline"><span>'+(i+1)+'　'+words(b)+'</span><span>'+brief(b)+'</span></div>').join('')+
+ '<div class="trace">从第二次起，电脑选得分最高的两份，随机切一刀，有 30% 的机会再随机改一项。改动上面的输入会重新开始。</div>'+
+ (verified?verify(v):'')
+ recap(first,current)
+}
+function recap(first,current){
+ const a=plans()[p],b=plans()[q],raw=child(),trial=changed(),t=pack(trial)
+ const firstRound=history[0],gain=t.v-best(first)
+ const learned=t.w>12?'超过容量，不能入选。':gain>0?'比初始最高分多 '+gain+' 分。':gain===0?'追平初始最高分。':'比初始最高分少 '+(-gain)+' 分。'
+ const actual=history.length>0
+ const flips=[...mask].flatMap((bit,i)=>bit==='1'?[names[i]+(trial[i]==='1'?'改为装入':'改为不装')]:[])
+ const lineItem=(id,key,message)=>'<div><a href="#g'+id+'">'+key+' ↑</a><span>'+message+'</span></div>'
+ const champion=current[0],v=best(current)
+ const high=verified?best(legalPacks()):null
+ const proof=verified?(v===high?'穷举核对后，可以确认这份清单达到全局最高分。':'穷举得到了 '+high+' 分的清单，比这一批的最高分高 '+(high-v)+' 分。'):'要判断有没有更好的装法，可以回到上面核对全部 64 种。'
+ $('review').innerHTML='<h2>回到这只背包，算法做了什么？</h2>'+
+ '<p>题目规定<strong>什么算好</strong>。遗传算法决定<strong>下一份清单从哪里来</strong>。下面按当前设置回看第一轮。</p>'+
+ '<div class="mapping">'+
+ lineItem(1,'编码','每件物品只有装与不装两种选择。按 A 到 F 排好，甲的清单就能写成 <b>'+a+'</b>，其中 1 表示装入。')+
+ lineItem(2,'评价与选择','先排除超重方案，再比较总分。父代是<b>'+people[p]+'（'+pack(a).v+' 分）</b>和<b>'+people[q]+'（'+pack(b).v+' 分）</b>。')+
+ lineItem(3,'交叉','在 '+abc[cut-1]+' 后切开，取甲的前 '+cut+' 项和乙的后 '+(6-cut)+' 项。<br><span class="codejoin"><span class="a">'+a.slice(0,cut)+'</span><span class="b">'+b.slice(cut)+'</span></span> → <b>'+words(raw)+'</b>，'+brief(raw)+'。')+
+ lineItem(4,'变异',flips.length?flips.join('，')+'。现在是 <b>'+label(trial)+'</b>。':'这一次没有翻转任何决定。孩子保留了交叉的结果，变异不必每次都发生。')+
+ lineItem(5,'更新一代',learned+(actual?(firstRound.kept?'它进入了第一代。':'第一代没有留下它。'):(t.w>12?'加入时会被淘汰。':'这是候选清单。点上方“加入我的方案”才会更新这一批。')))+
+ '</div><div class="insight"><b>第 '+history.length+' 代，当前最高分</b>　'+label(champion)+'。'+proof+'</div>'
+}
+function closing(){
+ return '<section id="definition" class="theorem"><div>定义　/　GENETIC ALGORITHM</div><h2>遗传算法</h2><p>遗传算法是一种模拟生物遗传和自然选择的<strong>随机优化方法</strong>。它同时保留一批候选方案，按适应度选择父代，通过交叉和变异产生新方案，再筛选出下一代。重复这一过程，直到满足停止条件，返回搜索中找到的优质方案。</p><small>适应度衡量方案有多好。可以约定最多尝试多少代，也可以在达到目标后停止。停止时的最好成绩未必是全局最优。</small></section>'+
+ '<section id="review" class="chapter" aria-label="回看本轮操作"></section>'+
+ '<section class="chapter transfer"><div class="label">换个场景 · 实际应用</div><h2>如果装进“背包”的是晚会节目呢？</h2><p>20 个节目报名，舞台只有 90 分钟。想让总评分尽量高，刚才的办法还能用吗？</p>'+
+ '<div class="analogy"><div>物品<b>选哪个节目</b></div><div>重量<b>节目时长</b></div><div>背包容量<b>90 分钟</b></div><div>总价值<b>入选节目总分</b></div></div>'+
+ '<p>两位策划各拟一份名单。按报名顺序，前十个节目照第一份决定，后十个照第二份。偶尔把一个落选节目加回来，重新核对总时长和评分。</p>'+
+ '<div class="insight"><strong>什么时候值得用？</strong> 组合很多、能给方案打分、允许在有限时间里找一个足够好的答案时，可以考虑它。六件物资用穷举就能求准，练习它是为了看清搜索过程。</div></section>'
+}
+function legalPacks(){
+ return Array.from({length:64},(_,i)=>i.toString(2).padStart(6,'0')).filter(b=>pack(b).w<=12)
+}
+function verify(v){
+ const all=legalPacks()
+ const top=rank(all)[0]
+ return note('检查全部 64 种，'+all.length+' 种没有超重。全局最优是 '+label(top)+'。'+(v===pack(top).v?'你已经达到最高分。':'还差 '+(pack(top).v-v)+' 分。')+' 这里的最优性由穷举证明。')
+}
+
+let salary=100000
+function median(){
+ layout('只改一个人的收入','<p>五个人按收入从低到高站好。前四位每月挣 3,000、4,000、5,000 和 6,000 元。</p><p>把最后一个人的收入往上拉。所有钱平均分，每人能分多少？排在正中间的那个人又挣多少？</p>','<b>中位数</b>看排序后中间的位置。只要第五个人仍排在最后，中间的第三个人就不会换。','<h3>五人的月收入 · 元</h3><div id="bars"></div>'+slider('第五个人的收入','money',7000,100000,salary,'salary=+this.value;income()',1000)+'<div class="row">'+act('从 7,000 元开始','salary=7000;median()')+act('涨到 10 万','salary=100000;median()')+'</div><div id="inc"></div>','<p>从小到大排序。个数为奇数时取中间一项，偶数时通常取中间两项的平均。算术平均数等于总和除以人数。本例把第五人的收入提高 1,000 元，平均数就提高 200 元。</p>','要算发工资的总预算，能用中位数乘人数吗？','通常不能。平均数乘人数才是总额。描述中间位置和计算总预算需要不同的信息。')
+ income()
+}
+function income(){
+ const data=[3000,4000,5000,6000,salary],avg=(18000+salary)/5
+ medianReview(data,avg);$('money').textContent=salary.toLocaleString()
+ $('bars').innerHTML='<div class="price">'+data.map(v=>'<div style="height:'+160*v/salary+'px"><span>'+v.toLocaleString()+'</span></div>').join('')+'</div><small>按收入排序 · 柱高按当前最高收入缩放</small>'
+ $('inc').innerHTML=stats(['平均数',avg.toLocaleString()+' 元'],['中位数','5,000 元'])+note('平均数比中位数高 '+(avg-5000).toLocaleString()+' 元。'+(avg>6000?'五人中有四人收入低于平均数。':'两种数字现在比较接近。'))
+}
+const line=(a,b,c,d,col='#c4d3cf',w=1)=>'<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" stroke="'+col+'" stroke-width="'+w+'"/>'
+const dot=(x,y,r=6,c='#126b60')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="white" stroke-width="2"/>'
+const txt=(x,y,t)=>'<text x="'+x+'" y="'+y+'" text-anchor="middle">'+t+'</text>'
+const graph=s=>'<svg class="chart" viewBox="0 0 520 260" role="img" aria-label="随实验参数更新的示意图">'+s+'</svg>'
+const scores=[52,58,65,69,76]
+let slope=4,offset=60
+function solveFit(){
+ const avg=scores.reduce((a,b)=>a+b)/scores.length,m=(scores.length+1)/2
+ slope=scores.reduce((v,s,i)=>v+(i+1-m)*(s-avg),0)/scores.reduce((v,s,i)=>v+(i+1-m)**2,0)
+ offset=avg-m*slope
+ reg()
+}
+function reg(){
+ layout('这个名字从身高研究而来','<p>1886 年，高尔顿研究父母与子女的身高。他发现，父母身高特别高或特别矮的组，孩子的平均身高往往更靠近人群平均值。这种群体趋势叫<b>向均值回归</b>。</p><p>今天，回归还用来描述一个量的平均水平怎样随另一个量改变。比如，多练一小时，平均成绩会怎样变化？</p>','<b>看橙色竖线。</b> 它连接真实成绩和预测成绩，长度表示猜偏了多少。试着让这些偏差的平方加起来尽量小。<br><a href="https://pdf.galton.org/essays/1880-1889/galton-1886-jaigi-regression-stature.pdf" target="_blank" rel="noopener">历史来源 · 原文（联网）↗</a>','<h3>五次练习，哪条线最合适？</h3><div id="plot"></div>'+slider('每多练一小时，预测多几分','slope',0,10,slope,'slope=+this.value;fit()',.1)+slider('零小时的预测分数','offset',40,65,offset,'offset=+this.value;fit()',.1)+'<div class="row">'+act('拟合最优直线','solveFit()','main')+act('重新尝试','slope=4;offset=60;reg()')+'</div>','<p>用直线近似给定 x 时 y 的平均水平。预测值 ŷ = ax + b，残差 e = y − ŷ。最小二乘法选择使下式最小的 a 和 b。</p><div class="math">Σ [yᵢ − (axᵢ + b)]²</div><p>这里 x 为 1 到 5，y 依次为 52、58、65、69、76。拟合关系不能单独证明练习导致成绩变化。预测第 6 小时已超出观测范围。</p>','能直接用这条线预测练习 20 小时的成绩吗？','不宜。数据只覆盖 1 至 5 小时，线性趋势未必延续。满分上限、疲劳等因素都可能改变关系。')
+ fit()
+}
+function fit(){
+ $('slope').textContent=slope.toFixed(1);$('offset').textContent=offset.toFixed(1)
+ let s='',err=0
+ const x=i=>44+73*i,y=v=>230-(v-35)*2.36,f=i=>slope*i+offset
+ for(let t=40;t<=120;t+=20)s+=line(44,y(t),482,y(t))+txt(22,y(t)+4,t)
+ for(let i=0;i<7;i++)s+=txt(x(i),248,i)
+ s+=txt(494,248,'时')+txt(22,15,'分')+line(x(0),y(f(0)),x(6),y(f(6)),'#09695e',3)
+ ;scores.forEach((v,k)=>{let i=k+1;err+=(v-f(i))**2;s+=line(x(i),y(v),x(i),y(f(i)),'#c76c28',4)+dot(x(i),y(v),6,'#223836')+txt(x(i),y(v)-12,v)})
+ regressionReview(err);$('plot').innerHTML=graph(s)+stats(['预测直线',slope.toFixed(1)+'x + '+offset.toFixed(1)],['残差平方和',err.toFixed(2)],['6 小时预测',f(6).toFixed(1)])
+}
+let curve=100
+function corr(){
+ layout('先猜一猜','<p>如果知道横坐标就能精确算出纵坐标，相关系数一定很大吗？</p><p>图中的七个点没有随机噪声。把滑块从直线拉到 U 形，然后观察相关系数。</p>','<b>皮尔逊相关系数</b>衡量两个量一同沿直线变化的程度。它看不全弯曲的关系。','<div class="row">'+act('向上直线','curve=0;corr()')+act('对称 U 形','curve=100;corr()')+'</div><div id="cp"></div>'+slider('从直线弯成 U 形','bend',0,100,curve,'curve=+this.value;drawCorr()')+'<div id="cmsg" aria-live="polite"></div>','<p>计算时，把每个点的横、纵坐标分别减去各自平均数，记作 uᵢ 和 vᵢ。</p><div class="math">r = Σ(uᵢvᵢ) / √[Σuᵢ² · Σvᵢ²]</div><p>两边都要有变化，分母才能非零。对称的 y = x² 中，正负横坐标对应的乘积成对抵消，所以 r = 0。</p>','房间温度越高，耗电就越多吗？','如果冬天制热、夏天制冷，中间温度耗电最少，就可能出现 U 形。先画散点图，再选择能表达弯曲关系的模型。')
+ drawCorr()
+}
+function drawCorr(){
+ let s='',t=curve/100,xx=[-3,-2,-1,0,1,2,3],yy=xx.map(x=>t*x*x+(1-t)*(x+3)),avg=yy.reduce((a,b)=>a+b)/7
+ const r=xx.reduce((a,x,i)=>a+x*(yy[i]-avg),0)/Math.sqrt(28*yy.reduce((a,v)=>a+(v-avg)**2,0))
+ for(let i=0;i<10;i+=3)s+=line(47,225-22*i,480,225-22*i)+txt(25,230-22*i,i)
+ xx.forEach((x,i)=>{let a=56+68*i,b=225-22*yy[i];if(i)s+=line(a-68,225-22*yy[i-1],a,b,'#db9656',2);s+=txt(a,249,x)+dot(a,b,7)})
+ correlationReview(r,yy,avg);$('bend').textContent=curve+'%'
+ $('cp').innerHTML=graph(s)+stats(['相关系数 r',r.toFixed(3)],['已知 x = −2，y 等于',yy[1].toFixed(2)])
+ $('cmsg').innerHTML=note(curve===100?'虽然 r = 0，知道 x 仍能算出 y。这里 y = x²，左边下降，右边上升。':curve===0?'每往右一步，点就上升一格。所有点排成同一条上升直线。':'变化规则仍完全确定。试试拉到 100%，看左右两侧如何抵消。')
+}
+const heights=[7,4,2,4,6,3,1,0,3]
+let pos=2,temp=0,low=2,msg='你在 3 号点，高度 2。左右都更高，但远处还有高度为 0 的谷底。'
+function anneal(){
+ layout('只往下走，你被困住了','<p>把方案的成本想成高度。越低越好。你在一个小山谷，想去右边更低的地方，得先爬两次坡。</p><p>金属退火时，较高温度使原子有机会越过能量障碍，逐渐降温让结构趋于稳定。我们也借一个“温度”，决定多大程度上愿意冒险。</p>','<b>试两次。</b> 先在温度为 0 时向右，再升温尝试。想稳定在低处，就逐渐降温。这里的温度是算法参数，没有摄氏度单位。','<h3>走到哪里，成本才最低？</h3><div id="hill"></div>'+slider('温度 T','heat',0,10,temp,'temp=+this.value;hill()',.5)+'<div class="row">'+act('← 左一步','move(-1)')+act('右一步 →','move(1)','main')+act('升温到 8','temp=8;anneal()')+act('重新出发','pos=2;temp=0;low=2;msg="回到小山谷。";anneal()')+'</div><div id="say" aria-live="polite"></div>'+note('也可以交给电脑。它每步随机挑一个相邻点，按当前温度决定是否过去，再把温度乘以 0.95。')+'<div class="actions">'+act('自动走 20 步','walk()')+'</div><div id="trail"></div>','<p>新成本减旧成本，得到 Δ。下降或持平就接受。上升时，T 大于零的接受概率为</p><div class="math">P = exp(−Δ / T)</div><p>示例规定 T = 0 时拒绝上坡。若上升 2、温度为 8，接受概率约 77.9%。实际搜索还需设计邻域、降温和停止规则，有限步数下不保证找到最低点。</p>','如果一直保持很高的温度会怎样？','上坡容易被接受，算法可能走出局部低谷，也容易离开已经找到的好位置。因此应记录历史最好方案，后期逐步降低温度。')
+ hill()
+}
+function prob(i){let d=heights[i]-heights[pos];return d<=0?1:temp?Math.exp(-d/temp):0}
+function move(dir,auto=false){
+ let i=pos+dir
+ if(i<0||i>8)msg='已经在边缘，换一个方向。'
+ else{
+ let chance=prob(i),u=Math.random(),d=heights[i]-heights[pos]
+ msg=d<=0?'这一步没有变高，直接接受。':chance===0?'温度为零，拒绝上坡。':('上升 '+d+'，接受概率 '+(100*chance).toFixed(1)+'%。抽到 '+(100*u).toFixed(2)+'%，'+(u<chance?'低于门槛，接受。':'没有低于门槛，留在原地。'))
+ if(u<chance)pos=i
+ low=Math.min(low,heights[pos])
+ if(pos===7)msg+=' 到达全图最低点！'
+ }
+ if(!auto){$('trail').innerHTML='';hill()}
+}
+function walk(){
+ const path=[pos+1]
+ for(let k=0;k<20;k++){move(pos===0?1:pos===8?-1:Math.random()<.5?-1:1,true);temp*=.95;path.push(pos+1)}
+ temp=Math.round(temp*2)/2;msg='本轮结束，历史最低到过 '+low+'。温度已取到最近的半格。';anneal()
+ $('trail').innerHTML=note('经过的位置（重复表示停留）<br>'+path.join(' → '))
+}
+function hill(){
+ let s='',y=i=>207-heights[i]*24,x=i=>36+56*i
+ heights.forEach((h,i)=>{if(i)s+=line(x(i-1),y(i-1),x(i),y(i),'#598d80',3)})
+ heights.forEach((h,i)=>{s+=dot(x(i),y(i),pos===i?11:6,pos===i?'#ce681e':'#176d61')+txt(x(i),y(i)-16,h)+txt(x(i),244,i+1)})
+ $('hill').innerHTML=graph(s)+'<small>橙色点是你。上方标高度，底部标位置编号。</small>'+stats(['当前高度',heights[pos]],['到过的最低处',low],['向右接受概率',pos===8?'到边缘了':(100*prob(pos+1)).toFixed(1)+'%'])
+ heatReview();$('heat').textContent=temp;$('say').innerHTML=note(msg)
+}
+show(0)
+</script></html>
