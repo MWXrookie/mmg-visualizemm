@@ -4,6 +4,7 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { normalizeProblemDocument } from './parse.js'
+import { workspaceDirectory } from './data-directory.js'
 
 const WORKSPACE_BACKUP_FORMAT = 'mmg-workspace-backup'
 const WORKSPACE_SCHEMA_VERSION = 2
@@ -47,9 +48,7 @@ function migrateWorkspaceDatabase(db) {
 
 export function openWorkspaceDatabase() {
   // 测试和隔离部署可显式指定数据目录；默认行为仍保持为仓库根目录下的 data/。
-  const dataDir = process.env.MMG_DATA_DIR
-    ? path.resolve(process.env.MMG_DATA_DIR)
-    : path.join(import.meta.dirname, '..', 'data')
+  const dataDir = workspaceDirectory()
   fs.mkdirSync(dataDir, { recursive: true })
   const db = new DatabaseSync(path.join(dataDir, 'mmg.db'))
   try {

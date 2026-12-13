@@ -48,6 +48,10 @@ test('检索按正文和模型隔离缓存，并发共建，部分失败时整�
   t.after(() => server.close())
   const provider = { baseUrl: 'http://127.0.0.1:' + server.address().port, apiKey: 'fixture-only', embedModel: 'first' }
   const k = await load(1)
+  const originalChunks = k.loadAllChunks()
+  assert.deepEqual(originalChunks.map(c => c.section), ['预算', '时间'])
+  await writeFile(fixture, (await readFile(fixture, 'utf8')).replaceAll('\n', '\r\n'))
+  assert.deepEqual(k.loadAllChunks(), originalChunks)
   assert.equal(k.knowledgeStats().vecsReady, false)
   const [a, b] = await Promise.all([k.ensureKnowledgeBase(provider), k.ensureKnowledgeBase(provider)])
   assert.equal(a.source, 'api')

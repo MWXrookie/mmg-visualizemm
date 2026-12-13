@@ -1,80 +1,16 @@
-/**
- * 生成《知识卡片库-概念速查.md》（RAG type=card 数据源）。
- * 从 web/src/pages/Cards.jsx 的 CARDS 注册表提取全部卡片文字内容，
- * 保证文档与产品内卡片一一对应。
- * 用法：npm run generate:card-library
- */
-import fs from 'fs'
-import path from 'path'
-
-const root = process.cwd()
-const srcPath = path.join(root, 'web', 'src', 'pages', 'Cards.jsx')
-const outPath = path.join(root, 'docs', '07-论文库', '知识卡片库-概念速查.md')
-
-const src = fs.readFileSync(srcPath, 'utf8')
-
-const start = src.indexOf('const CARDS = [')
-if (start === -1) { console.error('未找到 const CARDS'); process.exit(1) }
-const arrText = src.slice(start + 'const CARDS = ['.length, src.indexOf('\n]', start))
-const blocks = arrText.split(/^\s*\{\s*$/m).filter(Boolean)
-
-const cards = []
-for (const raw of blocks) {
-  const grab = (key) => {
-    const match = raw.match(new RegExp(`${key}:\\s*'([\\s\\S]*?)',?\\s*$`, 'm'))
-    return match ? match[1] : null
-  }
-  const id = grab('id')
-  if (!id) continue
-  cards.push({
-    id,
-    title: grab('title'),
-    tag: grab('tag'),
-    concept: grab('concept'),
-    definition: grab('definition'),
-    note: grab('note'),
-    when: grab('when'),
-    cautions: grab('cautions'),
-    demoGuide: grab('demoGuide'),
-    aiContext: grab('aiContext'),
-    sourceBrief: grab('sourceBrief'),
-    src: grab('src'),
-  })
+// 大学知识库与界面共用目录。历史快照不进入检索。
+import { writeFileSync } from 'node:fs'
+import { cards, CARD_BY_ID } from '../../web/src/university/catalog.js'
+if (cards.length !== CARD_BY_ID.size) throw Error('重复知识条目')
+const lines = ['# 大学建模方法 · 互动实验与速查', '']
+for (const c of cards) {
+  if (!c.title || !c.when || !c.cautions || !c.question || c.exp?.related.some((id) => !CARD_BY_ID.has(id)))
+    throw Error(c.id)
+  lines.push('### 卡片：' + c.title, '- 章节：' + c.tag, '- 问题：' + c.question)
+  if (c.lesson) lines.push("- 探索原理：" + c.definition, "- 探索实验：" + c.demoGuide)
+  if (c.exp) lines.push('- 原理：' + c.definition, '- 教学实验：' + c.exp.lab, '- 应用：' + c.exp.apply)
+  if (c.practice) lines.push('- 推演：' + c.practice[0], '- 解读：' + c.practice[1])
+  lines.push('- 适用：' + c.when, '- 边界：' + c.cautions, '- 参考：' + c.src, '', '---', '')
 }
-
-if (cards.length === 0) { console.error('解析失败：0 张卡片'); process.exit(1) }
-
-const ids = new Set()
-for (const card of cards) {
-  if (ids.has(card.id)) { console.error(`重复 id: ${card.id}`); process.exit(1) }
-  ids.add(card.id)
-}
-
-const lines = [
-  '# 知识卡片库 · 概念速查（结构化）',
-  '',
-  '> 本文件是知识库的「知识卡片」数据源（type=card）。',
-  '> 来源：大学通用建模知识卡（Cards.jsx）。',
-  '> 检索时卡片权重次于方法库、高于论文全文。',
-  '',
-  '---',
-  '',
-]
-for (const card of cards) {
-  lines.push(`### 卡片：${card.title}`)
-  lines.push(`- 类型：${card.tag}`)
-  lines.push(`- 概念：${card.concept}`)
-  if (card.definition) lines.push(`- 一句话定义：${card.definition}`)
-  if (card.note) lines.push(`- 小白批注：${card.note}`)
-  if (card.when) lines.push(`- 什么时候用：${card.when}`)
-  if (card.cautions) lines.push(`- 注意事项：${card.cautions}`)
-  if (card.demoGuide) lines.push(`- 演示说明：${card.demoGuide}`)
-  if (card.aiContext) lines.push(`- 演示解释：${card.aiContext}`)
-  if (card.sourceBrief) lines.push(`- 来源摘要：${card.sourceBrief}`)
-  if (card.src) lines.push(`- 来源：${card.src}`)
-  lines.push('', '---', '')
-}
-
-fs.writeFileSync(outPath, lines.join('\n'))
-console.log(`已生成 ${outPath}`)
-console.log(`卡片数量：${cards.length}`)
+writeFileSync('docs/07-论文库/知识卡片库-概念速查.md', lines.join('\n'))
+console.log('已同步大学条目', cards.length)

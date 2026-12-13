@@ -1,0 +1,874 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>大学生统计学与数学建模方法手册 · MMG</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f3;color:#182e44;font:15px/1.68 'Microsoft YaHei',sans-serif}main{max-width:960px;margin:auto}section{background:white;margin:22px auto;padding:44px 54px;scroll-margin-top:90px}header{font:bold 12px Arial;color:#137366;letter-spacing:1px;padding-bottom:14px;border-bottom:2px solid #16786c}header span{float:right}
+h1,h2,h3{line-height:1.38;text-wrap:balance}h1{font:700 45px/1.35 SimSun,serif;max-width:12em;margin:70px 0 12px}h2{font-size:26px;margin:24px 0 10px}h3{font-size:18px;margin:22px 0 8px;color:#135b58}p{margin:9px 0}blockquote{margin:15px 0;border-left:3px solid #dd9432;background:#fff7eb;padding:3px 15px}table{border-collapse:collapse;width:100%;font-size:14px}th{background:#193b51;color:white;text-align:left}td,th{padding:10px;vertical-align:top;border-bottom:1px solid #dde4e8}tbody tr:nth-child(even){background:#f4f8f8}
+.methods table{table-layout:fixed}.methods th:first-child{width:6%}.methods th:nth-child(2){width:21%}.methods th:nth-child(3){width:34%}.methods td:first-child,.methods td:nth-child(2){font-weight:bold;color:#115f59}
+.cover p:first-of-type{font-size:19px;color:#106b61}.refs p{border-bottom:1px solid #d5dfe2;padding-bottom:6px;line-height:1.45;color:#526071}.refs p strong{color:#0b7569}.refs p a{color:#17364a;font-weight:bold}a{color:#006b6a;text-underline-offset:3px}li{margin-bottom:10px}nav{position:sticky;top:0;z-index:1;background:#193b51;color:white;padding:12px;display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap}select,input,button{font:inherit;padding:7px;border:0;border-radius:4px;max-width:100%}button{cursor:pointer}output{font-size:13px}strong[id]{scroll-margin-top:180px}tr[hidden],section[hidden]{display:none}
+@media screen and (max-width:700px){nav{position:static}section{padding:20px 14px;margin:10px 0}h1{font-size:32px}h2{font-size:22px}.methods thead{display:none}.methods tr:not([hidden]){display:grid;grid-template-columns:26px 1fr;padding:9px 0;border-bottom:1px solid #ccc}.methods td{border:0;padding:4px}.methods td:nth-child(n+3){grid-column:2}.methods td:nth-child(4):before{content:'核对　';font-weight:bold;color:#11635d}header{font-size:10px;letter-spacing:0}td,th{padding:5px}.case table{font-size:12px}}
+@page{size:A4;margin:0}
+@media print{*{print-color-adjust:exact}body{background:white;font-size:10.6pt;line-height:1.62}nav{display:none}section{width:210mm;margin:0;padding:15mm 16mm 10mm;break-before:page}section:first-child{break-before:auto}table{font-size:9.7pt;line-height:1.57}td,th{padding:8px 7px}h2{font-size:20pt}h3{font-size:13pt}.refs p{margin:8px 0;font-size:10pt}.cover{font-size:11.5pt}.cover h1{font-size:34pt}.toc td{padding:6px}.methods p:last-child{font-size:9.6pt}.case li{margin-bottom:12px}a{text-decoration:none}}
+</style>
+<nav><select aria-label="目录" id="go"><option value="">跳到章节</option></select><input type="search" aria-label="搜索方法" placeholder="搜索方法或用途，如 误差" id="find"><select id="level" aria-label="掌握程度"><option value="">全部层级</option><option value="A">A 基础</option><option value="B">B 常用</option><option value="C">C 专题</option></select><output aria-live="polite"></output><button id="reset">全册</button></nav>
+<main><section id="p0" class="cover"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　01　/　18</span></header><h1>大学生统计学与数学建模方法手册</h1>
+<p>从问题出发，选择方法，检验结论</p>
+<blockquote>
+<p>MMG 大学生自主学习读本　·　2026 年 12 月　·　第一版</p>
+</blockquote>
+<h2>如何使用这本书</h2>
+<p>如果你手上只有一张表，先确定一行代表什么。如果你已经有一个模型，先问什么证据会让自己放弃它。每章用一个可复算的例子连接这两个问题。</p>
+<p><strong>12 章　 /　 72 个方法组　 /　 12 个算例　 /　 1 个综合案例</strong></p>
+<h3>三种掌握程度</h3>
+<ul>
+<li><strong>A　基础 38 组</strong>　跨题型复用，或一旦误用就容易改变结论。能说明前提，手算小例子，检查输出。数学建模方向建议逐步掌握。</li>
+<li><strong>B　常用 30 组</strong>　遇到相应问题时会选择、实现和比较。先完成一条方向路线，无需一次学完。</li>
+<li><strong>C　专题 4 组</strong>　能识别使用条件和额外成本。基础方案确有不足时再深入。</li>
+</ul>
+<h3>编选依据</h3>
+<p>结合本科统计教学、国内建模课程、竞赛章程与算法讲义，按迁移范围、误用代价、所需先备知识和能否用小例子验证来取舍。等级为编者的教学建议，未对赛题做频率统计。相邻方法合并成组，计数包含概念、模型、算法和检验方法。</p>
+<p>课程用于确定学习范围，教材和技术资料用于核对方法与前提，竞赛章程用于核对建模过程。所有数值例子均为教学构造。参考资料编号见卷末，点击题名可访问原文。</p>
+<p><strong>阅读依据</strong>　<a href="#ref01">[01]</a> <a href="#ref02">[02]</a> <a href="#ref03">[03]</a> <a href="#ref04">[04]</a> <a href="#ref05">[05]</a> <a href="#ref06">[06]</a></p>
+</section><section id="p1" class="toc"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　02　/　18</span></header><h2>选题导航与学习顺序</h2>
+<p>先按问题找到章节。编号与正文、算例参考解答一致。</p>
+<table>
+<thead>
+<tr>
+<th>章</th>
+<th>要回答的问题</th>
+<th>学完应能交付</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>01</td>
+<td>样本能代表谁？</td>
+<td>抽样方案、变量字典和偏差说明</td>
+</tr>
+<tr>
+<td>02</td>
+<td>数据呈现了什么规律？</td>
+<td>一张有单位的图和一句定量描述</td>
+</tr>
+<tr>
+<td>03</td>
+<td>随机波动从哪里来？</td>
+<td>随机变量、分布假设和一次概率核算</td>
+</tr>
+<tr>
+<td>04</td>
+<td>估计有多大把握？</td>
+<td>点估计、区间和实际意义阈值</td>
+</tr>
+<tr>
+<td>05</td>
+<td>两组差异值得相信吗？</td>
+<td>比较设计、效应量与不确定性</td>
+</tr>
+<tr>
+<td>06</td>
+<td>哪些因素与结果有关？</td>
+<td>回归解释、残差图和外推边界</td>
+</tr>
+<tr>
+<td>07</td>
+<td>换一批对象还能预测吗？</td>
+<td>独立评估、错误类型和基线</td>
+</tr>
+<tr>
+<td>08</td>
+<td>下周需要多少？</td>
+<td>按时间回测的预测及区间</td>
+</tr>
+<tr>
+<td>09</td>
+<td>如何比较备选方案？</td>
+<td>指标依据、排名和翻转条件</td>
+</tr>
+<tr>
+<td>10</td>
+<td>资源有限时怎么安排？</td>
+<td>变量、约束、可行方案和最优界</td>
+</tr>
+<tr>
+<td>11</td>
+<td>系统如何随时间变化？</td>
+<td>方程、参数单位与数值检验</td>
+</tr>
+<tr>
+<td>12</td>
+<td>波动会不会改变决定？</td>
+<td>风险分布和对照情景</td>
+</tr>
+</tbody></table>
+<h3>入门先走 10 步</h3>
+<p>抽样框 → 数据字典 → 缺失处理 → 中位数与分位数 → 分布图 → 散点与相关 → 置信区间 → 线性回归 → 独立验证 → 敏感性分析。先用一张自己能核对的数据表做完，再扩展到 A 级其余内容。</p>
+<h3>按任务深入</h3>
+<ul>
+<li><strong>课程调查</strong>　01 → 02 → 03 → 04 → 05 → 06。先修比例、概率和代数。</li>
+<li><strong>数据预测</strong>　02 → 06 → 07 → 08。先修向量、矩阵和基本编程。</li>
+<li><strong>运营与机理</strong>　09 → 10 → 11 → 12。先修线性代数、导数、积分与概率。</li>
+</ul>
+</section><section id="p2" class="methods"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　03　/　18</span></header><h2>01　数据从哪里来</h2>
+<p>先确认一行代表谁、要推广到谁、哪些人没有留下记录。</p>
+<table>
+<thead>
+<tr>
+<th>级</th>
+<th>方法与概念</th>
+<th>何时用、怎样做</th>
+<th>结果怎么读、哪里会错</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>总体、样本与抽样框</td>
+<td>要估计全校满意率，先列出有机会被抽到的人。</td>
+<td>报告覆盖率和拒访情况。仅在食堂门口访问，会漏掉不来食堂的人。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>简单随机与分层抽样</td>
+<td>各年级规模差异大时，层内随机抽，再按总体占比汇总。</td>
+<td>报告分层结果和加权总量。等量抽样不意味着总体等权。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>观察研究与随机对照</td>
+<td>判断干预效果，能随机分配时设置对照，明确结果变量。</td>
+<td>随机抽样帮助推广，随机分配帮助识别效应。自选参加者可能原本就不同。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>数据字典、主键与单位</td>
+<td>合并多张表前写清粒度、时间口径、单位和唯一键。</td>
+<td>对照合并前后行数与总额。订单表联接明细后重复求和会放大收入。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>缺失机制与插补</td>
+<td>先按人群和时间统计缺失率，区分未发生、未记录和拒答。</td>
+<td>比较完整样本与插补结果。预测时只在训练集估计填充值，插补不能消除选择偏差。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>区组与析因设计</td>
+<td>同时考察多个因素，把日期等干扰来源分区组，在组内随机安排。</td>
+<td>报告主效应和交互作用。若新菜单只在周末供应，就无法分离菜单和周末效应。</td>
+</tr>
+</tbody></table>
+<h3>抽了同样多的人，为何不能直接平均？</h3>
+<p>校区甲占 80%，乙占 20%。各随机调查 100 人，满意率分别为 60% 和 90%。等权平均为 75%，按学生人数估计为 0.8 × 60% + 0.2 × 90% = 66%。差别来自目标总体的构成。</p>
+<blockquote>
+<p><strong>再想一步</strong>　若结果只来自主动扫码者，哪怕权重正确，哪些学生仍可能被系统性遗漏？</p>
+</blockquote>
+<p><strong>本章参考</strong>　<a href="#ref02">[02]</a> <a href="#ref05">[05]</a> <a href="#ref06">[06]</a> <a href="#ref08">[08]</a></p>
+</section><section id="p3" class="methods"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　04　/　18</span></header><h2>02　用图和数字认识样本</h2>
+<p>先画分布，再看分组和关系。一个均值无法说明典型水平、波动和尾部。</p>
+<table>
+<thead>
+<tr>
+<th>级</th>
+<th>方法与概念</th>
+<th>何时用、怎样做</th>
+<th>结果怎么读、哪里会错</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>均值、中位数与分位数</td>
+<td>均值用于合计成本，中位数描述典型体验，P90 描述偏慢的一端。</td>
+<td>同时给出单位与样本量。样本很少时，高分位数会受个别记录影响。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>方差、标准差与四分位距</td>
+<td>度量离散程度。标准差与原数据同单位，四分位距覆盖中间一半数据的跨度。</td>
+<td>均值接近零时慎用变异系数。长尾数据同时报告中位数与四分位距。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>直方图、箱线图与经验分布</td>
+<td>观察偏态、多峰及极端值。读经验分布可直接估计达标比例。</td>
+<td>改变分箱宽度检查图形是否稳定。箱线图标出的点需要核实，不能自动删去。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>交叉表与条件比例</td>
+<td>比较两类人群的选择或达标情况，先明确每个比例的分母。</td>
+<td>把频数和百分比一起列出。总体趋势可能因各组占比变化而与层内趋势相反。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>散点图与相关系数</td>
+<td>Pearson 衡量线性关联，Spearman 用秩描述单调关联。</td>
+<td>检查非线性、离群点与分组。相关接近零仍可能存在明确的 U 形规律。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>稳健异常检测 IQR / MAD</td>
+<td>标记偏离典型水平的点，回查设备、单位和业务事件。</td>
+<td>保留原始值与处理原因。中位绝对偏差为零时不能直接用它作除数。</td>
+</tr>
+</tbody></table>
+<h3>一条记录能改变结论吗？</h3>
+<p>五人等待 2、3、3、4、28 分钟。均值 8，中位数 3，等待不超过 5 分钟的比例是 4/5。排班要关注总等待时间，服务承诺要关注超时比例。确认 28 的来源后再决定如何处理。</p>
+<blockquote>
+<p><strong>再想一步</strong>　如果 28 来自真实高峰，删掉它会使哪一项服务指标看起来过好？</p>
+</blockquote>
+<p><strong>本章参考</strong>　<a href="#ref05">[05]</a> <a href="#ref06">[06]</a> <a href="#ref08">[08]</a></p>
+</section><section id="p4" class="methods"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　05　/　18</span></header><h2>03　概率与不确定性</h2>
+<p>先说清随机单位和重复方式，再选择分布。分布假设必须能被数据或机制质疑。</p>
+<table>
+<thead>
+<tr>
+<th>级</th>
+<th>方法与概念</th>
+<th>何时用、怎样做</th>
+<th>结果怎么读、哪里会错</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>条件概率与贝叶斯公式</td>
+<td>根据新证据更新事件概率，区分给定事件后出现信号和给定信号后发生事件。</td>
+<td>用频数表核对分母。低基准率下，即使信号灵敏，误报仍可能很多。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>期望、方差与协方差</td>
+<td>估算长期平均损失及波动。相加时要考虑共同变化。</td>
+<td>期望可相加，方差还需加两倍协方差。高峰时各窗口客流往往同时上升。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>伯努利与二项分布</td>
+<td>固定次数、独立且成功概率相同的二元试验，求成功次数分布。</td>
+<td>均值为 np，方差为 np(1−p)。同寝室学生的选择可能相关。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>泊松计数与指数等待</td>
+<td>恒定强度、独立增量的齐次泊松过程中，固定时段计数服从泊松分布。</td>
+<td>平均间隔为强度的倒数。若到达成群或强度分时变化，先拆分时段。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>正态分布与中心极限定理</td>
+<td>近似研究独立同分布且方差有限时，大样本均值的波动。</td>
+<td>均值的标准误约为样本标准差除以样本量平方根。原始观测仍可能高度偏斜。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>大数定律与模拟误差</td>
+<td>在独立重复且期望存在时，用样本均值逼近期望。</td>
+<td>有限方差下，独立抽样次数增至四倍，标准误约减半。错误的输入分布仍会造成偏差。</td>
+</tr>
+</tbody></table>
+<h3>告警出现时，设备真的有故障吗？</h3>
+<p>假设一万台设备中 100 台有故障。识别出其中 90 台，另有 9900 台正常设备中的 5% 被误报，共 495 台。告警后确有故障的比例是 90 ÷ 585 ≈ 15.4%。</p>
+<blockquote>
+<p><strong>再想一步</strong>　若故障率上升而识别率与误报率不变，告警的可信度怎样变化？</p>
+</blockquote>
+<p><strong>本章参考</strong>　<a href="#ref05">[05]</a> <a href="#ref06">[06]</a> <a href="#ref09">[09]</a> <a href="#ref22">[22]</a></p>
+</section><section id="p5" class="methods"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　06　/　18</span></header><h2>04　从样本推断总体</h2>
+<p>先定义希望估计的量，再选择区间或检验。用效应大小回答实际差多少。</p>
+<table>
+<thead>
+<tr>
+<th>级</th>
+<th>方法与概念</th>
+<th>何时用、怎样做</th>
+<th>结果怎么读、哪里会错</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>点估计、标准误与置信区间</td>
+<td>估计均值、比例或差值，用标准误描述估计量的抽样波动。</td>
+<td>95% 指同一程序长期重复的覆盖率。单个观测的波动通常大于均值的不确定性。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>假设检验、p 值与效应量</td>
+<td>先定零假设、方向和显著性水平，再报告效应、区间和 p 值。</td>
+<td>p 值在零假设和模型成立时计算，衡量结果至少如此极端的概率。它不给出零假设为真的概率。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>检验功效与样本量</td>
+<td>先确定最小有意义差异、波动、误报容忍度和目标功效。</td>
+<td>在采样前估计人数。未显著可能源于样本不足，不能据此宣布两组等效。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Bootstrap 自助法</td>
+<td>从原样本有放回重抽，反复计算统计量，用分位数等方法构造区间。</td>
+<td>重抽单位要与抽样设计一致。时序可按块抽，不能把相关的观测当独立行。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>置换检验</td>
+<td>若零假设下标签可交换，重排标签得到统计量的零分布。</td>
+<td>配对或区组设计要保留配对和区组。任意打乱会破坏原有设计。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>多重比较与错误率</td>
+<td>同时考查多个指标时，可用 Holm 控制家族错误率，适当条件下用 BH 控制假发现率。</td>
+<td>预先界定同一组检验，报告调整方法。只展示最小 p 值会隐去筛选过程。</td>
+</tr>
+</tbody></table>
+<h3>样本越多，差异就越重要吗？</h3>
+<p>假设新流程平均节省 0.4 分钟，95% 置信区间为 0.2 至 0.6 分钟。区间排除零，但若上线至少要节省 1 分钟，现有证据并不支持达到目标。</p>
+<blockquote>
+<p><strong>再想一步</strong>　把阈值改成 0.3 分钟，同一个区间是否仍能排除不达标的可能？</p>
+</blockquote>
+<p><strong>本章参考</strong>　<a href="#ref05">[05]</a> <a href="#ref07">[07]</a> <a href="#ref08">[08]</a> <a href="#ref09">[09]</a></p>
+</section><section id="p6" class="methods"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　07　/　18</span></header><h2>05　比较人群和方案</h2>
+<p>分清连续值、比例与频数。两列数字分别来自同一个人还是两群人，决定了比较方式。</p>
+<table>
+<thead>
+<tr>
+<th>级</th>
+<th>方法与概念</th>
+<th>何时用、怎样做</th>
+<th>结果怎么读、哪里会错</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>独立样本 Welch t 检验</td>
+<td>比较两个独立组的均值，允许组间方差不同。</td>
+<td>报告均值差与区间。小样本遇到重尾或极端点时，检查结果是否稳健。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>配对 t 检验</td>
+<td>同一对象前后测量或成对匹配时，检验每对差值的均值。</td>
+<td>考察差值的分布与各对之间的独立性。前后比较仍可能混入时间趋势。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>两比例比较</td>
+<td>比较两组独立样本的达标率，报告百分点差及置信区间。</td>
+<td>大样本可用正态近似。事件稀少时改查精确方法，配对二元结果考虑 McNemar 检验。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>卡方独立性与 Fisher 精确检验</td>
+<td>检验分类变量关联。以原始计数建表，期望频数由行列合计计算。</td>
+<td>小型稀疏列联表可用 Fisher。重复观测违反独立性，显著也不说明关联强弱。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>方差分析 ANOVA</td>
+<td>比较多个组的均值，用组间与组内变异之比构造 F 统计量。</td>
+<td>经典模型关注残差正态性和方差齐性。总体显著后仍需多重比较来定位组别。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>秩和与符号秩检验</td>
+<td>独立组可用 Mann–Whitney U，配对差值近似对称时可用 Wilcoxon 符号秩。</td>
+<td>秩检验的解释依赖分布形状。分布形状不同时，不能直接说中位数不同。</td>
+</tr>
+</tbody></table>
+<h3>一组学生两次作答，该用哪一列？</h3>
+<p>四名学生前测为 60、85、70、75，后测为 65、87、69、81。逐人差值为 5、2、−1、6，平均提升 3 分。只有四对，宜先画配对线，保留个体差异，不能据此断定课程有效。</p>
+<blockquote>
+<p><strong>再想一步</strong>　若前后两次的学生完全不同，为什么不能按成绩排名强行配对？</p>
+</blockquote>
+<p><strong>本章参考</strong>　<a href="#ref05">[05]</a> <a href="#ref07">[07]</a> <a href="#ref09">[09]</a></p>
+</section><section id="p7" class="methods"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　08　/　18</span></header><h2>06　回归与解释</h2>
+<p>从结果变量的取值范围出发。解释关系、预测个体和估计因果效应需要不同证据。</p>
+<table>
+<thead>
+<tr>
+<th>级</th>
+<th>方法与概念</th>
+<th>何时用、怎样做</th>
+<th>结果怎么读、哪里会错</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>一元与多元线性回归 OLS</td>
+<td>预测连续值或估计条件均值的变化。最小二乘让残差平方和尽量小。</td>
+<td>说明其余变量固定时，输入增加一单位对应的预测变化。遗漏混杂时系数不能直接解释为因果效应。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>残差诊断与影响点</td>
+<td>画残差对拟合值图、时间图和正态分位图，区分曲线、异方差和相关误差。</td>
+<td>高杠杆点可能改变斜率。对比包含和排除该点的结果，并交代取舍依据。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>交互项、多项式与变换</td>
+<td>允许不同群体具有不同斜率，或让平均关系弯曲。</td>
+<td>加入平方项后斜率随输入变化。画预测曲线，检查外推和反变换偏差。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>共线性、岭回归与 Lasso</td>
+<td>特征高度相关或过多时检查系数稳定性。岭回归收缩系数，Lasso 可把部分系数压到零。</td>
+<td>在训练折内标准化并选择惩罚强度。被选中的变量未必是唯一合理的组合。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>逻辑回归 Logistic</td>
+<td>预测二元事件概率，对数优势随特征线性变化。</td>
+<td>系数取指数得到条件优势比。概率变化取决于起点，分类阈值还要结合错误代价。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>泊松与负二项回归</td>
+<td>预测事件次数。比较发生率时加入暴露量的对数作为偏置项，系数固定为 1。</td>
+<td>检查条件方差是否明显大于条件均值。过度离散时可考察负二项模型。</td>
+</tr>
+</tbody></table>
+<h3>同样是订单数，门店可直接比吗？</h3>
+<p>甲店开 10 小时接 120 单，乙店开 5 小时接 80 单。按日总量甲高，按小时则甲 12、乙 16。若问单位时间强度，建模时需纳入营业时长，还要核对营业时段。</p>
+<blockquote>
+<p><strong>再想一步</strong>　若乙只在午高峰营业，直接比较每小时订单量还缺什么控制变量？</p>
+</blockquote>
+<p><strong>本章参考</strong>　<a href="#ref06">[06]</a> <a href="#ref08">[08]</a> <a href="#ref10">[10]</a> <a href="#ref11">[11]</a></p>
+</section><section id="p8" class="methods"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　09　/　18</span></header><h2>07　机器学习与模型验证</h2>
+<p>先决定模型将在哪些新对象上使用。把真正的测试集留到最后，先和简单规则比。</p>
+<table>
+<thead>
+<tr>
+<th>级</th>
+<th>方法与概念</th>
+<th>何时用、怎样做</th>
+<th>结果怎么读、哪里会错</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>训练、验证、测试与交叉验证</td>
+<td>独立样本可做 K 折验证，同一对象有多行时按对象分组，未来预测按时间切分。</td>
+<td>插补、缩放、特征筛选和调参都只能用对应训练数据。反复查看测试误差会失去独立评估。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>混淆矩阵与分类指标</td>
+<td>从误报和漏报的代价选精确率、召回率或 F1。跨阈值比较可看 ROC 或 PR 曲线。</td>
+<td>类别失衡时先列出四格计数。概率将用于决策时还要看校准，排序好不保证概率准。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>决策树、随机森林与梯度提升</td>
+<td>树按条件分割。森林汇总多棵随机树，提升法逐步改进当前模型。</td>
+<td>控制深度与复杂度。对比验证误差和简单基线，特征重要性不能直接解释政策效果。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>K-means、层次聚类与 DBSCAN</td>
+<td>无标签时按距离分群。紧凑群试 K-means，嵌套结构看层次树，不规则密集区域试 DBSCAN。</td>
+<td>先说明距离和缩放，改变参数或重抽样检查分组稳定性。群名仍需业务解释。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>主成分分析 PCA</td>
+<td>将相关数值特征投影到方差较大的正交方向，读载荷和累计解释方差。</td>
+<td>是否标准化取决于量纲与目的。保留较多方差仍可能丢失区分类别的方向。</td>
+</tr>
+<tr>
+<td>C</td>
+<td>支持向量机与神经网络</td>
+<td>中小型结构化数据可比较核方法，图像等复杂输入可考虑神经网络。</td>
+<td>需控制特征尺度、容量和训练成本。应报告不同随机种子下表现及相对简单模型的收益。</td>
+</tr>
+</tbody></table>
+<h3>准确率 99% 的分类器能用吗？</h3>
+<p>一千件中十件有缺陷，全判合格就有 99% 准确率，却漏掉全部缺陷。另一模型抓住八件，误报十二件，召回率 8/10 = 80%，精确率 8/20 = 40%。</p>
+<blockquote>
+<p><strong>再想一步</strong>　漏检一件损失 30 元，误报一件损失 2 元。两种模型在这批样本上的总损失各是多少？</p>
+</blockquote>
+<p><strong>本章参考</strong>　<a href="#ref06">[06]</a> <a href="#ref11">[11]</a> <a href="#ref12">[12]</a></p>
+</section><section id="p9" class="methods"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　10　/　18</span></header><h2>08　时间序列与预测</h2>
+<p>先写明预测发出时间和预测跨度。上周同一天的数值往往是一条值得比较的基线。</p>
+<table>
+<thead>
+<tr>
+<th>级</th>
+<th>方法与概念</th>
+<th>何时用、怎样做</th>
+<th>结果怎么读、哪里会错</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>朴素法与季节朴素法</td>
+<td>分别用最近一次数值、上一个周期同一位置的数值预测。</td>
+<td>用与正式模型相同的时间窗回测。节假日、停业或日历错位会改变可比性。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>时序图、移动平均与分解</td>
+<td>用趋势、季节项和余项描述变化，观察周期是否稳定。</td>
+<td>居中移动平均使用未来数据，回顾性平滑不能直接当作实时预测特征。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>滚动回测与预测误差</td>
+<td>每次只用当时能看到的数据，逐期向前预测。MAE 表示平均绝对偏差，RMSE 对大错更敏感。</td>
+<td>按真实跨度评分。实际值为零时 MAPE 无定义，接近零时也会失真。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>指数平滑与 Holt–Winters</td>
+<td>新观测权重更大。根据水平、趋势和季节振幅选择相应形式。</td>
+<td>乘法季节项通常要求正值。检查预测区间和残差，突发结构变化后应重新评估。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>ARIMA 与季节 ARIMA</td>
+<td>对有序列相关的数据，适当差分后，用过去的数值和误差刻画依赖。</td>
+<td>检查残差自相关与滚动误差。过度差分会增加噪声，短序列难支撑很多参数。</td>
+</tr>
+<tr>
+<td>C</td>
+<td>外生变量回归与 VAR</td>
+<td>已知未来校历可作外生输入。多个序列彼此提供滞后信息时可考虑向量自回归。</td>
+<td>天气只能使用当时可获的预报。VAR 参数随变量和滞后数增长，需检查平稳性与样本量。</td>
+</tr>
+</tbody></table>
+<h3>同一组预测，误差指标为何给出相反顺序？</h3>
+<p>三期实际均为 10。甲预测 10、10、16，乙预测 13、13、13。甲的 MAE 为 2，RMSE 约 3.46，乙的两项均为 3。按平均绝对偏差选甲，重罚大错时可能选乙。</p>
+<blockquote>
+<p><strong>再想一步</strong>　若低估会断供、高估只多占库存，应该怎样给正负误差分别计价？</p>
+</blockquote>
+<p><strong>本章参考</strong>　<a href="#ref13">[13]</a> <a href="#ref14">[14]</a> <a href="#ref15">[15]</a></p>
+</section><section id="p10" class="methods"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　11　/　18</span></header><h2>09　多指标评价与决策</h2>
+<p>先剔除不满足硬约束的方案，再讨论可补偿的指标。排名必须附带偏好与稳定范围。</p>
+<table>
+<thead>
+<tr>
+<th>级</th>
+<th>方法与概念</th>
+<th>何时用、怎样做</th>
+<th>结果怎么读、哪里会错</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>可行性筛选与指标体系</td>
+<td>将预算、资格等门槛单列。把评价目标拆成有单位、可观测的指标。</td>
+<td>核对方向、时间和重复信息。硬性要求不应靠另一个指标高分来抵消。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>同向化、归一化与加权和</td>
+<td>将成本和效益转为方向一致的价值分数，再按偏好权重求和。</td>
+<td>极差为零的列单独处理。相对归一化可能让新增方案改变旧排名，保留原始值。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>层次分析法 AHP</td>
+<td>多层目标难直接定权时，记录成对重要性判断，计算相对权重并查一致性。</td>
+<td>一致性高说明偏好较自洽。列出参与者和分歧，不能把专家偏好当成测量事实。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>熵权法</td>
+<td>在同口径的非负指标上按对象间差异分配权重。</td>
+<td>差异大可能来自异常值，差异小也可能是关键门槛。检查零和列与异常点对权重的影响。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>TOPSIS 优劣解距离法</td>
+<td>比较加权后的各方案与理想点、负理想点的距离，计算相对接近度。</td>
+<td>说明尺度、距离和参照点。若两点重合，接近度分母为零，需要回查指标区分度。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>帕累托支配与敏感性分析</td>
+<td>多个目标冲突时先筛掉被支配方案，再改变权重、阈值或输入。</td>
+<td>给出首选方案变化的临界值。帕累托前沿保留多种取舍，仍需决策人说明偏好。</td>
+</tr>
+</tbody></table>
+<h3>哪一个权重会让排名翻转？</h3>
+<p>甲的便利和经济得分为 90、60，乙为 70、80。便利权重为 w，经济权重为 1−w。两者总分分别为 60 + 30w 和 80 − 10w。令二者相等，得 w = 0.5。</p>
+<blockquote>
+<p><strong>再想一步</strong>　若便利权重只知道在 0.4 到 0.6 之间，是否适合公布唯一最优方案？</p>
+</blockquote>
+<p><strong>本章参考</strong>　<a href="#ref15">[15]</a> <a href="#ref16">[16]</a> <a href="#ref17">[17]</a></p>
+</section><section id="p11" class="methods"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　12　/　18</span></header><h2>10　优化、网络与搜索</h2>
+<p>变量写清可取范围，约束写清单位。建模层描述可行方案，算法层负责寻找并证明解的质量。</p>
+<table>
+<thead>
+<tr>
+<th>级</th>
+<th>方法与概念</th>
+<th>何时用、怎样做</th>
+<th>结果怎么读、哪里会错</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>线性规划 LP 与对偶</td>
+<td>连续资源配置、目标与约束均线性。小规模可画可行域，通用求解器可用单纯形法或内点法。</td>
+<td>检查可行性、松弛量和最优状态。影子价格是局部边际价值，只在适用范围内解释。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>整数与混合整数规划 MILP</td>
+<td>人员数量、启用开关和分配关系需要整数变量。可用分支定界或分支切割。</td>
+<td>报告可行解、上下界和求解间隙。限时返回的方案可能尚未证明最优。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>非线性与凸优化</td>
+<td>存在曲线成本或非线性约束时，先判别凸性、光滑性及可行域，再选梯度或约束优化方法。</td>
+<td>凸问题的局部最小也是全局最小。一般非凸问题应更换初始点，检查约束残差。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>最短路、最大流与最小费用流</td>
+<td>找单条最低代价路径、求网络吞吐上限、满足供需且总运费最小，依次对应三类问题。</td>
+<td>非负边权可用 Dijkstra。流模型须核对容量与节点守恒，单条最短路无法替代多点巡回。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>贪心与动态规划 DP</td>
+<td>能证明局部选择安全时可贪心。分阶段且后续只依赖当前状态时可列出状态转移。</td>
+<td>先枚举小例子。贪心要找反例，动态规划要检查状态是否漏掉余量、时刻等信息。</td>
+</tr>
+<tr>
+<td>C</td>
+<td>调度、车辆路径与启发式搜索</td>
+<td>排班可考虑约束规划，巡回配送可建 TSP 或 VRP。规模大时再比较局部搜索、模拟退火或遗传算法。</td>
+<td>每个候选都要核约束。统一时间预算、多次运行并报告波动，最好与下界或小规模精确解比较。</td>
+</tr>
+</tbody></table>
+<h3>用一支笔检验求解器</h3>
+<p>生产甲、乙的件数分别为 x、y，均为非负整数。限制为 2x + y ≤ 8、x + 2y ≤ 8，最大化 3x + 2y。连续交点是 (8/3, 8/3)，四舍五入为 (3, 3) 违反两条约束。</p>
+<blockquote>
+<p><strong>再想一步</strong>　枚举 x 从 0 到 4，各自允许的最大 y 为 4、3、3、2、0。最优为 (3, 2)，目标值 13。你能用连续解的上界验证吗？</p>
+</blockquote>
+<p><strong>本章参考</strong>　<a href="#ref03">[03]</a> <a href="#ref17">[17]</a> <a href="#ref18">[18]</a> <a href="#ref19">[19]</a> <a href="#ref24">[24]</a> <a href="#ref27">[27]</a></p>
+</section><section id="p12" class="methods"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　13　/　18</span></header><h2>11　机理、变化与数值计算</h2>
+<p>先写出量如何产生、流入、流出和损耗。求出的数字还要通过单位与极端情形检查。</p>
+<table>
+<thead>
+<tr>
+<th>级</th>
+<th>方法与概念</th>
+<th>何时用、怎样做</th>
+<th>结果怎么读、哪里会错</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>量纲分析与尺度估计</td>
+<td>用基本单位检查等式，借数量级估计排除不可能的参数。</td>
+<td>只有同量纲项才能直接相加。量纲正确仍可能漏掉比例常数或重要变量。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>守恒、平衡与差分递推</td>
+<td>库存、人数、蓄水可写成下期存量等于本期加流入减流出。</td>
+<td>区分每小时流率与本期总量。稳态条件只能在净变化可忽略时使用。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>常微分方程与稳定性</td>
+<td>用变化率描述连续过程，给初值。单变量自治系统可找平衡点并看附近变化方向。</td>
+<td>用欧拉法理解迭代，用 Runge–Kutta 等方法求解。减小步长比较结果，区分数值发散与真实增长。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>插值、拟合与参数估计</td>
+<td>精确节点间估值可试分段线性或样条。带噪测量宜用拟合，如最小二乘标定未知参数。</td>
+<td>插值穿过观测点，不能保证区间外准确。多组参数表现近似时检查可辨识性。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>方程求根与线性方程组</td>
+<td>连续函数异号区间可用二分法，导数可得且初值合适时尝试牛顿法。线性系统可用消元或分解。</td>
+<td>偶重根附近可能不变号。检查残差与条件数，病态系统即使残差小也可能解偏差大。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>数值积分与有限差分</td>
+<td>离散流量曲线可用梯形法估算累计量。相邻点差商可近似导数。</td>
+<td>非等间距要逐段使用真实间隔。微分会放大噪声，网格求解需检查边界、稳定性和收敛。</td>
+</tr>
+</tbody></table>
+<h3>一张流量表怎样换算成总量？</h3>
+<p>第 0、2、5 分钟的流量为 2、4、6 升/分钟。按段线性变化，前段体积 (2 + 4) ÷ 2 × 2 = 6 升，后段为 15 升，总计 21 升。三点等权平均再乘 5 得 20 升，忽略了不等间隔。</p>
+<blockquote>
+<p><strong>再想一步</strong>　如果仪表显示的是累计体积，应当求差还是再次积分？</p>
+</blockquote>
+<p><strong>本章参考</strong>　<a href="#ref03">[03]</a> <a href="#ref04">[04]</a> <a href="#ref08">[08]</a> <a href="#ref20">[20]</a> <a href="#ref21">[21]</a></p>
+</section><section id="p13" class="methods"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　14　/　18</span></header><h2>12　随机系统、仿真与风险</h2>
+<p>当输入有波动且决策取决于尾部风险时，保留结果分布，观察坏情景出现的频率。</p>
+<table>
+<thead>
+<tr>
+<th>级</th>
+<th>方法与概念</th>
+<th>何时用、怎样做</th>
+<th>结果怎么读、哪里会错</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A</td>
+<td>蒙特卡洛模拟</td>
+<td>依据输入的联合分布反复抽样，通过模型输出估计均值、分位数或超限概率。</td>
+<td>记录样本量、种子和模拟标准误。独立抽取原本相关的输入可能严重低估风险。</td>
+</tr>
+<tr>
+<td>A</td>
+<td>情景分析与误差传播</td>
+<td>做基准、偏高、偏低情景，改变关键参数看结论是否翻转。</td>
+<td>逐一改参数可能漏掉交互影响。没有可信概率时，情景范围不能当作置信区间。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>马尔可夫链</td>
+<td>若下一步分布由当前状态充分描述，用转移矩阵推进状态概率。</td>
+<td>行随机写法下每行和为 1。检查历史依赖、时变和周期性，存在平稳分布不代表逐期收敛。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>排队论与 Little 定律</td>
+<td>在稳定、口径一致的系统中，平均在系统人数 L = 有效到达率 λ × 平均逗留时间 W。</td>
+<td>排队和在系统要分开。稳态单服务台 M/M/1 还需泊松到达、独立指数服务和到达率小于服务率。</td>
+</tr>
+<tr>
+<td>B</td>
+<td>离散事件仿真</td>
+<td>多窗口、插队、换班或时变服务难以解析求解时，按到达和离开事件推进时钟。</td>
+<td>核对人数守恒、初始状态和终止条件。做独立重复实验，比较等待时间分布。</td>
+</tr>
+<tr>
+<td>C</td>
+<td>随机规划与稳健优化</td>
+<td>情景概率可信时可比较期望损失，只有合理上下界时可比较最坏情形。</td>
+<td>列出何时能看到信息、何时必须决策。按每个未来情景事后选最优会高估可实现收益。</td>
+</tr>
+</tbody></table>
+<h3>在系统人数和排队人数相同吗？</h3>
+<p>稳定时每小时接待 30 人，平均在系统 10 分钟，包含 4 分钟服务。平均在系统人数是 30 × 10/60 = 5，平均排队人数是 30 × 6/60 = 3。</p>
+<blockquote>
+<p><strong>再想一步</strong>　这两个均值能否回答“90% 的人是否能在 8 分钟内排到”？还需要什么观测？</p>
+</blockquote>
+<p><strong>本章参考</strong>　<a href="#ref05">[05]</a> <a href="#ref08">[08]</a> <a href="#ref22">[22]</a> <a href="#ref23">[23]</a> <a href="#ref25">[25]</a> <a href="#ref26">[26]</a></p>
+</section><section id="p14" class="case"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　15　/　18</span></header><h2>综合案例　食堂明天备多少份？</h2>
+<p>备餐前必须决定数量。每少备一份损失 6 元，多备一份损失 2 元。假定同类日需求可以代表明天，且总产能为 110 份。以下用五个等可能情景解释方法，不能直接据此运营。</p>
+<h3>1　先识别能观测的量</h3>
+<p>售出量等于需求和备餐量中较小的一个。当天备 90 份、售出 90 份，只能说明需求至少 90。把售罄记录直接当作真实需求，会系统性漏掉没有买到的人。优先核对未满足订单和售罄时间。</p>
+<h3>2　分开预测与决策</h3>
+<p>假设已核实五个同类日需求分别为 80、90、100、110、120 份。均值和中位数都是 100。若目标是最小化平均绝对预测误差，100 很合理。现在少备的代价是多备的三倍，最小化成本要换一个目标。</p>
+<p><strong>单日损失</strong>　6 × max(需求 − 备量, 0) + 2 × max(备量 − 需求, 0)</p>
+<table>
+<thead>
+<tr>
+<th>备量</th>
+<th>80</th>
+<th>90</th>
+<th>100</th>
+<th>110</th>
+<th>120</th>
+<th>平均损失</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>90</td>
+<td>20</td>
+<td>0</td>
+<td>60</td>
+<td>120</td>
+<td>180</td>
+<td>76 元</td>
+</tr>
+<tr>
+<td>100</td>
+<td>40</td>
+<td>20</td>
+<td>0</td>
+<td>60</td>
+<td>120</td>
+<td>48 元</td>
+</tr>
+<tr>
+<td>110</td>
+<td>60</td>
+<td>40</td>
+<td>20</td>
+<td>0</td>
+<td>60</td>
+<td>36 元</td>
+</tr>
+</tbody></table>
+<h3>3　为什么停在 110？</h3>
+<p>从 100 增到 101，有三天多花 2 元，两天节省 6 元，平均节省 1.2 元。跨过 110 后，有四天多花 2 元，只有一天节省 6 元，平均多花 0.4 元。边际损失随备量不减，110 又满足产能限制，因此选 110。</p>
+<h3>4　怎样推翻这个结论？</h3>
+<p>若两类损失都为每份 2 元，最优备量回到中位数 100。正式验证时按日期滚动，用当时可见的数据分别模拟两条策略，比较平均成本、缺货率和浪费量，并单列节假日。这里的五天只用于演算，尚无独立验证。</p>
+</section><section id="p15" class="case"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　16　/　18</span></header><h2>章末追问　参考推理</h2>
+<p>先写下自己的判断，再逐条核对。允许结论依赖条件，但必须说明这些条件怎样改变结果。</p>
+<ol>
+<li><strong>抽样</strong>　赶时间、很少使用食堂或不愿扫码的人可能缺席。校区权重只能调整校区构成，无法修复校区内部的自选偏差。</li>
+<li><strong>分布</strong>　删掉高峰记录后，超时率从 20% 降到 0，均值从 8 降到 3 分钟。两者都会低估拥堵。</li>
+<li><strong>概率</strong>　信号质量不变，真实故障占比上升，告警中真故障的比例也会上升。</li>
+<li><strong>区间</strong>　0.3 在 0.2 到 0.6 之间。区间仍包含收益低于门槛的取值，不能排除不达标。</li>
+<li><strong>配对</strong>　排名无法制造同一人的前后联系。独立样本应按独立组处理，并核对两个群体构成。</li>
+<li><strong>回归</strong>　比较共同营业时段，控制日期与客流环境。若可比较的时段很少，应限制结论范围。</li>
+<li><strong>分类</strong>　全判合格损失 10 × 30 = 300 元。另一模型损失 2 × 30 + 12 × 2 = 84 元。前提是所列两类损失覆盖决策成本。</li>
+<li><strong>预测</strong>　分别给低估和高估部分乘以对应的单位损失，汇总同一测试期的损失。综合案例给出一组手算。</li>
+<li><strong>评价</strong>　权重区间跨过 0.5。低于 0.5 选乙，高于 0.5 选甲，等于时并列，应报告两个条件性推荐。</li>
+<li><strong>规划</strong>　第一条约束乘 4/3，第二条乘 1/3，相加得 3x + 2y ≤ 40/3。目标为整数，至多 13，且 (3, 2) 达到上界。</li>
+<li><strong>数值</strong>　累计表读数应作末值减初值。先排除换表、清零和计数回绕。</li>
+<li><strong>排队</strong>　均值无法确定超时比例。记录每人到达和开始服务时刻，计算等待不超过 8 分钟的人数占比，另查放弃排队者。</li>
+</ol>
+</section><section id="p16" class="refs"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　17　/　18</span></header><h2>资料索引　学习目标、统计与预测</h2>
+<p>检索日期为 2026 年 12 月 12 日。编号对应各章的延伸阅读，来源提供方法依据，未规定本册等级。</p>
+<p><strong id="ref01">01</strong>　<a href="https://www.mcm.edu.cn/upload_cn/node/779/D3txF20S95f4041e22b41b4a1f9e0e22ac8a1389.pdf#page=6">全国大学生数学建模竞赛章程（2023 年修订稿）</a><br>建模过程、检验与改进</p>
+<p><strong id="ref02">02</strong>　<a href="https://www.amstat.org/asa/files/pdfs/GAISE/GaiseCollege_Full.pdf#page=3">美国统计学会 · GAISE College Report 2016</a><br>统计思维与真实数据教学</p>
+<p><strong id="ref03">03</strong>　<a href="https://www.icourse163.org/course/BIT-1461594166">北京理工大学 · 数学建模</a><br>差分、微分、优化与统计</p>
+<p><strong id="ref04">04</strong>　<a href="https://www.icourse163.org/course/USTB-1207108816?tid=1468281449">北京科技大学 · 数学模型</a><br>量纲、机理与参数建模</p>
+<p><strong id="ref05">05</strong>　<a href="https://openstax.org/books/introductory-statistics-2e/pages/preface">OpenStax · Introductory Statistics 2e</a><br>抽样、概率与入门统计推断</p>
+<p><strong id="ref06">06</strong>　<a href="https://www.openintro.org/book/ims/">OpenIntro · Introduction to Modern Statistics</a><br>探索、多变量思维与回归</p>
+<p><strong id="ref07">07</strong>　<a href="https://openintro-ims.netlify.app/foundations-of-inference">OpenIntro · Foundations of inference</a><br>随机化、重抽样与抽样变异</p>
+<p><strong id="ref08">08</strong>　<a href="https://www.itl.nist.gov/div898/handbook/stoc.htm">NIST / SEMATECH · Engineering Statistics Handbook</a><br>实验设计、诊断与模型验证</p>
+<p><strong id="ref09">09</strong>　<a href="https://docs.scipy.org/doc/scipy/reference/stats.html">SciPy · Statistical functions</a><br>检验的零假设、输入及实现</p>
+<p><strong id="ref10">10</strong>　<a href="https://online.stat.psu.edu/stat504/Lesson09">Penn State · STAT 504, Poisson Regression</a><br>计数与发生率模型</p>
+<p><strong id="ref11">11</strong>　<a href="https://scikit-learn.org/stable/user_guide.html">scikit-learn · User Guide</a><br>监督与无监督方法、指标和管道</p>
+<p><strong id="ref12">12</strong>　<a href="https://scikit-learn.org/stable/common_pitfalls.html?highlight=kfold">scikit-learn · Common pitfalls</a><br>泄漏与预处理边界</p>
+<p><strong id="ref13">13</strong>　<a href="https://otexts.com/fpp3/">Hyndman &amp; Athanasopoulos · Forecasting, 3e</a><br>预测基线、平滑及 ARIMA</p>
+<p><strong id="ref14">14</strong>　<a href="https://otexts.com/fpp3/toolbox.html">Forecasting · The forecaster’s toolbox</a><br>时间回测、误差与区间</p>
+</section><section id="p17" class="refs"><header>MMG　 /　 UNIVERSITY　　 <span>统计与建模　　18　/　18</span></header><h2>资料索引　建模、优化与仿真</h2>
+<p>检索日期为 2026 年 12 月 12 日。编号对应各章的延伸阅读，来源提供方法依据，未规定本册等级。</p>
+<p><strong id="ref15">15</strong>　<a href="https://www.icourse163.org/spoc/course/YZU-1470470162">扬州大学 · 数学建模</a><br>综合评价和预测方法谱系</p>
+<p><strong id="ref16">16</strong>　<a href="https://www.gov.uk/government/publications/multi-criteria-analysis-manual-for-making-government-policy">英国政府 · Multi-criteria analysis manual</a><br>指标权衡与敏感性</p>
+<p><strong id="ref17">17</strong>　<a href="https://ocw.mit.edu/courses/15-053-optimization-methods-in-management-science-spring-2013/pages/lecture-notes/">MIT · Optimization Methods in Management Science</a><br>规划、影子价格及整数模型</p>
+<p><strong id="ref18">18</strong>　<a href="https://developers.google.com/optimization">Google · OR-Tools</a><br>排程、网络流和路径求解</p>
+<p><strong id="ref19">19</strong>　<a href="https://ocw.mit.edu/courses/6-006-introduction-to-algorithms-spring-2008/pages/lecture-notes/">MIT · Introduction to Algorithms 6.006</a><br>路径与动态规划</p>
+<p><strong id="ref20">20</strong>　<a href="https://www.icourse163.org/course/XDU-1464106177?tid=1475585511">西安电子科技大学 · 数值分析</a><br>求根、拟合、积分与数值误差</p>
+<p><strong id="ref21">21</strong>　<a href="https://docs.scipy.org/doc/scipy/reference/generated/scipy.integrate.solve_ivp.html">SciPy · solve_ivp</a><br>常微分方程初值与数值解</p>
+<p><strong id="ref22">22</strong>　<a href="https://ocw.mit.edu/courses/6-262-discrete-stochastic-processes-spring-2011/">MIT · Discrete Stochastic Processes</a><br>随机过程与马尔可夫链</p>
+<p><strong id="ref23">23</strong>　<a href="https://ocw.mit.edu/courses/2-854-introduction-to-manufacturing-systems-fall-2016/0dc16a918eabd3f47e3f6d573485dccf_MIT2_854F16_Simulation.pdf#page=8">MIT · Introduction to Simulation</a><br>生产系统的模拟实验</p>
+<p><strong id="ref24">24</strong>　<a href="https://web.stanford.edu/~boyd/cvxbook/">Boyd &amp; Vandenberghe · Convex Optimization</a><br>凸性与最优性</p>
+<p><strong id="ref25">25</strong>　<a href="https://neos-guide.org/guide/types/stochastic/">NEOS Guide · Stochastic Programming</a><br>不确定性和阶段决策</p>
+<p><strong id="ref26">26</strong>　<a href="https://ocw.mit.edu/courses/1-225j-transportation-flow-systems-fall-2002/55cc67c8b32d96052f72a4a7ead51393_lec8queues.pdf#page=6">MIT · Transportation Flow Systems</a><br>队列与 Little 定律</p>
+<p><strong id="ref27">27</strong>　<a href="https://www.icourse163.org/course/NJUST-1462094169?tid=1476733616">南京理工大学 · 数学建模与系统仿真</a><br>优化搜索与仿真</p>
+</section></main><script>
+const one=s=>document.querySelector(s),all=s=>Array.from(document.querySelectorAll(s)),go=one('#go'),find=one('#find'),level=one('#level')
+all('section').forEach(s=>go.add(new Option(s.querySelector('h1,h2').textContent,s.id)))
+function filter(){
+let n=0,q=find.value.trim().toLowerCase(),l=level.value
+for(let s of all('section')){
+if(!s.matches('.methods')){s.hidden=!!(q||l);continue}
+let start=n
+for(let r of s.querySelectorAll('tbody tr')){r.hidden=!!((l&&r.cells[0].textContent.trim()!==l)||!(r.textContent+s.querySelector('h2').textContent).toLowerCase().includes(q));if(!r.hidden)n++}
+s.hidden=n===start
+}
+one('output').textContent=n+' / 72 组'
+}
+function reset(){level.value=find.value=go.value='';filter()}
+one('#reset').onclick=()=>{reset();scrollTo(0,0)}
+go.onchange=()=>{let id=go.value;reset();if(id)document.getElementById(id).scrollIntoView()}
+for(let el of [find,level])el.oninput=()=>{filter();scrollTo(0,0)}
+all('a[href^="#ref"]').forEach(a=>a.onclick=reset)
+window.onbeforeprint=reset;filter()
+</script></html>

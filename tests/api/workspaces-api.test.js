@@ -12,6 +12,19 @@ import { pdfTableFixture } from '../support/document-pdf.js'
 const projectRoot = path.resolve(import.meta.dirname, '..', '..')
 const request = useApiServer()
 
+test('测试服务缺少隔离目录或误指日常库时拒绝启动', () => {
+  for (const dir of ['', path.join(projectRoot, 'data')]) {
+    const result = spawnSync(process.execPath, ['server/index.js'], {
+      cwd: projectRoot,
+      env: { ...process.env, PORT: '0', MMG_TEST_SERVER: '1', MMG_DATA_DIR: dir },
+      encoding: 'utf8', timeout: 10000, windowsHide: true,
+    })
+    assert.ifError(result.error)
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /测试服务必须使用独立/)
+  }
+})
+
 function postWorkspace(body) {
   return request('/api/workspaces', {
     method: 'POST',

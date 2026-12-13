@@ -34,7 +34,7 @@ export function useApiServer({ prepareDataDir } = {}) {
       }
       try {
         const response = await fetch(`${baseUrl}/api/health`, { signal: AbortSignal.timeout(1_000) })
-        if (response.ok) return
+        if (response.ok && response.headers.get('x-mmg-test-pid') === String(child.pid)) return
       } catch {
         // 服务尚在启动，短暂等待后重试。
       }
@@ -62,6 +62,7 @@ export function useApiServer({ prepareDataDir } = {}) {
       env: {
         ...process.env,
         PORT: String(port),
+        MMG_TEST_SERVER: '1',
         MMG_DATA_DIR: testDataDir,
         MMG_FORCE_LOCAL_EMBEDDING: '1',
         NO_PROXY: '127.0.0.1,localhost',

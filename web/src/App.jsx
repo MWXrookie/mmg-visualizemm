@@ -1,14 +1,23 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import MathMark from './components/MathMark.jsx'
 import { persist, workspacePayload } from './lib/workspacePersistence.js'
 import { loadSettings, loadTheme, saveTheme, getCurrentWsId, setCurrentWsId } from './store.js'
 import { loadWorkspace, saveWorkspace, listWorkspaces, deleteWorkspace, exportWorkspaceBackup, importWorkspaceBackup, trackUsage } from './api.js'
-import { IconBook, IconCompass, IconCode, IconHome, IconGear, IconSun, IconMoon, IconEdit, IconTrash, IconMenu, IconClose } from './components/Icons.jsx'
+import { IconSearch, IconLayers, IconPlay, IconBook, IconCompass, IconCode, IconHome, IconGear, IconSun, IconMoon, IconEdit, IconTrash, IconMenu, IconClose } from './components/Icons.jsx'
 
 const Workbench = React.lazy(() => import('./pages/Workbench.jsx'))
 const Modeling = React.lazy(() => import('./pages/Modeling.jsx'))
 const Coding = React.lazy(() => import('./pages/Coding.jsx'))
 const Settings = React.lazy(() => import('./pages/Settings.jsx'))
 const LearningEntry = React.lazy(() => import('./pages/LearningEntry.jsx'))
+const QuickOpen = React.lazy(() => import('./components/QuickOpen.jsx'))
+const Method = React.lazy(() => import('./pages/Cards.jsx').then(m=>({default:m.Reader})))
+const LEARN = [
+  { id: 'home', label: '首页', icon: <IconHome size={17}/> },
+  { id: 'university', label: '大学学习', icon: <IconBook size={17}/> },
+  { id: 'university/experiments', label: '大学实验', icon: <IconPlay size={17}/> },
+  { id: 'secondary', label: '中学学习', icon: <IconLayers size={17}/> },
+]
 const pageLoading = <div className="page-loading" role="status">页面加载中…</div>
 
 const VIEWS = [
@@ -17,7 +26,8 @@ const VIEWS = [
   { id: 'coding', label: '编程工作台', compactLabel: '3 编程', icon: <IconCode size={18} /> },
 ]
 
-const ENTRY_VIEWS = ['home', 'university', 'secondary']
+const UNIVERSITY_VIEWS = ['university', 'university/experiments']
+const ENTRY_VIEWS = ['home', ...UNIVERSITY_VIEWS, 'secondary']
 
 function getView() {
   const hashView = location.hash.replace(/^#\//, '')
@@ -33,9 +43,25 @@ export default function App() {
   })
   const [settings, setSettings] = useState(null)
   const [theme, setTheme] = useState(loadTheme)
-  const [wsCollapsed, setWsCollapsed] = useState(() => getView() !== 'settings')
+  const [collapsed, setWsCollapsed] = useState(() => !ENTRY_VIEWS.includes(getView()))
+  const wsCollapsed = view !== 'settings' && collapsed
+  const [lookup, setLookup] = useState(false)
+  const [method, setMethod] = useState(null)
+  useEffect(()=>{
+    function hotkey(e){
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='k' && !e.isComposing && !document.querySelector('dialog[open], [aria-modal="true"]')){
+        e.preventDefault()
+        setLookup(true)
+      }
+    }
+    window.addEventListener('keydown',hotkey)
+    return ()=>window.removeEventListener('keydown',hotkey)
+  },[])
+  useEffect(()=>{ setLookup(false); setMethod(null) },[view])
   const [wsId, setWsId] = useState(getCurrentWsId)
   const [ws, setWs] = useState(null) // 三台共享的工作区数据（题目/附件/拆解/代码）
+  const [showAllWs, setShowAllWs] = useState(false)
+  const [wsQuery, setWsQuery] = useState('')
   const [wsList, setWsList] = useState([]) // 工作区列表（侧栏切换/删除用）
   const [toast, setToast] = useState('') // 全局轻提示
   const [saveState, setSaveState] = useState({ id: null, status: 'idle' })
@@ -112,7 +138,7 @@ export default function App() {
     const onHash = () => {
       const v = getView()
       setView(v)
-      setWsCollapsed(v !== 'settings')
+      setLookup(false)
       setMobileMenuOpen(false)
     }
     addEventListener('hashchange', onHash)
@@ -123,7 +149,7 @@ export default function App() {
     closeMobileMenu()
     location.hash = `#/${v}`
     setView(v)
-    setWsCollapsed(v !== 'settings')
+    setLookup(false)
     trackUsage({ workspaceId: wsIdRef.current || '', page: v, action: 'view_enter' })
   }
 
@@ -459,14 +485,14 @@ export default function App() {
   }
 
   async function startLearning() {
-    if (await newWorkspace() && getView() === 'university') {
+    if (await newWorkspace() && ENTRY_VIEWS.includes(getView())) {
       pendingReadingFocus.current = true
       go('workbench')
     }
   }
 
   async function resumeLearning(id) {
-    if (await switchWs(id) && getView() === 'university') go('workbench')
+    if (await switchWs(id) && ENTRY_VIEWS.includes(getView())) go('workbench')
   }
 
   if (!settings) {
@@ -484,6 +510,12 @@ export default function App() {
   }
   const isEntry = ENTRY_VIEWS.includes(view)
   const resumeWorkspace = wsList.find((item) => item.id === wsId) || wsList[0]
+  const recentWs = resumeWorkspace
+    ? [resumeWorkspace, ...wsList.filter(w => w.id !== resumeWorkspace.id).slice(0, isEntry ? 0 : 3)]
+    : []
+  const visibleWs = showAllWs
+    ? wsList.filter(w => (w.title || '未命名题目').toLowerCase().includes(wsQuery.trim().toLowerCase()))
+    : recentWs
   const toggleTheme = () => {
     const next = theme === 'dark' ? 'light' : 'dark'
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches
@@ -508,8 +540,8 @@ export default function App() {
   }
 
   return (
-    <div className={`app-shell ${isEntry ? 'learning-shell' : wsCollapsed && view !== 'settings' ? 'rail-only' : ''}`}>
-      {!isEntry && <aside className={`sidebar ${mobileMenuOpen ? 'mobile-menu-open' : ''}`} onKeyDown={(event) => {
+    <div className={`app-shell ${isEntry ? 'learning-shell' : ''} ${wsCollapsed ? 'rail-only' : ''}`}>
+      <aside className={`sidebar ${mobileMenuOpen ? 'mobile-menu-open' : ''}`} onKeyDown={(event) => {
         if (event.key === 'Escape' && mobileMenuOpen) {
           event.preventDefault()
           closeMobileMenu()
@@ -521,8 +553,8 @@ export default function App() {
           <span className="mobile-workspace-title">{ws?.title || '未命名题目'}</span>
         </button>
         <div className="sb-brand">
-          <div className="sb-logo">M</div>
-          {!wsCollapsed && <span className="sb-name">MMG_VisualizeMM</span>}
+          <div className="sb-logo"><MathMark /></div>
+          {!wsCollapsed && <span className="sb-name">MMG · 工作台</span>}
           {view !== 'settings' && (
             <button
               type="button"
@@ -536,7 +568,17 @@ export default function App() {
             </button>
           )}
         </div>
-        {!wsCollapsed && <div className="sb-section sb-function-label">功 能</div>}
+        <div className="desk-links">
+          <button className="nav-item" onClick={()=>setLookup(true)} aria-label="快速打开" title="快速打开 (Ctrl+K)">
+            <span className="ic"><IconSearch size={17}/></span>
+            {!wsCollapsed && <>快速打开<kbd>Ctrl K</kbd></>}
+          </button>
+          {LEARN.map(page=><button key={page.id} className={'nav-item'+(view===page.id?' active':'')}
+            onClick={()=>go(page.id)} aria-current={view===page.id?'page':undefined} title={page.label} aria-label={page.id==='university'&&!isEntry?'返回大学生学习入口':page.label}>
+            <span className="ic">{page.icon}</span>{!wsCollapsed && page.label}
+          </button>)}
+        </div>
+        {!wsCollapsed && <div className="sb-section sb-function-label">建模工具</div>}
         <nav className="sb-nav" aria-label="主要功能">
           {VIEWS.map((v) => (
             <button key={v.id} data-view={v.id} className={`nav-item ${view === v.id ? 'active' : ''}`} onClick={() => go(v.id)} title={v.label} aria-label={v.label} aria-current={view === v.id ? 'page' : undefined}>
@@ -548,14 +590,27 @@ export default function App() {
           ))}
         </nav>
         <div id="sidebar-tools" className="sidebar-tools">
-          {(!wsCollapsed || mobileMenuOpen) && <div className="sb-section">工作区</div>}
-          {(!wsCollapsed || mobileMenuOpen) && (
-            <div className="sb-ws-list">
-              {wsList.length === 0 && <div className="sb-ws-empty">暂无工作区</div>}
-              {wsList.map((w) => (
+          {(!wsCollapsed || mobileMenuOpen) && <>
+            <div className="sb-section sb-ws-heading">
+              <span>{showAllWs ? '全部工作区' : isEntry ? '最近工作区' : '工作区'}</span>
+              {(showAllWs || wsList.length > recentWs.length) && (
+                <button aria-expanded={showAllWs} aria-controls="ws-items" onClick={() => {
+                  setShowAllWs(!showAllWs)
+                  setWsQuery('')
+                }}>{showAllWs ? '收起' : '全部 ' + wsList.length}</button>
+              )}
+            </div>
+            {showAllWs && <input type="search" className="sb-ws-search" aria-label="搜索工作区" placeholder="搜索题目名称" value={wsQuery} onChange={e => setWsQuery(e.target.value)} />}
+            <div className="sb-ws-list" id="ws-items" key={String(showAllWs)}>
+              {visibleWs.length === 0 && <div className="sb-ws-empty">{wsList.length ? '没有匹配的题目' : '暂无工作区'}</div>}
+              {visibleWs.map((w) => (
                 <div key={w.id} className={`sb-ws-item ${wsId === w.id ? 'active' : ''}`}>
-                  <button className="sb-ws-main" disabled={workspaceCreating || backupBusy} onClick={() => { switchWs(w.id); closeMobileMenu() }} title={w.title || '未命名题目'} aria-current={wsId === w.id ? 'true' : undefined}>
-                    <span className="sb-ws-title">{w.title || '未命名题目'}</span>
+                  <button className="sb-ws-main" aria-label={w.title || '未命名题目'} aria-description={w.updatedAt ? new Date(w.updatedAt).toLocaleString('zh-CN') : undefined} disabled={workspaceCreating || backupBusy} onClick={() => { resumeLearning(w.id); closeMobileMenu() }} title={w.title || '未命名题目'} aria-current={wsId === w.id ? 'true' : undefined}>
+                    <span className="sb-ws-title">{w.title || '未命名题目'}
+                      {w.updatedAt && <small>{new Date(w.updatedAt).toLocaleString('zh-CN', {
+                        month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+                      })}</small>}
+                    </span>
                   </button>
                   <div className="sb-ws-actions">
                     <button className="sb-ws-act" disabled={workspaceCreating || backupBusy} onClick={() => openRenameWs(w)} title="重命名工作区"><IconEdit size={13} /></button>
@@ -563,7 +618,9 @@ export default function App() {
                   </div>
                 </div>
               ))}
-              <button className="sb-ws-new" disabled={workspaceCreating || backupBusy} onClick={() => { newWorkspace(); closeMobileMenu() }}>＋ 新建工作区</button>
+            </div>
+            <div className="sb-ws-controls">
+              <button className="sb-ws-new" disabled={workspaceCreating || backupBusy} onClick={() => { startLearning(); closeMobileMenu() }}>＋ 新建工作区</button>
               <div className="sb-ws-backup">
                 <button className="sb-ws-tool" onClick={exportCurrentWorkspace} disabled={workspaceCreating || backupBusy || !ws}>
                   导出当前
@@ -580,9 +637,9 @@ export default function App() {
                 />
               </div>
             </div>
-          )}
+          </>}
           <div className="sb-foot">
-            <button className="nav-item" onClick={() => go('university')} title="返回大学生学习入口" aria-label="返回大学生学习入口">
+            <button className="nav-item desk-return" onClick={() => go('university')} title="返回大学生学习入口" aria-label="返回大学生学习入口">
               <span className="ic"><IconHome size={18} /></span>
               {wsCollapsed && !mobileMenuOpen ? <span className="nav-rail-label" aria-hidden="true">入口</span> : '学习入口'}
             </button>
@@ -602,11 +659,20 @@ export default function App() {
             </button>
           </div>
         </div>
-      </aside>}
-
+      </aside>
+      <Suspense fallback={null}>
+        {lookup && <QuickOpen pages={[...LEARN,...VIEWS,{id:'settings',label:'模型设置'}]} workspaces={wsList}
+          close={()=>setLookup(false)} select={item=>{
+            setLookup(false)
+            if(item.type==='工作区') resumeLearning(item.id)
+            else if(item.type==='大学方法'||item.type==='探索实验') setMethod(item.id)
+            else go(item.id)
+          }}/>}
+        {method && <Method initial={method} scope="study" onClose={()=>setMethod(null)} />}
+      </Suspense>
       <main className="content" inert={workspaceCreating || backupBusy ? '' : undefined} aria-busy={workspaceCreating || backupBusy} style={{ minWidth: 0, overflow: 'hidden' }}>
         <Suspense fallback={pageLoading}>
-          {isEntry && <LearningEntry view={view} theme={theme} onToggleTheme={toggleTheme} resumeWorkspace={resumeWorkspace} onStart={startLearning} onResume={resumeLearning} />}
+          {isEntry && <LearningEntry onLookup={()=>setLookup(true)} view={view} theme={theme} onToggleTheme={toggleTheme} resumeWorkspace={resumeWorkspace} onStart={startLearning} onResume={resumeLearning} />}
         </Suspense>
         {wsId && !ws && VIEWS.some(item => item.id === view) && (
           <div className="page-loading" role="status">

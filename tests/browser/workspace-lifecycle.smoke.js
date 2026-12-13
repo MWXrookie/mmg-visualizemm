@@ -61,7 +61,7 @@ async function waitForHealth(url, processHandle) {
     }
     try {
       const response = await fetch(`${url}/api/health`)
-      if (response.ok) return
+      if (response.ok && response.headers.get('x-mmg-test-pid') === String(processHandle.pid)) return
     } catch {
       // 服务尚在启动。
     }
@@ -183,6 +183,7 @@ test.beforeAll(async () => {
     env: {
       ...process.env,
       PORT: String(port),
+      MMG_TEST_SERVER: '1',
       MMG_DATA_DIR: dataDir,
       MMG_FORCE_LOCAL_EMBEDDING: '1',
     },
@@ -4372,6 +4373,24 @@ test('单问聚焦纯三栏推进台支持留白方法、关联前提、条件�
   } finally {
     await page.request.delete(url)
   }
+})
+
+test('学习页只展示最近工作区，展开后可搜索同名记录', async ({ page }) => {
+  await page.route('**/api/workspaces', route => route.fulfill({ json: {
+    ok: true, workspaces: ['采购计划', '采购计划', '排课'].map((title, i) => ({
+      id: 'sidebar-' + i, title, updatedAt: Date.now() - i * 60000,
+    })),
+  } }))
+  await page.goto(baseURL + '/#/university/experiments')
+  await expect(page.locator('.sb-ws-item')).toHaveCount(1)
+  await page.locator('.sb-ws-heading button').click()
+  await expect(page.locator('.sb-ws-item')).toHaveCount(3)
+  await page.getByLabel('搜索工作区').fill('采购')
+  await expect(page.locator('.sb-ws-item')).toHaveCount(2)
+  const dates = await page.locator('.sb-ws-title small').allTextContents()
+  expect(new Set(dates).size).toBe(2)
+  await page.locator('.sb-ws-heading button').click()
+  await expect(page.locator('.sb-ws-item')).toHaveCount(1)
 })
 
 test('侧栏立即新建前保留代码，保存失败时停留在原区', async ({ page, request }) => {

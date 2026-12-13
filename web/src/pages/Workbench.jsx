@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { marked } from 'marked'
 import { streamChat, parseFile, attachSummary, retrieveKnowledge, formatKnowledgeContext } from '../api.js'
+import MathLandscape from '../components/MathLandscape.jsx'
 import { KnowledgeLibrary, KnowledgeCard, findConcepts, getCardWorkflow } from './Cards.jsx'
 import MD, { sanitize } from '../components/MD.jsx'
 import AttachmentList from '../components/AttachmentList.jsx'
@@ -788,7 +789,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
                 <div className="reading-eyebrow">01 / 理解问题</div>
                 <h1 className="empty-title">从读懂一道题开始。</h1>
                 <p>把题目放在这里，理清目标与条件，再一步步形成自己的建模思路。</p>
-                <span className="reading-mark" aria-hidden="true"><IconBook size={25} /></span>
+                <span className="reading-mark" aria-hidden="true"><MathLandscape mode="workbench" /></span>
               </div>
               <div className="paste-box">
                 <label className="reading-input-label" htmlFor="reading-problem-input">题目正文</label>

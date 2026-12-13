@@ -1,3 +1,5 @@
+import { lessons } from '../lib/cardLessons.js'
+import { Reflection, Sketch } from '../components/Lesson.jsx'
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { IconStar } from '../components/Icons.jsx'
 import { loadFavorites, saveFavorites } from '../store.js'
@@ -53,7 +55,7 @@ const CARDS = [
   },
   {
     id: 'tide-cycle', level: '高中', title: '周期和周期性', topic: '识别重复规律',
-    definition: '一个规律每隔固定的间隔重复一次，就具有周期性。最小的正重复间隔叫周期。',
+    definition: '一个规律每隔固定的间隔重复一次，就具有周期性。如果存在最小的正重复间隔，就称它为最小正周期。',
     applications: '钟摆的摆动、旋转物体的位置、潮高的起伏，都能帮助理解周期。读实际数据时，应比较多次相同的变化阶段。',
     boundary: '有起伏只说明数值在波动。判断周期要看相同的变化是否按大致相同的间隔重复。',
     example: '固定重复和不等间隔起伏',
@@ -205,7 +207,8 @@ export default function SecondaryCards() {
   const restoreFocus = useRef(false)
   useLayoutEffect(() => {
     if (selected) {
-      cardTitle.current?.focus()
+      cardTitle.current?.closest('article')?.scrollIntoView({block: 'start'})
+      cardTitle.current?.focus({ preventScroll: true })
     } else if (restoreFocus.current) {
       restoreFocus.current = false
       document.getElementById(lastButton.current)?.focus()
@@ -227,7 +230,6 @@ export default function SecondaryCards() {
     <section className="secondary-library" aria-labelledby="secondary-library-title">
       <div className="secondary-library-heading">
         <h2 id="secondary-library-title">中学建模知识卡</h2>
-        <p>理解建模里常用的概念，再用互动图观察它们。</p>
       </div>
       <div className="kl-scopes" role="group" aria-label="选择学段">
         {['初中', '高中', '收藏'].map((group) => (
@@ -241,23 +243,29 @@ export default function SecondaryCards() {
             <IconStar size={16} filled={favorites.includes(selected)} /> {favorites.includes(selected) ? '已收藏' : '收藏卡片'}
           </button>
         </div>
-        <p className="secondary-topic">{card.level} · {card.topic}</p>
-        <h3 ref={cardTitle} tabIndex={-1}>{card.title}</h3>
-        <p className="secondary-definition">{card.definition}</p>
-        <section className="secondary-section">
-          <h4>在哪里会用到</h4>
-          <p>{card.applications}</p>
-        </section>
-        <section className="secondary-section secondary-boundary">
-          <h4>容易混淆的地方</h4>
-          <p>{card.boundary}</p>
-        </section>
-        <section className="secondary-section">
-          <h4>互动示例 · {card.example}</h4>
-          <p>{card.context}</p>
-          <p>{card.activity}</p>
-          <CardExample card={card} />
-        </section>
+        <div className="lesson-study">
+          <div className="lesson-reading">
+            <p className="secondary-topic">{card.level} · {card.topic}</p>
+            <h3 ref={cardTitle} tabIndex={-1}>{card.title}</h3>
+            <p className="lesson-prompt">{lessons[card.id].prompt}</p>
+            <p className="secondary-definition">{card.definition}</p>
+            <section className="secondary-section">
+              <h4>在哪里会用到</h4>
+              <p>{card.applications}</p>
+            </section>
+            <section className="secondary-section secondary-boundary">
+              <h4>容易混淆的地方</h4>
+              <p>{card.boundary}</p>
+            </section>
+          </div>
+          <section className="secondary-section lesson-lab">
+            <h4>互动示例 · {card.example}</h4>
+            <p>{card.context}</p>
+            <p>{card.activity}</p>
+            <CardExample card={card} />
+          </section>
+        </div>
+        <Reflection id={card.id} />
       </article> : visible.length > 0 ? <div className="secondary-card-list">
         {visible.map((entry) => (
           <button key={entry.id} id={'secondary-card-' + entry.id} type="button" className="kl-entry"
@@ -265,7 +273,10 @@ export default function SecondaryCards() {
               lastButton.current = event.currentTarget.id
               setSelected(entry.id)
             }}>
-            <span><small>{entry.topic}</small><strong>{entry.title}</strong><span className="kl-entry-summary">{entry.definition}</span></span>
+            <span className="lesson-cover"><Sketch id={entry.id} /></span>
+            <span className="lesson-entry-text"><small>{entry.level} · {entry.topic}</small><strong>{entry.title}</strong>
+              <span>{lessons[entry.id].prompt}</span>
+            </span>
           </button>
         ))}
       </div> : <p className="kl-empty">还没有收藏。打开一张卡片，即可收藏。</p>}

@@ -5,6 +5,7 @@
  * 启动：node --use-system-ca server/index.js
  */
 import express from 'express'
+import { isTestServer } from './data-directory.js'
 import fs from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import path from 'node:path'
@@ -31,6 +32,7 @@ app.get('/api/health', (_req, res) => {
   const time = new Date().toISOString()
   try {
     db.prepare('SELECT 1').get()
+    if (isTestServer) res.set('X-MMG-Test-Pid', String(process.pid))
     res.json({ ok: true, name, time, dbOk: true, schemaVersion: workspaceSchemaVersion(db) })
   } catch {
     res.status(503).json({ ok: false, name, time, dbOk: false, schemaVersion: null })

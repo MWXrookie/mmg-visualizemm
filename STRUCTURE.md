@@ -28,10 +28,12 @@ MMG_VisualizeMM/                                    📦 项目根目录
 │       ├── 📦 components/MD.jsx                    ← Markdown 渲染组件
 │       ├── 📦 lib/pyodide.js                       ← 浏览器内 Python 运行器
 │       ├── 📄 lib/workspacePersistence.js          ← 工作区字段、写入版本、冲突与离页请求
+│       ├── 📦 university/                          ← 大学方法目录、推演、互动实验与计算模型
 │       └── 📦 pages/                               ← LearningEntry 分区入口、三台、设置及大学与中学知识卡片
 │
 ├── 📦 server/
 │   ├── 📄 index.js                                 ← Express 入口、路由装配、静态托管、健康检查与停机
+│   ├── 📄 data-directory.js                        ← 工作区路径与测试临时目录校验
 │   ├── 📄 workspaces.js                            ← SQLite 迁移、版本校验、工作区与备份
 │   ├── 📄 telemetry.js                             ← 本地使用记录及导出
 │   ├── 📄 parse.js / pdf-layout.js                 ← 附件解析和 PDF 原件预览、版面处理
