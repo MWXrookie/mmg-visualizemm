@@ -1,112 +1,185 @@
 import React, { useEffect, useRef } from 'react'
-import { IconArrowLeft, IconBook, IconChevronRight, IconCode, IconCompass, IconMoon, IconSun } from '../components/Icons.jsx'
+import {
+  IconArrowLeft,
+  IconSearch,
+  IconPlay,
+  IconChevronRight,
+  IconMoon,
+  IconSun,
+} from '../components/Icons.jsx'
+import SectionArt from '../components/SectionArt.jsx'
+import MathMark from '../components/MathMark.jsx'
+import MathLandscape from '../components/MathLandscape.jsx'
 import SecondaryCards from './SecondaryCards.jsx'
 import './learning-entry.css'
 
-const HOME_WORKFLOW = [
-  { no: '01', label: '读题定位' },
-  { no: '02', label: '思路树梳理' },
-  { no: '03', label: '浏览器编程' },
-]
+const KnowledgeLibrary = React.lazy(() =>
+  import('./Cards.jsx').then((m) => ({ default: m.KnowledgeLibrary })),
+)
 
-const UNIVERSITY_CHECKLIST = [
-  { no: '01', title: '读题工作台', desc: '导入题干与附件表格，划词标出约束、目标与已知条件。', icon: IconBook },
-  { no: '02', title: '建模思路梳理', desc: '在思路树拆解小问与假设，附带小墨追问与知识卡核对。', icon: IconCompass },
-  { no: '03', title: '编程工作台', desc: '基于拆解步骤生成并运行 Python 代码，对比图表与历次输出。', icon: IconCode },
-]
+const samples = './MMG-Explore.html'
 
-export default function LearningEntry({ view, theme, onToggleTheme, resumeWorkspace, onStart, onResume }) {
+function SampleLink() {
+  return (
+    <a className="sample-link" href={samples} target="_blank" rel="noopener">
+      <IconPlay size={17} />
+      <span>
+        <b>五篇探索实验</b>
+        <small>遗传算法、中位数、线性回归、相关性、模拟退火</small>
+      </span>
+      <span className="sample-launch">打开手册 ↗</span>
+    </a>
+  )
+}
+
+function PersonalSpace({ experiments }) {
+  const [queries, setQueries] = React.useState({})
+  const mode = experiments ? 'experiment' : 'study'
+  const placeholder = experiments ? '搜索实验' : '搜索方法或问题'
+  return (
+    <div className="personal-space">
+      <nav aria-label="个人学习区" className="space-nav">
+        <a href="#/university" aria-current={!experiments ? 'page' : undefined}>
+          学习
+        </a>
+        <a href="#/university/experiments" aria-current={experiments ? 'page' : undefined}>
+          实验
+        </a>
+        <input
+          type="search"
+          aria-label={placeholder}
+          placeholder={placeholder}
+          value={queries[mode] || ''}
+          onChange={(ev) => setQueries({ ...queries, [mode]: ev.target.value })}
+        />
+      </nav>
+      <SampleLink />
+      <React.Suspense fallback={<p>正在打开目录…</p>}>
+        <KnowledgeLibrary scope={mode} query={queries[mode] || ''} />
+      </React.Suspense>
+    </div>
+  )
+}
+
+export default function LearningEntry({
+  onLookup,
+  view,
+  theme,
+  onToggleTheme,
+  resumeWorkspace,
+  onStart,
+  onResume,
+}) {
   const heading = useRef(null)
 
   useEffect(() => {
+    heading.current?.closest('.learning-entry')?.scrollTo(0, 0)
     heading.current?.focus({ preventScroll: true })
   }, [view])
 
   const isHome = view === 'home'
-  const isUniversity = view === 'university'
+  const experiments = view === 'university/experiments'
+  const isUniversity = view === 'university' || experiments
   const title = isHome ? '数学建模工作台' : isUniversity ? '大学生学习' : '中学生学习'
-  const eyebrow = isHome
-    ? 'RESEARCH & MODELING STUDIO'
-    : isUniversity
-      ? 'TRACK 01 · UNIVERSITY WORKSPACE'
-      : 'TRACK 02 · SECONDARY CONCEPTS'
+  const eyebrow = isHome ? 'MMG   /   LEARNING STUDIO' : isUniversity ? '个人学习区' : '初中与高中'
   const subtitle = isHome
-    ? '面向数学建模自学的三台一体工作环境：把题干依据、结构化思路与可运行代码留在同一张工作台里。'
+    ? '从一个问题开始，或打开上次的工作区。'
     : isUniversity
-      ? '携带自己的赛题或课程题目进入三台工作区，完整保留拆解过程与代码结果。'
-      : '面向初中与高中的数学建模基础概念，通过交互式图像理解变量、关系与边界。'
+      ? experiments
+        ? '挑一个实验，先猜一猜结果，再动手改变条件，看看什么发生了变化。'
+        : '从感兴趣的问题开始，查方法、看例子，或收藏想再读的内容。'
+      : '选一个问题，先说说你的猜想，再用图表检验。'
 
   return (
-    <div className="learning-entry">
+    <div className="learning-entry" data-section={view}>
       <div className="learning-entry-topbar">
         <header className="learning-entry-header">
           {isHome ? (
             <span className="learning-entry-brand">
-              <span className="learning-brand-mark" aria-hidden="true">M</span>
-              <span>MMG · 数学建模学习工作台</span>
+              <span className="learning-brand-mark" aria-hidden="true">
+                <MathMark />
+              </span>
+              <span>首页</span>
             </span>
           ) : (
             <div className="learning-entry-crumbs">
-              <a className="learning-entry-back" href="#/home"><IconArrowLeft size={15} /> 返回主页</a>
-              <span className="learning-crumb-sep" aria-hidden="true">/</span>
-              <span className="learning-crumb-current" aria-hidden="true">{isUniversity ? '01 大学生学习' : '02 中学生学习'}</span>
+              <a className="learning-entry-back" href="#/home">
+                <IconArrowLeft size={15} /> 返回主页
+              </a>
+              <span className="learning-crumb-sep" aria-hidden="true">
+                /
+              </span>
+              <span className="learning-crumb-current" aria-hidden="true">
+                {isUniversity ? '01 大学生学习' : '02 中学生学习'}
+              </span>
             </div>
           )}
-          <button
-            type="button"
-            className="btn btn-ghost btn-sm learning-theme-btn"
-            onClick={onToggleTheme}
-            aria-label={theme === 'dark' ? '切换浅色' : '切换深色'}
-            title={theme === 'dark' ? '切换浅色' : '切换深色'}
-          >
-            {theme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
-          </button>
+          <div className="entry-tools">
+            <button type="button" aria-label="搜索工作台" className="btn btn-ghost btn-sm" onClick={onLookup}>
+              <IconSearch size={16} />
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm learning-theme-btn"
+              onClick={onToggleTheme}
+              aria-label={theme === 'dark' ? '切换浅色' : '切换深色'}
+              title={theme === 'dark' ? '切换浅色' : '切换深色'}
+            >
+              {theme === 'dark' ? <IconSun size={15} /> : <IconMoon size={15} />}
+            </button>
+          </div>
         </header>
       </div>
 
       <section className="learning-entry-body" aria-labelledby="learning-entry-title">
         <div className="learning-hero">
+          {!isHome && <MathLandscape key={view} mode={view} />}
           <div className="learning-eyebrow">
             <span className="learning-eyebrow-rule" aria-hidden="true" />
             <span>{eyebrow}</span>
           </div>
-          <h1 id="learning-entry-title" ref={heading} tabIndex={-1}>{title}</h1>
+          <h1 id="learning-entry-title" ref={heading} tabIndex={-1}>
+            {title}
+          </h1>
           <p className="learning-subtitle">{subtitle}</p>
 
+          {isUniversity && (
+            <aside className="space-work" aria-label="建模工作台">
+              {resumeWorkspace && <span>最近学习 · {resumeWorkspace.title || '未命名题目'}</span>}
+              {resumeWorkspace && (
+                <button className="btn btn-ghost" onClick={() => onResume(resumeWorkspace.id)}>
+                  继续学习
+                </button>
+              )}
+              <button className="btn btn-ghost" onClick={onStart}>
+                导入自己的题目
+              </button>
+            </aside>
+          )}
           {isHome && (
-            <ol className="learning-workflow-strip" aria-label="核心学习流程">
-              {HOME_WORKFLOW.map((step, index) => (
-                <li key={step.no} className="learning-workflow-step">
-                  <span className="learning-step-no">{step.no}</span>
-                  <span className="learning-step-label">{step.label}</span>
-                  {index < HOME_WORKFLOW.length - 1 && <span className="learning-step-arrow" aria-hidden="true">→</span>}
-                </li>
-              ))}
-            </ol>
+            <button className="home-search" onClick={onLookup}>
+              <IconSearch size={19} />
+              <span>搜索方法、工作区或页面</span>
+              <kbd>Ctrl K</kbd>
+            </button>
           )}
         </div>
 
         {isHome && (
           <nav className="learning-section-links" aria-label="学习分区">
             <a className="card learning-section-link" href="#/university">
-              <div className="learning-card-meta">
-                <span className="learning-card-index">01</span>
-                <span className="learning-card-tag">自主题干 · 三台联动</span>
-              </div>
+              <SectionArt />
               <h2>大学生学习</h2>
-              <p>带自己的题目，从读题、梳理思路到编程验证。</p>
+              <p>统计方法、算法实验与自主建模</p>
               <span className="learning-card-cta">
-                <span>进入工作台</span>
+                <span>进入个人学习区</span>
                 <IconChevronRight size={15} />
               </span>
             </a>
             <a className="card learning-section-link" href="#/secondary">
-              <div className="learning-card-meta">
-                <span className="learning-card-index">02</span>
-                <span className="learning-card-tag">初中 / 高中 · 交互图解</span>
-              </div>
+              <SectionArt school />
               <h2>中学生学习</h2>
-              <p>面向初中和高中的数学建模学习。</p>
+              <p>从图解和生活情境理解数学</p>
               <span className="learning-card-cta">
                 <span>浏览知识卡</span>
                 <IconChevronRight size={15} />
@@ -115,44 +188,19 @@ export default function LearningEntry({ view, theme, onToggleTheme, resumeWorksp
           </nav>
         )}
 
-        {isUniversity && (
-          <div className="card learning-entry-panel learning-uni-panel">
-            <div className="learning-uni-grid">
-              <div className="learning-uni-main">
-                <div className="learning-panel-kicker">WORKSPACE ENTRY</div>
-                <p className="learning-entry-description">
-                  粘贴或上传自己的题目。先挑一个想弄清的问题，想一想目标是什么、题目给了哪些条件、你卡在哪里。
-                </p>
-                <div className="learning-entry-actions">
-                  <button type="button" className="btn btn-primary" onClick={onStart}>导入自己的题目</button>
-                  {resumeWorkspace && (
-                    <button type="button" className="btn btn-ghost" onClick={() => onResume(resumeWorkspace.id)}>继续学习</button>
-                  )}
-                </div>
-                {resumeWorkspace && (
-                  <div className="learning-resume-box">
-                    <p className="learning-resume-title">最近学习 · {resumeWorkspace.title || '未命名题目'}</p>
-                  </div>
-                )}
-              </div>
-
-              <aside className="learning-uni-checklist" aria-label="工作台内三步流程">
-                <div className="learning-panel-kicker">INSIDE THE STUDIO</div>
-                <ol className="learning-checklist">
-                  {UNIVERSITY_CHECKLIST.map(({ no, title: stepTitle, desc, icon: StepIcon }) => (
-                    <li key={no} className="learning-checklist-item">
-                      <span className="learning-checklist-no">{no}</span>
-                      <div className="learning-checklist-copy">
-                        <strong><StepIcon size={14} /> {stepTitle}</strong>
-                        <p>{desc}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </aside>
-            </div>
-          </div>
+        {isHome && (
+          <>
+            <SampleLink />
+            {resumeWorkspace && (
+              <button className="recent-entry" onClick={() => onResume(resumeWorkspace.id)}>
+                <span>继续上次的工作</span>
+                <b>{resumeWorkspace.title || '未命名题目'}</b>
+                <IconChevronRight size={16} />
+              </button>
+            )}
+          </>
         )}
+        {isUniversity && <PersonalSpace experiments={experiments} />}
 
         {view === 'secondary' && (
           <div className="learning-secondary-wrap">

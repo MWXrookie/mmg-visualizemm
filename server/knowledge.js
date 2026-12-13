@@ -95,8 +95,9 @@ export function loadAllChunks() {
   const chunks = []
   for (const f of files) {
     const raw = fs.readFileSync(path.join(PAPER_DIR, f), 'utf8')
-    let text = raw
-      .replace(/^---[\s\S]*?---/m, '')
+    let text = raw.replace(/\r\n?/g, '\n')
+      // 只识别文件开头的元数据。正文分隔线之间可能是一整张知识卡。
+      .replace(/^\uFEFF?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/, '')
       .replace(/```[\s\S]*?```/g, (m) => m.slice(0, 120))
     // 论文全文才截断参考文献区；方法库/卡片库保留全文（结构化内容都有用）
     if (sourceType(f) === 'paper') {
