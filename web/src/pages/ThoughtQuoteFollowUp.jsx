@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { chat, streamChat } from '../api.js'
 import { IconClose, IconSend, IconSparkles } from '../components/Icons.jsx'
 import MD from '../components/MD.jsx'
+import { needsDirections } from '../lib/moConversation.js'
 
 const SELECTION_LIMIT = 2400
 const PICKER_WIDTH = 116
@@ -12,17 +13,20 @@ function selectionAnchor(node) {
   return element?.closest('button, input, textarea, select, [contenteditable]') ? null : element?.closest('[data-thought-quote]')
 }
 
-export default function ThoughtQuoteFollowUp({ host, settings, getContext }) {
+export default function ThoughtQuoteFollowUp({ host, settings, getContext, active, cite, askMo }) {
   const [selection, setSelection] = useState(null)
   const [branch, setBranch] = useState(null)
 
-  function openBranch() {
+  function openBranch(temporary = false) {
     if (!selection?.source.isConnected || !selection.source.getClientRects().length) {
       setSelection(null)
       return
     }
     const { source, text } = selection
-    setBranch({ source, text, ...getContext(source.dataset.thoughtQuote, text) })
+    const quote = { source: source.dataset.thoughtQuote === 'chat' ? '思路树 · 小墨对话' : '思路树', text }
+    if (!active) askMo(quote)
+    else if (!temporary) cite(quote)
+    else setBranch({ source, text, ...getContext(source.dataset.thoughtQuote, text) })
     setSelection(null)
     window.getSelection()?.removeAllRanges()
   }
@@ -41,7 +45,7 @@ export default function ThoughtQuoteFollowUp({ host, settings, getContext }) {
       const current = window.getSelection()
       const source = selectionAnchor(current?.anchorNode)
       const text = current?.toString().trim()
-      if (!text || !source || source !== selectionAnchor(current.focusNode) || !workspace.contains(source) || !current.rangeCount) {
+      if (document.querySelector('.mo-panel') || !text || !source || source !== selectionAnchor(current.focusNode) || !workspace.contains(source) || !current.rangeCount) {
         setSelection(null)
         return
       }
@@ -99,18 +103,20 @@ export default function ThoughtQuoteFollowUp({ host, settings, getContext }) {
   return (
     <>
       {selection && !branch && (
-        <button type="button" className="btn btn-primary btn-sm thought-quote-picker"
-          aria-keyshortcuts="Alt+Enter" title="临时问小墨（Alt+Enter）"
-          style={{ left: selection.x, top: selection.y }} onPointerDown={event => event.preventDefault()} onClick={openBranch}>
-          <IconSparkles size={14} /> 临时问小墨
-        </button>
+        <div className="thought-quote-picker" style={{ left: Math.max(4, selection.x - (active ? 105 : 0)), top: selection.y }}
+          onPointerDown={event => event.preventDefault()}>
+          <button type="button" className="btn btn-primary btn-sm" aria-keyshortcuts="Alt+Enter" onClick={() => openBranch()}>
+            <IconSparkles size={14} /> {active ? '引用到对话' : '问小墨'}
+          </button>
+          {active && <button type="button" className="btn btn-sm" onClick={() => openBranch(true)}>临时问小墨</button>}
+        </div>
       )}
-      {branch && <QuoteConversation branch={branch} settings={settings} onClose={closeBranch} />}
+      {branch && <QuoteConversation branch={branch} settings={settings} onClose={closeBranch} askMo={askMo}/>}
     </>
   )
 }
 
-function QuoteConversation({ branch, settings, onClose }) {
+function QuoteConversation({ branch, settings, onClose, askMo }) {
   const [draft, setDraft] = useState('')
   const [messages, setMessages] = useState([])
   const [pending, setPending] = useState('')
@@ -133,6 +139,11 @@ function QuoteConversation({ branch, settings, onClose }) {
     event?.preventDefault()
     const text = draft.trim()
     if (!text || activeRequest.current) return
+    if (needsDirections(text)) {
+      onClose()
+      askMo({ source: '思路树 · 临时追问', text: branch.text }, text)
+      return
+    }
     if (!settings.apiKey) {
       setError('请先在「模型设置」配置 API Key')
       return

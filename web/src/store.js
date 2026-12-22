@@ -6,6 +6,7 @@ const STORAGE_WARNING = '本地存储空间不足，部分设置或收藏未能�
 export const PROVIDERS = [
   { id: 'dashscope', label: '通义百炼', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: 'qwen-plus' },
   { id: 'deepseek', label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat' },
+  { id: 'deepseek-flash', label: 'DeepSeek Flash', baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash' },
   { id: 'openai', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-4o-mini' },
   { id: 'custom', label: '自定义（OpenAI 兼容）', baseUrl: '', model: '' },
 ]

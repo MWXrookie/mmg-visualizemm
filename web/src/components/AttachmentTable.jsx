@@ -23,7 +23,7 @@ export default function AttachmentTable({ a, onRemove }) {
         </div>
       )}
       <div className="table-scroll" tabIndex={0} role="region" aria-label={`${a.name} 表格预览`}>
-        <table className="tbl">
+        <table className="tbl" data-mo-table={`${a.id}:${Math.min(idx, tables.length - 1)}`} data-mo-source={a.name}>
           <thead><tr>{t.headers.map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
           <tbody>
             {t.rows.slice(0, 10).map((r, ri) => (

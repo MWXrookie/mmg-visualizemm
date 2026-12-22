@@ -4,3 +4,8 @@ tests/fixtures/golden/cases/** -text
 tests/fixtures/golden/cases/*/source/* -text -diff
 # Public copies are compared byte-for-byte with the protected golden cases.
 web/public/examples/** -text
+# Keep the teaching reference and checksum-indexed offline trials identical on Windows.
+docs/02-设计/MMG大学知识卡·师生交互试看版.html text eol=lf
+docs/02-设计/MMG大学知识卡片·教师审阅版.html text eol=lf
+web/public/MMG-Explore.html text eol=lf
+docs/02-设计/模拟退火/v*/MMG-Anneal-*.html text eol=lf

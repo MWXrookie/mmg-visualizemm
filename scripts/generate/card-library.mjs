@@ -8,6 +8,10 @@ for (const c of cards) {
     throw Error(c.id)
   lines.push('### 卡片：' + c.title, '- 章节：' + c.tag, '- 问题：' + c.question)
   if (c.lesson) lines.push("- 探索原理：" + c.definition, "- 探索实验：" + c.demoGuide)
+  if (!c.learning) {
+    if (!c.definition || !c.example) throw Error('速查缺少概念或例子 ' + c.id)
+    lines.push('- 概念：' + c.definition, '- 示例：' + c.example)
+  }
   if (c.exp) lines.push('- 原理：' + c.definition, '- 教学实验：' + c.exp.lab, '- 应用：' + c.exp.apply)
   if (c.practice) lines.push('- 推演：' + c.practice[0], '- 解读：' + c.practice[1])
   lines.push('- 适用：' + c.when, '- 边界：' + c.cautions, '- 参考：' + c.src, '', '---', '')

@@ -363,9 +363,10 @@ test('本地工作区可上传题干、跨工作台持久化并完成备份恢�
   expect(browserErrors).toEqual([])
 })
 
-test('模拟模型可完成整体解读与代码生成，Pyodide 断网有明确错误', async ({ page }) => {
+test('模拟模型可完成整体解读与代码生成，Pyodide 网络和本地核心均不可用时有明确错误', async ({ page }) => {
   await installModelMocks(page)
   await page.route('https://cdn.jsdelivr.net/**', (route) => route.abort('internetdisconnected'))
+  await page.route('**/python-core/**', route => route.abort('internetdisconnected'))
 
   await page.goto(`${baseURL}/#/settings`)
   await page.locator('#api-key').fill('smoke-key-not-real')
@@ -421,6 +422,7 @@ test('模拟模型可完成整体解读与代码生成，Pyodide 断网有明确
   await page.getByRole('button', { name: '运行', exact: true }).click()
   await expect(page.locator('.out-pane > .alert.error')).toContainText('Pyodide 加载失败：请检查网络')
   await page.unroute('https://cdn.jsdelivr.net/**')
+  await page.unroute('**/python-core/**')
   await installFakePyodide(page)
   await page.getByRole('button', { name: '运行', exact: true }).click()
   await expect(page.locator('.result-box')).toContainText('模拟')
@@ -715,7 +717,7 @@ test('主页分流，大学分区可以续学或导入自己的题目', async ({
   await expect(page.getByRole('heading', { name: '中学生学习' })).toBeFocused()
   await page.getByRole('link', { name: '返回主页' }).click()
   await page.getByRole('link', { name: /大学生学习/ }).click()
-  await expect(page.getByRole('heading', { name: '大学生学习' })).toBeFocused()
+  await expect(page.getByRole('heading', { name: '建模方法库' })).toBeFocused()
   expect(await page.locator('.learning-entry').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
   await expect(page.getByText(`最近学习 · ${oldTitle}`)).toBeVisible()
   await page.getByRole('button', { name: '继续学习' }).click()
@@ -743,7 +745,7 @@ test('主页分流，大学分区可以续学或导入自己的题目', async ({
   expect((await oldWorkspace.json()).workspace?.problemText).toBe(oldProblem)
 
   await page.goto(`${baseURL}/#/examples`)
-  await expect(page.getByRole('heading', { name: '大学生学习' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '建模方法库' })).toBeVisible()
   await page.getByRole('button', { name: '导入自己的题目' }).click()
   const fileChooser = page.waitForEvent('filechooser')
   await page.getByRole('button', { name: '上传题干', exact: true }).click()
@@ -1359,6 +1361,11 @@ test('划选后临时问小墨继承原对话，关闭清掉分支', async ({ pa
     await selectQuote()
     await expect(picker).toBeVisible()
     await page.keyboard.press('Alt+Enter')
+    await expect(main.getByRole('button', {name:'移除引用'})).toBeVisible()
+    await expect(composer).toHaveValue('这是一条主线草稿')
+    await main.getByRole('button', {name:'移除引用'}).click()
+    await selectQuote()
+    await picker.click()
     await expect(tempChat).toBeVisible()
     await expect(tempChat).not.toContainText(branchReply)
     await tempChat.getByRole('button', { name: '关闭临时追问' }).click()
@@ -1530,6 +1537,63 @@ test('思路树右侧整理保留草稿与节点位置，小墨可以独立对�
     await page.getByRole('button', { name: '小墨', exact: true }).click()
     await expect(inspector).toHaveCount(0)
     await expect(composer).toBeInViewport()
+  } finally {
+    await page.request.delete(`${baseURL}/api/workspaces/${id}`)
+  }
+})
+
+test('小墨在关闭草稿引导后仍区分概念、论文和学生判断', async ({ page }) => {
+  const id = 'tutor-boundaries'
+  await page.request.post(`${baseURL}/api/workspaces`, { data: {
+    id, title: '小墨证据检查', problemText, attachments: [], overview: '', code: '',
+    breakdown: [{ id: 'review', title: '两队比较', idea: '我想比较等待时间的波动。', steps: [], refs: [] }],
+  } })
+  const calls = [], searches = []
+  try {
+    await page.addInitScript(key => localStorage.setItem('mmg_current_ws_v1', key), id)
+    page.on('request', req => {
+      if (req.url().endsWith('/api/knowledge/search')) searches.push(req.postDataJSON().query)
+    })
+    await page.route('**/api/chat/stream', route => {
+      calls.push(route.request().postDataJSON().messages)
+      return route.fulfill({ contentType:'text/event-stream', body: `data: {"delta":"收到第${calls.length}条提问"}\n\ndata: {"done":true}\n\n` })
+    })
+    await page.goto(`${baseURL}/#/settings`)
+    await expect(page.getByText('思路草稿引导', { exact:true })).toBeVisible()
+    const guide = page.getByRole('switch', {name:'切换思路草稿引导'})
+    await guide.click()
+    await expect(guide).toHaveAttribute('aria-checked', 'false')
+    await page.locator('#api-key').fill('offline-fixture')
+    await page.getByRole('button', { name: '保存设置', exact:true }).click()
+    await page.getByRole('button', { name: '建模思路梳理', exact:true }).click()
+    await page.getByRole('button', { name: '询问 两队比较', exact:true }).click()
+    const dialog = page.getByRole('dialog', { name: '小墨', exact:true })
+    await expect(dialog).toContainText('方案由你选')
+    const input = dialog.getByRole('textbox', { name:'建模对话' })
+    const concept = '标准差是什么？'
+    const source = '这里查一下 2021 C 的 C066 论文如何把熵权法和 TOPSIS 用在供应商评价里？'
+    for (const [index, question] of [concept, source].entries()) {
+      await input.fill(question)
+      await input.press('Enter')
+      await expect(dialog).toContainText('收到第' + (index + 1) + '条提问')
+    }
+    expect(calls[0][0].content).toContain('知识卡《知识卡片库-概念速查》（卡片：方差与标准差）')
+    expect(calls[1][0].content).toMatch(/论文原文（文本提取）《2021-C题-优秀论文-C066》（第 [0-9–]+ 页）/)
+    await dialog.getByRole('button', { name:'核对依据' }).click()
+    expect(calls).toHaveLength(2)
+    await input.press('Enter')
+    await expect(dialog).toContainText('收到第3条提问')
+    expect(searches).toEqual([concept, source])
+    expect(calls[2][0].content).not.toContain('【本地检索参考】')
+    expect(calls[2][0].content).toContain('不要代替用户选定答案')
+    expect(readThoughtContext(calls[2].at(-1).content).currentNode.idea).toBe('我想比较等待时间的波动。')
+    await dialog.getByRole('button', { name:'关闭浮窗' }).click()
+    await page.getByRole('button', {name:'编辑 两队比较', exact:true}).click()
+    await page.getByRole('button', {name:'AI 帮我写思路', exact:true}).click()
+    await expect(page.locator('.block-ai-suggestion')).toContainText('收到第4条提问')
+    expect(calls[3][0].content).toContain('用一句话整理已有想法')
+    expect(calls[3][1].content).toContain('已有想法：我想比较等待时间的波动。')
+    await expect(page.locator('.bk-idea')).toHaveValue('我想比较等待时间的波动。')
   } finally {
     await page.request.delete(`${baseURL}/api/workspaces/${id}`)
   }
@@ -2173,7 +2237,8 @@ test('原生Enter换行与立即离台刷新保留代码，批注迟到不覆盖
       await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ content: '# 中文说明\nvalue = 999' }) })
     })
     await editor.fill('# unusual English explanation\nvalue = 2')
-    await root.getByRole('button', { name: '中文化批注', exact: true }).click()
+    await root.getByRole('button', { name: '更多', exact: true }).click()
+    await root.getByRole('menuitem', { name: '中文化批注', exact: true }).click()
     await expect.poll(() => typeof release).toBe('function')
     await editor.fill('manual_value = 3')
     release()
@@ -2267,6 +2332,7 @@ test('题干修改后忽略旧解读，旧请求不能解除新解读等待', as
 
 test('AI思路建议保留手工输入，取消重开后忽略迟到结果', async ({ page }) => {
   const id = `idea-race-${Date.now()}`
+  const prompts = []
   const pending = []
   await page.request.post(`${baseURL}/api/workspaces`, { data: { id, title: 'AI草稿隔离', problemText,
     breakdown: [{ id: 'idea-block', title: '比较方案', idea: '原思路', quote: '', steps: [{ action: '检查', method: '原方法' }, { action: '行动2', method: '方法2' }, { action: '行动3', method: '方法3' }] }],
@@ -2274,6 +2340,7 @@ test('AI思路建议保留手工输入，取消重开后忽略迟到结果', asy
   try {
     await page.addInitScript((workspaceId) => localStorage.setItem('mmg_current_ws_v1', workspaceId), id)
     await page.route('**/api/chat/stream', async (route) => {
+      prompts.push(route.request().postDataJSON().messages)
       await new Promise((resolve) => pending.push(resolve))
       await route.fulfill({ contentType: 'text/event-stream', body: `data: ${JSON.stringify({ delta: 'AI建议' })}\n\ndata: {"done":true}\n\n` })
     })
@@ -2290,6 +2357,8 @@ test('AI思路建议保留手工输入，取消重开后忽略迟到结果', asy
     await expect.poll(() => pending.length).toBe(1)
     await idea.fill('用户正在输入')
     pending.shift()()
+    expect(prompts[0][0].content).toContain('填空式草稿')
+    expect(prompts[0][1].content).toContain('已有想法：原思路')
     await expect(block.locator('.block-ai-suggestion')).toContainText('AI建议')
     await expect(idea).toHaveValue('用户正在输入')
     await block.getByRole('button', { name: '使用AI建议', exact: true }).click()
@@ -4291,11 +4360,12 @@ test('单问聚焦纯三栏推进台支持留白方法、关联前提、条件�
     const idea = editor.getByRole('textbox', { name: '我的方案', exact: true })
     await expect(idea).toBeFocused()
     await expect(idea).toHaveValue('')
-    await expect(editor.locator('.focus-method-prompt')).toContainText('试着想一想')
+    const correlationPrompt = /非线性、离群点与分组.*相关接近零.*U 形规律.*你准备用什么证据检验这个方法？/
+    await expect(editor.locator('.focus-method-prompt')).toHaveText(correlationPrompt)
     await expect(editor.getByLabel('题目依据')).toHaveValue('')
     await idea.press('Control+Enter')
     const method = plan.locator('[data-kind="approach"]').filter({ hasText: payload.title })
-    await expect(method.locator('.focus-method-prompt')).toContainText('你打算怎么用？')
+    await expect(method.locator('.focus-method-prompt')).toHaveText(correlationPrompt)
     await method.getByRole('button', { name: '为 相关性分析 关联前提' }).click()
     await method.getByRole('checkbox', { name: /附件统计规则/ }).check()
     await method.getByRole('checkbox', { name: /附件统计规则/ }).press('Escape')
@@ -4336,7 +4406,7 @@ test('单问聚焦纯三栏推进台支持留白方法、关联前提、条件�
       prior: [evidenceText, questionId],
     })
     await page.reload()
-    await expect(method.locator('.focus-method-prompt')).toContainText('试着想一想')
+    await expect(method.locator('.focus-method-prompt')).toHaveText(correlationPrompt)
     await expect(original.locator('.focus-link-chip')).toHaveCount(2)
 
     const tabs = stage.getByRole('tablist', { name: '推进阶段' })
@@ -4375,22 +4445,25 @@ test('单问聚焦纯三栏推进台支持留白方法、关联前提、条件�
   }
 })
 
-test('学习页只展示最近工作区，展开后可搜索同名记录', async ({ page }) => {
+test('学习页默认展示最近三个工作区，展开后可搜索同名记录', async ({ page }) => {
   await page.route('**/api/workspaces', route => route.fulfill({ json: {
-    ok: true, workspaces: ['采购计划', '采购计划', '排课'].map((title, i) => ({
+    ok: true, workspaces: ['采购计划', '排课', '配送', '采购计划'].map((title, i) => ({
       id: 'sidebar-' + i, title, updatedAt: Date.now() - i * 60000,
     })),
   } }))
   await page.goto(baseURL + '/#/university/experiments')
-  await expect(page.locator('.sb-ws-item')).toHaveCount(1)
+  const recent = page.locator('.sb-ws-main')
+  await expect(recent).toHaveCount(3)
+  await expect(recent.last()).toHaveAttribute('aria-label', '配送')
   await page.locator('.sb-ws-heading button').click()
-  await expect(page.locator('.sb-ws-item')).toHaveCount(3)
+  await expect(page.locator('.sb-ws-item')).toHaveCount(4)
   await page.getByLabel('搜索工作区').fill('采购')
   await expect(page.locator('.sb-ws-item')).toHaveCount(2)
   const dates = await page.locator('.sb-ws-title small').allTextContents()
   expect(new Set(dates).size).toBe(2)
   await page.locator('.sb-ws-heading button').click()
-  await expect(page.locator('.sb-ws-item')).toHaveCount(1)
+  await expect(recent).toHaveCount(3)
+  await expect(recent.last()).toHaveAttribute('aria-label', '配送')
 })
 
 test('侧栏立即新建前保留代码，保存失败时停留在原区', async ({ page, request }) => {
@@ -4470,6 +4543,7 @@ test('并发上传时删除已有附件，晚到的结果不会恢复已删附�
   await files.setInputFiles({ name: 'first.txt', mimeType: 'text/plain', buffer: Buffer.from('first') })
   await expect.poll(() => Boolean(pending)).toBe(true)
   await page.getByTitle('删除附件').click()
+  await page.getByRole('dialog', { name: '删除附件' }).getByRole('button', { name: '删除', exact: true }).click()
   await files.setInputFiles({ name: 'second.txt', mimeType: 'text/plain', buffer: Buffer.from('second') })
   await expect(page.locator('.text-card')).toContainText('second.txt')
   await pending.continue()
@@ -4562,6 +4636,231 @@ test('使用指南在桌面和手机可完整阅读，目录指向当前工作�
   }
   await expect(page.locator('#planning')).toContainText('关联前提')
   await expect(page.locator('article')).not.toContainText('新建拆解块')
+})
+
+test('大学自学带回第二问，按问编程、核图并从备份重新接力', async ({ page, request }, testInfo) => {
+  test.setTimeout(240_000)
+  page.setDefaultTimeout(10_000)
+  const real = process.env.MMG_REAL_PYODIDE === '1'
+  const errors = [], calls = []
+  page.on('pageerror', error => errors.push(error.message))
+  const problem = '# 两组等待时间\n\n问题 1：比较甲乙两队的平均等待时间。\n\n问题 2：哪一队的等待时间更稳定？'
+  const note = '均值可能相同，我要比较各队等待时间偏离均值的程度。'
+  const code = [
+    '# 比较两组完整观测的总体标准差，单位为分钟',
+    'import csv, statistics',
+    'import matplotlib.pyplot as plt',
+    "with open('/data/attachment_1_sheet_1.csv', encoding='utf-8-sig') as f:",
+    '    rows = list(csv.DictReader(f))',
+    "values = [statistics.pstdev([float(row[key]) for row in rows]) for key in ['A', 'B']]",
+    "bars = plt.bar(['A', 'B'], values)",
+    "plt.ylabel('SD (min)')",
+    "print('SD_MIN', [bar.get_height() for bar in bars])",
+    "plt.savefig('/plot.png')",
+  ].join('\n')
+  await page.route('**/api/knowledge/search', route => route.fulfill({ json: { results: [] } }))
+  await page.route('**/api/chat**', route => {
+    const { messages } = route.request().postDataJSON()
+    calls.push(messages)
+    const delta = messages[0].content.includes('数学建模编程助手')
+      ? '```python\n' + code + '\n```'
+      : '如果其中一天的等待时间特别长，你会核对哪条记录？'
+    return route.fulfill({ contentType: 'text/event-stream', body: 'data: ' + JSON.stringify({delta}) + '\n\ndata: {"done":true}\n\n' })
+  })
+  const button = (name, root = page) => root.getByRole('button', { name, exact: true })
+  const snap = name => page.screenshot({ path: testInfo.outputPath(name + '.png'), animations: 'disabled' })
+  const current = () => page.evaluate(() => localStorage.getItem('mmg_current_ws_v1'))
+  const read = async id => (await (await request.get(baseURL + '/api/workspaces/' + id)).json()).workspace
+  await page.goto(baseURL + '/#/settings')
+  await page.locator('#api-key').fill('isolated-test-only')
+  await button('保存设置').click()
+  await button('首页').click()
+  await page.getByRole('link', {name:/大学生学习/}).click()
+  await button('导入自己的题目').click()
+  await page.locator('input[accept=".pdf,.md,.txt"]').setInputFiles({
+    name: '两组等待时间.md', mimeType: 'text/markdown', buffer: Buffer.from(problem),
+  })
+  await expect(page.locator('.page-view.active .ws-body')).toContainText('更稳定')
+  await page.locator('input[accept=".xlsx,.csv,.pdf,.txt,.md"]').setInputFiles({
+    name: '等待分钟.csv', mimeType: 'text/csv', buffer: Buffer.from('A,B\n5,3\n5,7\n5,3\n5,7'),
+  })
+  await expect(page.locator('.att-list .table-card')).toHaveCount(1)
+  const id = await current()
+  const find = async () => {
+    await page.keyboard.press('Control+k')
+    const search = page.getByRole('combobox', { name: /查找页面/ })
+    await search.fill('方差与标准差')
+    await search.press('Enter')
+  }
+  const reader = page.locator('dialog.u-dialog')
+  await button('返回大学生学习入口').click()
+  await page.getByRole('searchbox').fill('方差与标准差')
+  await page.locator('.u-entry').filter({hasText: '方差与标准差'}).first().click()
+  await expect(reader.locator('.u-target')).toContainText('两组等待时间')
+  await reader.getByLabel('我的选择依据').fill(note)
+  await snap('study')
+  await button('预览加入思路树', reader).click()
+  const preview = page.getByRole('dialog', { name: '加入思路树' })
+  await expect(preview.getByRole('textbox', { name: '我的方案', exact: true })).toHaveValue(note)
+  await button('取消', preview).click()
+  expect((await read(id)).breakdown).toHaveLength(0)
+  await find()
+  await reader.getByLabel('我的选择依据').fill(note)
+  await button('预览加入思路树', reader).click()
+  await preview.getByLabel('归属小问').selectOption('source-question:2')
+  await snap('preview')
+  await button('加入思路树', preview).click()
+  await expect.poll(async () => (await read(id)).breakdown[0]?.idea).toBe(note)
+  await button('建模思路梳理').click()
+  const stage = page.getByRole('region', {name: '单问聚焦推进台'})
+  const focus = n => button('聚焦 问题 ' + n).click()
+  const add = async (type, title, idea) => {
+    await button('添加 ' + type, stage).click()
+    const editor = stage.getByRole('group', { name: '轻编辑思路卡片' })
+    await editor.getByLabel('卡片标题').fill(title)
+    await editor.getByLabel(type, {exact:true}).fill(idea)
+    await button('保存', editor).click()
+  }
+  await focus(1)
+  await expect(stage).not.toContainText(note)
+  await add('已知条件', '甲乙样本量', '两列各有四条记录')
+  await add('我的方案', '比较均值', '分别求和再除以人数')
+  await focus(2)
+  await expect(stage).toContainText(note)
+  await add('已知条件', '单位相同', '两列均以分钟记录实际等待时间')
+  await button('为 方差与标准差 关联前提', stage).click()
+  await stage.getByRole('checkbox', {name:/单位相同/}).check()
+  await button('为 方差与标准差 关联前提', stage).click()
+  await button(/回看方差与标准差/, stage).click()
+  await button(/返回思路树/, reader).click()
+  await expect(button(/回看方差与标准差/, stage)).toBeFocused()
+  await button('询问 方差与标准差', stage).click()
+  const chat = page.getByRole('dialog', {name:'小墨'})
+  await snap('review')
+  const input = chat.getByRole('textbox', {name:'建模对话'})
+  for (const [label, keyword] of [['核对依据', '依据'], ['怎么检验', '检验']]) {
+    await button(label, chat).click()
+    await expect(input).toBeFocused()
+    await expect(input).toHaveValue(new RegExp(keyword))
+    await input.fill('')
+  }
+  await button('试找反例', chat).click()
+  await expect(input).toHaveValue(/反例/)
+  expect(calls).toHaveLength(0)
+  await input.fill('请只改一个条件，给我一个可能的反例。')
+  await input.press('Enter')
+  await expect(chat).toContainText('核对哪条记录')
+  const context = readThoughtContext(calls[0].at(-1).content)
+  expect(context.currentNode.idea).toBe(note)
+  expect(context.upstreamNodes.map(n => n.title)).not.toContain('甲乙样本量')
+  expect(context.upstreamNodes.map(n => n.title)).toContain('单位相同')
+  expect(calls[0][0].content).toContain('假设情境')
+  await button('关闭浮窗', chat).click()
+  const goCode = n => button('带着 问题 ' + n + ' 去编程').click()
+  const gen = page.getByRole('dialog', { name: '生成代码' })
+  const verifySelection = async n => {
+    await button('调整选卡').click()
+    await expect(gen.locator('.check-opt[aria-pressed="true"]')).toHaveCount(2)
+    await expect(gen.getByRole('region', {name:'问题 ' + n}).locator('[aria-pressed="true"]')).toHaveCount(2)
+    await expect(gen).toContainText('当前小问 · 问题 ' + n)
+  }
+  await goCode(2)
+  await verifySelection(2)
+  await snap('selection')
+  await button('全选', gen).click()
+  await expect(gen).not.toContainText('当前小问 ·')
+  await button('清空', gen).click()
+  await button('全选本问', gen.getByRole('region', {name:'问题 2'})).click()
+  await button('生成', gen).click()
+  const editor = page.getByRole('textbox', {name:'Python 代码'})
+  await expect(editor).toContainText('SD_MIN')
+  const prompt = calls[1].at(-1).content
+  expect(prompt).toContain('当前小问：问题 2')
+  expect(prompt).toContain(note)
+  expect(prompt).toContain('等待分钟.csv')
+  expect(prompt).not.toContain('分别求和再除以人数')
+  expect(prompt).not.toContain('超过上课时间')
+  if (real) {
+    await button('运行').click()
+    await expect(page.locator('.result-box')).toContainText('SD_MIN [0.0, 2.0]', { timeout: 180_000 })
+    const chart = page.getByRole('img', {name:'运行结果', exact:true})
+    await expect(chart).toBeVisible()
+    await expect.poll(() => chart.evaluate(el => el.naturalWidth)).toBeGreaterThan(100)
+    await snap('chart')
+  }
+  await button('返回思路树').click()
+  await focus(1)
+  await goCode(1)
+  if (real) {
+    await expect(page.locator('.latest-run-status')).toContainText('问题 2')
+    await expect(page.locator('.coding-handoff-banner')).toContainText('问题 1')
+    await snap('switched')
+  }
+  await verifySelection(1)
+  await expect(gen).toContainText('替换本题现有代码')
+  await button('取消', gen).click()
+  await expect(editor).toContainText('SD_MIN')
+  await expect.poll(async () => (await read(id)).code).toContain('SD_MIN')
+  const original = await read(id)
+  expect(original.breakdown).toHaveLength(4)
+  await page.reload()
+  await expect(editor).toContainText('SD_MIN')
+  await expect(page.getByRole('img', {name:'运行结果', exact:true})).toHaveCount(0)
+  await verifySelection(1)
+  await button('取消', gen).click()
+  if (await page.getByTitle('展开工作区侧栏', {exact:true}).isVisible()) await page.getByTitle('展开工作区侧栏', {exact:true}).click()
+  const download = page.waitForEvent('download')
+  await button('导出当前').click()
+  const buffer = await readFile(await (await download).path())
+  await page.locator('.sb-ws-backup input[type="file"]').setInputFiles({ name:'两问.mmg-workspace.json', mimeType:'application/json', buffer })
+  await expect.poll(current).not.toBe(id)
+  const copy = await read(await current())
+  for (const key of ['problemText', 'attachments', 'breakdown', 'code']) expect(copy[key]).toEqual(original[key])
+  await expect(page.locator('.coding-handoff-banner')).toHaveCount(0)
+  await button('建模思路梳理').click()
+  await focus(2)
+  await expect(stage).toContainText(note)
+  await expect(stage.locator('.focus-link-chip')).toContainText('单位相同')
+  await goCode(2)
+  await verifySelection(2)
+  expect(calls).toHaveLength(2)
+  expect(errors).toEqual([])
+})
+
+test('自定义小问接力只带本问与共享前提，变更归属后不沿用旧预选', async ({ page, request }) => {
+  const id = 'custom-question-handoff'
+  const title = '比较不同季节的观测误差并说明哪一段数据需要重新采集'
+  const data = { id, title: '采样核验', problemText:'按季节核对观测数据。', breakdown: [
+    {id:'one', kind:'question', questionNumber:1, title:'汇总采样记录'},
+    {id:'two', kind:'question', questionNumber:2, title},
+    {id:'common', kind:'evidence', title:'采样间隔相同', unlinked:true},
+    {id:'a', kind:'approach', title:'仅供第一问统计', questionId:'one', parentIds:['one','common']},
+    {id:'b', kind:'approach', title:'对比季节偏差', questionId:'two', parentIds:['two','common']},
+    {id:'extra', kind:'note', title:'无关草稿', unlinked:true},
+  ] }
+  const url = baseURL + '/api/workspaces'
+  expect((await request.post(url, {data})).ok()).toBe(true)
+  await page.addInitScript(value => localStorage.setItem('mmg_current_ws_v1', value), id)
+  await page.goto(baseURL + '/#/modeling')
+  await page.getByRole('button', {name:'聚焦 ' + title, exact:true}).click()
+  await page.getByRole('button', {name:'带着 ' + title + ' 去编程', exact:true}).click()
+  const gen = page.getByRole('dialog', {name:'生成代码'})
+  await page.getByRole('button', {name:'调整选卡'}).click()
+  const selected = gen.locator('.check-opt[aria-pressed=true]')
+  await expect(selected).toHaveCount(2)
+  await expect(selected.filter({hasText:'采样间隔相同'})).toHaveCount(1)
+  await expect(selected.filter({hasText:'对比季节偏差'})).toHaveCount(1)
+  await page.getByRole('button', {name:'取消', exact:true}).click()
+  // Change ownership in another client while this tab still has a previous handoff.
+  const {workspace} = await (await request.get(url + '/' + id)).json()
+  const moved = workspace.breakdown.map(node => node.id === 'b'
+    ? {...node, questionId:'one', parentIds:['one','common']} : node)
+  expect((await request.post(url, {data:{...data, breakdown:moved, expectedUpdatedAt:workspace.updatedAt}})).ok()).toBe(true)
+  await page.reload()
+  await page.getByRole('button', {name:'调整选卡'}).click()
+  await expect(gen).toBeVisible()
+  await expect(selected).toHaveCount(0)
+  await expect(gen.getByRole('button', {name:'生成', exact:true})).toBeDisabled()
 })
 
 test('两个标签编辑同题发生冲突时保留服务器版本，旧页可另存完整副本', async ({ page, context, request }) => {

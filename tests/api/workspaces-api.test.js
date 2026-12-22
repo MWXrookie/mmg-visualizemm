@@ -7,6 +7,8 @@ import { DatabaseSync } from 'node:sqlite'
 import os from 'node:os'
 import path from 'node:path'
 import { useApiServer } from '../support/api-server.js'
+import { matches, queries, unrelated } from '../support/university-retrieval.js'
+import { formatKnowledgeContext } from '../../web/src/api.js'
 import { pdfTableFixture } from '../support/document-pdf.js'
 
 const projectRoot = path.resolve(import.meta.dirname, '..', '..')
@@ -325,6 +327,8 @@ test('RAG 接口在强制本地模式下可构建、检索并报告状态', asyn
   assert.equal(search.body.ok, true)
   assert.equal(search.body.count, 3)
   assert.equal(search.body.hits.length, 3)
+  assert.equal(search.body.hits[0].type, 'method')
+  assert.match(search.body.hits[0].section, /聚类/)
   for (const hit of search.body.hits) {
     assert.match(hit.type, /^(method|card|paper)$/)
     assert.equal(typeof hit.file, 'string')
@@ -343,6 +347,31 @@ test('RAG 接口在强制本地模式下可构建、检索并报告状态', asyn
   assert.equal(stats.body.byType.method > 0, true)
   assert.equal(stats.body.byType.card > 0, true)
   assert.equal(stats.body.byType.paper > 0, true)
+})
+
+test('大学检索前三条的指定证据能进入小墨实际使用的上下文预算', async () => {
+  async function search(query) {
+    const { response, body } = await request('/api/knowledge/search', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query, topK: 3 }),
+    })
+    assert.equal(response.status, 200)
+    return body.hits
+  }
+  for (const item of queries) {
+    const hits = await search(item.query)
+    const context = formatKnowledgeContext(hits)
+    assert.ok(context.length <= 1500)
+    assert.ok(hits.some(hit => matches(hit, item) && context.includes(hit.text)), item.id)
+    if (item.type === 'paper') {
+      assert.ok(hits.every(h => h.type === 'paper' && /^第 [0-9–]+ 页$/.test(h.section)))
+    }
+  }
+  for (const query of [...unrelated, '2099 C 题论文用什么模型？', '怎么选建模方法']) {
+    assert.deepEqual(await search(query), [], query)
+  }
+  assert.equal((await search('p 值是什么？'))[0].section, '卡片：假设检验')
+  assert.equal((await search('标准差是什么'))[0].section, '卡片：方差与标准差')
 })
 
 test('本地替身上游的完成原因经流式和整段接口透传', async () => {

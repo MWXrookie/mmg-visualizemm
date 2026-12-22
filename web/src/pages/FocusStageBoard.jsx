@@ -1,7 +1,8 @@
 import React, { useId, useLayoutEffect, useRef, useState } from 'react'
 import { IconClose, IconEdit, IconLightbulb, IconLink, IconPlus, IconSparkles, IconTrash } from '../components/Icons.jsx'
+import MoChart from '../components/MoChart.jsx'
 import { canLinkThoughtNode, getThoughtMissingHint, thoughtParents, THOUGHT_AREAS, THOUGHT_NODE_TYPES } from '../lib/thoughtProblem.js'
-import { KNOWLEDGE_CARD_DRAG_TYPE, methodThinkingPrompt } from './Cards.jsx'
+import { KNOWLEDGE_CARD_DRAG_TYPE, methodThinkingPrompt, MethodReferences } from './Cards.jsx'
 
 export default function FocusStageBoard({
   question, nodes, focusedCardIds, reusableConditions, onImportConditions, onDropMethod,
@@ -208,6 +209,7 @@ function FocusCard({ node, nodes, candidates, questionId, selected, editing, dra
       {node.idea ? <p className="focus-card-body" tabIndex={-1} data-thought-quote={node.id}>{node.idea}</p>
         : prompt ? <p className="focus-method-prompt">{prompt}</p> : <p className="focus-card-placeholder">{type.field}</p>}
       {node.quote && <blockquote className="focus-quote" tabIndex={-1} data-thought-quote={node.id}>{node.quote}</blockquote>}
+      {node.evidenceChart && <MoChart chart={node.evidenceChart} />}
       {(kind === 'approach' || steps.length > 0) && <div className="focus-steps">
         {steps.length > 0 && <ol>{steps.slice(0, 3).map((step, index) => <li key={index}>
           {step.action && <strong>{step.action}</strong>}{step.method && <span>{step.method}</span>}
@@ -218,6 +220,7 @@ function FocusCard({ node, nodes, candidates, questionId, selected, editing, dra
       </div>}
     </>}
     <footer className="focus-links">
+      <MethodReferences node={node} />
       {parents.map(parent => <span key={parent.id} className="focus-link-chip">
         <span>基于：{parent.title}</span><button type="button" aria-label={`断开 ${parent.title}`}
           onClick={() => { onConnect(parent.id, node.id, true); linksButton.current?.focus({ preventScroll: true }) }}><IconClose size={12} /></button>

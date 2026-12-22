@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>换个顺序，少走多远？ · 模拟退火 | MMG</title>
+<style>
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:80px}body{margin:0;background:#f7f8f6;color:#182e32;font:15px/1.7 "Segoe UI","Microsoft YaHei UI",sans-serif;--teal:#066b62;--muted:#52696a;--rule:#d7e0dc;--orange:#ad4c1e;font-variant-numeric:tabular-nums}
+header{position:sticky;top:0;background:#fffffff5;z-index:5;border-bottom:1px solid var(--rule)}
+.wrap{width:min(1120px,92%);margin:auto}
+header .wrap,nav,.flex,.row,.stats,.rail{display:flex;align-items:center;gap:12px}
+header .wrap,.flex,.rail{justify-content:space-between}
+header .wrap{height:64px}header svg{width:32px}header strong{font:700 20px 'Segoe UI',sans-serif;letter-spacing:1px}
+.row,.flex{flex-wrap:wrap}.row{gap:9px}header span,small,.muted,summary{color:var(--muted);font-size:13px}
+nav{gap:28px}a,button,summary,input{touch-action:manipulation}
+a{color:var(--teal);text-decoration:none}nav a{padding:19px 0 16px;border-bottom:3px solid transparent;font-size:14px;color:var(--muted)}
+nav a.active{color:var(--teal);border-color:currentColor;font-weight:600}
+main{padding-bottom:90px}section{padding:40px 0 16px}section+section{border-top:1px solid var(--rule);margin-top:38px}
+h1,h2,h3,p,figure{margin:0}h1,h2{font-size:clamp(25px,3vw,35px);letter-spacing:-.03em;line-height:1.36;font-weight:650}h2{font-size:clamp(23px,2.8vw,30px)}h3{font-size:17px;font-weight:600}
+.kicker{color:var(--teal);font:600 13px/1.5 "Segoe UI",sans-serif;letter-spacing:1.3px;margin-bottom:9px}
+.lead{color:var(--muted);font-size:16px;margin:10px 0 23px;max-width:850px}
+.panel{background:white;border:1px solid var(--rule);border-radius:14px;overflow:hidden}
+.split{display:grid;grid-template-columns:1.55fr 1fr}.split>*{min-width:0}
+.left,.right,.pad{padding:23px 26px}.right{border-left:1px solid var(--rule)}
+.stats{gap:0;align-items:stretch;margin-bottom:16px}
+.stats>div{flex:1;min-width:0;padding:0 16px;border-left:1px solid var(--rule)}
+.stats>div:first-child{padding-left:0;border:0}.stats>div:last-child{padding-right:0}
+.stats b,.big{display:block;font-size:27px;line-height:1.4;font-weight:600}.stats b span,.big span{font-size:13px;font-weight:400;color:var(--muted)}
+.good,.teal{color:var(--teal)}.bad{color:var(--orange)}
+.map{background:#eef2ee;border-radius:9px;overflow:hidden;border:1px solid #e1e8e3}
+svg{display:block;width:100%;font-family:inherit}svg text{font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin-top:10px}.legend span:before{content:"";display:inline-block;width:22px;border-top:3px solid var(--teal);vertical-align:middle;margin-right:6px}.legend .dashed:before{border-top:3px dashed #ce6328}
+.legend .old:before{border-color:#91a2a4}.legend .record:before{border-color:#c37326}
+button{font:inherit;font-size:14px;line-height:1.4;background:white;cursor:pointer;border:1px solid #bccdc9;color:#254142;border-radius:7px;padding:9px 14px;min-height:40px;transition:background .15s}
+button:hover:not(:disabled),button[aria-pressed=true]{color:var(--teal);border-color:var(--teal);background:#eff9f6}button.primary{background:var(--teal);color:white;border-color:var(--teal);font-weight:600}button.primary:hover:not(:disabled){background:#05564e;color:white}
+button:disabled{opacity:.48;cursor:default}button.link{border:0;padding:3px 5px;background:none;min-height:30px;color:var(--teal)}
+:focus-visible{outline:3px solid #369d98;outline-offset:3px}
+.route{margin-top:14px;font-weight:600;font-size:14px;word-spacing:3px}.route i{font-style:normal;color:#859798;font-weight:400}
+.options{display:grid;gap:7px;margin:14px 0}.options button{display:flex;align-items:center;justify-content:space-between;padding:10px 13px;gap:10px;text-align:left;min-height:48px}
+.options button b{font-size:15px;white-space:nowrap;font-weight:600}.options button span{font-weight:500}.options button[aria-pressed=true]{box-shadow:inset 3px 0 var(--teal)}
+.actions{display:flex;gap:9px;margin-top:13px}.actions>*{flex:1}
+.explain{padding:13px 16px;background:#eff6f3;border-left:3px solid var(--teal);border-radius:0 6px 6px 0;color:#244946;font-size:14px}
+.explain.warm{background:#fff5ea;border-color:#c36832;color:#723713}
+#preview{min-height:75px}#feedback{margin-top:14px}#feedback:empty,.hide,[hidden]{display:none!important}
+details{margin:14px 0}summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--teal);padding:6px 0}
+details p,.prose p{margin:8px 0}details[open]>summary{margin-bottom:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:9px 7px;text-align:right;border-bottom:1px solid #e6ebe8}th{font-weight:500;color:var(--muted)}td:first-child,th:first-child{text-align:left}
+.scroll{overflow:auto;max-height:305px}#moves td:nth-child(2){text-align:left}
+.rail{padding:10px 0;gap:12px;flex-wrap:wrap;font-size:14px}.rail details{margin:0}
+#valley{margin-top:18px}.two{display:grid;grid-template-columns:1fr 1fr;gap:25px}
+#valley .two{align-items:center}#valley h3{font-size:21px;margin-bottom:8px}
+.tag{border-radius:30px;padding:4px 12px;background:#eaf3ee;color:#32625c;font-size:12px;font-weight:600}
+input[type=range]{accent-color:var(--teal);width:100%;height:28px;margin:9px 0;cursor:pointer}
+.gap{margin-top:18px}.line{border-top:1px solid var(--rule);padding-top:16px;margin-top:18px}
+.meter{height:16px;background:#e3ebe9;border-radius:3px;margin:29px 0 6px;position:relative}.meter div{height:100%;background:#18867b;border-radius:3px}.meter i{position:absolute;top:-6px;width:2px;height:28px;background:#9d4c17}
+#ticketLabel{font-weight:600;color:var(--orange)}
+.formula{font:italic 22px/1.5 Cambria,Georgia,serif;text-align:center;background:#f3f6f5;padding:12px;border-radius:7px;margin:14px 0}
+#probChart,#graph{margin:14px 0 4px}.soft{font-size:14px;color:var(--muted)}
+#compare td,#compare th{padding:8px 4px}#compare button{text-align:left;width:100%;padding:6px 8px;min-height:36px}
+#compare .active{background:#f1f8f5}.chartTitle{font-weight:600;font-size:15px}
+#logs td,#logs th{white-space:nowrap}#logs .chosen{background:#dff1e9}
+#formula .panel{padding:28px 32px}.prose{max-width:750px}.prose p{line-height:1.9}
+dl{margin:0}dt{font-weight:600;color:var(--teal)}dd{margin:4px 0 14px}
+#question button{display:block;margin:7px 0;text-align:left;width:100%}#answer{margin-top:12px}
+.end{color:var(--muted);font-size:13px;margin-top:30px;text-align:center}
+@media(max-width:900px){.split,.two{grid-template-columns:1fr}.right{border-left:0;border-top:1px solid var(--rule)}.left,.right,.pad,#formula .panel{padding:18px}header span{display:none}nav{gap:17px}#trip .options{grid-template-columns:1fr 1fr}.map{max-width:690px;margin:auto}}
+@media(max-width:640px){body{font-size:14px}.wrap{width:93%}header .wrap{display:block;height:auto;padding-top:9px}header strong{font-size:16px}header svg{width:24px}header span{display:inline;font-size:12px}nav{justify-content:space-between;gap:2px}nav a{font-size:13px;padding:7px 0}html{scroll-padding-top:99px}section{padding-top:25px}section+section{margin-top:15px}.lead{font-size:14px;margin-bottom:15px}.left,.right,.pad,#formula .panel{padding:14px}.stats b,.big{font-size:22px}.stats>div{padding:0 7px}.stats b span{font-size:11px}.stats small{font-size:12px}.options button{padding:7px;font-size:13px}.options button b{font-size:13px}#trip .options button{flex-direction:column;align-items:start;gap:3px}.route{font-size:13px;word-spacing:1px}.legend{gap:9px;font-size:12px}.legend span:before{width:15px}.row{gap:6px}button{padding:8px 10px}.two{gap:16px}td,th,table{font-size:12px;padding:7px 3px}#compare button{font-size:12px}#compare th{font-size:12px}#compare td{font-size:13px}.tag{display:none}.explain{padding:11px 12px}.map{margin-inline:-5px}.actions button{padding:8px 5px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+h1,h2{text-wrap:balance}body{overflow-wrap:anywhere}
+#milestone{padding:18px 22px;background:#edf6f2;border-left:3px solid var(--teal);margin-top:12px}
+#milestone h3{color:var(--teal);margin-bottom:6px}
+#milestone p{max-width:760px}
+@media(max-width:640px){
+ #map svg text{font-size:21px}
+ #valley svg text,#myChart svg text{font-size:19px}
+ #graph svg text{font-size:20px}
+ #probChart svg text{font-size:15px}
+ .formula span{display:block;white-space:nowrap}
+ .formula{font-size:20px}
+ .stats{margin-bottom:9px}
+ #trip .left{padding-bottom:4px}
+ #trip .right{padding-top:10px}
+ #trip .rail{padding:5px 0}
+ #trip .options{margin:9px 0}
+ #trip .options button{flex-direction:row;flex-wrap:wrap;gap:2px}
+ #trip .legend{gap:5px}
+ #trip .legend span:before{width:12px;margin-right:3px}
+ #trip .route{margin-top:6px}
+ #milestone{padding:14px}
+}
+#pairs,#detours{grid-template-columns:repeat(2,minmax(0,1fr))}
+#pairs button,#detours button{justify-content:center;padding:8px 3px;align-items:center}
+#prompt{margin:6px 0}
+#stop{margin-top:13px}
+#preview strong{display:block;font-size:17px}
+#preview p{margin-top:6px}
+#preview small{display:block;margin-top:8px}
+#trip .stats{margin-bottom:12px}
+#pairs button{font-size:16px;font-weight:500;min-height:51px}
+#pairs button:active{background:#dceee9}
+#trip .legend .old:before{border-top-style:dashed}
+#trip .legend .added:before{border-color:#bd591c}
+#trip .map{border-color:#dae6e2}
+#feedback:not(:empty){border-top:1px solid var(--rule);padding-top:12px;color:var(--ink)}
+@media(max-width:640px){
+ #pairs button{font-size:14px;min-height:43px}
+ #trip .route{word-spacing:0;font-size:13px}
+ #trip .stats b{font-size:20px}
+ #trip .stats small{font-size:12px}
+ #trip .stats b span{font-size:10px}
+ #map svg text{font-size:24px}
+ #preview strong{font-size:15px}
+}
+</style></head>
+<body><header><div class="wrap"><div class="row"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#07675f"/><path d="M6 22L12 9L17 19L23 7L26 22" stroke="white" stroke-width="2" fill="none" stroke-linejoin="round"/></svg><strong>MMG</strong><span>大学实验室</span></div>
+<nav><a href="#trip" class="active">自己选路</a><a href="#heat">电脑选路</a><a href="#race">比较走法</a><a href="#formula">理解原理</a></nav></div></header>
+<main class="wrap">
+<section id="trip">
+<div class="kicker">01　/　自己选路线</div>
+<h1>换个顺序，能少走多远？</h1>
+<p class="lead">从起点出发，经过图中五个点各一次，再回到起点。沿着箭头看，哪里绕了远路？</p>
+<div class="panel split"><div class="left"><div class="stats" id="meters"></div>
+<figure><div class="map" id="map"></div><figcaption class="legend" id="legend"></figcaption></figure>
+<div id="order" class="route"></div>
+<div class="rail"><small>两点之间走直线</small><button class="link" id="best" disabled>回到走过的最短路线</button></div>
+</div>
+<div class="right"><div class="flex"><h3 id="tripTitle">你想交换哪两个点？</h3><button class="link" id="undo">撤回一步</button></div>
+<p class="soft" id="prompt">只换顺序相邻的两个点。点一下就交换。</p>
+<div class="options" id="pairs"></div>
+<div class="explain" id="preview" aria-live="polite"></div>
+<button class="link" id="stop">我觉得再换一次也不会更短了</button>
+<div id="feedback" class="soft" role="status"></div>
+</div></div>
+<div class="rail"><div class="row"><button class="link" id="reset">重新开始</button></div><a href="#heat">让电脑试着绕路 ↓</a></div>
+<div class="panel pad hide" id="valley"></div>
+<div id="milestone" hidden></div>
+<details id="path"><summary id="recordTitle">我的路线记录</summary><div id="myChart"></div><div id="moves" class="scroll"></div></details>
+<details><summary>路程是怎么算的？</summary><p>把每段直线的长度保留到小数点后一位，再把六段加起来。下面是现在这条路线各段的长度。</p><div id="segments"></div></details>
+</section>
+<section id="heat">
+<div class="kicker">02　/　一次决定</div><h2>换完更远了，电脑会留下这条路吗？</h2>
+<p class="lead">让电脑也试一次。路变短或一样长，就换。路变长了，就抽签决定。拖动下面的滑块，看看电脑什么时候愿意绕路。</p>
+<div class="panel split"><div class="left">
+<h3>这次要多走多远？</h3><div class="options" id="detours"></div>
+<div class="flex"><label for="temp"><b>愿意绕路的程度</b></label><strong class="big teal" id="tempText"></strong></div>
+<input id="temp" type="range" min="0" max="10" step="0.1" value="2">
+<div class="row" id="presets"><button data-t="0">不绕路 0</button><button data-t="0.5">低 0.5</button><button data-t="2">中 2</button><button data-t="8">高 8</button></div>
+<div class="line"><div class="flex"><b>这次绕路的机会</b><span class="big teal" id="chance"></span></div>
+<div class="meter"><div id="fill"></div><i id="needle"></i></div><div class="flex"><small>0%</small><small id="ticketLabel"></small><small>100%</small></div>
+<p id="verdict" class="explain gap" aria-live="polite"></p>
+<div class="row gap"><button id="draw" class="primary">重新抽一次</button><button id="simulate100">连续试 100 次</button></div>
+<div id="sample" class="soft gap"></div></div>
+</div>
+<div class="right"><h3>多绕一点，机会怎么变？</h3><div id="probChart"></div>
+<div class="legend"><span>当前绕路</span><span class="dashed">另一种绕路</span></div>
+<p id="compareP" class="gap"></p>
+<p class="soft gap">两条线表示两种不同的绕路长度。向右看，电脑更愿意绕路。线越高，最后选择绕路的机会越大。</p>
+<details><summary>这个百分比是怎么算的？</summary><div id="calc"></div></details>
+<div class="line"><p class="soft">想接着走？这次会从一条固定的路线开始新一轮，原来的记录仍可回看。</p><button id="take" class="gap">从这一步接着走</button></div>
+</div></div></section>
+<section id="race">
+<div class="kicker">03　/　比较四种走法</div><h2>什么时候该少绕路？</h2>
+<p class="lead">四组从同一条路出发，每一步都试着交换相同位置的两个点，抽到的数也相同。只有愿不愿意绕路、何时开始少绕路不同。你觉得哪组能找到更短的路？</p>
+<div class="panel pad">
+<div class="flex"><div class="row"><button class="primary" id="play">开始对照</button><button id="next">走一步</button><button id="finish">看完 60 步</button></div><div class="row"><button id="again">回到第 0 步</button><button id="newSeed">换一组再试</button></div></div>
+<div class="split gap"><div class="left" style="padding-left:0"><div class="flex"><span class="chartTitle" id="chartTitle"></span><small id="seed"></small></div>
+<div id="graph"></div>
+<div class="legend"><span>当前路程</span><span class="record">历史最短</span></div>
+<label class="flex gap" for="cursor"><b id="step"></b><small>拖动可回看每一步</small></label>
+<input id="cursor" type="range" min="0" max="60" value="0">
+<div class="explain" id="decision"></div>
+</div><div class="right" style="padding-right:0">
+<h3>点一组，看它怎么走</h3>
+<table id="compare"><thead><tr><th>走法</th><th>意愿</th><th>当前 km</th><th>最短 km</th></tr></thead><tbody></tbody></table>
+<p id="summary" class="gap soft"></p>
+<details><summary>四组有什么不同？</summary><p>意愿越高，同样多走一段路时，电脑越可能选择绕路。第一组始终为 0，第二组保持在 4。第三、四组从 4 开始，每试一次，分别保留上一次的 65% 和 94%。</p><p>比如同样交换前两个点，如果各组之前走的顺序已经不同，换到的点也会不同。每组都会记住自己走过的最短路线。</p></details>
+<button id="batch">再比 100 次，看平均结果</button>
+<div id="batchOut"></div></div></div>
+<details><summary>看这组每一步的选择</summary><div id="logs" class="scroll"></div></details>
+<details id="audit"><summary>这次找到的真是最短路线吗？展开核对</summary><div id="proof"></div></details>
+</div></section>
+<section id="formula"><div class="kicker">04　/　原理与应用</div><h2>为什么叫「模拟退火」？</h2>
+<p class="lead">把金属加热再慢慢冷却，叫作退火。电脑借用了这个过程，起初多试几条路，后来越来越少绕路。刚才调的「愿意绕路的程度」，在算法里叫作温度。</p>
+<div class="panel two"><div><h3>电脑怎样找路？</h3><p class="gap">你自己走时，换哪两个点由你决定。电脑每次随机选两个顺序相邻的点试换，路程不增加就换，变长时抽签决定。每试一次就降低一点温度。结束时选走过的最短路线，哪怕它出现在很早以前。</p>
+<details><summary>看正式定义和计算公式</summary>
+<p>模拟退火是一种随机优化方法。在当前方案上做一次允许的小改动，得到一个新方案。希望数值越小越好时，把新值减去原值，记作 Δ。本例的数值就是路程。若 Δ ≤ 0，接受新方案。若 Δ &gt; 0 且温度 T &gt; 0，接受的概率 P 为</p>
+<div class="formula">P = exp(−Δ / T)</div>
+<p>exp(x) 表示 e 的 x 次方。每次从 0 到 1 之间均匀随机抽一个数，小于 P 就换。这里规定 T = 0 时不接受更长的路线。逐步降低温度，达到停止条件后，返回记录中的最佳方案。</p></details>
+<div class="line"><h3>能保证找到最短的路吗？</h3><p class="gap">不能。试过的路线里最短的那条，可能比没试过的某条路长。可选顺序太多，没法一一算完时，只要能一步步修改顺序、比较好坏，就可以试试这个方法。</p></div></div>
+<div><h3>回看你的路线</h3><div id="review" class="gap"></div>
+<div class="line"><h3>换个问题试试</h3><p class="gap">你在安排几件事，希望尽快做完。之前最快要 92 分钟。现在要 95 分钟，换个顺序后要 97 分钟。电脑有 60.7% 的机会换，抽到了 40%。如果这是最后一步，它会怎么做？</p>
+<div id="question"><button>不换，最后选 95 分钟的顺序</button><button>换，最后选 97 分钟的顺序</button><button>换，最后选之前 92 分钟的顺序</button></div><div id="answer" role="status"></div>
+</div></div></div>
+<div class="rail"><a href="#trip">↑ 回到路线图</a><a href="#race">再比一比</a></div>
+<div class="end">MMG　·　大学建模实验室　　示例数据仅用于教学，操作记录保留到本页关闭或刷新。</div></section>
+</main><script>
+'use strict'
+const pts=[[0,4],[11,1],[7,4],[5,0],[2,0],[8,7]]
+const km=n=>(n/10).toFixed(1)
+const edges=s=>Array.from('0'+s,(a,i)=>a+(s+'0')[i])
+const distance=([a,b])=>Math.round(10*Math.hypot(pts[a][0]-pts[b][0],pts[a][1]-pts[b][1]))
+const cost=s=>edges(s).reduce((sum,e)=>sum+distance(e),0)
+const swap=(s,i)=>s.slice(0,i)+s[i+1]+s[i]+s.slice(i+2)
+const near=s=>[0,1,2,3].map(i=>swap(s,i))
+const start='12345',trap='21345'
+const probability=(d,t)=>d<=0?1:t>0?Math.exp(-d/10/t):0
+function simulate(seed,N=60){
+ let state=seed
+ const random=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296)
+ const draws=Array.from({length:N},()=>[Math.floor(random()*4),random()])
+ return [0,1,.65,.94].map(rate=>{
+ let s=trap, best=s,log=[{s,best,t:rate?4:0}]
+ draws.forEach(([i,u],k)=>{
+ const t=rate?4*rate**k:0, next=swap(s,i),d=cost(next)-cost(s),p=probability(d,t),ok=u<p
+ const old=s
+ if(ok)s=next
+ if(cost(s)<cost(best))best=s
+ log.push({old,i,s,next,best,t:t*rate,u,d,p,ok})
+ })
+ return log
+ })
+}
+const $=id=>document.getElementById(id), html=(id,v)=>$(id).innerHTML=v, on=(id,fn)=>$(id).onclick=fn
+const labels=['起点','A','B','C','D','E'],letters=labels
+const pair=(s,i)=>labels[s[i]]+' ⇄ '+labels[s[i+1]], order=s=>Array.from('0'+s+'0',i=>letters[i]).join(' → ')
+const pct=p=>p>0&&p<.001?'低于 0.1%':p<1&&p>.999?'高于 99.9%':(100*p).toFixed(1)+'%', delta=d=>(d>0?'+':d<0?'−':'')+km(Math.abs(d))
+const svg=(w,h,body,label)=>'<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+label+'">'+body+'</svg>'
+const txt=(x,y,t,c='#52696a',size=13,anchor='middle')=>'<text x="'+x+'" y="'+y+'" fill="'+c+'" font-size="'+size+'" text-anchor="'+anchor+'">'+t+'</text>'
+const line=(x,y,x2,y2,color='#d2ded9',attrs='')=>'<line x1="'+x+'" y1="'+y+'" x2="'+x2+'" y2="'+y2+'" stroke="'+color+'" '+attrs+'/>'
+const poly=(a,c,w=3,attr='')=>'<polyline fill="none" points="'+a.join(' ')+'" stroke="'+c+'" stroke-width="'+w+'" stroke-linejoin="round" stroke-linecap="round" '+attr+'/>'
+const dot=(x,y,c,r=4)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="white" stroke-width="2"/>'
+const green='#086c63',orange='#bd591c',ink='#183a3b'
+const money=(label,n,color='')=>'<div><small>'+label+'</small><b class="'+color+'">'+n+' <span>公里</span></b></div>'
+function paintDetours(){
+ if(!$('detours').childElementCount)html('detours',near(trap).map(v=>'<button>多走 '+km(cost(v)-cost(trap))+' 公里</button>').join(''))
+ $('detours').querySelectorAll('button').forEach((b,i)=>{
+  b.setAttribute('aria-pressed',i===option)
+  b.onclick=()=>{option=i;renderHeat()}
+ })
+}
+
+function mapSvg(s,alt){
+ const xy=pts.map(([x,y])=>[63+44*x,36+44*y])
+ const key=e=>e.split('').sort().join('')
+ const old=edges(s),fresh=alt?edges(alt):old,kept=e=>fresh.some(v=>key(v)===key(e))
+ let g='<defs><pattern id="grid" width="22" height="22" x="8" y="3" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.3" fill="#cddbd5"/></pattern></defs><rect width="610" height="380" fill="#f6faf8"/><rect width="610" height="380" fill="url(#grid)"/>'
+ const path=(e,c,dashed=false)=>{
+ const [[x,y],[X,Y]]=[xy[e[0]],xy[e[1]]],dx=X-x,dy=Y-y
+ return line(x,y,X,Y,c,'stroke-width="'+(dashed?4:3.7)+'"'+(dashed?' stroke-dasharray="8 6"':''))+
+ (c==='#99a9a6'?'':'<path d="M-6 -5 L4 0 L-6 5" fill="none" stroke="'+c+'" stroke-width="3" transform="translate('+(x+.54*dx)+' '+(y+.54*dy)+') rotate('+Math.atan2(dy,dx)*180/Math.PI+')"/>')
+ }
+ g+=old.filter(e=>!kept(e)).map(e=>path(e,'#99a9a6',true)).join('')
+ g+=fresh.map(e=>old.some(v=>key(v)===key(e))?path(e,green):path(e,orange)).join('')
+ xy.forEach(([x,y],i)=>{
+ const changed=alt&&i&&alt.indexOf(i+'')!==s.indexOf(i+'')
+ g+='<g font-weight="600">'+dot(x,y,changed?orange:i?green:ink,i?21:30)+txt(x,y+7,letters[i],'white',21)+'</g>'
+ })
+ return svg(610,380,g,'当前顺序 '+order(alt||s))
+}
+function changeText(d){
+ return d===0?'路程没变':(d>0?'多走了 ':'少走了 ')+km(Math.abs(d))+' 公里'
+}
+function explainLegs(s,v,i){
+ const change=k=>distance(edges(v)[k])-distance(edges(s)[k])
+ const label=e=>letters[e[0]]+'→'+letters[e[1]]
+ const compare=k=>{
+  const d=change(k)
+  return label(edges(v)[k])+(d===0?' 和 ':' 比 ')+label(edges(s)[k])+(d===0?' 一样长':(d>0?' 长 ':' 短 ')+km(Math.abs(d))+' 公里')
+ }
+ return compare(i)+'，'+compare(i+2)+'。'
+}
+let historyList=[],archives=[],undoStack=[],manualStart=start,checked=false
+const current=()=>historyList.at(-1)?.after||manualStart
+function shortest(){return historyList.reduce((a,r)=>cost(r.after)<cost(a)?r.after:a,manualStart)}
+function record(after,kind,i=null,reason='',undoing=false){
+ const from=current()
+ if(!undoing&&after!==from)undoStack.push({from,i})
+ historyList.push({from,after,kind,i,reason})
+ checked=false
+ renderTrip()
+}
+function exchange(i){
+ const s=current()
+ record(swap(s,i),'交换 '+letters[s[i]]+' 和 '+letters[s[i+1]],i)
+}
+function reset(s){
+ if(historyList.length)archives.push({init:manualStart,rows:historyList})
+ checked=false;historyList=[];undoStack=[];manualStart=s
+ renderTrip()
+}
+function traceTable(rows,init){
+ return '<table><thead><tr><th>步</th><th>操作</th><th>走的顺序</th><th>全程（公里）</th></tr></thead><tbody><tr><td>0</td><td>开始</td><td>'+order(init)+'</td><td>'+km(cost(init))+'</td></tr>'+rows.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+r.kind+'</td><td>'+order(r.after)+'</td><td>'+km(cost(r.after))+'<br><small>'+changeText(cost(r.after)-cost(r.from))+'</small></td></tr>').join('')+'</tbody></table>'
+}
+function routeChart(routes){
+ const distances=routes.map(cost),lo=Math.min(...distances),hi=Math.max(...distances)
+ const points=routes.map((s,i)=>[30+i*470/Math.max(1,routes.length-1),hi===lo?78:111-75*(cost(s)-lo)/(hi-lo)])
+ return svg(535,157,poly(points,green)+points.map(([x,y],i)=>dot(x,y,i===routes.length-1?orange:green,5)+(routes.length<10||i===routes.length-1?txt(x,y-12,km(cost(routes[i])),ink,14)+txt(x,144,'第 '+i+' 步'):'')).join(''),'各步路程 '+routes.map(s=>km(cost(s))).join('，'))
+}
+function renderTrip(){
+ const s=current(),best=shortest(),last=historyList.at(-1),before=last?.from||s,d=cost(s)-cost(before)
+ const exchanged=last?.i!=null&&before!==s
+ const tried=new Set(historyList.filter(r=>r.from===s&&r.i!=null&&r.after!==s).map(r=>r.after))
+ const local=(checked||tried.size===4)&&near(s).every(z=>cost(z)>=cost(s))
+ html('meters',money('现在',km(cost(s)))+money('上一步',last?km(cost(before)):'—')+money('本轮最短',km(cost(best)),'teal'))
+ html('map',exchanged?mapSvg(before,s):mapSvg(s))
+ html('legend',exchanged?'<span>没换的路</span><span class="added">新走的路</span><span class="old">原来的路</span>':'<span>箭头指向下一个点</span>')
+ html('order',order(s).replaceAll('→','<i>→</i>'))
+ if(!$('pairs').childElementCount){
+  html('pairs','<button></button>'.repeat(4))
+  $('pairs').querySelectorAll('button').forEach((b,i)=>{b.onclick=()=>exchange(i)})
+ }
+ $('pairs').querySelectorAll('button').forEach((b,i)=>{b.textContent='交换 '+letters[s[i]]+' 和 '+letters[s[i+1]]})
+ $('preview').className='explain'+(d>0?' warm':'')
+ let note='你想缩短哪一段？换完看看，另一段路也会跟着变。'
+ if(last){
+  note='<strong>第 '+historyList.length+' 步 · '+changeText(d)+'</strong>'+last.kind+'，全程从 '+km(cost(before))+' 变为 '+km(cost(s))+' 公里。'
+  if(exchanged)note+='<p>'+explainLegs(before,s,last.i)+'</p>'
+  if(last.reason)note+='<p>'+last.reason+'</p>'
+  if(d>0)note+='<small>继续从这里走，下一步能换哪两个点？</small>'
+ }
+ html('preview',note)
+ $('stop').hidden=local||checked
+ $('undo').disabled=!undoStack.length;$('best').disabled=s===best
+ html('feedback',local?'从这里出发，四种换法都不会更短。如果先多走一点，再换一次呢？':checked?'还有办法让路程更短。试着找一找。':'')
+ if(local&&tried.size===4)$('feedback').insertAdjacentHTML('beforeend',' <a href="#valley">看四次交换的结果 ↓</a>')
+ const routes=[manualStart,...historyList.map(r=>r.after)]
+ let turning=-1,arrival=-1
+ for(let j=0;j<routes.length-1;j++){
+ const a=routes[j]
+ if(!near(a).every(z=>cost(z)>=cost(a))||cost(routes[j+1])<=cost(a)||historyList[j].i==null||historyList[j].kind==='撤回上一步')continue
+ let k=-1
+ for(let i=j+2;i<routes.length;i++){
+  if(routes[i]===a||historyList[i-1].i===null||historyList[i-1].kind==='撤回上一步')break
+  if(cost(routes[i])<cost(a)){k=i;break}
+ }
+ if(k>0){turning=j;arrival=k}
+ }
+ $('milestone').hidden=turning<0
+ if(turning>=0){
+ const a=cost(routes[turning]),b=cost(routes[turning+1]),c=cost(routes[arrival])
+ html('milestone','<h3>这次绕路带来了什么？</h3><p>第 '+(turning+1)+' 步之前，换哪一对点都会走得更远。你先多走了 <b>'+km(b-a)+' 公里</b>，可以换的点也跟着变了。到第 '+arrival+' 步，路程从原来的 '+km(a)+' 公里缩短到 '+km(c)+' 公里，实际省了 <b>'+km(a-c)+' 公里</b>。这次尝试有回报，下一次未必如此。</p><a href="#path" id="showPath">查看我的逐步记录 ↓</a>')
+ on('showPath',()=>{$('path').open=true})
+ }
+ html('recordTitle','我的路线记录 · 本轮 '+historyList.length+' 步'+(archives.length?'，另有 '+archives.length+' 轮':''))
+ html('myChart',historyList.length?routeChart([manualStart,...historyList.map(r=>r.after)]):'还没有作出决定。')
+ html('moves',traceTable(historyList,manualStart)+archives.map((a,i)=>'<details><summary>已结束的第 '+(i+1)+' 轮</summary>'+traceTable(a.rows,a.init)+'</details>').reverse().join(''))
+ html('segments',edges(s).map(e=>labels[e[0]]+' → '+labels[e[1]]+'　'+km(distance(e))+' km').join('<br>'))
+ $('valley').classList.toggle('hide',!local||tried.size!==4)
+ html('valley','')
+ if(local&&tried.size===4){
+ const ns=near(s), low=cost(s)
+ const center=[250,149],tips=ns.map((z,i)=>[59+i*127,108-60*(cost(z)-low)/Math.max(1,...ns.map(x=>cost(x)-low))])
+ let graph=tips.map(([x,y],i)=>line(...center,x,y,'#89b1a8','stroke-width="2.3"')+dot(x,y,green,6)+txt(x,y-13,km(cost(ns[i])),ink,16)+txt(x,16,letters[s[i]]+' ⇄ '+letters[s[i+1]],'#52696a',13)).join('')+dot(...center,orange,7)+txt(250,176,'当前 '+km(low)+' km',ink,16)
+ html('valley','<div class="two"><div><div class="kicker">为什么会卡住？</div><h3>只换一次，哪条路都更长</h3><p>图上的点越高，路程越长。你已经试过了四种换法。如果允许自己连换两次，结果会怎样？</p></div><div>'+svg(500,190,graph,'当前路线及四种相邻交换的路程')+'<small>下方是现在的路程，上方是四次交换后的路程。</small></div></div>')
+ }
+ review()
+}
+on('stop',()=>{checked=true;renderTrip()})
+on('undo',()=>{
+ const back=undoStack.pop()
+ if(back)record(back.from,'撤回上一步',back.i,'',true)
+})
+on('best',()=>record(shortest(),'回到走过的最短路线'))
+on('reset',()=>reset(start));
+let option=3,ticket=.65,firstTicket=true
+function renderHeat(){
+ const t=+$('temp').value,d=cost(swap(trap,option))-cost(trap),p=probability(d,t)
+ const other=option===1?3:1,d2=cost(swap(trap,other))-cost(trap)
+ paintDetours()
+ $('tempText').textContent=t.toFixed(1);$('chance').textContent=pct(p)
+ $('presets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.t)===t))
+ $('fill').style.width=100*p+'%';$('needle').style.left=100*ticket+'%'
+ $('ticketLabel').textContent='抽到 '+pct(ticket)
+ html('verdict','<b>'+(ticket<p?'这次绕路':'这次走原路')+'</b>。'+(t===0?'滑块在 0，电脑不会绕路。':pct(ticket)===pct(p)?'显示的两个数很接近，电脑会比较完整的数值。':'抽到的 '+pct(ticket)+(ticket<p?' 小于 ':' 不小于 ')+pct(p)+'。')+'<br>抽到的数比绕路的机会小，就换成新路线。')
+ $('sample').textContent=firstTicket?'第一次固定抽到 65%。拖动滑块时，这个数不变。':'每次重新抽签，电脑都会从 0% 到 100% 之间随机抽一个数。'
+ const x=a=>43+a*33.5,y=b=>183-158*b
+ const curve=n=>Array.from({length:101},(_,i)=>[x(i/10),y(probability(n,i/10))])
+ html('probChart',svg(398,220,[0,.5,1].map(b=>line(43,y(b),378,y(b))+txt(36,y(b)+4,b*100+'%',ink,12,'end')).join('')+[0,2,4,6,8,10].map(a=>txt(x(a),204,a)).join('')+txt(376,16,'向右越愿意绕路，向上机会越大',ink,13,'end')+poly(curve(d2),orange,2,'stroke-dasharray="6 5"')+poly(curve(d),green)+line(x(t),183,x(t),y(p),green,'stroke-dasharray="4 3"')+dot(x(t),y(p),green,6)+dot(x(t),y(probability(d2,t)),orange,5),'不同绕路长度下的机会'))
+ html('compareP','滑块在 '+t.toFixed(1)+' 时，多走 <b class="teal">'+km(d)+' 公里</b>，有 '+pct(p)+' 的机会换路线。多走 <b class="bad">'+km(d2)+' 公里</b>，机会是 '+pct(probability(d2,t))+'。')
+ html('calc',t?'<div class="formula">exp(−'+km(d)+' / '+t.toFixed(1)+') ≈ '+pct(p)+'</div>把多走的公里数除以滑块数值，再取负数。exp 表示用 e 的这个次方计算绕路的机会。':'滑块为 0 时，绕路的机会就是 0。')
+}
+$('temp').oninput=renderHeat
+$('presets').querySelectorAll('button').forEach(b=>b.onclick=()=>{$('temp').value=b.dataset.t;renderHeat()})
+on('draw',()=>{firstTicket=false;ticket=Math.random();renderHeat()})
+on('simulate100',()=>{let n=0,p=probability(cost(swap(trap,option))-cost(trap),+$('temp').value);for(let i=0;i<100;i++)if(Math.random()<p)n++;$('sample').textContent='同样的走法抽签 100 次，实际绕路 '+n+' 次。每次绕路的机会都是 '+pct(p)+'，再试一次结果可能不同。'})
+on('take',()=>{
+ const v=swap(trap,option),t=+$('temp').value,p=probability(cost(v)-cost(trap),t),ok=ticket<p
+ reset(trap);record(ok?v:trap,ok?'电脑选择了绕路':'电脑保留了原路',option,'电脑试着交换 '+pair(trap,option)+'。抽到 '+pct(ticket)+'，绕路的机会是 '+pct(p)+'。现在由你继续。')
+ $('map').scrollIntoView({block:'center'})
+})
+
+const names=['从不绕路','意愿不变','很快降低','慢慢降低']
+let seed=1,runs=simulate(seed),index=0,which=3,timer=null
+const all=new Set([start])
+for(const s of all)for(const v of near(s))all.add(v)
+const optimum=Math.min(...Array.from(all,cost))
+const tf=t=>t>0&&t<.01?'<0.01':t.toFixed(2)
+function review(){
+ const s=current(),r=runs[which][index]
+ html('review','<dl><dt>你现在走的路</dt><dd>'+order(s)+'，共 '+km(cost(s))+' 公里。</dd><dt>你走过的最短路线</dt><dd>'+order(shortest())+'，共 '+km(cost(shortest()))+' 公里。</dd><dt>电脑会选哪条路？</dt><dd>'+(index?'「'+names[which]+'」组走到第 '+index+' 步，现在是 '+km(cost(r.s))+' 公里。如果现在停下，最终会选 '+km(cost(r.best))+' 公里的路线。':'还没开始比较。可以先到「比较走法」走几步。')+'</dd></dl>')
+}
+function renderRace(){
+ const records=runs[which].slice(0,index+1),r=records.at(-1)
+ $('cursor').value=index
+ $('step').textContent='第 '+index+' / 60 步'
+ $('chartTitle').textContent=names[which]+' · 路程（公里）'
+ $('seed').textContent='第 '+seed+' 轮'
+ $('next').disabled=$('finish').disabled=index===60
+ $('play').textContent=timer?'暂停':index===60?'重新播放':index?'继续搜索':'开始对照'
+ const x=k=>40+k*8.6,y=v=>222-(v-300)*.96
+ const series=key=>records.map((v,i)=>[x(i),y(cost(v[key]))])
+ html('graph',svg(575,260,[300,350,400,450,500].map(n=>line(40,y(n),556,y(n))+txt(30,y(n)+5,n/10,ink,14,'end')).join('')+[0,10,20,30,40,50,60].map(n=>txt(x(n),246,n)).join('')+
+ poly(series('s'),green,3)+poly(series('best'),'#c37326',2.5,'stroke-dasharray="6 4"')+
+ line(x(index),25,x(index),222,'#899f96','stroke-dasharray="3 4"')+dot(x(index),y(cost(r.s)),green,6)+dot(x(index),y(cost(r.best)),'#c37326',4),'当前与历史最短路程随步数的变化'))
+ const tbody=$('compare').tBodies[0]
+ if(!tbody.rows.length){
+ tbody.innerHTML=names.map((n,j)=>'<tr><td><button>'+n+'</button></td><td></td><td></td><td></td></tr>').join('')
+ Array.from(tbody.rows).forEach((row,j)=>row.querySelector('button').onclick=()=>{which=j;renderRace()})
+ }
+ runs.forEach((log,j)=>{
+ const v=log[index],row=tbody.rows[j];row.classList.toggle('active',j===which);row.querySelector('button').setAttribute('aria-pressed',j===which)
+ ;[tf(v.t),km(cost(v.s)),km(cost(v.best))].forEach((v,k)=>row.cells[k+1].textContent=v)
+ })
+ const lastT=runs[which][Math.max(0,index-1)].t
+ html('decision',index?'<b>第 '+index+' 步　'+pair(r.old,r.i)+'　'+(r.ok?'接受':'拒绝')+'</b><br>'+km(cost(r.old))+' → '+km(cost(r.next))+' 公里。'+(r.d<=0?'路程没有增加，直接接受。':lastT===0?'这一组不绕路。':'这一步的绕路意愿是 '+tf(lastT)+'，绕路的机会是 '+pct(r.p)+'，抽到 '+pct(r.u)+'。')+'<br>决定后路线　'+order(r.s):'四组从同一条路出发。点「走一步」，看电脑想交换哪两个点。')
+ const accepted=records.slice(1).filter(a=>a.ok&&a.d>0).length
+ html('summary',index?'这组接受过 <b>'+accepted+'</b> 次绕路。'+(cost(r.s)>cost(r.best)?'当前比记录多走 '+km(cost(r.s)-cost(r.best))+' 公里，停下时会选走过的最短路线。':'现在的路程和这组的最短记录一样。')+'<br>最短记录　'+order(r.best)+'<br>再试一轮，结果可能不同。':'意愿越高，越可能绕路。点不同的走法，图和记录会一起切换。')
+ html('logs','<table><thead><tr><th>步</th><th>交换</th><th>意愿</th><th>变化 km</th><th>概率</th><th>抽签</th><th>决定</th><th>路程 km</th></tr></thead><tbody>'+records.slice(1).reverse().map((a,k)=>'<tr><td>'+(index-k)+'</td><td>'+pair(a.old,a.i)+'</td><td>'+tf(runs[which][index-k-1].t)+'</td><td>'+delta(a.d)+'</td><td>'+pct(a.p)+'</td><td>'+(a.d<=0?'—':pct(a.u))+'</td><td>'+(a.ok?'接受':'拒绝')+'</td><td>'+km(cost(a.s))+'</td></tr>').join('')+'</tbody></table>')
+ if($('audit').open)proof()
+ review()
+}
+function proof(){
+ html('proof','只有 5 个站点，可以把 5 × 4 × 3 × 2 × 1 = '+all.size+' 种顺序逐一算完。最短路程为 <b>'+km(optimum)+' 公里</b>，例如 '+order([...all].find(s=>cost(s)===optimum))+'。'+(cost(runs[which][index].best)===optimum?'当前所选策略已找到这样的方案。':'当前所选策略还没有找到这样的方案。')+'<br>只有把这里所有的顺序都算过，才知道这次有没有找到最短的路。换成 15 个点，顺序就有约 1.3 万亿种。')
+}
+$('audit').ontoggle=()=>{if($('audit').open)proof()}
+function stop(){clearInterval(timer);timer=null}
+function at(i){stop();index=i;renderRace()}
+on('play',()=>{
+ if(timer){at(index);return}
+ if(index===60)index=0
+ const tick=()=>{index++;if(index===60)stop();renderRace()}
+ timer=setInterval(tick,360);tick()
+})
+on('next',()=>at(Math.min(60,index+1)));on('finish',()=>at(60));on('again',()=>at(0))
+on('newSeed',()=>{seed++;runs=simulate((1+Math.imul(seed-1,2654435761))>>>0);at(0)})
+$('cursor').oninput=e=>at(+e.target.value)
+on('batch',()=>{
+ stop();renderRace()
+ const totals=names.map(()=>[0,0])
+ for(let i=0;i<100;i++)simulate((1+Math.imul(i,2654435761))>>>0).forEach((log,k)=>{
+ const r=log.at(-1);totals[k][0]+=cost(r.s);totals[k][1]+=cost(r.best)
+ })
+ html('batchOut','<table><thead><tr><th>100 组均值</th><th>最终 km</th><th>最短 km</th></tr></thead><tbody>'+totals.map(([a,b],i)=>'<tr><td>'+names[i]+'</td><td>'+km(a/100)+'</td><td>'+km(b/100)+'</td></tr>').join('')+'</tbody></table><p class="soft">每次走 60 步。「最终」是最后一步的平均路程。「最短」是每次走过的最短路程的平均数。这里只比较这张图。</p>')
+})
+$('question').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+ $('question').querySelectorAll('button').forEach((v,j)=>v.setAttribute('aria-pressed',i===j))
+ $('answer').className='explain'+(i===2?'':' warm')
+ html('answer',['先判断这一步换不换。抽到的 40% 小于 60.7%，所以要换。再想想，之前哪次用的时间最少？','这一步确实会换。再看记录里有没有比 97 分钟更快的顺序？','抽到的 40% 小于 60.7%，所以这一步会换。最后比较所有试过的顺序，最快的是 92 分钟。'][i])
+})
+const nav=Array.from(document.querySelectorAll('nav a'))
+function mark(){
+ const last=nav.filter(a=>document.querySelector(a.hash).getBoundingClientRect().top<155).at(-1)||nav[0]
+ nav.forEach(a=>a.classList.toggle('active',a===last))
+}
+window.addEventListener('scroll',mark,{passive:true})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer)at(index)})
+renderTrip();renderHeat();renderRace();mark()
+</script></body></html>

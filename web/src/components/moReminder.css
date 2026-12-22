@@ -1,0 +1,29 @@
+.mo-reminder {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 6px 0;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border: 1px solid var(--line, #cbd5e1);
+  border-radius: 8px;
+  font-size: 12px;
+}
+.mo-reminder-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 10px;
+}
+.mo-reminder-row > span { flex: 1 1 160px; }
+.mo-reminder .mo-reminder-row button {
+  padding: 2px 4px;
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: var(--primary);
+  text-decoration: underline;
+}
+.mo-reminder-detail { margin-top: 7px; line-height: 1.6; overflow-wrap: anywhere; }
+.mo-reminder-detail p { margin: 3px 0 0; }

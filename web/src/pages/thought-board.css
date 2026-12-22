@@ -696,6 +696,8 @@ button.thought-card-copy .thought-excerpt { align-self: start; height: 45px; }
 .thought-floating > .thought-soft-hint { margin: 9px 15px 0; }
 .mdl .thought-floating .chat { padding: 14px 16px; }
 .mdl .thought-floating .composer-wrap { padding: 10px 12px 8px; }
+.mdl .thought-review { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.mdl .thought-review .btn { font-size: 12px; color: var(--muted); padding: 4px 7px; }
 .mdl .thought-floating .composer textarea {
   field-sizing: content;
   overflow: auto;

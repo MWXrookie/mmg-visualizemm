@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模拟退火 · 明明更慢，为什么还要试？ | MMG</title>
+<style>
+:root{--ink:#163b36;--mid:#506b64;--green:#066952;--line:#dce6df;--base:#f5f6f0;--board:#f4f8f5;--accent:#a04a17}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;background:var(--base);color:var(--ink);font:16px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(812px,94%);margin:auto;padding:clamp(16px,6vh,65px) 0 20px}
+button,select{font:inherit;color:inherit;border:none;cursor:pointer;background:none;padding:0;touch-action:manipulation}
+button:disabled{cursor:default}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #ca7527;outline-offset:3px}
+button:not(:disabled):active{scale:.98}
+[hidden]{display:none!important}
+header,footer,.row,.brand,.right,#controls,.links,.chanceLabel,.center,.between,.tabs{display:flex;align-items:center;gap:12px}
+header,footer,.between,.chanceLabel{justify-content:space-between}
+header{margin:0 4px 18px}
+.brand{font-size:17px;font-weight:650;gap:10px}
+.brand b{font-size:21px;letter-spacing:-.9px}
+.brand svg{width:32px}
+.sep{height:20px;width:1px;background:#c5d5cb;margin:0 6px}
+.icon{height:18px;width:18px;flex:none}
+.right{gap:7px}
+.text,.soft,.btn,.tabs button,.pick{display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.45;border-radius:11px;font-weight:550}
+.text{font-size:14px;color:var(--mid);padding:7px}
+.soft{font-size:14px;color:#285749;background:#ffffffb0;border:1px solid #d5dfd7;padding:8px 13px}
+.text:hover,.soft:hover,.tabs button:hover{color:var(--green);background:#e6f0e9}
+article,dialog{background:white;border-radius:25px;border:1px solid #dee5da;box-shadow:0 13px 42px #27482f0a,0 2px 4px #29423605}
+article{padding:36px 42px 27px}
+.question{min-height:114px;text-align:center}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(25px,3.1vw,34px);line-height:1.35;letter-spacing:-.04em;text-wrap:balance}
+#subtitle{color:var(--mid);margin:9px auto 0;font-size:17px;text-wrap:pretty}
+strong{color:var(--green)}
+#board{position:relative;isolation:isolate;padding:39px 22px 30px;display:grid;grid-template-columns:76px 1fr 76px;align-items:center;gap:0 13px;background:var(--board);border-radius:19px;--h:76px;--step:103px;--full:calc(var(--step) + var(--h))}
+.machines,.totals{display:flex;flex-direction:column;justify-content:space-between;height:var(--full)}
+.machine,.totals div{height:var(--h);display:flex;align-items:center;justify-content:center;gap:6px}
+.machine{font-size:17px;font-weight:600}
+.machine svg{width:49px;overflow:visible}
+.totals div{font-size:14px;gap:3px;color:var(--mid);align-items:baseline;padding-top:calc(var(--h)/2 - 20px)}
+.totals b{font-size:26px;line-height:1.4;font-weight:600;letter-spacing:-.05em}
+.totals b[data-try]{position:relative}
+.totals b[data-try]:after{content:attr(data-try);position:absolute;right:0;top:0;color:var(--accent);visibility:hidden;animation:proposed 1.08s both}
+.totals b[data-try]{animation:restored 1.08s both}
+@keyframes proposed{0%,20%,78%,100%{visibility:hidden}21%,77%{visibility:visible}}
+@keyframes restored{0%,20%,78%,100%{color:inherit}21%,77%{color:transparent}}
+.totals .max{color:var(--green)}
+.totals .max b{font-weight:750}
+#tracks{height:var(--full);position:relative;min-width:0}
+#tracks:before,#tracks:after{content:"";position:absolute;left:0;right:0;height:var(--h);border-radius:11px;background:repeating-linear-gradient(130deg,#e7eee8 0 1px,transparent 1px 8px),#edf2ed;z-index:-1}
+#tracks:after{top:var(--step)}
+.job{position:absolute;height:var(--h);left:var(--pos);width:var(--wide);top:0;display:flex;justify-content:center;align-items:stretch;padding:0 3px}
+.job[data-row="1"]{top:var(--step)}
+#j9{--paper:#bde7d9;--fold:#77c6ac;--edge:#9bd6c2;--fg:#14584a}
+#j5{--paper:#ffdcab;--fold:#efa760;--edge:#f8c887;--fg:#7d4312}
+#j7{--paper:#c7def9;--fold:#8bb9ec;--edge:#a7c9ed;--fg:#214f7d}
+#j3{--paper:#e4d5fa;--fold:#ba9cde;--edge:#cdb7ee;--fg:#583881}
+.sheet{display:flex;justify-content:center;align-items:baseline;gap:4px;position:relative;width:100%;padding-top:calc(var(--h)/2 - 21px);--cut:17px;clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,0 100%);background:var(--paper);border-radius:10px;color:var(--fg);box-shadow:inset 0 -3px var(--edge);font-size:14px;font-weight:550}
+.sheet:after{content:"";position:absolute;right:0;top:0;width:var(--cut);height:var(--cut);border-bottom-left-radius:5px;background:var(--fold)}
+.sheet b{font-size:27px;font-weight:700;line-height:1.45;letter-spacing:-.02em}
+.job:not(:disabled){filter:drop-shadow(0 3px 2px #263f2c13)}
+.job:not(:disabled):hover,.job:focus-visible{z-index:4;filter:drop-shadow(0 5px 4px #22463326)}
+.job:not(:disabled):hover .sheet{translate:0 -4px}
+.job.mark .sheet{box-shadow:inset 0 0 0 2px var(--fg)}
+#saved{position:absolute;top:-9px;bottom:-9px;z-index:5;pointer-events:none}
+#saved:before{content:"";position:absolute;inset:0;border-left:1.5px dashed #376a5a;mask-image:linear-gradient(to bottom,black 0 16%,transparent 16% 34%,black 34% 66%,transparent 66% 84%,black 84% 100%)}
+#saved span{position:absolute;white-space:nowrap;top:-24px;right:-2px;color:#406559;font-weight:550;font-size:13px}
+#saved:after{content:"";width:6px;height:6px;border-radius:100%;background:#376a5a;position:absolute;left:-3.6px;top:-2px}
+#tools:empty,#controls:empty,.links:empty{display:none}
+#controls,.links,.center,.tabs{justify-content:center;flex-wrap:wrap}
+#controls{margin-top:24px;gap:12px}
+#tools:not(:empty){margin-top:20px}
+.btn{font-size:16px;min-height:47px;padding:11px 21px;color:var(--green);border:1px solid #b5cdc2;background:#fff}
+.btn:hover,.pick:hover{background:#eef7f2;border-color:#69a18b}
+.btn.main{background:var(--green);color:white;border-color:transparent}
+.btn.main:hover{background:#005341}
+.btn:disabled{opacity:.45}
+.btn[aria-pressed="true"]{background:#dff1e9;border-color:#629f86}
+.hint{display:flex;align-items:center;gap:8px;color:var(--green);font-weight:600;font-size:16px;min-height:40px}
+.hint svg{width:22px;height:22px}
+.links{margin-top:10px;gap:15px}
+.links .text{color:#32695a}
+footer{margin:10px 4px 0;min-height:34px}
+footer button{flex-shrink:0;white-space:nowrap}
+#status{font-size:13px;color:#637970;text-align:center}
+#back[aria-disabled=true],#reset[aria-disabled=true]{visibility:hidden}
+.chance{max-width:474px;margin:0 auto}
+.chanceLabel{font-size:14px;color:var(--mid);gap:6px}
+.chanceLabel b{font-size:18px;color:var(--green)}
+.chanceLabel button{font-size:14px;min-height:31px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;color:var(--mid)}
+.band{position:relative;display:flex;height:40px;margin:7px 0 0;isolation:isolate}
+.band>*:first-child{border-radius:8px 0 0 8px}
+.band>*:nth-child(10){border-radius:0 8px 8px 0}
+.unit{flex:1;border-right:2px solid #fff;background:#e2ebe5}
+.unit.on,.fill{background:#23886d}
+@media(hover:hover){button.unit:hover{outline:2px solid var(--green);outline-offset:-3px}}
+.band.solid{background:#e2ebe5;border-radius:8px;height:30px}
+.band.solid .fill{border-radius:8px;transition:width .36s ease}
+.pin{position:absolute;bottom:0;top:0;width:3px;background:#1a3732;box-shadow:0 0 0 1.5px white;transform:translateX(-50%);pointer-events:none}
+.pin:after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:11px;height:11px;background:#fbbe64;border:2px solid #153932;border-radius:50%}
+.note{font-size:14px;color:var(--mid);text-align:center;line-height:1.55;margin:7px auto 0}
+.tabs{gap:4px;margin:12px auto 0}
+.tabs button{padding:7px 14px;min-height:36px;color:var(--mid);font-size:14px;border:1px solid #d4e1da;border-radius:10px}
+.tabs button[aria-pressed=true]{background:#e0f3e9;color:#075c48;border-color:#78b39f}
+dialog{color:inherit;width:min(500px,94%);padding:23px 25px 25px;max-height:86svh}
+dialog::backdrop{background:#132e284f;backdrop-filter:blur(3px)}
+dialog h2{font-size:22px;line-height:1.45}
+dialog p{margin:12px 0;color:#38574e}
+dialog .btn{font-size:15px;min-height:41px;padding:9px 14px}
+details{border-top:1px solid var(--line);padding:12px 0}
+summary{font-weight:600;cursor:pointer;color:var(--green)}
+details p{font-size:15px}
+.pick{width:100%;font-size:16px;border:1px solid var(--line);margin-top:9px;padding:12px 15px;justify-content:space-between;text-align:left}
+.pick small{color:var(--mid);font-weight:400}
+#close{font-size:22px;line-height:1}
+select{padding:7px 10px;border:1px solid #b5cdc2;border-radius:8px;background:#fff}
+@media(min-width:681px) and (max-height:790px){
+ main{padding-top:18px}
+ header{margin-bottom:11px}
+ article{padding:24px 34px 20px}
+ #board{--h:65px;--step:88px;padding-block:34px 23px}
+ .question{min-height:99px}
+ #controls{margin-top:17px}
+ #tools:not(:empty){margin-top:13px}
+}
+@media(max-width:680px){
+ main{padding-top:15px;width:min(96%,530px)}
+ header{margin:0 6px 13px}
+ .brand{gap:7px;font-size:15px}
+ .brand svg{width:26px}
+ .brand b{font-size:18px}
+ .sep{margin:0 1px}
+ .right{gap:1px}
+ .right button{padding:7px}
+ .right .icon{height:16px;width:16px}
+ article{padding:23px 12px 17px;border-radius:20px}
+ h1{font-size:clamp(22px,5.6vw,26px)}
+ #subtitle{font-size:15px;line-height:1.55;margin:8px 6px 0}
+ .question{min-height:105px;padding:0 2px 12px}
+ #board{--h:56px;--step:78px;padding:34px 9px 21px;grid-template-columns:43px 1fr 44px;gap:6px;border-radius:14px}
+ .machine{font-size:13px;gap:1px;flex-direction:column}
+ .machine svg{width:34px}
+ .totals b{font-size:20px}
+ .totals div{font-size:12px;gap:2px;padding-top:calc(var(--h)/2 - 16px)}
+ .sheet{--cut:10px;border-radius:6px;padding-top:calc(var(--h)/2 - 16px)}
+ .sheet b{font-size:21px}
+ .sheet span{display:none}
+ .job{padding:0 1.5px}
+ .btn{font-size:15px;padding:10px 13px;min-height:44px}
+ #controls{gap:8px;margin-top:17px}
+ .links{gap:6px;margin-top:8px}
+ .links .text{font-size:13px;padding:6px}
+ footer{margin-top:5px}
+ #status{font-size:12px}
+ #tools:not(:empty){margin-top:14px}
+ .hint{font-size:15px}
+ .tabs button{padding:6px 10px}
+ dialog{padding:18px}
+}
+@media(max-width:380px){
+ .right .icon{display:none}
+ .brand b{font-size:16px}
+ article{padding-inline:8px}
+ .question{min-height:100px}
+ #board{grid-template-columns:33px 1fr 39px;gap:3px;padding-inline:6px}
+ .machine svg{width:28px}
+ .totals b{font-size:18px}
+ .btn{font-size:14px;padding:9px}
+ #controls{gap:6px}
+ .chanceLabel{font-size:13px}
+ .chanceLabel b{font-size:16px}
+ .text{padding:6px 4px;font-size:13px}
+}
+@media(min-width:681px) and (max-height:880px){
+ main{padding-top:16px}
+ article{padding-block:22px 17px}
+ #board{--h:65px;--step:88px;padding-block:34px 23px}
+ .question{min-height:95px}
+ #controls{margin-top:17px}
+}
+@media(max-width:680px){
+ footer{gap:4px}
+ #status{line-height:1.3}
+ .text{font-size:13px}
+}
+@media(max-width:680px) and (max-height:725px){
+ main{padding-top:8px}
+ header{margin-bottom:8px}
+ article{padding-block:15px 11px}
+ .question{min-height:89px;padding-bottom:8px}
+ h1{font-size:21px}
+ #subtitle{font-size:14px;margin-top:6px}
+ #board{--h:47px;--step:64px;padding-block:32px 14px}
+ #tools:not(:empty){margin-top:10px}
+ #controls{margin-top:12px}
+ .tabs,.links{margin-top:5px}
+ .note{font-size:13px}
+ footer{margin-top:3px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#096754"/><path d="m6 25 7-15 5 11 5-11 7 15" stroke="#fff" fill="none" stroke-width="2.8" stroke-linejoin="round"/><circle cx="18" cy="25" r="2.5" fill="#f5b753"/></svg><b>MMG</b><span class="sep"></span>模拟退火</div>
+<div class="right">
+<button id="menu" class="text"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6H20M4 12H20M4 18H20"/></svg>选段</button>
+<button id="lookup" class="soft"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/></svg>速查</button>
+</div>
+</header>
+<article>
+<div class="question" aria-live="polite" aria-atomic="true"><h1 id="title" tabindex="-1"></h1><p id="subtitle"></p></div>
+<div id="board" role="group" aria-label="文件队列，数字表示打印分钟数">
+<div class="machines" aria-hidden="true"></div>
+<div id="tracks"><div id="saved" hidden><span></span></div></div>
+<div class="totals" aria-live="polite"></div>
+</div>
+<div id="tools"></div>
+<div id="controls"></div>
+<div id="links" class="links"></div>
+</article>
+<footer><button id="back" class="text">← 上一步</button><span id="status"></span><button id="reset" class="text">重新开始</button></footer>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle"><div class="between"><h2 id="modalTitle"></h2><button id="close" aria-label="关闭" class="text">×</button></div><div id="content"></div></dialog>
+<script>
+'use strict'
+
+const $=id=>document.getElementById(id)
+const fill=(id,value)=>$(id).innerHTML=value
+const fmt=x=>Number.isInteger(x)?String(x):x.toFixed(1)
+const files=[9,5,7,3], original=[[9,5],[7,3]]
+const sums=a=>a.map(row=>row.reduce((n,v)=>n+v,0))
+const cost=a=>Math.max(...sums(a))
+function move(a,file){
+ return a.map(row=>row.includes(file)?row.filter(x=>x!==file):row.concat(file))
+}
+const where=(a,file)=>a[0].includes(file)?'甲':'乙'
+const better=a=>cost(a)<14
+const percent=p=>p===0?'0%':p===1?'100%':p<.001?'不到 0.1%':p>.999?'超过 99.9%':fmt(Math.round(p*1000)/10)+'%'
+const reduce=matchMedia('(prefers-reduced-motion:reduce)')
+const printer=`<svg viewBox="0 0 64 60" fill="none" aria-hidden="true">
+ <ellipse cx="32" cy="52" rx="29" ry="4.5" fill="#153a32" opacity=".08"/>
+ <rect x="14" y="3" width="36" height="30" rx="3" fill="white" stroke="#537970" stroke-width="2"/>
+ <path d="M21 10H43M21 15H36" stroke="#b0cbc1" stroke-linecap="round" stroke-width="2.5"/>
+ <rect x="3" y="20" width="58" height="27" rx="6" fill="#407a70" stroke="#245449" stroke-width="2"/>
+ <path d="M10 22H54" stroke="#679d92" stroke-width="2"/>
+ <circle cx="52" cy="28" r="2.2" fill="#ffda86"/>
+ <rect x="9" y="33" width="46" height="9" rx="3" fill="#153f37"/>
+ <path d="M16 37H48L51 53Q51 56 48 56H16Q13 56 13 53Z" fill="white" stroke="#477265" stroke-width="2"/>
+ <path d="M22 43H42M21 49H36" stroke="#a0beb3" stroke-width="2.5" stroke-linecap="round"/>
+</svg>`
+document.querySelector('.machines').innerHTML=['甲','乙'].map(name=>`<div class="machine">${printer}${name}</div>`).join('')
+for(const x of files){
+ const b=document.createElement('button')
+ b.className='job';b.id='j'+x
+ b.innerHTML=`<span class="sheet"><b>${x}</b><span>分</span></span>`
+ b.onclick=()=>manualMove(x)
+ $('tracks').append(b)
+}
+const handIcon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 11V3a1.8 1.8 0 0 1 3.6 0v9-3a1.8 1.8 0 0 1 3.6 0v3-2a1.8 1.8 0 0 1 3.6 0v3-1a1.8 1.8 0 0 1 3.6 0v4c0 5-3 7-7 7s-5-2-8-5l-2-2.5a1.8 1.8 0 0 1 2.5-2.4l2 1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`
+let displayed,animId=0
+function board(a,{edit=false,mark=0,saved=null,probe=null}={}){
+ const scale=Math.max(16,cost(a),saved||0)
+ const before=files.map(n=>$('j'+n).getBoundingClientRect())
+ const totals=sums(a)
+ document.querySelector('.totals').innerHTML=totals.map((total,i)=>`<div aria-label="打印机${i?'乙':'甲'}共 ${total} 分钟" class="${total===cost(a)?'max':''}"><b>${total}</b>分</div>`).join('')
+ a.forEach((row,i)=>{
+  let start=0
+  row.forEach(n=>{
+   const b=$('j'+n)
+   b.getAnimations().forEach(anim=>anim.cancel())
+   b.style.setProperty('--pos',100*start/scale+'%')
+   b.style.setProperty('--wide',100*n/scale+'%')
+   b.dataset.row=i
+   b.disabled=!edit
+   b.classList.toggle('mark',n===mark)
+   const desc=`${i?'乙':'甲'}的 ${n} 分钟文件`+(edit?`，移到${i?'甲':'乙'}`:'')
+   b.setAttribute('aria-label',desc)
+   b.title=edit?desc:''
+   start+=n
+   b.style.zIndex=''
+  })
+ })
+ $('saved').getAnimations().forEach(anim=>anim.cancel())
+ $('saved').hidden=saved==null
+ if(saved!=null){
+  $('saved').style.left=saved/scale*100+'%'
+  $('saved').firstElementChild.textContent=`${s.page==='outcome'?'原版':'已保存'} ${saved} 分`
+ }
+ const id=++animId
+ if(displayed&&probe&&JSON.stringify(displayed)===JSON.stringify(a)&&!reduce.matches){
+  // Show the rejected assignment once, then return to the accepted one.
+  const tracks=$('tracks'),max=Math.max(16,cost(probe),saved||0)
+  const step=parseFloat(getComputedStyle(tracks).getPropertyValue('--step'))
+  if(saved!=null&&scale!==max){
+   const returned=saved*100/scale+'%',moved=saved*100/max+'%'
+   $('saved').animate([{left:returned},{left:moved,offset:.34},{left:moved,offset:.64},{left:returned}].map(frame=>({...frame,easing:'ease-in-out'})),{duration:1080})
+  }
+  const trialTimes=sums(probe)
+  document.querySelectorAll('.totals b').forEach((b,i)=>{b.dataset.try=trialTimes[i]})
+  probe.forEach((row,i)=>{
+   let pos=0
+   row.forEach(n=>{
+    const b=$('j'+n),x=tracks.clientWidth*pos/max-b.offsetLeft,y=(i-Number(b.dataset.row))*step
+    const target='translate('+x+'px,'+y+'px) scaleX('+(scale/max)+')'
+    if(n===mark)b.style.zIndex='4'
+    b.animate([{transform:'none'},{transform:target,offset:.34},{transform:target,offset:.64},{transform:'none'}].map(frame=>({...frame,transformOrigin:'left center',easing:'ease-in-out'})),{duration:1080})
+    pos+=n
+   })
+  })
+ }else if(displayed&&!reduce.matches){
+  files.forEach((n,i)=>{
+   const b=$('j'+n),r=b.getBoundingClientRect(),old=before[i]
+   const dx=old.left-r.left,dy=old.top-r.top
+   if(Math.abs(dx)<1&&Math.abs(dy)<1&&Math.abs(r.width-old.width)<1)return
+   const travel=Math.abs(dy)>35
+   b.style.zIndex=travel?'4':'1'
+   const start=`translate(${dx}px,${dy}px) scaleX(${old.width/r.width})`
+   const anim=b.animate([{transform:start,transformOrigin:'left center'}, {transform:`translate(${dx*.5}px,${dy*.5}px) scale(${travel?1.04:1})`,transformOrigin:'left center'}, {transform:'none',transformOrigin:'left center'}],{duration:travel?460:360,easing:'ease-in-out'})
+   anim.onfinish=()=>{if(id===animId)b.style.zIndex=''}
+  })
+ }
+ displayed=a
+}
+const initial=()=>({
+ page:'first',one:null,two:null,keep:true,invert:false,example:false,
+ rule:'limit',seq:[5,7,3],i:0,fix:false,odds:null,large:null,late:null,
+ tickets:[.25,.75,.55],random:false,loss:1,ending:false,mine:false,cooled:false
+})
+let s=initial(),stack=[],bindings=[]
+const hasHand=()=>s.one!==null&&s.two!==null
+const asPlayed=()=>hasHand()&&!s.example&&s.one===5&&s.two===3
+function hand(){
+ const a=s.example||!s.one?5:s.one,b=s.example||!s.two?3:s.two
+ const candidate=move(original,a),stay=s.example?true:s.keep
+ const from=stay?candidate:original,other=stay?original:candidate
+ return {a,b,candidate,from,other,mine:move(from,b),alt:move(other,b)}
+}
+function go(page,patch={}){
+ stack.push({...s})
+ s={...s,...patch,page}
+ render()
+}
+function update(patch){Object.assign(s,patch);render(false)}
+function back(){
+ if(!stack.length)return
+ s=stack.pop()
+ render()
+}
+function reset(){s=initial();stack=[];render()}
+function bind(id,fn){bindings.push([id,fn]);return id}
+function btn(id,text,fn,style='main'){
+ return `<button class="btn ${style}" id="${bind(id,fn)}">${text}</button>`
+}
+const link=(id,text,fn)=>`<button class="text" id="${bind(id,fn)}">${text}</button>`
+const tab=(id,text,active,fn)=>`<button aria-pressed="${active}" id="${bind(id,fn)}">${text}</button>`
+const hint=text=>`<div class="hint">${handIcon}${text}</div>`
+function scene(title,sub,a,actions='',links='',tools='',opts={}){
+ $('title').textContent=title;fill('subtitle',sub)
+ fill('controls',actions);fill('links',links);fill('tools',tools)
+ board(a,opts)
+ $('status').textContent=opts.status||''
+}
+function render(focus=true){
+ const current=document.activeElement?.id
+ bindings=[]
+ $('back').setAttribute('aria-disabled',!stack.length)
+ $('reset').setAttribute('aria-disabled',!stack.length)
+ switch(s.page){
+  case 'first':case 'decide':case 'second':case 'outcome':manual();break
+  case 'rule':chooseRule();break
+  case 'run':case 'draw':replay();break
+  case 'odds':case 'loss':case 'time':preferences();break
+  case 'temperature':temperature();break
+  case 'recall':recall();break
+ }
+ for(const [id,fn] of bindings){if($(id))$(id).onclick=fn}
+ if(focus){
+  if(window.scrollY>10)window.scrollTo(0,0)
+  if(current&&current!=='close')$('title').focus({preventScroll:true})
+ }else if(current&&$(current)&&!$(current).disabled)$(current).focus({preventScroll:true})
+}
+function manualMove(n){
+ if(s.page==='first')go('decide',{one:n,two:null,example:false,invert:false})
+ else if(s.page==='second')go('outcome',{two:n,invert:false,example:false})
+}
+function manual(){
+ const {a,b,candidate,from,mine,alt}=hand()
+ if(s.page==='first'){
+  scene('14 分钟，能再快点吗？','两台同时开印，要等最后一份印完。可以试排两次。',original,hint('点一份文件，换台机器试试'),'', '',{edit:true})
+ }else if(s.page==='decide'){
+  const t=cost(candidate)
+  scene(`慢了 ${t-14} 分钟，留吗？`,`挪了 ${a} 分钟的文件，现在要等${where(candidate,a)}印完。你想从哪一版接着改？`,candidate,
+   btn('keep',`沿用 ${t} 分钟这版`,()=>go('second',{keep:true}), 'equal')+btn('reject','退回 14 分钟那版',()=>go('second',{keep:false}),'equal'),'','',{saved:14,mark:a})
+ }else if(s.page==='second'){
+  scene('还有一次，想挪哪一份？',s.keep?`原来的 14 分钟已保存。现在从 ${cost(from)} 分钟这版继续。`:'已回到原来的安排。试着让两台差不多同时印完。',from,hint('再点一份文件'),link('rechoose','改选第一次',()=>go('decide',{two:null})), '',{edit:true,saved:14})
+ }else{
+  const now=s.invert?alt:mine,t=cost(now),stay=s.invert?!s.keep:s.keep
+  const compare=s.invert?`改选后仍挪 ${b}，从 ${cost(mine)} 分钟变成 ${t} 分钟。`:`${stay?'第一次留下了新安排':'第一次退回了原安排'}，再挪 ${b} 分钟的文件。`
+  let title=t===12?'两台一起印完，省了 2 分钟！':t===14?'又回到了 14 分钟。':`这次要 ${t} 分钟。`
+  let sub=t===12?`先多用 ${cost(candidate)-14} 分钟，再挪 ${b} 分钟的文件，两台正好各用 12 分钟。`:
+   (stay&&a===b?'你把同一份文件挪了回去，两次正好抵消。':compare+'最初的 14 分钟还在。')
+  if(s.invert)sub=cost(mine)===t?`仍然是 ${t} 分钟。改变第一次的选择，这次没能改变用时。`:compare+(t>14?'原版还在。':'')
+  if(s.example)sub='示例 · '+sub
+  const toggle=btn('counter',s.invert?'看原来的选择':`如果刚才${stay?'撤回':'留下'}呢？`,()=>update({invert:!s.invert}),'')
+  let links=link('again2','换第二份文件',()=>go('second',{two:null,invert:false,example:false}))
+  if(s.example)links=link('unsample','回到我的试排',()=>go('outcome',{example:false,invert:false}))
+  else if(!better(now)&&!better(mine)&&!better(alt))links+=link('sample','看一个例子',()=>go('outcome',{example:true,invert:false}))
+  links+=link('swapPair','直接交换两份呢？',swapPair)
+  scene(title,sub,now,toggle+btn('torule','让电脑试试 →',()=>go('rule',{seq:[5,7,3],fix:false})),links,'',{saved:14,mark:b,status:s.invert?'对照 · 只改第一次的去留':s.example?'示例回放':'我的两次试排'})
+ }
+}
+const ruleLabels={strict:'变慢就退',limit:'最多慢 1 分钟',all:'每次都留',alternating:'变慢时轮流留、退'}
+function startRule(rule){go('run',{rule,i:0,fix:false})}
+function chooseRule(){
+ const standard=s.seq.join()==='5,7,3'
+ const same=standard&&asPlayed()&&s.keep&&!s.invert
+ const label=same?'你用两步排到了 12 分钟。中间再挪一份 7 分钟的文件，还能做到吗？':`用同一批文件考考你的规则。依次试挪 ${s.seq.join('、')} 分钟的文件。`
+ scene('慢了，电脑该怎么选？',label,original,
+  ['strict','limit','all'].map(r=>btn(r,ruleLabels[r],()=>startRule(r),'equal')).join(''),
+  link('custom','换个顺序或轮流留退',customRule)+(hasHand()?link('myHand','看我的试排',()=>go('outcome',{example:false,invert:false})):''),'',
+  {status:(same?'试挪顺序 · 5 → 7 → 3':standard?'示例试排 · 5 → 7 → 3':'自选顺序')})
+}
+// Each attempt moves the specified file from its actual queue. Rejections still count.
+function trial(data,draw=false){
+ let a=original,best=a,badCount=0
+ const sequence=draw?[5,7,3]:data.seq
+ return sequence.map((job,i)=>{
+  const prev=a,candidate=move(a,job),d=cost(candidate)-cost(prev)
+  const ticket=data.tickets[i]
+  if(d>0)badCount++
+  let ok=d<=0
+  if(d>0){
+   if(draw)ok=d===1&&ticket<data.odds/10
+   else if(data.rule==='all')ok=true
+   else if(data.rule==='limit')ok=d<=1
+   else if(data.rule==='alternating')ok=badCount%2===1
+  }
+  if(data.fix&&!draw&&i===(data.rule==='strict'?0:1))ok=!ok
+  if(ok)a=candidate
+  if(cost(a)<cost(best))best=a
+  return {prev,candidate,job,d,ok,a,best,ticket}
+ })
+}
+function band(p,ticket,title,manual=false){
+ const perc=percent(p)
+ let bar=manual?Array.from({length:10},(_,i)=>`<span class="unit ${i/10<p?'on':''}"></span>`).join(''):`<span class="fill" style="width:${p*100}%"></span>`
+ return `<div class="chance"><div class="chanceLabel"><span>${title}</span><b>留下的机会 ${perc}</b></div><div class="band ${manual?'':'solid'}" role="img" aria-label="接受机会 ${perc}，抽签 ${percent(ticket)}">${bar}<i class="pin" style="left:${ticket*100}%"></i></div><p class="note">${s.random?'抽到':'示例签'} ${percent(ticket)}，${ticket<p?'落在绿色范围内，留下':'落在绿色范围外，撤回'}。</p></div>`
+}
+const toOdds=()=>go('odds',{fix:false,loss:1,ending:false})
+const ruleAgain=()=>go('rule',{fix:false})
+function replay(){
+ const draw=s.page==='draw',r=trial(s,draw),k=s.i,step=r[k]
+ const {prev,candidate,job,d,ok,a,best,ticket}=step
+ const normal=s.seq.join()==='5,7,3'&&s.rule!=='alternating'
+ const third=k===2
+ const start=cost(prev),tryCost=cost(candidate),duration=cost(a)
+ let title=d===1&&k===1?'又慢了 1 分钟。':d>0?`慢了 ${d} 分钟。`:d<0?`快了 ${-d} 分钟！`:'用时没变。'
+ let sub=`试挪 ${job} 分钟的文件，${start} → ${tryCost} 分钟。`
+ let tools='',actions='',links=''
+ let status=`${draw?'按我的概率':ruleLabels[s.rule]} · 第 ${k+1} 次试排`
+ if(!draw&&s.fix)status=`改选第 ${s.rule==='strict'?'一':'二'}次 · 第 ${k+1} 次试排`
+ if(!draw){
+  title+=ok?'留下。':'撤回。'
+  if(s.fix&&k===(s.rule==='strict'?0:1)){
+   title=ok?'这次破例留下。':'只把这次改成撤回。'
+   sub+=`从 ${duration} 分钟这版继续。`
+  }else if(d>0&&s.rule==='limit')sub+=ok?'没超过你的上限。':'超过你的上限了。'
+  else if(d>0)sub+=`按规则，从 ${duration} 分钟这版继续。`
+ }else if(d===1){
+  tools=band(s.odds/10,ticket,'慢 1 分钟时',true)
+  sub+=`从 ${duration} 分钟这版继续。`
+ }else{
+  sub+=d>1?'这次只给慢 1 分钟的安排机会。':'更快或一样快，直接留下。'
+  title+=ok?'留下。':'撤回。'
+ }
+ if(!third){
+  actions=btn('step',`试挪 ${r[k+1].job} 分钟的文件 →`,()=>go(s.page,{i:k+1}))
+  links=link('finish','看这趟结果',()=>go(s.page,{i:2}))
+ }else{
+  const result=cost(best)
+  const firstTwo=`${r[0].ok?'留':'退'}、${r[1].ok?'留':'退'}`
+  if(draw){
+   title=result===12?'这趟找到了 12 分钟。':`这趟最好是 ${result} 分钟。`
+   sub=`前两次${firstTwo}。最后试挪 ${job}，${tryCost} 分钟，${ok?'留下':'撤回'}。`
+   tools=`<p class="note">${s.odds*10}% 是慢 1 分钟时留下的机会，不是成功率。</p>`
+   actions=btn('reroll','换签再试',()=>go('draw',{i:0,tickets:[Math.random(),Math.random(),Math.random()],random:true}),'')+btn('moreLoss','慢得更多呢？',()=>go('loss',{loss:7,large:s.large??s.odds}))
+   links=link('otherOdds','改一改机会',toOdds)
+  }else if(normal&&s.fix){
+   title='这回只用 12 分钟！'
+   sub='前两次都慢了 1 分钟。先留，再退，最后挪 3 就能排平。'
+   actions=btn('toss','试试偶尔留下',toOdds)+btn('repeat','再定一条规则',ruleAgain,'')
+   tools='<p class="note">换成没见过的文件，事先怎么知道该留哪一次？</p>'
+  }else{
+   title=`这趟最好是 ${result} 分钟。`
+   const personal=hasHand()&&better(hand().mine)&&!s.example
+   sub=`最后试挪 ${job}，要 ${tryCost} 分钟，${ok?'留下':'撤回'}。`+(personal?'你的手动记录是 12 分钟。':`现在是 ${duration} 分钟。`)
+   if(normal){
+    const first=s.rule==='strict'
+    actions=btn('change',first?'只让第一步留下呢？':'只撤回中间那次呢？',()=>go('run',{fix:true,i:first?0:1}))
+   }else actions=btn('standard','看两次都慢 1 分钟的例子',()=>go('run',{i:0,rule:'limit',seq:[5,7,3],fix:false}))
+   links=link('againRule','换条规则',ruleAgain)+link('skipOdds','试试偶尔留下',toOdds)
+  }
+ }
+ scene(title,sub,a,actions,links,tools,{mark:job,saved:cost(best),probe:ok?null:candidate,status})
+}
+function grid(value){
+ const n=value??0
+ const text=value==null?'点亮几格？':`${n} 格 · ${n*10}%`
+ const zero=btn('zero','0 格',()=>setCells(0),'')
+ const cells=Array.from({length:10},(_,i)=>`<button class="unit ${i<n?'on':''}" id="${bind('cell'+(i+1),()=>setCells(i+1))}" aria-label="选 ${i+1} 格，${(i+1)*10}%" aria-pressed="${value===i+1}"></button>`).join('')
+ return `<div class="chance"><div class="chanceLabel">${zero}<b>${text}</b></div><div class="band" role="group" aria-label="选择留下的机会">${cells}</div></div>`
+}
+function setCells(n){
+ if(s.page==='odds'||(s.page==='loss'&&s.loss===1)||(s.page==='time'&&!s.ending))update({odds:n})
+ else if(s.page==='loss')update({large:n})
+ else update({late:n})
+}
+function lossTabs(){
+ return `<div class="tabs">${[1,7].map(n=>tab('loss'+n,`慢 ${n} 分钟`,s.loss===n,()=>update({loss:n}))).join('')}</div>`
+}
+function timeTabs(){
+ const early=tab('early','刚开始',!s.ending,()=>update({ending:false}))
+ const late=tab('late','快结束',s.ending,()=>update({ending:true}))
+ return `<div class="tabs">${early}${late}</div>`
+}
+function preferences(){
+ const first=s.page==='odds',loss=s.page==='loss'
+ const job=loss&&s.loss===7?7:5,a=move(original,job)
+ let title,sub,tools,actions,links='',status=''
+ if(first){
+  title='“偶尔”，你愿意给几次机会？'
+  sub=s.odds==null?'慢 1 分钟时，平均每十次想留几次？点格子选。':'每次抽一个点，落在绿色格子里就留下。'
+  tools=grid(s.odds)
+  actions=s.odds==null?'':btn('tryChance','用我的办法重试',()=>go('draw',{i:0,fix:false}))
+  status='示例 · 从 14 分钟试挪 5'
+  if(s.odds!=null)links=link('explainChance','每十次一定留这么多吗？',chanceNote)
+ }else if(loss){
+  const big=s.loss===7
+  title=big?'慢 7 分钟，愿意给几格？':'只慢 1 分钟，留几格？'
+  sub=big?`从原来的 14 分钟试挪 7，要 21 分钟。慢 1 分钟时你给了 ${s.odds} 格。`:`从 14 分钟试挪 5，要 15 分钟。慢 7 分钟时你给了 ${s.large} 格。`
+  tools=grid(big?s.large:s.odds)+lossTabs()
+  actions=btn('nearEnd','快结束时呢？',()=>go('time',{late:s.late??s.odds,ending:true,loss:1}))
+  status='我的办法 · 可以保持，也可以改动'
+ }else{
+  title=s.ending?'快结束了，愿意留几格？':'刚开始找，愿意留几格？'
+  const context=hasHand()&&s.one===5&&s.keep&&!s.example&&cost(hand().mine)===12?'你从 15 分钟改到 12，还用了一次机会。':'如果只剩最后一次，变慢后就没机会再改了。'
+  sub=s.ending?`${context} 仍然只慢 1 分钟。`:`同一份安排从 14 变成 15 分钟。快结束时你给了 ${s.late} 格。`
+  tools=grid(s.ending?s.late:s.odds)+timeTabs()
+  actions=btn('auto','电脑怎样自动调整？',()=>go('temperature',{ending:false,loss:1,mine:false,cooled:false}))
+  status=s.late===s.odds?'两个时刻，你给的机会一样多。':`刚开始 ${s.odds} 格　·　快结束 ${s.late} 格`
+ }
+ scene(title,sub,a,actions,links,tools,{mark:job,saved:14,status})
+}
+function temperature(){
+ const {ending,mine,loss}=s
+ const job=loss===7?7:5,proposed=move(original,job)
+ const t=ending ? 0.5 : 6
+ const odds=loss===7?s.large:ending?s.late:s.odds
+ const p=mine?odds/10:Math.exp(-loss/t)
+ const ticket=s.tickets[0],ok=ticket<p
+ const result=ok?proposed:original
+ const title=mine?'用我分配的机会试一次':ending?'降温后，还留吗？':'电脑用“温度”控制松紧'
+ const sub=mine?`你给了 ${odds} 格。用同一张签，${ok?'留下新安排':'退回原安排'}。`:
+  `慢 ${loss} 分钟，${ending?'低':'高'}温时${ok?'留下':'撤回'}，从 ${cost(result)} 分钟继续。`
+ const status=mine?(loss===7?'我的办法 · 比损失':'我的办法 · 比时机'):'同一提议，同一张签'
+ const tools=band(p,ticket,mine?'我的机会':ending?'低温 · 快结束':'高温 · 刚开始',mine)+
+  (mine&&loss===7||!s.cooled?'':timeTabs())
+ const oldFill=document.querySelector('.band.solid .fill')?.style.width
+ let links=''
+ if(s.odds!=null&&s.late!=null&&s.large!=null){
+  links+=link('mine',mine?'看模拟退火':'看我的办法',()=>update({mine:!mine}))
+ }
+ links+=link('otherloss',loss===1?'换成慢 7 分钟':'换成慢 1 分钟',()=>update({loss:loss===1?7:1}))
+ links+=link('newticket','换一张签',()=>update({tickets:[Math.random(),...s.tickets.slice(1)],random:true}))
+ const next=s.cooled?btn('lookback',s.one?'回看第一次选择':'回看示例',()=>go('recall')):btn('cool','降温看看 ↓',()=>go('temperature',{ending:true,cooled:true}))
+ scene(title,sub,result,next,s.cooled?links:'',tools,{mark:job,saved:14,status})
+ const newFill=document.querySelector('.band.solid .fill')
+ if(oldFill&&newFill&&!reduce.matches&&newFill.style.width!==oldFill){
+  newFill.animate([{width:oldFill},{width:newFill.style.width}],{duration:520,easing:'ease-out'})
+ }
+}
+function recall(){
+ const n=s.one||5,a=move(original,n),t=cost(a),d=t-14
+ const choice=s.keep?'留下了':'撤回了'
+ const title=hasHand()?`你当时${choice} ${t} 分钟这版`:'明明更慢，为什么还要试？'
+ const sub=hasHand()?`你挪了 ${n} 分钟的文件，慢了 ${d} 分钟。温度越低，电脑越难接受这次变化。`:'从暂时更慢的安排继续，有时能找到更快的排法。降温后，电脑会更谨慎。'
+ scene(title,sub,a,btn('definition','什么是模拟退火？',lookup)+btn('practice','换个情境试试',exercise,''),link('review','再看一次降温',()=>go('temperature',{mine:false})), '',{mark:n,saved:14,status:s.one?'回看第一次试挪 · 原版 14 分钟':'示例试排'})
+}
+function dialog(title,body){
+ $('modalTitle').textContent=title
+ fill('content',body)
+ if(!$('modal').open)$('modal').showModal()
+ $('modal').scrollTop=0
+ $('close').focus({preventScroll:true})
+}
+const closeDialog=()=>$('modal').close()
+function swapPair(){
+ dialog('两份一起换，也可以',`<p>把 5 和 3 对调，甲用 9 + 3 分钟，乙用 7 + 5 分钟。两台都是 <strong>12 分钟</strong>。</p>
+ <p>一次只能挪一份时，怎么挪都比 14 分钟慢。这叫<strong>局部最优</strong>。允许交换两份，14 分钟就能一步改进。</p>
+ <details><summary>12 分钟已经最快了吗？</summary><p>一共要印 24 分钟。两台同时开工，至少得用 12 分钟。这次可以证明已经最快。</p></details>`)
+}
+function chanceNote(){
+ dialog('机会怎么读？',`<p>每次慢 1 分钟，都重新抽一次。现在选了 ${s.odds} 格，每次留下的机会是 ${s.odds*10}%。</p><p>${s.odds===0?'零格，每次都会退回。':s.odds===10?'十格，这类变化每次都留。':'反复很多次，留下的比例通常接近这个数。只试十次，次数不一定刚好。'}</p><p>这趟只给慢 1 分钟的变化抽签。更慢就退，没变慢就留。示例签固定，换签后才重新随机抽取。</p>`)
+}
+const task=`<p>两份课表都可行，目标是少跨楼。原来每天跨楼 6 次，电脑刚接受了 7 次的安排。</p>
+  <p><strong>下一步从哪份改？现在结束该交哪份？</strong>同样多跨楼一次，降温后更容易还是更难被接受？</p>
+  <details><summary>看推理</summary><p>从 7 次的课表接着改，仍可交出已保存的 6 次记录。降温后，相同损失更难被接受。</p></details>`
+function exercise(){dialog('换个情境 · 排课',task)}
+function lookup(){
+ dialog('模拟退火',`<p>从当前安排随机试一个小改动。更好或一样好就留下，变差了，抽签决定。</p>
+ <p>损失越大，留下的机会越小。温度逐渐降低，同样的损失也越来越难被接受。最后交出找到过的最好方案。</p>
+ <details><summary>温度和概率怎么算？</summary>
+ <p>用新方案的成本减当前成本，得到 Δ。以用时越短越好为例，Δ ≤ 0 就接受。Δ &gt; 0 且温度 T &gt; 0 时，接受概率为 <strong>exp(−Δ / T)</strong>。</p>
+ <p>在 0 到 1 之间均匀抽一个数，小于这个概率就留下。示例中慢 1 分钟，温度为 6 时约有 84.6% 的机会，降到 0.5 时约有 13.5%。</p>
+ <p>名称借自加热再慢慢冷却的退火过程。这里的温度是控制探索意愿的参数，要和成本尺度匹配。</p></details>
+ <details><summary>什么时候可以用？</summary><p>方案多到难以逐一比较，可以小步修改并评价好坏，允许在有限时间里找一个较好的解时可以考虑。有限次搜索不能保证全局最优。</p><p>先想清楚每次能改什么、怎样衡量好坏、哪些约束必须满足。这四份文件便于手算，实际搜索会反复提出新方案。</p></details>
+ <details><summary>换个情境 · 排课</summary>${task}</details>`)
+}
+function customRule(){
+ const seq=[...s.seq]
+ dialog('试试别的办法',`<p>从最初的 14 分钟出发，挑三次要挪的文件。允许重复。</p>
+ <div class="center">${seq.map((n,i)=>`<select aria-label="第 ${i+1} 次挪动">${files.map(x=>`<option value="${x}"${n===x?' selected':''}>${x} 分</option>`).join('')}</select>`).join('')}</div>
+ <p>遇到更慢的安排时</p><div id="rules" class="center">${Object.entries(ruleLabels).map(([k,label])=>`<button class="btn" data-rule="${k}">${label}</button>`).join('')}</div>`)
+ $('rules').querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  const sequence=[...$('content').querySelectorAll('select')].map(x=>Number(x.value))
+  closeDialog()
+  go('run',{seq:sequence,rule:b.dataset.rule,i:0,fix:false})
+ })
+}
+function menu(){
+ const list=[
+  ['first','自己试排','两台打印机'],
+  ['rule','给电脑定规矩','试挪三份'],
+  ['odds','偶尔留一次','分配机会'],
+  ['temperature','温度与概率','看同一张签']
+ ]
+ dialog('想从哪里开始？',list.map(([key,label,hint])=>`<button class="pick" data-jump="${key}">${label}<small>${hint} →</small></button>`).join('')+
+ `<p class="note">用「上一步」可回到跳读前。刷新后重新开始。</p>`+
+ (hasHand()?'<button class="pick" data-jump="outcome">我的试排<small>查看两次移动 →</small></button>':''))
+ $('content').querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{
+  const key=b.dataset.jump
+  closeDialog()
+  go(key,{example:false,cooled:false,fix:false,i:0,ending:false,loss:1,mine:false,seq:[5,7,3],...(key==='first'?{one:null,two:null,invert:false}:{})})
+ })
+}
+$('reset').onclick=()=>{
+ dialog('重新开始？','<p>这张卡会回到最初的 14 分钟，清除本页的试排记录。</p><div class="center"><button class="btn" id="cancel">继续体验</button><button class="btn main" id="confirm">重新开始</button></div>')
+ $('cancel').onclick=closeDialog
+ $('confirm').onclick=()=>{closeDialog();reset()}
+}
+$('close').onclick=closeDialog
+$('back').onclick=back
+$('menu').onclick=menu
+$('lookup').onclick=lookup
+render()
+</script>
+</body>
+</html>

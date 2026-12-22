@@ -1,10 +1,7 @@
 /**
  * 知识库（RAG）模块 v3 —— 三源结构
  *
- * 数据源（按检索优先级排序）：
- *   type=method  方法库（docs/07-论文库/方法库-*.md）       权重最高：新手"选方法"第一命中
- *   type=card    知识卡片（docs/07-论文库/知识卡片库-*.md）  权重中：新手"概念是什么"命中
- *   type=paper   论文全文（docs/07-论文库/优秀论文*.md）     权重低：需引述论文细节时兜底
+ * 方法选择、概念解释、论文依据按查询意图调整排序。管理文档、清单和二手报告不作论文。
  *
  * embedding：
  *   - 优先读取 server/.env.local 的千问 text-embedding-v3（语义检索）
@@ -48,7 +45,7 @@ function loadLocalConfig() {
     proxyUrl: cfg.HTTPS_PROXY || cfg.HTTP_PROXY || cfg.ALL_PROXY || cfg.proxyUrl || '',
   }
 }
-const localCfg = loadLocalConfig()
+const localCfg = FORCE_LOCAL_EMBEDDING ? {} : loadLocalConfig()
 
 /* ---------- 切块 ---------- */
 
@@ -80,18 +77,41 @@ function splitChunks(text, file) {
 
 /** 判断文件属于哪个数据源 */
 function sourceType(file) {
-  if (/方法库/.test(file)) return 'method'
-  if (/知识卡片库/.test(file)) return 'card'
-  return 'paper'
+  if (/^方法库-/.test(file)) return 'method'
+  if (/^知识卡片库-/.test(file)) return 'card'
+  if (/^\d{4}-[A-Z]题-优秀论文-/.test(file)) return 'paper'
+  return null
 }
 
-/** 数据源优先级权重（检索打分时叠加） */
-const TYPE_WEIGHT = { method: 0.15, card: 0.08, paper: 0 }
+// Retain page provenance even when the relevant paragraph straddles a page break.
+function paperChunks(text, file) {
+  const pages = [...text.matchAll(/^## Page (\d+)\s*$/gm)]
+  if (!pages.length) return splitChunks(text, file)
+  const spans = []
+  let body = ''
+  for (const [i, page] of pages.entries()) {
+    const content = text.slice(page.index + page[0].length, pages[i+1]?.index).trim()
+    if (!content) continue
+    spans.push({ start: body.length, page: page[1] })
+    body += content + '\n'
+  }
+  const chunks = []
+  const pageOf = offset => spans.findLast(span => span.start <= offset).page
+  for (let start = 0; start < body.length; start += 840) {
+    const end = Math.min(start + 1080, body.length)
+    const first = pageOf(start), last = pageOf(end - 1)
+    const section = '第 ' + first + (last === first ? '' : '–' + last) + ' 页'
+    const excerpt = body.slice(start, end).trim()
+    if (excerpt.length >= 40) chunks.push({file, section, text:excerpt})
+    if (end === body.length) break
+  }
+  return chunks
+}
 
 /** 扫描知识库，返回全部 chunks（带 type 标签） */
 export function loadAllChunks() {
   if (!fs.existsSync(PAPER_DIR)) return []
-  const files = fs.readdirSync(PAPER_DIR).filter((f) => /\.md$/.test(f) && !f.startsWith('_') && !f.startsWith('.'))
+  const files = fs.readdirSync(PAPER_DIR).filter(f => f.endsWith('.md') && sourceType(f)).sort()
   const chunks = []
   for (const f of files) {
     const raw = fs.readFileSync(path.join(PAPER_DIR, f), 'utf8')
@@ -100,13 +120,16 @@ export function loadAllChunks() {
       .replace(/^\uFEFF?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/, '')
       .replace(/```[\s\S]*?```/g, (m) => m.slice(0, 120))
     // 论文全文才截断参考文献区；方法库/卡片库保留全文（结构化内容都有用）
-    if (sourceType(f) === 'paper') {
-      text = text.split(/\n\s*(?:十?[一二三四五六七八九]、)?参考文献\s*\n/)[0]
-      text = text.replace(/^## Page \d+$/gm, '')
-      text = text.replace(/^版权归全国大学生数学建模竞赛所有.*$/gm, '')
-    }
     const type = sourceType(f)
-    for (const c of splitChunks(text, f)) chunks.push({ ...c, type })
+    if (type === 'paper') {
+      text = text.split(/\n\s*(?:十?[一二三四五六七八九]、)?参考文献\s*\n/)[0]
+      text = text.replace(/^版权归全国大学生数学建模竞赛所有.*$/gm, '')
+      for (const c of paperChunks(text, f)) chunks.push({...c, type})
+      continue
+    }
+    for (const c of splitChunks(text, f)) {
+      if (c.section !== '开头') chunks.push({ ...c, type })
+    }
   }
   return chunks
 }
@@ -265,7 +288,55 @@ export async function ensureKnowledgeBase(provider) {
   }
 }
 
+function queryTerms(text) {
+  const terms = new Set(text.match(/[a-z][a-z0-9-]+/g) || [])
+  for (const compound of compact(text).match(/[a-z][值]|[a-z]检验/g) || []) terms.add(compound)
+  for (const part of text.match(/[\u4e00-\u9fff]+/g) || []) {
+    for (let i = 1; i < part.length; i++) terms.add(part.slice(i - 1, i + 1))
+  }
+  return [...terms]
+}
+
+function searchIntent(query) {
+  const contest = query.match(/(20\d{2})\s*[-年]?\s*([a-f])(?:题|\b|[^a-z\d])/i)
+  const citation = /论文|获奖|国赛/.test(query)
+  const entry = (contest || citation || /^[a-f]\d{3}$/i.test(query.trim())) && query.match(/\b([a-f]\d{3})\b/i)
+  const paper = citation || contest || entry
+  const concept = /是什么|什么意思|为什么|怎样理解|区别|定义|解释|吗[？?]?$/.test(query)
+  const method = /选什么|用什么|怎么选|如何选|适合|方法|建模|如何给/.test(query)
+  return {
+    type: paper ? 'paper' : concept ? 'card' : method ? 'method' : '',
+    contest: contest && contest[1] + '-' + contest[2].toUpperCase() + '题',
+    entry: entry ? entry[1].toUpperCase() : null,
+  }
+}
+
+const compact = text => text.toLowerCase().replace(/\s+/g, '')
+const coverage = (text, terms) => terms.reduce((n, term) => n + Number(text.includes(term)), 0)
+
+// 按实际可显示的片段打分。复用分窗和规范化结果，避免每次检索重复扫描长文。
+const passageCache = new WeakMap()
+function passagesFor(chunk) {
+  if (passageCache.has(chunk)) return passageCache.get(chunk)
+  const size = chunk.type === 'paper' ? 600 : 900
+  const passages = []
+  for (let start = 0; ; start += size / 2) {
+    const end = Math.min(start + size, chunk.text.length)
+    const text = chunk.text.slice(Math.max(0, end - size), end)
+    passages.push({ text, normalized: compact(text) })
+    if (end === chunk.text.length) break
+  }
+  passageCache.set(chunk, passages)
+  return passages
+}
+
 export async function searchKnowledge(query, provider, topK = 4) {
+  const intent = searchIntent(query)
+  const topic = query.toLowerCase()
+    .replace(/20\d{2}\s*[-年]?\s*[a-f]题?|\b[a-f]\d{3}\b|优秀论文|论文|获奖/g, ' ')
+    .replace(/是什么意思|是什么|为什么|什么|(?:怎么|如何)选(?:择)?|怎么|如何|是否|请问|建模方法|分析方法|方法/g, ' ')
+  const terms = queryTerms(topic)
+  if (!terms.length && !intent.contest && !intent.entry) return []
   const k = await ensureKnowledgeBase(provider)
   if (k.chunks.length === 0) return []
   const candidate = embeddingProviders(provider).find(c => modelKey(c) === k.model)
@@ -275,28 +346,35 @@ export async function searchKnowledge(query, provider, topK = 4) {
   const vecs = k.source === 'api' && !remote
     ? (k.localVecs ??= k.chunks.map(c => localEmbed(c.text))) : k.vecs
 
-  // 查询关键词
-  const qGrams = new Set()
-  const clean = query.toLowerCase().replace(/\s+/g, '')
-  for (let i = 0; i < clean.length - 1; i++) qGrams.add(clean.slice(i, i + 2))
-  for (const w of query.toLowerCase().match(/[a-z][a-z0-9]{2,}/g) || []) qGrams.add(w)
-
-  const scored = k.chunks.map((c, i) => {
+  const scored = []
+  const n = Math.max(1, terms.length)
+  const cleanQuery = compact(query)
+  for (const [i, c] of k.chunks.entries()) {
+    if (intent.contest && !c.file.startsWith(intent.contest)) continue
+    if (intent.entry && !c.file.endsWith('-' + intent.entry + '.md')) continue
+    if (intent.type === 'paper' && c.type !== 'paper') continue
     const sim = cosine(vector, vecs[i])
-    const cClean = c.text.toLowerCase().replace(/\s+/g, '')
-    let hit = 0
-    for (const g of qGrams) if (cClean.includes(g)) hit++
-    const kw = qGrams.size > 0 ? hit / qGrams.size : 0
-    const typeBoost = TYPE_WEIGHT[c.type] || 0
-    return { ...c, score: 0.7 * sim + 0.3 * kw + typeBoost }
-  })
+    let text, hits = -1
+    for (const passage of passagesFor(c)) {
+      const count = coverage(passage.normalized, terms)
+      if (count > hits) { hits = count; text = passage.text }
+    }
+    const title = compact(c.type === 'paper' ? c.file.split('-').at(-1).slice(0, -3) : c.section.replace(/^.*?：/, ''))
+    const inTitle = coverage(title, terms)
+    const named = inTitle && cleanQuery.includes(title)
+    const minHits = Math.min(terms.length, n > 9 ? 3 : 2)
+    if (!inTitle && hits < minHits && !(remote && sim > 0.55)) continue
+    const prior = intent.type === c.type ? 0.13 : c.type === 'method' ? 0.05 : c.type === 'card' ? 0.04 : 0
+    const score = 0.38 * sim + 0.62 * Math.max(hits, inTitle) / n + 0.22 * inTitle / n + (named ? 0.12 : 0) + prior
+      + (inTitle && intent.type === c.type ? 0.08 : 0)
+    scored.push({...c, text, score})
+  }
   scored.sort((a, b) => b.score - a.score)
-  return scored.slice(0, topK).map((c) => ({
+  return scored.filter(c => c.score >= scored[0].score * 0.5).slice(0, topK).map((c) => ({
     file: c.file.replace(/\.md$/, ''),
     type: c.type,
     section: c.section,
-    // method/card 保留完整（本就精简结构化）；paper 原文只取 600 字符（论文细节对新手增益有限）
-    text: c.text.slice(0, c.type === 'paper' ? 600 : 900),
+    text: c.text,
     score: Number(c.score.toFixed(4)),
   }))
 }
@@ -307,7 +385,7 @@ export function knowledgeStats(index = kb) {
   const byType = { method: 0, card: 0, paper: 0 }
   for (const c of chunks) byType[c.type] = (byType[c.type] || 0) + 1
   return {
-    paperFiles: fs.existsSync(PAPER_DIR) ? fs.readdirSync(PAPER_DIR).filter((f) => /\.md$/.test(f) && !f.startsWith('_') && !f.startsWith('.')).length : 0,
+    paperFiles: new Set(chunks.filter(c => c.type === 'paper').map(c => c.file)).size,
     chunkCount: chunks.length,
     byType,
     source: index?.source || '未构建',

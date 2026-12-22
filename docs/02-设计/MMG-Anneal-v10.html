@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模拟退火 · 为什么有时要接受更慢的排法？ | MMG</title>
+<style>
+:root{--ink:#163b36;--mid:#506b64;--green:#066952;--line:#dce6df;--base:#f5f6f0;--board:#f4f8f5;--accent:#a04a17}
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;background:var(--base);color:var(--ink);font:16px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(812px,94%);margin:auto;padding:clamp(16px,6vh,65px) 0 20px}
+button,select{font:inherit;color:inherit;border:none;cursor:pointer;background:none;padding:0;touch-action:manipulation}
+button:disabled{cursor:default}
+button:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #ca7527;outline-offset:3px}
+button:not(:disabled):active{scale:.98}
+[hidden]{display:none!important}
+header,footer,.row,.brand,.right,#controls,.links,.chanceLabel,.center,.between,.tabs{display:flex;align-items:center;gap:12px}
+header,footer,.between,.chanceLabel{justify-content:space-between}
+header{margin:0 4px 18px}
+.brand{font-size:17px;font-weight:650;gap:10px}
+.brand b{font-size:21px;letter-spacing:-.9px}
+.brand svg{width:32px}
+.sep{height:20px;width:1px;background:#c5d5cb;margin:0 6px}
+.icon{height:18px;width:18px;flex:none}
+.right{gap:7px}
+.text,.soft,.btn,.tabs button,.pick{display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.45;border-radius:11px;font-weight:550}
+.text{font-size:14px;color:var(--mid);padding:7px}
+.soft{font-size:14px;color:#285749;background:#ffffffb0;border:1px solid #d5dfd7;padding:8px 13px}
+.text:hover,.soft:hover,.tabs button:hover{color:var(--green);background:#e6f0e9}
+article,dialog{background:white;border-radius:25px;border:1px solid #dee5da;box-shadow:0 13px 42px #27482f0a,0 2px 4px #29423605}
+article{padding:36px 42px 27px}
+.question{min-height:114px;text-align:center}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(25px,3.1vw,34px);line-height:1.35;letter-spacing:-.04em;text-wrap:balance}
+#subtitle{color:var(--mid);margin:9px auto 0;font-size:17px;text-wrap:pretty}
+strong{color:var(--green)}
+#board{position:relative;isolation:isolate;padding:39px 22px 30px;display:grid;grid-template-columns:76px 1fr 76px;align-items:center;gap:0 13px;background:var(--board);border-radius:19px;--h:76px;--step:103px;--full:calc(var(--step) + var(--h))}
+.machines,.totals{display:flex;flex-direction:column;justify-content:space-between;height:var(--full)}
+.machine,.totals div{height:var(--h);display:flex;align-items:center;justify-content:center;gap:6px}
+.machine{font-size:17px;font-weight:600}
+.machine svg{width:49px;overflow:visible}
+.totals div{font-size:14px;gap:3px;color:var(--mid);align-items:baseline;padding-top:calc(var(--h)/2 - 20px)}
+.totals b{font-size:26px;line-height:1.4;font-weight:600;letter-spacing:-.05em}
+.totals b[data-try]{position:relative}
+.totals b[data-try]:after{content:attr(data-try);position:absolute;right:0;top:0;color:var(--accent);visibility:hidden;animation:proposed 1.08s both}
+.totals b[data-try]{animation:restored 1.08s both}
+@keyframes proposed{0%,20%,78%,100%{visibility:hidden}21%,77%{visibility:visible}}
+@keyframes restored{0%,20%,78%,100%{color:inherit}21%,77%{color:transparent}}
+.totals .max{color:var(--green)}
+.totals .max b{font-weight:750}
+#tracks{height:var(--full);position:relative;min-width:0}
+#tracks:before,#tracks:after{content:"";position:absolute;left:0;right:0;height:var(--h);border-radius:11px;background:repeating-linear-gradient(130deg,#e7eee8 0 1px,transparent 1px 8px),#edf2ed;z-index:-1}
+#tracks:after{top:var(--step)}
+.job{position:absolute;height:var(--h);left:var(--pos);width:var(--wide);top:0;display:flex;justify-content:center;align-items:stretch;padding:0 3px}
+.job[data-row="1"]{top:var(--step)}
+#j9{--paper:#bde7d9;--fold:#77c6ac;--edge:#9bd6c2;--fg:#14584a}
+#j5{--paper:#ffdcab;--fold:#efa760;--edge:#f8c887;--fg:#7d4312}
+#j7{--paper:#c7def9;--fold:#8bb9ec;--edge:#a7c9ed;--fg:#214f7d}
+#j3{--paper:#e4d5fa;--fold:#ba9cde;--edge:#cdb7ee;--fg:#583881}
+.sheet{display:flex;justify-content:center;align-items:baseline;gap:4px;position:relative;width:100%;padding-top:calc(var(--h)/2 - 21px);--cut:17px;clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,0 100%);background:var(--paper);border-radius:10px;color:var(--fg);box-shadow:inset 0 -3px var(--edge);font-size:14px;font-weight:550}
+.sheet:after{content:"";position:absolute;right:0;top:0;width:var(--cut);height:var(--cut);border-bottom-left-radius:5px;background:var(--fold)}
+.sheet b{font-size:27px;font-weight:700;line-height:1.45;letter-spacing:-.02em}
+.job:not(:disabled){filter:drop-shadow(0 3px 2px #263f2c13)}
+.job:not(:disabled):hover,.job:focus-visible{z-index:4;filter:drop-shadow(0 5px 4px #22463326)}
+.job:not(:disabled):hover .sheet{translate:0 -4px}
+.job.mark .sheet{box-shadow:inset 0 0 0 2px var(--fg)}
+#saved{position:absolute;top:-9px;bottom:-9px;z-index:5;pointer-events:none}
+#saved:before{content:"";position:absolute;inset:0;border-left:1.5px dashed #376a5a;mask-image:linear-gradient(to bottom,black 0 16%,transparent 16% 34%,black 34% 66%,transparent 66% 84%,black 84% 100%)}
+#saved span{position:absolute;white-space:nowrap;top:-24px;right:-2px;color:#406559;font-weight:550;font-size:13px}
+#saved:after{content:"";width:6px;height:6px;border-radius:100%;background:#376a5a;position:absolute;left:-3.6px;top:-2px}
+#tools:empty,#controls:empty,.links:empty{display:none}
+#controls,.links,.center,.tabs{justify-content:center;flex-wrap:wrap}
+#controls{margin-top:24px;gap:12px}
+#tools:not(:empty){margin-top:20px}
+.btn{font-size:16px;min-height:47px;padding:11px 21px;color:var(--green);border:1px solid #b5cdc2;background:#fff}
+.btn:hover,.pick:hover{background:#eef7f2;border-color:#69a18b}
+.btn.main{background:var(--green);color:white;border-color:transparent}
+.btn.main:hover{background:#005341}
+.btn:disabled{opacity:.45}
+.btn[aria-pressed="true"]{background:#dff1e9;border-color:#629f86}
+.hint{display:flex;align-items:center;gap:8px;color:var(--green);font-weight:600;font-size:16px;min-height:40px}
+.hint svg{width:22px;height:22px}
+.links{margin-top:10px;gap:15px}
+.links .text{color:#32695a}
+footer{margin:10px 4px 0;min-height:34px}
+footer button{flex-shrink:0;white-space:nowrap}
+#status{font-size:13px;color:#637970;text-align:center}
+#back[aria-disabled=true],#reset[aria-disabled=true]{visibility:hidden}
+.chance{max-width:474px;margin:0 auto}
+.chanceLabel{font-size:14px;color:var(--mid);gap:6px}
+.chanceLabel b{font-size:18px;color:var(--green)}
+.chanceLabel button{font-size:14px;min-height:31px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;color:var(--mid)}
+.band{position:relative;display:flex;height:40px;margin:7px 0 0;isolation:isolate}
+.band>*:first-child{border-radius:8px 0 0 8px}
+.band>*:nth-child(10){border-radius:0 8px 8px 0}
+.unit{flex:1;border-right:2px solid #fff;background:#e2ebe5}
+.unit.on,.fill{background:#23886d}
+@media(hover:hover){button.unit:hover{outline:2px solid var(--green);outline-offset:-3px}}
+.band.solid{background:#e2ebe5;border-radius:8px;height:30px}
+.band.solid .fill{border-radius:8px;transition:width .36s ease}
+.pin{position:absolute;bottom:0;top:0;width:3px;background:#1a3732;box-shadow:0 0 0 1.5px white;transform:translateX(-50%);pointer-events:none}
+.pin:after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:11px;height:11px;background:#fbbe64;border:2px solid #153932;border-radius:50%}
+.note{font-size:14px;color:var(--mid);text-align:center;line-height:1.55;margin:7px auto 0}
+.tabs{gap:4px;margin:12px auto 0}
+.tabs button{padding:7px 14px;min-height:36px;color:var(--mid);font-size:14px;border:1px solid #d4e1da;border-radius:10px}
+.tabs button[aria-pressed=true]{background:#e0f3e9;color:#075c48;border-color:#78b39f}
+dialog{color:inherit;width:min(500px,94%);padding:23px 25px 25px;max-height:86svh}
+dialog::backdrop{background:#132e284f;backdrop-filter:blur(3px)}
+dialog h2{font-size:22px;line-height:1.45}
+dialog p{margin:12px 0;color:#38574e}
+dialog .btn{font-size:15px;min-height:41px;padding:9px 14px}
+details{border-top:1px solid var(--line);padding:12px 0}
+summary{font-weight:600;cursor:pointer;color:var(--green)}
+details p{font-size:15px}
+.pick{width:100%;font-size:16px;border:1px solid var(--line);margin-top:9px;padding:12px 15px;justify-content:space-between;text-align:left}
+.pick small{color:var(--mid);font-weight:400}
+#close{font-size:22px;line-height:1}
+select{padding:7px 10px;border:1px solid #b5cdc2;border-radius:8px;background:#fff}
+@media(min-width:681px) and (max-height:790px){
+ main{padding-top:18px}
+ header{margin-bottom:11px}
+ article{padding:24px 34px 20px}
+ #board{--h:65px;--step:88px;padding-block:34px 23px}
+ .question{min-height:99px}
+ #controls{margin-top:17px}
+ #tools:not(:empty){margin-top:13px}
+}
+@media(max-width:680px){
+ main{padding-top:15px;width:min(96%,530px)}
+ header{margin:0 6px 13px}
+ .brand{gap:7px;font-size:15px}
+ .brand svg{width:26px}
+ .brand b{font-size:18px}
+ .sep{margin:0 1px}
+ .right{gap:1px}
+ .right button{padding:7px}
+ .right .icon{height:16px;width:16px}
+ article{padding:23px 12px 17px;border-radius:20px}
+ h1{font-size:clamp(22px,5.6vw,26px)}
+ #subtitle{font-size:15px;line-height:1.55;margin:8px 6px 0}
+ .question{min-height:105px;padding:0 2px 12px}
+ #board{--h:56px;--step:78px;padding:34px 9px 21px;grid-template-columns:43px 1fr 44px;gap:6px;border-radius:14px}
+ .machine{font-size:13px;gap:1px;flex-direction:column}
+ .machine svg{width:34px}
+ .totals b{font-size:20px}
+ .totals div{font-size:12px;gap:2px;padding-top:calc(var(--h)/2 - 16px)}
+ .sheet{--cut:10px;border-radius:6px;padding-top:calc(var(--h)/2 - 16px)}
+ .sheet b{font-size:21px}
+ .sheet span{display:none}
+ .job{padding:0 1.5px}
+ .btn{font-size:15px;padding:10px 13px;min-height:44px}
+ #controls{gap:8px;margin-top:17px}
+ .links{gap:6px;margin-top:8px}
+ .links .text{font-size:13px;padding:6px}
+ footer{margin-top:5px}
+ #status{font-size:12px}
+ #tools:not(:empty){margin-top:14px}
+ .hint{font-size:15px}
+ .tabs button{padding:6px 10px}
+ dialog{padding:18px}
+}
+@media(max-width:380px){
+ .right .icon{display:none}
+ .brand b{font-size:16px}
+ article{padding-inline:8px}
+ .question{min-height:100px}
+ #board{grid-template-columns:33px 1fr 39px;gap:3px;padding-inline:6px}
+ .machine svg{width:28px}
+ .totals b{font-size:18px}
+ .btn{font-size:14px;padding:9px}
+ #controls{gap:6px}
+ .chanceLabel{font-size:13px}
+ .chanceLabel b{font-size:16px}
+ .text{padding:6px 4px;font-size:13px}
+}
+@media(min-width:681px) and (max-height:880px){
+ main{padding-top:16px}
+ article{padding-block:22px 17px}
+ #board{--h:65px;--step:88px;padding-block:34px 23px}
+ .question{min-height:95px}
+ #controls{margin-top:17px}
+}
+@media(max-width:680px){
+ footer{gap:4px}
+ #status{line-height:1.3}
+ .text{font-size:13px}
+}
+@media(max-width:680px) and (max-height:725px){
+ main{padding-top:8px}
+ header{margin-bottom:8px}
+ article{padding-block:15px 11px}
+ .question{min-height:89px;padding-bottom:8px}
+ h1{font-size:21px}
+ #subtitle{font-size:14px;margin-top:6px}
+ #board{--h:47px;--step:64px;padding-block:32px 14px}
+ #tools:not(:empty){margin-top:10px}
+ #controls{margin-top:12px}
+ .tabs,.links{margin-top:5px}
+ .note{font-size:13px}
+ footer{margin-top:3px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Secondary explanations remain on demand. The printer rows stay in place as the rule changes. */
+.question{padding-bottom:16px}
+#subtitle, .line {text-wrap:pretty}
+.line{margin:0 auto;text-align:center;font-size:16px;color:var(--mid)}
+.line+.chance,.chance+.line,.chance+.tabs{margin-top:12px}
+.tag{padding:2px 6px;border-radius:5px;white-space:nowrap;font-size:.94em}
+.f5{background:#ffdfb2;color:#753f10}
+.f9{background:#c3ebdf;color:#14584a}
+.f7{background:#d3e6fe;color:#214f7d}
+.f3{background:#e8dcfa;color:#583881}
+.attempts,.trace{display:grid;grid-template-columns:repeat(4,1fr);max-width:520px;margin:0 auto;gap:9px;text-align:center}
+.attempts div,.trace button,.finish{display:grid;gap:1px;background:var(--board);border-radius:12px;padding:7px 2px;color:var(--mid);font-size:14px}
+.attempts b,.trace b{font-size:17px;color:var(--ink)}
+.attempts .empty{background:#fcfcfa}
+.attempts .empty b{font-size:15px;font-weight:400}
+.trace{grid-template-columns:repeat(3,1fr);max-width:600px}
+.trace button{padding:13px 2px;align-content:center;border:1px solid #e4ede6}
+.trace button:hover{border-color:#5f9b80}
+.trace b,.finish b{font-size:20px;color:var(--green)}
+.finish{max-width:600px;margin:auto;text-align:center;padding:15px}
+.summary{max-width:612px;margin:22px auto 0;text-wrap:pretty}
+.summary h2{font-size:21px;letter-spacing:-.03em}
+.summary p{margin-top:6px;color:#38574e}
+.tabs button:disabled{opacity:.5}
+.tabs button[aria-pressed=true]{font-weight:600}
+#controls .hint{min-height:46px}
+#controls .hint svg{flex:none}
+.chance .band.solid{height:20px}
+.fill{min-width:0}
+.band.solid .fill{border-radius:8px 0 0 8px}
+#comparison p{border-radius:12px;background:var(--board);padding:10px 15px}
+#content .chanceLabel button:hover{background:var(--board)}
+@media(max-width:680px){
+ .line{font-size:14px;line-height:1.6;margin-inline:6px}
+ .question{padding-bottom:12px}
+ #subtitle{max-width:420px}
+ .attempts,.trace{gap:5px}
+ .attempts div,.trace button{font-size:12px}
+ .attempts b,.trace b{font-size:15px}
+ .tabs button{font-size:13px;padding:6px 8px}
+ .summary{margin:15px auto 0;padding:0 7px}
+ .summary p{font-size:14px}
+ .summary h2{font-size:18px}
+ .chance{margin:0 -1px;padding-inline:8px}
+ .chanceLabel{font-size:13px}
+ .chanceLabel b{font-size:16px}
+ .line+.chance,.chance+.line,.chance+.tabs{margin-top:9px}
+ .hint svg{width:19px}
+ .hint{text-wrap:balance;gap:5px}
+ #controls .hint{min-height:36px}
+}
+@media(max-width:380px){
+ .hint,.tabs button{font-size:13px}
+ .tabs button{padding:5px}
+ .chanceLabel{font-size:12px}
+ .chanceLabel b{font-size:14px}
+ .trace b{font-size:14px}
+ .pick{padding:11px 8px;font-size:14px}
+}
+
+.choices{max-width:504px;margin:auto;display:grid;gap:5px}
+.choices button{border-radius:10px;display:flex;align-items:center;gap:12px;padding:8px 12px;color:var(--mid);border:1px solid var(--line);font-size:15px}
+.choices .track{display:block;height:14px;background:#e2ebe5;position:relative;border-radius:6px;flex:1}
+.choices .fill{display:block;height:100%;border-radius:6px 0 0 6px}
+.choices b{color:var(--green);min-width:56px;text-align:right}
+.choices button:hover,.choices button[aria-pressed=true]{background:#f2faf6;border-color:#78b39f;color:var(--ink)}
+.choices button[aria-pressed=true]{box-shadow:inset 0 0 0 1px #78b39f}
+.choices .pin:after{width:8px;height:8px}
+#subtitle strong,.line strong,.summary strong{white-space:nowrap}
+@media(max-width:680px){
+ .choices button{font-size:13px;gap:6px;padding:7px 9px}
+ .choices b{min-width:44px}
+ .choices{margin-inline:5px}
+ .choices .track{height:12px}
+ .choices .pin:after{width:6px;height:6px}
+}
+
+.btn.choice{min-width:162px;font-weight:600;background:#eff8f3;border-color:#8bb6a4}
+.btn.choice:hover{background:#d8f0e4;color:#054c3b}
+.score{border-bottom:1px solid var(--line);padding:7px}
+.papers{margin-top:16px}
+.strategies,.log{margin:0 auto;max-width:578px;display:grid;gap:8px}
+.strategies{grid-template-columns:repeat(3,1fr);margin:2px auto 16px}
+.strategies button{color:var(--mid);border:1px solid var(--line);border-radius:14px;padding:11px 3px;font-size:15px}
+.strategies button:hover{border-color:#478875}
+.strategies b{display:block;font-size:18px;font-weight:600;color:var(--ink)}
+.strategies button[aria-pressed=true]{background:#e7f6ef;color:#09664c;border-color:#579980;box-shadow:inset 0 0 0 1px #579980}
+.log{gap:0;background:#f5f8f6;padding:0 17px;border-radius:15px}
+.record{display:grid;grid-template-columns:1.35fr 1.2fr .75fr;text-align:left;align-items:center;gap:4px;padding:10px 0;color:var(--mid);font-size:15px;width:100%}
+.record+.record{border-top:1px solid #dce7df}
+button.record:hover{background:#e9f4ee}
+.record b{font-size:16px;font-weight:600;color:var(--ink)}
+.record span:last-child{justify-self:end;font-weight:600}
+.ok{color:var(--green)}
+.no{color:var(--accent)}
+#content .chance+.chance{margin-top:11px}
+#paper{max-width:min(94%,812px);margin:16px auto 36px}
+#paper nav,.folio,.imprint{display:flex;align-items:center;gap:12px;justify-content:space-between}
+#paper nav{margin:0 0 14px}
+#paper nav #switch{margin-left:auto}
+#paper article{padding:44px 58px;line-height:1.8}
+#paper .folio,#paper .imprint{color:#386457;font-size:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+#paper .imprint{margin-top:25px;padding:11px 0 0;border-top:1px solid var(--line);border-bottom:none;font-size:13px}
+#paper h1{margin:23px 0 12px}
+#paper h2{margin:22px 0 6px;line-height:1.5;font-size:20px;color:var(--green)}
+#paper p{margin:5px 0}
+#paper .lead{font-size:17px;font-weight:500}
+#paper .work{padding:12px 17px;background:#eff7f1;border-left:3px solid #399074;border-radius:0 12px 12px 0;margin-top:14px}
+#paper .teach{margin-top:12px}
+#paper table{border-collapse:collapse;width:100%;text-align:left;font-size:15px}
+#paper caption{font-size:14px;margin:12px 0 5px;color:var(--mid);text-align:left}
+#paper td,#paper th{padding:7px;border-bottom:1px solid #dbe6df}
+#paper th{background:#edf6f0}
+@media(max-width:680px){
+ .btn.choice{min-width:min(43%,162px);font-size:14px;padding:9px}
+ .strategies,.log{gap:4px}
+ .strategies button{font-size:13px;padding:9px 1px}
+ .strategies b{font-size:15px}
+ .log{padding:0 9px;gap:0}
+ .record{font-size:13px;padding:10px 0;grid-template-columns:1.22fr 1.15fr .65fr}
+ .record b{font-size:14px}
+ #paper article{padding:22px 16px;font-size:15px}
+ #paper .folio,#paper .imprint{font-size:12px}
+ #paper nav{gap:6px}
+ #paper .lead{font-size:15px}
+ #paper h2{font-size:18px}
+ #paper table{font-size:12px}
+ #paper td,#paper th{padding:5px 2px}
+}
+@media(max-width:380px){
+ .btn.choice{min-width:0;font-size:13px;padding:9px 7px}
+ .record,.record b{font-size:12px}
+ .strategies button{font-size:12px}
+ .strategies b{font-size:14px}
+}
+@media screen and (max-width:360px) and (max-height:600px){
+ .record{padding-block:7px}
+ .summary{margin-top:9px}
+ .summary p{margin-top:4px}
+}
+@page{size:A4;margin:16mm 17mm}
+@media print{
+ body{background:white}
+ #paper{max-width:none;margin:0}
+ #paper nav{display:none}
+ #paper article{padding:0;border:0;box-shadow:none;font-size:10.8pt;line-height:1.65}
+ #paper .folio,#paper .imprint{font-size:9pt;padding-bottom:7px}
+ #paper .imprint{margin-top:15px}
+ #paper h1{margin:13px 0 7px;font-size:22pt}
+ #paper h2{font-size:13pt;margin:14px 0 6px}
+ #paper .lead{font-size:11pt}
+ #paper table,#paper caption{font-size:10pt}
+ #paper td,#paper th{padding:5px}
+ #paper .work{padding:7px 14px;margin:8px 0}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#096754"/><path d="m6 25 7-15 5 11 5-11 7 15" stroke="#fff" fill="none" stroke-width="2.8" stroke-linejoin="round"/><circle cx="18" cy="25" r="2.5" fill="#f5b753"/></svg><b>MMG</b><span class="sep"></span>模拟退火</div>
+<div class="right">
+<button id="menu" class="text"><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6H20M4 12H20M4 18H20"/></svg>选段</button>
+<button id="lookup" class="soft"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 6Q8 3 2 5V19Q8 17 12 20Q16 17 22 19V5Q16 3 12 6V20"/></svg>速查</button>
+</div>
+</header>
+<article>
+<div class="question" aria-live="polite" aria-atomic="true"><h1 id="title" tabindex="-1"></h1><p id="subtitle"></p></div>
+<div id="board" role="group" aria-label="文件队列，数字表示打印分钟数">
+<div class="machines" aria-hidden="true"></div>
+<div id="tracks"><div id="saved" hidden><span></span></div></div>
+<div class="totals" aria-live="polite"></div>
+</div>
+<div id="review" hidden></div>
+<div id="tools"></div>
+<div id="controls"></div>
+<div id="links" class="links"></div>
+</article>
+<footer><button id="readPage" class="text">学生讲义</button><button id="back" class="text">← 上一步</button><span id="status"></span><button id="reset" class="text">重新开始</button><button id="teachPage" class="text">教师说明</button></footer>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle"><div class="between"><h2 id="modalTitle"></h2><button id="close" aria-label="关闭" class="text">×</button></div><div id="content"></div></dialog>
+<section id="paper" hidden aria-label="模拟退火讲义"></section>
+<script>
+'use strict'
+
+const $=id=>document.getElementById(id)
+const fill=(id,value)=>$(id).innerHTML=value
+const fmt=x=>Number.isInteger(x)?String(x):x.toFixed(1)
+const files=[9,5,7,3], original=[[9,5],[7,3]]
+const sums=a=>a.map(row=>row.reduce((n,v)=>n+v,0))
+const cost=a=>Math.max(...sums(a))
+function move(a,file){
+ return a.map(row=>row.includes(file)?row.filter(x=>x!==file):row.concat(file))
+}
+const where=(a,file)=>a[0].includes(file)?'甲':'乙'
+const percent=p=>p===0?'0%':p===1?'100%':p<.001?'不到 0.1%':p>.999?'超过 99.9%':fmt(Math.round(p*1000)/10)+'%'
+const reduce=matchMedia('(prefers-reduced-motion:reduce)')
+const printer=`<svg viewBox="0 0 64 60" fill="none" aria-hidden="true">
+ <ellipse cx="32" cy="52" rx="29" ry="4.5" fill="#153a32" opacity=".08"/>
+ <rect x="14" y="3" width="36" height="30" rx="3" fill="white" stroke="#537970" stroke-width="2"/>
+ <path d="M21 10H43M21 15H36" stroke="#b0cbc1" stroke-linecap="round" stroke-width="2.5"/>
+ <rect x="3" y="20" width="58" height="27" rx="6" fill="#407a70" stroke="#245449" stroke-width="2"/>
+ <path d="M10 22H54" stroke="#679d92" stroke-width="2"/>
+ <circle cx="52" cy="28" r="2.2" fill="#ffda86"/>
+ <rect x="9" y="33" width="46" height="9" rx="3" fill="#153f37"/>
+ <path d="M16 37H48L51 53Q51 56 48 56H16Q13 56 13 53Z" fill="white" stroke="#477265" stroke-width="2"/>
+ <path d="M22 43H42M21 49H36" stroke="#a0beb3" stroke-width="2.5" stroke-linecap="round"/>
+</svg>`
+document.querySelector('.machines').innerHTML=['甲','乙'].map(name=>`<div class="machine">${printer}${name}</div>`).join('')
+for(const x of files){
+ const b=document.createElement('button')
+ b.className='job';b.id='j'+x
+ b.innerHTML=`<span class="sheet"><b>${x}</b><span>分</span></span>`
+ b.onclick=()=>manualMove(x)
+ $('tracks').append(b)
+}
+const handIcon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 11V3a1.8 1.8 0 0 1 3.6 0v9-3a1.8 1.8 0 0 1 3.6 0v3-2a1.8 1.8 0 0 1 3.6 0v3-1a1.8 1.8 0 0 1 3.6 0v4c0 5-3 7-7 7s-5-2-8-5l-2-2.5a1.8 1.8 0 0 1 2.5-2.4l2 1.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`
+let displayed,animId=0
+function board(a,{edit=false,mark=0,saved=null,probe=null,saveLabel='最好'}={}){
+ const scale=Math.max(16,cost(a),saved||0)
+ const before=files.map(n=>$('j'+n).getBoundingClientRect())
+ const totals=sums(a)
+ document.querySelector('.totals').innerHTML=totals.map((total,i)=>`<div aria-label="打印机${i?'乙':'甲'}共 ${total} 分钟" class="${total===cost(a)?'max':''}"><b>${total}</b>分</div>`).join('')
+ a.forEach((row,i)=>{
+  let start=0
+  row.forEach(n=>{
+   const b=$('j'+n)
+   b.getAnimations().forEach(anim=>anim.cancel())
+   b.style.setProperty('--pos',100*start/scale+'%')
+   b.style.setProperty('--wide',100*n/scale+'%')
+   b.dataset.row=i
+   b.disabled=!edit
+   b.classList.toggle('mark',n===mark)
+   const desc=`${i?'乙':'甲'}的 ${n} 分钟文件`+(edit?`，移到${i?'甲':'乙'}`:'')
+   b.setAttribute('aria-label',desc)
+   b.title=edit?desc:''
+   start+=n
+   b.style.zIndex=''
+  })
+ })
+ $('saved').getAnimations().forEach(anim=>anim.cancel())
+ $('saved').hidden=saved==null
+ if(saved!=null){
+  $('saved').style.left=saved/scale*100+'%'
+  $('saved').firstElementChild.textContent=`${saveLabel} ${saved} 分`
+ }
+ const id=++animId
+ if(displayed&&probe&&JSON.stringify(displayed)===JSON.stringify(a)&&!reduce.matches){
+  // Show the rejected assignment once, then return to the accepted one.
+  const tracks=$('tracks'),max=Math.max(16,cost(probe),saved||0)
+  const step=parseFloat(getComputedStyle(tracks).getPropertyValue('--step'))
+  if(saved!=null&&scale!==max){
+   const returned=saved*100/scale+'%',moved=saved*100/max+'%'
+   $('saved').animate([{left:returned},{left:moved,offset:.34},{left:moved,offset:.64},{left:returned}].map(frame=>({...frame,easing:'ease-in-out'})),{duration:1080})
+  }
+  const trialTimes=sums(probe)
+  document.querySelectorAll('.totals b').forEach((b,i)=>{b.dataset.try=trialTimes[i]})
+  probe.forEach((row,i)=>{
+   let pos=0
+   row.forEach(n=>{
+    const b=$('j'+n),x=tracks.clientWidth*pos/max-b.offsetLeft,y=(i-Number(b.dataset.row))*step
+    const target='translate('+x+'px,'+y+'px) scaleX('+(scale/max)+')'
+    if(n===mark)b.style.zIndex='4'
+    b.animate([{transform:'none'},{transform:target,offset:.34},{transform:target,offset:.64},{transform:'none'}].map(frame=>({...frame,transformOrigin:'left center',easing:'ease-in-out'})),{duration:1080})
+    pos+=n
+   })
+  })
+ }else if(displayed&&!reduce.matches){
+  files.forEach((n,i)=>{
+   const b=$('j'+n),r=b.getBoundingClientRect(),old=before[i]
+   const dx=old.left-r.left,dy=old.top-r.top
+   if(Math.abs(dx)<1&&Math.abs(dy)<1&&Math.abs(r.width-old.width)<1)return
+   const travel=Math.abs(dy)>35
+   b.style.zIndex=travel?'4':'1'
+   const start=`translate(${dx}px,${dy}px) scaleX(${old.width/r.width})`
+   const anim=b.animate([{transform:start,transformOrigin:'left center'}, {transform:`translate(${dx*.5}px,${dy*.5}px) scale(${travel?1.04:1})`,transformOrigin:'left center'}, {transform:'none',transformOrigin:'left center'}],{duration:travel?460:360,easing:'ease-in-out'})
+   anim.onfinish=()=>{if(id===animId)b.style.zIndex=''}
+  })
+ }
+ displayed=a
+}
+
+function bind(id,fn){bindings.push([id,fn]);return id}
+function btn(id,text,fn,style='main'){
+ return `<button class="btn ${style}" id="${bind(id,fn)}">${text}</button>`
+}
+const link=(id,text,fn)=>`<button class="text" id="${bind(id,fn)}">${text}</button>`
+const tab=(id,text,active,fn)=>`<button aria-pressed="${active}" id="${bind(id,fn)}">${text}</button>`
+const hint=text=>`<div class="hint">${handIcon}${text}</div>`
+function scene(title,sub,a,actions='',links='',tools='',opts={}){
+ $('title').textContent=title;fill('subtitle',sub)
+ fill('controls',actions);fill('links',links);fill('tools',tools)
+ $('board').hidden=!a
+ $('review').hidden=!!a
+ if(a)board(a,opts)
+ else{displayed=null;fill('review',opts.review)}
+ $('status').textContent=opts.status||phase()
+}
+function dialog(title,body){
+ pause()
+ $('modalTitle').textContent=title
+ fill('content',body)
+ if(!$('modal').open)$('modal').showModal()
+ $('modal').scrollTop=0
+ $('close').focus({preventScroll:true})
+}
+const closeDialog=()=>$('modal').close()
+
+const initial=()=>({page:'start',tried:[],first:null,second:null,keep:true,round:null,k:0,
+ answer:null,branch:null,sign:null,mode:'hot',originalAttempt:null,answers:[],turn:0,final:null})
+let s=initial(),stack=[],bindings=[],timer=0,playing=false
+const pair={9:7,7:9,5:3,3:5}
+const firstFile=()=>s.first||5
+const lossOf=n=>cost(move(original,n))-14
+const chance=(delta,t)=>delta<=0?1:Math.exp(-delta/t)
+const job=n=>`<b class="tag f${n}">${n} 分</b>`
+const note=str=>`<p class="note">${str}</p>`
+const line=str=>`<p class="line">${str}</p>`
+const rows=(a,b)=>`<div class="tabs">${a}${b||''}</div>`
+const phase=()=>({
+ start:'1 / 5　试挪一份',probe:'1 / 5　试挪一份',stuck:'1 / 5　试挪一份',
+ again:'2 / 5　试两步',compare:'2 / 5　试两步',
+ handoff:'3 / 5　教电脑试排',dilemma:'3 / 5　两次退步',fork:'3 / 5　两次退步',draw:'3 / 5　给几成机会',
+ heat:'4 / 5　为什么降温',experiment:'4 / 5　为什么降温',
+ practice:'5 / 5　你来判断',finish:'5 / 5　交哪份',summary:'学完回看',
+ run:'随机搜索',end:'本轮结果'
+})[s.page]
+function pause(){
+ clearTimeout(timer);timer=0
+ if(playing){playing=false;render(false)}
+}
+function go(page,patch={},auto=false){
+ clearTimeout(timer)
+ playing=auto
+ stack.push(s)
+ s={...s,...patch,page}
+ render(!auto)
+}
+function update(patch){
+ s={...s,...patch};render(false)
+}
+function back(){
+ clearTimeout(timer);playing=false
+ if(stack.length){s=stack.pop();render()}
+}
+function reset(){clearTimeout(timer);playing=false;s=initial();stack=[];render()}
+function render(focus=true){
+ clearTimeout(timer)
+ const current=document.activeElement?.id
+ bindings=[]
+ $('back').hidden=$('reset').hidden=!stack.length
+ $('readPage').hidden=$('teachPage').hidden=!!stack.length
+ $('back').setAttribute('aria-disabled',!stack.length)
+ $('reset').setAttribute('aria-disabled',!stack.length)
+ if(['start','probe','stuck'].includes(s.page))greedy()
+ else if(['again','compare'].includes(s.page))bridge()
+ else if(['handoff','dilemma','fork'].includes(s.page))dilemma()
+ else if(['draw','heat','experiment'].includes(s.page))explain()
+ else if(['practice','finish','summary'].includes(s.page))practice()
+ else if(s.page==='run')run()
+ else recap()
+ for(const [id,fn] of bindings){if($(id))$(id).onclick=fn}
+ if(focus){
+  if(window.scrollY>10)window.scrollTo(0,0)
+  if(current&&current!=='close')$('title').focus({preventScroll:true})
+ }else if(current&&$(current)&&!$(current).disabled)$(current).focus({preventScroll:true})
+ if(playing)timer=setTimeout(advance,s.page==='start'?820:s.page==='probe'?1800:4500)
+}
+function manualMove(n){
+ if(playing)return
+ if(s.page==='start')tryOne(n)
+ if(s.page==='again')go('compare',{second:n,keep:true,originalAttempt:null})
+}
+function tryOne(n,auto=false){
+ const tried=s.tried.includes(n)?s.tried:[...s.tried,n]
+ go('probe',{first:s.first||n,tried,last:n},auto)
+}
+function allTried(){go('stuck',{tried:[...new Set([...s.tried,...files])]})}
+function advance(){
+ if(s.page==='probe'||s.page==='start'){
+  const n=files.find(x=>!s.tried.includes(x))
+  if(n&&s.page==='probe')go('start',{},true)
+  else if(n)tryOne(n,true)
+  else allTried()
+ }else if(s.page==='run')nextStep(true)
+}
+function attempts(){
+ return `<div class="attempts">${files.map(x=>`<div class="${s.tried.includes(x)?'':'empty'}"><span>挪 ${x} 分</span><b>${s.tried.includes(x)?cost(move(original,x))+' 分钟':'待试'}</b></div>`).join('')}</div>`
+}
+function greedy(){
+ if(s.page==='start'){
+  if(playing){
+   scene('退回原来的 14 分钟','每次都从原来的排法开始，看看只挪一份能不能更快。',original,
+    btn('finish','直接看四次结果',allTried),link('pause','暂停试排',pause),attempts(),{saved:14,saveLabel:'原来'})
+   return
+  }
+  const more=s.tried.length
+  scene(more?'回到 14 分钟，再换一份试试':'怎样让两台打印机早点印完？',
+   more?'还是从最初的排法出发。选一份没试过的文件，看看能不能更快。':'先用 4 份文件试排。甲要 9 + 5 分钟，乙要 7 + 3 分钟。同时开工，得等甲 <strong>14 分钟</strong>。',
+   original,hint('点一份文件，换到另一台试试'),
+   more?link('rest','让电脑试完其余文件',advance):'',
+   more?attempts():line('先试个简单办法，每次<strong>只挪一份，变慢就退回</strong>。'),
+   {edit:true})
+ }else if(s.page==='probe'){
+  const n=s.last,a=move(original,n),left=files.length-s.tried.length
+  scene(`挪走 ${n} 分的文件，反而慢了 ${cost(a)-14} 分钟`,
+   `${where(a,n)}现在要用 <strong>${cost(a)} 分钟</strong>，超过原来的 14 分钟。按刚才的规则，这次得退回。`,
+   a,playing?btn('finish','直接看四次结果',allTried):left?
+    btn('rest',`退回，自动试完其余 ${left} 份`,advance)+btn('myself','退回，我来选',()=>go('start'),''):
+    btn('finish','退回，看看四次结果',allTried),
+   playing?link('pause','暂停试排',pause):'',attempts(),{saved:14,saveLabel:'原来',mark:n})
+ }else{
+  const n=firstFile()
+  scene('四次都变慢，14 分钟就是最快吗？',
+   '只挪一份，怎么挪都更慢。这样的排法叫<strong>局部最优</strong>。如果先不退回，还能走到哪里？',
+   original,btn('keep',`再挪 ${n} 分文件，这次先不退`,()=>go('again',{second:null,keep:true})),
+   link('pick','换一份先挪',chooseFirst)+link('swap','我想直接对调两份',swapPair),
+   attempts(),{mark:n})
+ }
+}
+function chooseFirst(){
+ dialog('先挪哪份？',`<p>从 14 分钟出发。这次允许暂时变慢，接着再挪一份。</p><div class="center">${files.map(n=>`<button class="btn" data-first="${n}">${n} 分</button>`).join('')}</div>`)
+ for(const b of $('content').querySelectorAll('button'))b.onclick=()=>{
+  closeDialog();go('again',{first:+b.dataset.first,second:null,keep:true})
+ }
+}
+
+function bridge(){
+ const n=firstFile(),trial=move(original,n),long=cost(trial),m=s.second
+ if(s.page==='again'){
+  scene(`这次从 ${long} 分钟接着改`,
+   `先把 ${job(n)} 文件挪到${where(trial,n)}。现在只是试排，还没开印。原来 <strong>14 分钟</strong>的最好排法也存着。`,
+   trial,hint('再点一份文件，试着打破 14 分钟的纪录'),
+   link('hint','给我一点提示',()=>dialog('看哪台更忙',`<p>${where(trial,n)}现在需要 ${long} 分钟。试着把它的一部分工作分给另一台，让两边的时间尽量接近。</p><details><summary>具体挪哪份？</summary><p>试试 ${pair[n]} 分钟的文件。</p></details>`))+link('pick','换第一份文件',chooseFirst),
+   '',{edit:true,saved:14,mark:n})
+  return
+ }
+ const yes=move(trial,m),no=move(original,m),a=s.keep?yes:no,win=cost(yes)<14
+ const from=s.keep?long:14
+ const title=win&&s.keep?'先慢一步，两台都只用 12 分钟':`这次试排要 ${cost(a)} 分钟`
+ let sub=win?`同样是挪 ${job(m)} 文件，从 ${long} 分钟出发能到 <strong>12 分钟</strong>。退回原处再挪，却要 ${cost(no)} 分钟。`:
+  `从 ${from} 分钟再挪 ${job(m)}，${s.keep&&n===m?'又回到了起点。':'没打破 14 分钟的纪录。'}试着让两台各分到一半工作。`
+ if(win&&s.originalAttempt&&s.keep)sub=`保留你的第一步。第二份从 ${job(s.originalAttempt)} 换成 ${job(m)}，两台就能同时印完。`
+ const flip=e=>update({keep:e.currentTarget.id==='retain'})
+ const path=rows(tab('retain',`先留　14 → ${long} → ${cost(yes)} 分`,s.keep,flip),tab('reject',`先退　14 → 14 → ${cost(no)} 分`,!s.keep,flip))
+ const retry=()=>go('again',{second:null,keep:true})
+ const controls=win?btn('why','上百份文件，电脑怎么找？',()=>go('handoff',{answer:null,branch:null})):
+  btn('second','我换一份试',retry)+btn('show',`试试第二步挪 ${pair[n]} 分`,()=>go('compare',{second:pair[n],keep:true,originalAttempt:m}),'')
+ const more=(win?link('second','换第二份再试',retry):'')+link('pick','换第一份',chooseFirst)
+ scene(title,sub,a,controls,more,path,{saved:14,saveLabel:'原纪录',mark:m})
+}
+// Reuse the successful exchange. Start with the file on A so both increases are equal.
+function example(){
+ const f=firstFile(),n=original[0].includes(f)?f:pair[f],m=pair[n],h=n===5?7:5
+ const a=move(original,n),b=move(a,h),delta=cost(a)-14
+ return {f,n,m,h,a,b,delta,hot:delta*2,cold:delta,seq:[n,h,m]}
+}
+function dilemma(){
+ const {f,n,m,h,a,b,delta}=example(),x=cost(a),y=cost(b)
+ if(s.page==='handoff'){
+  const intro=f===n?`第一步和你一样，试挪 ${job(n)}，先接受 ${x} 分钟。`:
+   `仍用 ${job(f)} 和 ${job(n)} 这对文件。这次先挪 ${job(n)}，暂时接受 ${x} 分钟。`
+  scene('你看得出该换哪两份，电脑呢？',
+   '上百份文件很难逐一配对。让电脑从 14 分钟出发，每次随机挑一份换台，先试 3 次。',
+   a,btn('propose','看电脑第二次挑到哪份',()=>go('dilemma')),
+   link('purpose','为什么还用这四份文件？',whyTry),
+   line(intro)+note('这里用预先挑好的顺序演示。'),{mark:n,saved:14})
+  return
+ }
+ if(s.page==='dilemma'){
+  scene(`又慢了 ${delta} 分钟，还留吗？`,
+   `第一次挪 ${job(n)}，从 14 分变成 ${x} 分，留下了。现在又挑到 ${job(h)}，试排要 <strong>${y} 分钟</strong>。`,
+   b,btn('accept',`留下，用 ${y} 分继续`,()=>commit(true),'choice')+
+   btn('decline',`退回，从 ${x} 分继续`,()=>commit(false),'choice'),
+   '',line('还剩最后一次机会。你想从哪份排法出发？'),{saved:14,mark:h})
+  return
+ }
+ const keep=s.branch,from=keep?b:a,last=move(from,m),value=cost(last)
+ const result=keep?`从 ${y} 分钟再挪 ${job(m)}，试排要 ${value} 分钟。`:
+  `退回 ${x} 分钟后再挪 ${job(m)}，两台各用 12 分钟。`
+ const other=keep?`如果上一步退回，最后试排只要 12 分钟。`:`如果上一步也留下，最后试排要 ${cost(move(b,m))} 分钟。`
+ const track=rows(tab('yesWay',`再留　${x} → ${y} → ${cost(move(b,m))} 分`,keep,()=>update({branch:true})),
+  tab('noWay',`退回　${x} → ${x} → 12 分`,!keep,()=>update({branch:false})))
+ scene(keep?'两次都留，没能打破纪录':'先留再退，找到了 12 分钟',
+  result+other,last,btn('toDraw',`两次都慢 ${delta} 分，怎么决定去留？`,()=>go('draw',{sign:null})),
+  link('rule','试试轮流留和退',alternate),
+  track+note(`只改第二步。每行最后一个数是第三步的试排用时。`),
+  {mark:m,saved:14,saveLabel:'原纪录'})
+ function commit(accept){go('fork',{answer:accept,branch:accept})}
+}
+function whyTry(){
+ const {n,m,h}=example()
+ dialog('明明已经找到了 12 分钟',`<p>这四份文件可以直接交换。拿它们做演示，能看清每次选择改变了什么。</p><p>换一批文件，电脑并不知道应该先挪 ${n} 再挪 ${m}。我们想给它一条能反复用的规则，让它每次只看眼前的变化，也有机会发现更好的排法。</p>`)
+}
+function alternate(){
+ const {n,m,h}=example()
+ dialog('总是先留再退呢？',`<p>试挪顺序为 <strong>${n}、${h}、${m}</strong> 时，第一步留、第二步退，第三步试排能到 12 分钟。</p>
+ <p>只把前两份交换顺序，变成 <strong>${h}、${n}、${m}</strong>。照样先留再退，最后试排要 ${cost(move(move(original,h),m))} 分钟。这次反而要先退再留。</p>
+ <p>有很多种办法能寻找好排法。模拟退火用抽签让电脑有时试新路，有时留在原处。哪一次有用，事先并不知道。</p>`)
+}
+
+function meter(p,u=null,left='接受机会'){
+ const where=u===null?'随机落在绿区就留':`签落在绿区${u<p?'内':'外'}`
+ const pos=u===null?'':`<span class="pin" style="left:${100*u}%"></span>`
+ return `<div class="chance"><div class="chanceLabel"><span>${left}　<b>${percent(p)}</b></span><span>${where}</span></div><div class="band solid" role="img" aria-label="接受概率约 ${percent(p)}，${where}"><span class="fill" style="width:${100*p}%"></span>${pos}</div></div>`
+}
+function option(id,label,p,selected,select,sign=null){
+ const mark=sign===null?'':'<span class="pin" style="left:40%"></span>'
+ const result=sign===null?'':sign<p?'留下':'退回'
+ return `<button id="${bind(id,select)}" aria-pressed="${selected}">${label}<span class="track"><span class="fill" style="width:${100*p}%"></span>${mark}</span><b>${percent(p)}</b>${result}</button>`
+}
+const schedules={hot:'一直宽松',cold:'一开始就严',cool:'逐步降温'}
+function controlled(mode){
+ const {hot,cold,seq}=example()
+ const start=mode==='cold'?cold:hot,factor=mode==='cool' ? .5 : 1,tickets=[.4,.4,.75]
+ return {seq,tickets,start,factor,mode,steps:simulate(seq,tickets,start,factor)}
+}
+function explain(){
+ const {n,m,h,a,b,delta,hot,cold}=example(),x=cost(a),y=cost(b),p=chance(delta,hot)
+ if(s.page==='draw'){
+  const drawn=s.sign!==null,yes=drawn&&s.sign<p
+  const mine=s.branch===null?'':`你刚看了${s.branch?'留下':'退回'}的走法。`
+  const title=drawn?(yes?`抽中了，从 ${y} 分钟继续`:`没抽中，回到 ${x} 分钟`):'变慢了，也给它一次机会'
+  const sub=drawn?`最后仍挪 ${job(m)}，这条路要 <strong>${cost(move(yes?b:a,m))} 分钟</strong>。抽签决定从哪儿继续，不能保证后面变快。`:
+   `按“慢 ${delta} 分就留”，两次都会留下。<strong>模拟退火</strong>每次变慢都重新抽签，慢得越多，留下的机会越小。`
+  const roll=()=>update({sign:Math.random()})
+  scene(title,sub,drawn&&!yes?a:b,drawn?btn('how','快结束时还要这么冒险吗？',()=>go('heat',{mode:'hot'})):btn('draw','让电脑抽一次',roll),
+   (drawn?link('redraw','同一步重新抽',roll):'')+link('odds','为什么是这个概率？',oddsHelp),
+   (drawn?'':line(`${mine}让电脑重试第二步，<strong>${x} → ${y} 分</strong>。`))+
+   meter(p,s.sign,`慢 ${delta} 分，接受机会`),{saved:14,mark:h})
+  return
+ }
+ if(s.page==='heat'){
+  const selected=s.mode==='hot',u=.4
+  const opts=[['hot',hot],['cold',cold]].map(([key,t])=>option('t'+key,`温度 ${t}`,chance(delta,t),s.mode===key,()=>update({mode:key}),u))
+  scene('温度越低，越不容易接受退步',
+   `刚才的 60.7% 是把<strong>温度</strong>设为 ${hot} 算出的。调低这个数字，电脑就更愿意留在好排法附近。`,
+   selected?b:a,btn('compareTemp','一直宽松、一直严格，会怎样？',()=>go('experiment',{mode:'hot'})),
+   link('tempWhy','为什么叫退火？',tempHelp),
+   `<div class="choices">${opts.join('')}</div>`+note(`还试 ${x} → ${y} 分。这次把签固定在 40% 处，只改变温度。`),
+   {saved:14,mark:h})
+  return
+ }
+ const mode=s.mode,round=controlled(mode),steps=round.steps
+ const last=steps.at(-1),reason={
+  hot:`两次慢 ${delta} 分都留下。最后挪 ${m} 分文件，试排要 ${cost(move(b,m))} 分钟，没打破纪录。`,
+  cold:`第一步就退回 14 分钟，错过从 ${x} 分钟走到 12 分钟的机会。`,
+  cool:`先留下 ${x} 分钟的排法，再拒绝 ${y} 分钟。正好能从 ${x} 分钟走到 12 分钟。`
+ }[mode]
+ const controls=`<div class="strategies">${Object.entries(schedules).map(([key,label])=>{
+  const r=controlled(key),end=r.steps[2]
+  return `<button aria-pressed="${mode===key}" id="${bind(key,()=>update({mode:key}))}">${label}<b>最好 ${cost(end.best)} 分</b></button>`
+ }).join('')}</div>`
+ const path=steps.map((r,i)=>`<div class="record"><span>挪 ${r.n} 分 · 温度 ${r.t}</span><b>${cost(r.before)} → 试 ${cost(r.proposal)} 分</b><span class="${r.accept?'ok':'no'}">${decision(r)}</span></div>`).join('')
+ scene('同样三次机会，换种降温方法',reason,null,
+  mode==='cool'?btn('try','换一轮，轮到我判断',startPractice):btn('testCooling','看看逐步降温',()=>update({mode:'cool'})),
+  link('details','核对每次抽签',()=>checkDraws(round))+link('reroll','换一组随机签',moreTrials),
+  '',{review:controls+`<div class="log">${path}</div>`+note(mode==='cool'?'趁早多探索，后来少冒险。没变慢就留，变慢才抽签。':'前两张签固定在 40% 处，只改温度。换签后结果可能不同。')})
+}
+function checkDraws(round){
+ dialog(schedules[round.mode],round.steps.map((r,i)=>`<p><strong>第 ${i+1} 步</strong>　${desc(r)}。${r.delta>0?`接受机会 ${percent(r.p)}，签落在 ${percent(r.u)} 处，${decision(r)}。`:'直接接受。'}当前 ${cost(r.current)} 分钟，最好 ${cost(r.best)} 分钟。</p>`).join('')+`<p>比较时，三种做法都按 ${round.seq.join('、')} 的顺序试挪。每一步都在各自留下的排法上操作。</p>`)
+}
+function moreTrials(){
+ dialog('同一顺序，重抽三张签',`<p>每次换签，三种策略仍共用这组签。观察它们找到的最好排法。</p><div id="newResults" aria-live="polite"></div><div class="center"><button class="btn main" id="newTickets">再换一组</button></div>`+note('哪种策略胜出随问题、参数和抽签而变。三步只能演示机制。'))
+ function draw(){
+  const tickets=example().seq.map(()=>Math.random())
+  const result=Object.entries(schedules).map(([key,label])=>{
+   const r=controlled(key),end=simulate(r.seq,tickets,r.start,r.factor).at(-1)
+   return `<div class="between score"><span>${label}</span><b>最好 ${cost(end.best)} 分</b></div>`
+  }).join('')
+  fill('newResults',note('本组签　'+tickets.map(percent).join(' · '))+result)
+ }
+ $('newTickets').onclick=draw;draw()
+}
+function oddsHelp(){
+ const {hot,delta}=example()
+ dialog('绿色有多长，接受机会就有多大',`<p>电脑在整根条上随机取一点。接受机会越大，越容易落进绿区。它表示愿意从这份排法继续的概率。</p><p>温度同为 ${hot}，变慢越多，留下的机会越小。</p>`+
+  [1,7].map(d=>meter(chance(d,hot),null,`慢 ${d} 分`)).join('')+
+  `<p>刚才慢 ${delta} 分，温度设为 ${hot}，算出来约为 ${percent(chance(delta,hot))}。</p><details><summary>展开公式</summary>${math}</details>`)
+}
+function tempHelp(){
+ dialog('为什么叫模拟退火？',`<p>名字借自材料加热后再缓慢冷却的过程。这里的温度是一个可调的数，和打印机的冷热无关。</p><p>温度高时，更愿意试着离开当前排法。温度低时，更倾向于在附近找更好的排法。每次遇到退步都要重新抽签。</p><details><summary>计算接受机会</summary>${math}</details>`)
+}
+
+function startPractice(){
+ const seq=[3,7,9],tickets=[.3,.2,.6],start=4,factor=.5
+ go('practice',{round:{seq,tickets,start,factor,steps:simulate(seq,tickets,start,factor)},turn:0,answers:[],final:null})
+}
+function practice(){
+ const {steps}=s.round,r=steps[s.turn],from=cost(r.before),to=cost(r.proposal)
+ if(s.page==='practice'){
+  const choice=s.answers[s.turn],answered=choice!==undefined,correct=choice===r.accept
+  const previous=s.turn===0?'从 14 分重新试 3 步。每步温度减半。':`上一步${steps[s.turn-1].accept?'接受新排法':'退回原排法'}，从 <strong>${from} 分钟</strong>接着试。`
+  const prompt=`${previous}这次挪 ${job(r.n)} 文件，${from} → ${to} 分。`
+  const reason=[
+   '签落在绿区内。这次可以从较慢的 17 分钟继续，原来的 14 分钟仍然存着。',
+   '签落在绿区外。放弃试排的 24 分钟，就回到刚才的 17 分钟。',
+   '从 17 分钟缩短到 16 分钟就该接受。即使没打破 14 分钟的纪录，也能继续改进。'
+  ][s.turn]
+  const title=answered?`${correct?'判断正确':'再看这一步'} · ${decision(r)}`:`第 ${s.turn+1} 步，电脑会怎么做？`
+  const choose=yes=>go('practice',{answers:[...s.answers,yes]})
+  const actions=answered?(s.turn<2?btn('forward',`试第 ${s.turn+2} 步`,()=>go('practice',{turn:s.turn+1})):btn('finishRun','试完了，选一份交给打印机',()=>go('finish'))):
+   btn('take',`接受，改用 ${to} 分`,()=>choose(true),'choice')+btn('leave',`退回 ${from} 分`,()=>choose(false),'choice')
+  const bar=r.delta>0?`<div class="chance"><div class="chanceLabel"><span>温度 ${r.t} · 接受机会 <b>${percent(r.p)}</b></span><span>签在 ${percent(r.u)}</span></div><div class="band solid"><span class="fill" style="width:${r.p*100}%"></span><span class="pin" style="left:${r.u*100}%"></span></div></div>`:
+   line(`温度 ${r.t}　这一步没有抽签`)
+  const ans=answered?note(`你选了${choice?'接受':'退回'}。${s.turn===2?'三次机会用完了。':`下次从 ${cost(r.current)} 分钟出发，温度降到 ${r.nextT}。`}`):''
+  scene(title,answered?reason:prompt,answered?r.current:r.proposal,actions,answered?link('revise','重新判断这一步',back):link('remind','记不清规则了',rulesHelp),bar+ans,
+   {mark:r.n,saved:cost(r.best),status:`独立试排　${s.turn+1} / 3`})
+  return
+ }
+ if(s.page==='finish'){
+  const submit=t=>go('summary',{final:t})
+  scene('马上开印，你交哪一份？','这轮到此结束。最后接受的是 16 分钟，最早那份要 14 分钟。',
+   r.current,btn('give16','最后的 16 分钟',()=>submit(16),'choice')+btn('give14','最初的 14 分钟',()=>submit(14),'choice'),
+   '',note('图上是最后一次留下的排法。'),{mark:r.n})
+  return
+ }
+ const review=steps.map((z,i)=>`<button class="record" id="${bind('revisit'+i,()=>go('practice',{turn:i,answers:s.answers.slice(0,i)}))}"><span>第 ${i+1} 步 · 挪 ${z.n} 分</span><b>${cost(z.before)} → 试 ${cost(z.proposal)} 分</b><span class="${z.accept?'ok':'no'}">${decision(z)}</span></button>`).join('')
+ const reason=s.final===14?'你选对了。如果还有机会，从 16 分钟接着试。现在停下，交出保存的 14 分钟。':
+  '16 分钟适合继续试。现在开印，交出保存的 14 分钟能早两分钟印完。'
+ scene('这轮最快的是 14 分钟',reason,null,
+  btn('random','让电脑随机找 10 步',()=>startRun())+btn('exercise','换成排课试试',exercise,''),
+  link('notes','一页讲义',()=>openPaper('student'))+link('again','重做这轮',startPractice),
+  '',{review:`<div class="log">${review}</div>`+note('点其中一步，可以重新判断。')+conclusion})
+}
+const conclusion=`<div class="summary"><h2>什么是模拟退火？</h2>
+<p>它是一种优化算法。从当前方案随机改一点，没变差就留，变差就抽签，给自己机会走出局部最优。</p>
+<p>逐渐<strong>降温</strong>，同样的退步越来越难接受。最后交出见过的<strong>最好方案</strong>，它未必是全局最优。</p></div>`
+function rulesHelp(){
+ dialog('每次先跟当前排法比',`<p>变快或用时一样，直接接受。变慢才抽签。落在绿区内就接受，否则退回。</p><p>接受就从新排法接着改，拒绝就回到刚才的排法。另存一份用时最短的，方便停下时交付。</p>`)
+}
+function exercise(){
+ dialog('换成排课，你会怎么选？',`<p>目标是每天尽量少跨楼。见过的最好课表跨楼 6 次，刚接受的新课表是 7 次。</p><p><strong>继续搜索从哪份改，立即结束交哪份？</strong></p>
+ <div class="center">${[[6,6],[7,7],[7,6],[6,7]].map(([a,b])=>`<button class="btn" data-answer="${a}${b}">从 ${a} 次改，交 ${b} 次</button>`).join('')}</div>
+ <p id="response" role="status"></p><details><summary>同样多跨楼一次，降温后呢？</summary><p>接受机会变小，仍可能接受。一次抽签无法保证找到更好的课表。</p></details>`)
+ for(const b of $('content').querySelectorAll('[data-answer]'))b.onclick=()=>{
+  const [a,x]=b.dataset.answer
+  fill('response',(a==='7'&&x==='6'?'判断正确。':'')+(a==='7'?'已经接受了 7 次，就从这里继续。':'6 次是最好纪录，下一步要从刚接受的 7 次继续。')+(x==='6'?'停下交出 6 次的课表。':'现在结束，仍可以交出保存的 6 次。'))
+ }
+}
+
+// A round keeps the random inputs, so back, replay and rule comparisons use the same draws.
+function simulate(seq,tickets,start,factor,rule=chance){
+ let current=original,best=original,t=start
+ return seq.map((n,i)=>{
+  const before=current,proposal=move(before,n)
+  const delta=cost(proposal)-cost(before)
+  const u=delta>0?tickets[i]:null
+  const p=delta>0?rule(delta,t):1
+  const accept=delta<=0||u<p
+  if(accept)current=proposal
+  const record=cost(current)<cost(best)
+  if(record)best=current
+  const step={n,before,proposal,delta,u,p,t,accept,current,best,record,nextT:t*factor}
+  t*=factor
+  return step
+ })
+}
+function newRound(){
+ const seq=Array.from({length:10},()=>files[Math.floor(Math.random()*files.length)])
+ const tickets=seq.map(()=>Math.random())
+ const start=4,factor=.75
+ return {seq,tickets,start,factor,steps:simulate(seq,tickets,start,factor)}
+}
+function startRun(){go('run',{round:newRound(),k:0})}
+function nextStep(auto=false){
+ if(s.k>=s.round.steps.length){go('end');return}
+ const k=s.k+1
+ go('run',{k},auto&&k<s.round.steps.length)
+}
+const temp=t=>Number(t.toFixed(2))
+const desc=r=>r.delta>0?`慢了 ${r.delta} 分`:(r.delta<0?`快了 ${-r.delta} 分`:'用时相同')
+const decision=r=>r.delta<=0?'直接接受':r.accept?'接受':'退回'
+function run(){
+ const {steps,start}=s.round,N=steps.length,k=s.k
+ const play=btn('play',playing?'暂停':'自动播放',()=>playing?pause():nextStep(true),'')
+ if(!k){
+  scene('让电脑自己找一轮','每次随机挑一份文件换台，变慢就重新抽签。试满 <strong>10 步</strong>，交出最好排法。',original,
+    btn('next','看第 1 步',()=>nextStep())+play,link('skip','直接看本轮结果',()=>go('end',{k:N})),
+    note('温度从 4 开始，每试一次降到原来的 75%。这一轮可能找不到更快的排法。'),
+   {saved:14})
+  return
+ }
+ const r=steps[k-1],last=k===N
+ const from=cost(r.before),to=cost(r.proposal),now=cost(r.current)
+ const title=`第 ${k} 步 · ${desc(r)}，${decision(r)}`
+ const reason=r.delta<=0?'没变慢，不用抽签。':r.accept?'签落在绿区，改用新排法。':'签在绿区外，文件挪回去。'
+ const sub=`从 ${from} 分钟试挪 ${job(r.n)} 文件，${r.delta===0?'还是':'要'} ${to} 分钟。${reason}`
+ const status=last?`试完 ${N} 步了。当前 ${now} 分钟，最好 ${cost(r.best)} 分钟。`:
+  `下次从 <strong>${now} 分钟</strong>接着改，温度降到 <strong>${temp(r.nextT)}</strong>。`
+ const info=(r.delta>0?meter(r.p,r.u,`温度 ${temp(r.t)} · 接受机会`):note(`温度 ${temp(r.t)}　${r.record?'刷新最好成绩，存下这份排法。':'保存的最好成绩不变。'}`))+line(status)
+ const actions=last?btn('next','看最后交哪份',()=>nextStep()):btn('next',`看第 ${k+1} 步`,()=>nextStep())+play
+ const help=link('stepInfo','这一步怎么算的？',stepDetails)+(!last&&cost(r.best)!==now?link('stop','如果现在结束呢？',stopNow):'')
+ scene(title,sub,r.current,actions,help,info,{mark:r.n,saved:cost(r.best),probe:!r.accept?r.proposal:null,
+  status:`随机　${k} / ${N} 步`})
+}
+const layout=a=>`甲 ${a[0].join(' + ')||'空闲'}，乙 ${a[1].join(' + ')||'空闲'}`
+function stepDetails(){
+ const r=s.round.steps[s.k-1]
+ const ticket=u=>Number((100*u).toFixed(4))+'%'
+ const explain=r.delta<=0?'没有变慢，直接接受。':`温度约为 ${temp(r.t)}，接受机会约为 ${percent(r.p)}。签落在 ${ticket(r.u)} 处，${r.accept?'在绿区内，接受':'在绿区外，退回'}。`
+ dialog(`第 ${s.k} 步 · ${decision(r)}`,`<p>从刚才的 ${cost(r.before)} 分钟出发。把 ${r.n} 分钟的文件从${where(r.before,r.n)}挪到${where(r.proposal,r.n)}。</p>
+ <p>试排后，${layout(r.proposal)}。等较慢的一台，要 <strong>${cost(r.proposal)} 分钟</strong>。${explain}</p>
+ <p>当前排法用 ${cost(r.current)} 分钟。找到过的最好排法用 ${cost(r.best)} 分钟。</p>
+ ${r.delta>0?`<details><summary>代入公式</summary><p>慢了 ${r.delta} 分钟，接受概率为 exp(−${r.delta} / ${r.t})，约为 ${ticket(r.p)}。电脑用未四舍五入的数来比较。</p></details>`:''}`)
+}
+function stopNow(){
+ const r=s.round.steps[s.k-1],a=cost(r.current),b=cost(r.best)
+ dialog('如果现在就要打印',`<p>电脑接受了 ${a} 分钟的排法，打印时该交哪份？</p>
+ <div class="center"><button class="btn" id="current">${a} 分钟</button><button class="btn" id="best">${b} 分钟</button></div><p id="explain" role="status"></p>`)
+ const show=yes=>fill('explain',`${yes?'对。':'这份是继续试排用的。'}从 ${a} 分钟接着找，还有机会发现新排法。现在停止，就交出存好的 <strong>${b} 分钟</strong>排法。`)
+ $('current').onclick=()=>show(false)
+ $('best').onclick=()=>show(true)
+}
+function recap(){
+ const {steps}=s.round
+ const last=steps.at(-1),b=cost(last.best),a=cost(last.current)
+ const sub=b<a?`最后停在 ${a} 分钟。现在拿出保存的记录，可以提前 ${a-b} 分钟印完。`:
+  b===14?'这次没打破 14 分钟的纪录。有限次搜索无法保证找到最快的排法。':'最后停下来的排法正好也是最快的。换一轮，结果可能不同。'
+ const text=`试了 10 次，接受了 ${steps.filter(r=>r.accept).length} 次，其中 ${steps.filter(r=>r.delta>0&&r.accept).length} 次暂时变慢。`
+ scene(`这轮交出 ${b} 分钟的排法`,sub,last.best,
+  btn('random','再随机跑一轮',startRun)+btn('exercise','换成排课试试',exercise,''),
+  link('replay','重看这轮',()=>go('run',{k:0}))+link('lab','换条规则对比',lab)+link('notes','一页讲义',()=>openPaper('student')),
+  note(text),{saved:b,saveLabel:'交出'})
+}
+function swapPair(){
+ dialog('两份一起换，也可以',`<p>把 5 和 3 对调，甲用 9 + 3 分钟，乙用 7 + 5 分钟。两台都是 <strong>12 分钟</strong>。</p>
+ <p>一次只能挪一份时，怎么挪都比 14 分钟慢。这叫<strong>局部最优</strong>。允许交换两份，14 分钟就能一步改进。</p>
+ <details><summary>12 分钟已经最快了吗？</summary><p>一共要印 24 分钟。两台同时开工，至少得用 12 分钟。这次可以证明已经最快。</p></details>`)
+}
+const task=`<p>两份课表都可行，目标是少跨楼。目前最好是每天跨楼 6 次，电脑刚接受了 7 次的安排。</p>
+  <p><strong>下一步从哪份改？现在结束该交哪份？</strong>同样多跨楼一次，降温后更容易还是更难被接受？</p>
+  <details><summary>看推理</summary><p>从 7 次的课表接着改，仍可交出已保存的 6 次记录。降温后，相同损失更难被接受。</p></details>`
+const math=`<p>用时越短越好。用新排法的时间减去当前时间，记为 Δ。Δ ≤ 0 就接受。</p>
+ <p>若 Δ &gt; 0，温度 T &gt; 0，接受概率为 <strong>exp(−Δ / T)</strong>。电脑在 0 到 1 之间均匀抽一个数，小于这个概率才接受。</p>
+ <p>比如慢 1 分钟，温度为 2 时有 60.7% 的机会留下。降到 1 时只剩 36.8%。</p>`
+function lookup(){
+ dialog('模拟退火',`<p>这是一种寻找较优方案的方法。从当前方案随机试一个小改动。变好或一样好就接受，变差则按概率抽签。接受就从新方案继续，拒绝就从原处继续。</p>
+ <p>损失越大，越难接受。逐渐降温，同样的损失也越来越难接受。停下时交出找到过的最好方案。</p>
+ <details><summary>打印文件对应哪些概念？</summary>
+ <p>两台机器怎么分是<strong>方案</strong>。最后一台印完的时间是要尽量缩短的<strong>目标值</strong>。挪一份就能得到的排法，是当前方案的<strong>邻居</strong>。</p>
+ <p>14 分钟比所有只挪一份的邻居都快，叫<strong>局部最优</strong>。换一种改法，比如允许两份互换，就可能一步走到 12 分钟。</p></details>
+ <details><summary>温度和概率怎么算？</summary>${math}<p>温度控制愿意冒多大的险。名称借自材料加热后再缓慢冷却的过程。练习每次减半，随机搜索每次降到原来的 75%。</p></details>
+ <details><summary>什么时候用？</summary><p>方案多到很难试遍，能做小改动并比较好坏，又允许在有限时间内找到一个较好的解时，可以考虑。每次改动都要满足硬性限制。</p><p>这四份文件便于手算。真正用来排很多任务时，需要选择起始温度、降温速度和停止条件。有限次搜索不能保证全局最优。</p></details>
+ <details><summary>换个情境 · 排课</summary>${task}</details>`)
+}
+function lab(){
+ const {seq,tickets,start,factor,steps}=s.round
+ dialog('同一轮，换条规则',`<p>仍从 14 分钟出发，每次试挪的文件和预备的签都相同。现在由你给所有变慢的排法定一个固定机会。</p>
+ <div class="chanceLabel"><button id="zero">全退回</button><b id="mine"></b><button id="all">全留下</button></div>
+ <div class="band">${Array.from({length:10},(_,i)=>`<button class="unit" aria-label="接受概率 ${(i+1)*10}%"></button>`).join('')}</div>
+ <div class="tabs"><button id="prev">上一步</button><b id="count"></b><button id="then">下一步</button></div>
+ <div id="comparison" aria-live="polite"></div><p class="note">每次从各自留下的排法继续。两边遇到更快或一样快的排法，都直接接受。</p>`)
+ let v=5,i=0
+ const buttons=[...$('content').querySelectorAll('.unit')]
+ function refresh(){
+  const mine=simulate(seq,tickets,start,factor,()=>v/10)
+  fill('mine',v*10+'%')
+  buttons.forEach((x,j)=>{x.classList.toggle('on',j<v);x.setAttribute('aria-pressed',j===v-1)})
+  $('prev').disabled=!i;$('then').disabled=i===seq.length-1
+  fill('count',`第 ${i+1} 步 · 挪 ${seq[i]} 分`)
+  const show=(label,r)=>`<p><strong>${label}</strong>　${cost(r.before)} → 试 ${cost(r.proposal)} 分，${decision(r)}<br>当前 ${cost(r.current)} 分，最好 ${cost(r.best)} 分。</p>`
+  fill('comparison',show('我的规则',mine[i])+show('模拟退火',steps[i]))
+ }
+ buttons.forEach((x,j)=>x.onclick=()=>{v=j+1;refresh()})
+ $('zero').onclick=()=>{v=0;refresh()};$('all').onclick=()=>{v=10;refresh()}
+ $('prev').onclick=()=>{i--;refresh()};$('then').onclick=()=>{i++;refresh()}
+ refresh()
+}
+
+const student=`<div class="folio"><b>MMG　大学数学建模</b><span>优化方法　/　学生讲义</span></div>
+<h1>模拟退火</h1>
+<p class="lead">有时，先接受一个稍差的方案，才有机会继续找到更好的方案。模拟退火是一种利用这种机会寻找较优解的算法。</p>
+<h2>只挪一份，为什么会卡住？</h2>
+<p>两台打印机同时工作。甲印 9 + 5 分钟，乙印 7 + 3 分钟。全部印完要等 14 分钟。把任意一份换台，用时都会变长。</p>
+<div class="work"><b>只挪一份时，14 分钟是局部最优。</b><p>先把 5 分钟的文件挪到乙，用时变成 15 分钟。再把 3 分钟的文件挪到甲，两台各用 12 分钟。第一步改变了下一步能试的排法。</p></div>
+<h2>电脑每次做什么？</h2>
+<p>从当前方案随机试一个小改动。变好或一样好就接受。变差时另抽一张签，抽中才接受。接受就从新方案继续，拒绝就回到刚才的方案。另存找到过的最好方案。</p>
+<table><caption>在两次移动中间插入一次尝试。前两张签都取 40%，方便比较。</caption><thead><tr><th>尝试</th><th>温度</th><th>当前 → 试排</th><th>如何决定</th><th>当前用时</th></tr></thead>
+<tbody><tr><td>挪 5 分</td><td>2</td><td>14 → 15</td><td>40% ＜ 60.7%，留</td><td>15 分</td></tr>
+<tr><td>挪 7 分</td><td>1</td><td>15 → 16</td><td>40% ＞ 36.8%，退</td><td>15 分</td></tr>
+<tr><td>挪 3 分</td><td>0.5</td><td>15 → 12</td><td>变快，直接留</td><td>12 分</td></tr></tbody></table>
+<h2>两次都慢一分钟，为什么第二次更难留下？</h2>
+<p>若规定慢一分钟就留，前两步都会留下，第三步试排反而要 19 分钟。模拟退火用温度调节接受机会。起初温度高，可以多探索。逐渐降温后，更倾向在好排法附近找。</p>
+<p>要让用时尽量短，令 Δ 为试排用时减去当前用时。若 Δ &gt; 0 且温度 T &gt; 0，接受概率为 <strong>exp(−Δ / T)</strong>。在 0 到 1 之间均匀抽一个数，小于该概率就接受。退步越大，留下的机会越小。</p>
+<h2>现在停下，该交哪份？</h2>
+<p>如果最好纪录是 14 分钟，当前是 17 分钟，新排法要 16 分钟，电脑会接受它吗？</p><p><strong>会。</strong>16 比 17 快。下一步从 16 分钟继续，现在结束就交 14 分钟。有限次搜索不能保证全局最优。</p>
+<div class="imprint">MMG　·　模拟退火　　V10<span>学生讲义　1 / 1</span></div>`
+const teacher=`<div class="folio"><b>MMG　大学数学建模</b><span>优化方法　/　教师审阅</span></div>
+<h1>从一次试排看懂模拟退火</h1>
+<p class="lead">审阅时，先让初学者自己走一遍。重点听他能否说出下一步从哪份方案出发，以及为什么。</p>
+<h2>学习目标</h2>
+<p>能用一个反例说明局部最优的局限，解释概率接受和降温各自的作用，独立判断一次尝试的去留，并区分当前方案和历史最好方案。</p>
+<h2>建议停下来听学生解释的三个地方</h2>
+<div class="teach"><b>一　已经排到 12 分钟，为什么还要教电脑找？</b>
+<p>这四份文件可以直接交换，也能手算出下限为 24 ÷ 2 = 12。放大到上百份文件，逐一比较所有分法代价很高。学生能否指出，只挪一份和交换两份会产生不同的邻居？</p></div>
+<div class="teach"><b>二　两次都慢了一样多，照同一条上限规则会怎样？</b>
+<p>在选定的三次尝试中，第一步接受、第二步拒绝才能到达 12 分钟。用固定签对比温度，再用“换一组随机签”检查结论。学生能否说清概率改变了什么，为什么换签后结局可能不同？</p></div>
+<div class="teach"><b>三　当前 17 分，最好 14 分，试排 16 分，接受吗？</b>
+<p>听学生先给出比较对象。变好要和当前的 17 分比，结束时再取历史最好 14 分。换到排课，最好跨楼 6 次，刚接受 7 次。能否独立说出从 7 次改，交 6 次？</p></div>
+<h2>如果学生问，为什么不直接交换？</h2>
+<p>直接交换完全合理。它改变了每一步能到达的方案。先肯定这个办法，再请学生指出只挪一份时哪一步走不通。概率接受是另一种探索途径，并非唯一选择。</p>
+<h2>示例边界</h2>
+<p>从学生找到的对调方案出发，示范先挪甲的文件，再插入一次同等损失的尝试。顺序和签经过选取，便于观察。温度对照只解释这条路径，无法证明哪种方法总能取胜。随机十步重新抽取文件和签，可能没有改进。</p>
+<h2>怎样判断这张卡还需改哪里？</h2>
+<p>请记下第一次需要提示的位置、学生自己的解释和换题后的判断。若只能复述“偶尔变差”，还要追问抽签如何改变下一步。当前为独立试学稿，学习效果尚待师生实测。</p>
+<div class="imprint">MMG　·　模拟退火　　V10<span>教师审阅　1 / 1</span></div>`
+let returnTo=0,returnButton=null
+function openPaper(which){
+ pause()
+ if($('modal').open)closeDialog()
+ if($('paper').hidden){returnTo=window.scrollY;returnButton=document.activeElement}
+ const isTeacher=which==='teacher'
+ document.querySelector('main').hidden=true
+ $('paper').hidden=false
+ fill('paper',`<nav><button id="resume" class="text">← 回到试排</button><button id="switch" class="soft">${isTeacher?'学生讲义':'教师审阅'}</button><button id="print" class="soft">打印</button></nav><article>${isTeacher?teacher:student}</article>`)
+ $('resume').onclick=()=>{
+  $('paper').hidden=true;document.querySelector('main').hidden=false
+  window.scrollTo(0,returnTo);returnButton?.focus({preventScroll:true})
+ }
+ $('switch').onclick=()=>openPaper(isTeacher?'student':'teacher')
+ $('print').onclick=()=>window.print()
+ window.scrollTo(0,0);$('resume').focus({preventScroll:true})
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('paper').hidden)$('resume').click()})
+function menu(){
+ const list=[
+  ['start','试排文件','一次只挪一份'],
+  ['stuck','卡住怎么办','试着走两步'],
+  ['handoff','两次都变慢','替电脑做决定'],
+  ['heat','为什么降温','对照三种做法'],
+  ['practice','你来判断','独立试三步'],
+  ['random','随机搜索','看电脑跑十步']
+ ]
+ dialog('从哪里开始？',list.map(([key,label,sub])=>`<button class="pick" data-jump="${key}">${label}<small>${sub} →</small></button>`).join('')+
+  `<div class="center papers"><button class="soft" id="handout">一页讲义</button><button class="soft" id="teacher">教师审阅说明</button></div>`+note('跳读后可以用「上一步」返回。内容只保留在本页。'))
+ $('handout').onclick=()=>openPaper('student')
+ $('teacher').onclick=()=>openPaper('teacher')
+ for(const b of $('content').querySelectorAll('[data-jump]'))b.onclick=()=>{
+  const key=b.dataset.jump;closeDialog()
+  if(key==='practice')startPractice()
+  else if(key==='random')startRun()
+  else if(key==='start')go('start',initial())
+  else go(key,{first:firstFile(),tried:files,mode:'hot',sign:null,answer:null,branch:null,keep:true})
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+$('reset').onclick=()=>{
+ dialog('重新开始？','<p>这张卡会回到最初的 14 分钟，清除本页的试排记录。</p><div class="center"><button class="btn" id="cancel">继续体验</button><button class="btn main" id="confirm">重新开始</button></div>')
+ $('cancel').onclick=closeDialog
+ $('confirm').onclick=()=>{closeDialog();reset()}
+}
+$('close').onclick=closeDialog
+$('back').onclick=back
+$('menu').onclick=menu
+$('readPage').onclick=()=>openPaper('student')
+$('teachPage').onclick=()=>openPaper('teacher')
+$('lookup').onclick=lookup
+render()
+</script>
+</body>
+</html>

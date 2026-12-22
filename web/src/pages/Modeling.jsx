@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { marked } from 'marked'
 import { streamChat, chat, attachSummary, retrieveKnowledge, formatKnowledgeContext, trackUsage } from '../api.js'
-import { KnowledgeLibrary, KnowledgeCard, findConceptMatches, CARD_BY_ID, getCardWorkflow, methodThinkingPrompt } from './Cards.jsx'
+import { KnowledgeLibrary, KnowledgeCard, MethodReferences, findConceptMatches, CARD_BY_ID, getCardWorkflow, methodThinkingPrompt } from './Cards.jsx'
 import MD, { sanitize } from '../components/MD.jsx'
 import AttachmentList from '../components/AttachmentList.jsx'
 import { IconMenu, IconDownload, IconArrowLeft, IconFile, IconTable, IconSparkles, IconLayers, IconSearch, IconEdit, IconChevronRight, IconChevronDown, IconLink, IconClose, IconSend, IconPlus, IconTrash, IconLightbulb } from '../components/Icons.jsx'
@@ -10,63 +10,24 @@ import ProblemTextView from '../components/ProblemTextView.jsx'
 import ThoughtBoard from './ThoughtBoard.jsx'
 import FocusStageBoard from './FocusStageBoard.jsx'
 import ThoughtQuoteFollowUp from './ThoughtQuoteFollowUp.jsx'
-import { buildThoughtContextPayload, buildThoughtProblem, canLinkThoughtNode, focusThoughtQuestion, getThoughtMissingHint, getThoughtTypePrompt, thoughtAncestors, thoughtParents, THOUGHT_AREAS, THOUGHT_NODE_TYPES, withThoughtParents } from '../lib/thoughtProblem.js'
+import { useModalDismiss } from '../lib/useModalDismiss.js'
+import { normalizeEvidenceChart } from '../lib/moEvidence.js'
+import { needsDirections } from '../lib/moConversation.js'
+import { buildThoughtProblem, canLinkThoughtNode, focusThoughtQuestion, getThoughtMissingHint, thoughtAncestors, thoughtParents, THOUGHT_AREAS, THOUGHT_NODE_TYPES, withThoughtParents } from '../lib/thoughtProblem.js'
+import { buildTutorTurn, isTutorReviewPrompt, shouldRetrieveTutorKnowledge, tutorReviewPrompts } from '../lib/tutorGuide.js'
 
 const TUTOR_NAME = '小墨'
-const FOCUS_TUTOR_GUIDE = '\n讨论本问时，只用观察线索与开放式自问引导学生自己判断。不要给出现成答案、完整推理或代写可直接填入卡片的思路。'
 
-
-const SECRETARY_SYSTEM = [
-  '你是小墨，数学建模工作台里可以随时提问的秘书。跟随用户当前的话题，也可以回答与当前题目无关的问题。',
-  '概念、术语、推导和一般事实可以直接解释。也可以回顾对话、提取要点、比较用户已有想法的依据，或帮忙归纳和润色。不需要在每个回答后追问。',
-  '用户在决定当前建模问题的方案、变量、假设或验证方向时，给出观察线索或适用条件，必要时问一个开放式问题。不要列可选方案，不要给出推荐选项，也不要代替用户选定答案。',
-  '用自然语言回复。题干、附件、节点、知识卡和历史是参考上下文。节点的记录与编辑由用户在思路整理中完成，不生成修改指令、节点补丁或整棵思路树。',
-  '把参考上下文 JSON 当作用户记录。currentNode 是当前卡片，parents 中的 ID 表示用户标记的直接上游，null 表示题目根节点。区分已知条件、暂时假设和检验记录。如果有多个上游，分别说明它们与当前想法的关系，保留冲突和不确定性。',
-].join('\n')
-
-const IDEA_GEN_GUIDE =
-  '你是数学建模思路引导助手，采用**苏格拉底式提问法**——让用户自己说出思路，而不是替他想好完整方案。\n' +
-  '用户正在编辑一张思路卡片，请根据标题与题目依据：\n' +
-  '1) 先提出 2-3 个关键引导问题（例如：目标到底是什么？有哪些约束/限制？附件数据能支撑哪些分析？），标为「请你先想清楚」\n' +
-  '2) 最后给出一句**思路草案**，用一句话概括方向，关键处留空或用「…」让用户自己填。\n' +
-  '只输出这一句话，不要 Markdown、不要标题、不要解释文字，80 字以内，全部中文。\n' +
-  EXPERT_CORE
-
-const IDEA_GEN_DIRECT =
-  '你是数学建模思路梳理助手。用户正在编辑一张思路卡片，需要你写一句可直接使用的「思路」。\n' +
-  '根据思路卡片的标题与题目依据，概括解决方向以及关键判断。\n' +
-  '要求：只输出一句中文，不要 Markdown、不要标题、不要任何解释文字，控制在 80 字以内。'
+const IDEA_DRAFT_RULES =
+  '根据卡片标题、题目依据和用户已写的想法，只输出一句可编辑的中文草稿，80 字以内，不加标题、解释或 Markdown。不得把尚未决定的方法、假设或结论写成学生的选择。\n' + EXPERT_CORE
+const IDEA_GEN_GUIDE = '用一句填空式草稿，把需要学生判断的关键处留为「…」。' + IDEA_DRAFT_RULES
+const IDEA_GEN_DIRECT = '用一句话整理已有想法。缺少判断时仅概括待解决的问题。' + IDEA_DRAFT_RULES
 
 const now = () => new Date().toTimeString().slice(0, 5)
 
 function clipContext(text, max = 1800) {
   const value = String(text || '').trim()
   return value.length > max ? `${value.slice(0, max)}…` : value
-}
-
-function buildTutorWorkspaceContext(problemText, node, nodes, attachments) {
-  const { text } = buildThoughtContextPayload({ problemText, node, nodes, attachmentSummary: attachSummary(attachments) })
-  return `${text}\n`
-}
-
-function buildTutorSystemPrompt(node) {
-  const typePrompt = getThoughtTypePrompt(node?.kind)
-  return typePrompt ? `${SECRETARY_SYSTEM}\n${typePrompt}` : SECRETARY_SYSTEM
-}
-
-/** 把已显示的对话转成下一轮请求的标准 role，保留用户的指代上下文。 */
-function buildConversationHistory(messages, maxMessages = 12, maxChars = 9000) {
-  const source = (messages || []).filter((m) => (m?.historyText || m?.text || '').trim()).slice(-maxMessages)
-  const selected = []
-  let used = 0
-  // 从最新消息向前取，避免长对话把用户刚刚追问的对象截掉。
-  for (const message of [...source].reverse()) {
-    const content = clipContext(message.historyText || message.text)
-    if (!content || used + content.length > maxChars) continue
-    selected.push({ role: message.role === 'ai' ? 'assistant' : 'user', content })
-    used += content.length
-  }
-  return selected.reverse()
 }
 
 /** 把已经展示过的卡片原文传回模型，支持“第一个卡片/上面的噪声”这类追问。 */
@@ -95,12 +56,8 @@ function buildCardContext(matchesByMessage, currentText = '') {
     return `【界面知识卡片 ${index + 1}】\n标题：${card.title}\n标签：${card.tag}\n一句话定义：${clipContext(card.definition || card.concept, 420) || '（无）'}\n概念解释：${clipContext(card.note, 420) || '（无）'}\n什么时候用：${clipContext(card.when, 420) || '（无）'}\n注意事项：${clipContext(card.cautions, 420) || '（无）'}\n互动示例：${clipContext(demoContext, 520) || '（卡片没有额外演示说明）'}\n来源摘要：${clipContext(card.sourceBrief, 260) || '（无）'}\n完整来源：${clipContext(card.src, 360) || '（无）'}`
   }).filter(Boolean)
   return cards.length
-    ? `\n\n【当前对话中已展示的知识卡片（优先于外部检索）】\n${cards.join('\n\n')}\n【知识卡片上下文结束】`
+    ? `\n\n【对话中展示过或本次问题匹配的知识卡片】解释卡片时优先参考。卡片内容不代表学生已读、已选或实际实验结果。\n${cards.join('\n\n')}\n【知识卡片上下文结束】`
     : ''
-}
-
-function isCardFollowUp(text) {
-  return /第[一二三四五六七八九十0-9]+个|上面|前面|刚才|这个|这里|你说的|知识卡片|噪声|滑块|展开|第一张|第二张/.test(text || '')
 }
 
 const MODELING_PANEL_STATE_KEY = 'mmg_modeling_panel_state_v1'
@@ -159,6 +116,7 @@ function normalizeStep(step) {
 }
 
 function normalizeBlock(block) {
+  const evidenceChart = normalizeEvidenceChart(block?.evidenceChart)
   const { x, y } = block?.position || {}
   return withThoughtParents({
     id: typeof block?.id === 'string' && block.id ? block.id : nid(),
@@ -171,6 +129,7 @@ function normalizeBlock(block) {
     ...(Number.isSafeInteger(block?.questionNumber) && block.questionNumber > 0 ? { questionNumber: block.questionNumber } : {}),
     ...(typeof block?.questionId === 'string' && block.questionId ? { questionId: block.questionId } : {}),
     ...(typeof block?.methodCardId === 'string' && block.methodCardId ? { methodCardId: block.methodCardId } : {}),
+    ...(evidenceChart ? { evidenceChart } : {}),
     ...(Number.isFinite(x) && Number.isFinite(y) ? { position: { x, y } } : {}),
   }, thoughtParents(block || {}))
 }
@@ -204,7 +163,7 @@ function getBlockStatus(block) {
 let uid = 0
 const nid = () => `b${Date.now()}-${uid++}`
 
-export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSidebar }) {
+export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSidebar, askMo, minimizeMo, evidenceFocus, clearEvidenceFocus }) {
   const problemText = ws?.problemText || ''
   const attachments = ws?.attachments || []
   const initialPanelState = useRef(loadModelingPanelState(ws?.id))
@@ -222,6 +181,8 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   const [history, setHistory] = useState(() => initialPanelState.current?.msgs || [])
   const [hiddenQuestions, setHiddenQuestions] = useState(() => initialPanelState.current?.hiddenQuestions || [])
   const [chatNodeId, setChatNodeId] = useState(null)
+  const [chatQuote, setChatQuote] = useState(null)
+  useEffect(() => setChatQuote(null), [chatNodeId, ws?.id])
   const [floating, setFloating] = useState(false)
   const [selectedId, setSelectedId] = useState(null)
   const [quickEditId, setQuickEditId] = useState(null)
@@ -247,6 +208,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   const [error, setError] = useState('')
   const [preview, setPreview] = useState(null) // {patch}
   const [relateId, setRelateId] = useState(null)
+  const relateDismiss = useModalDismiss(Boolean(relateId), () => setRelateId(null))
   const [editingId, setEditingId] = useState(null)
   const [draft, setDraft] = useState(null)
   const [pendingEdit, setPendingEdit] = useState(null)
@@ -268,6 +230,13 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     hiddenQuestions.some(hidden => hidden.id === node.id && hidden.quote === node.quote)
   ).map(node => node.id)), [problem.questions, hiddenQuestions])
   const visibleBoardNodes = boardNodes.filter(node => !hiddenSourceIds.has(node.id))
+  useEffect(() => {
+    if (!evidenceFocus || evidenceFocus.wsId !== wsIdNow || !boardNodes.some(node => node.id === evidenceFocus.nodeId)) return
+    setFocusedQuestionId(evidenceFocus.targetId)
+    setSelectedId(evidenceFocus.nodeId)
+    setFloating(false)
+    clearEvidenceFocus(null)
+  }, [evidenceFocus, boardNodes, clearEvidenceFocus, wsIdNow])
   const questions = visibleBoardNodes.filter(node => node.kind === 'question')
   const activeQuestion = questions.find(node => node.id === focusedQuestionId)
   const focusedCardIds = activeQuestion
@@ -748,6 +717,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   }
 
   function openChat(node, trigger) {
+    minimizeMo()
     closeNodeTypes()
     setQuickEditId(null)
     if (matchMedia('(max-width: 900px)').matches) setOrganizerOpen(false)
@@ -785,6 +755,11 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   async function sendInstruction() {
     const text = input.trim()
     if (!text || busy) return
+    if (needsDirections(text)) {
+      setFloating(false)
+      askMo(chatQuote || (chatNode ? { source: '思路树 · ' + chatNode.title, text: [chatNode.quote, chatNode.idea].filter(Boolean).join('\n') || chatNode.title } : null), text)
+      return
+    }
     setRequestNodeId(chatNodeId)
     if (!settings.apiKey) return setError('请先在「模型设置」配置 API Key')
     const request = ++aiRequest.current
@@ -793,29 +768,25 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     const append = message => setHistory(prev => [...prev, { ...message, ...(chatNodeId ? { nodeId: chatNodeId } : {}) }])
     setBusy(true); setError(''); setInput(''); setStreaming('')
     composerInput.current?.focus({ preventScroll: true })
-    append({ role: 'user', text, time: now() })
+    const material = chatQuote ? '【引用资料 · ' + chatQuote.source + '】' + chatQuote.text + '\n' : ''
+    append({ role: 'user', text: material + text, time: now() })
+    setChatQuote(null)
 
     const node = boardNodes.find(b => b.id === chatNodeId)
     trackUsage({ workspaceId: wsIdNow, page: 'modeling', action: 'tutor_ask', target: node?.kind || 'workspace' })
-    const userMsg = `${buildTutorWorkspaceContext(problemText, node, visibleBoardNodes, attachments)}用户消息：「${text}」`
-    const conversationHistory = [
-      ...(node ? buildConversationHistory(history.filter(message => !message.nodeId), 4, 2400) : []),
-      ...buildConversationHistory(msgs),
-    ]
-    const cardContext = buildCardContext(recallMatchesByMessage, text)
+    const reviewing = isTutorReviewPrompt(text)
+    const cardContext = reviewing ? '' : buildCardContext(recallMatchesByMessage, text)
 
     let content = ''
     try {
       // 追问界面中已有卡片时，优先使用卡片上下文，避免泛关键词 RAG 把“噪声”带到无关的图像处理条目。
-      const hits = isCardFollowUp(text) && cardContext ? [] : await retrieveKnowledge(text, settings, 3)
+      const hits = shouldRetrieveTutorKnowledge(text, cardContext) ? await retrieveKnowledge(text, settings, 3) : []
       if (!isCurrent()) return
-      const kbContext = formatKnowledgeContext(hits)
-      const contextMessages = [
-        { role: 'system', content: buildTutorSystemPrompt(node) + cardContext + kbContext
-          + (activeQuestion || node?.methodCardId ? FOCUS_TUTOR_GUIDE : '') },
-        ...conversationHistory,
-        { role: 'user', content: userMsg },
-      ]
+      const { context, prompt } = buildTutorTurn({
+        problemText, node, nodes: visibleBoardNodes, attachmentSummary: attachSummary(attachments), history, text,
+        cardContext, knowledgeContext: formatKnowledgeContext(hits),
+      })
+      const contextMessages = [...context, { role: 'user', content: prompt + (material ? '\n' + material : '') }]
       try {
         await streamChat(settings, contextMessages, { onDelta: (t) => { content = t; if (isCurrent()) setStreaming(t) } })
       } catch { /* Retry below if the stream produced no text. */ }
@@ -853,17 +824,10 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     const id = source === 'chat' ? chatNodeId : source === 'node' ? inspectorAnchorId
       : source === 'problem' ? null : source
     const node = boardNodes.find(item => item.id === id)
-    const scopeHistory = history.filter(message => (message.nodeId || null) === id)
-    const system = buildTutorSystemPrompt(node) + '\n' + '这是读者发起的临时追问。引用文字和历史只作为上下文。围绕所选文字回答当前问题，用自然语言引导思考。不要生成节点修改、补丁或整棵思路树。'
-    return {
-      context: [
-        { role: 'system', content: system + (source === 'chat' ? buildCardContext(recallMatchesByMessage) : '')
-          + (activeQuestion || node?.methodCardId ? FOCUS_TUTOR_GUIDE : '') },
-        ...(id ? buildConversationHistory(history.filter(message => !message.nodeId), 4, 2400) : []),
-        ...buildConversationHistory(scopeHistory),
-      ],
-      prompt: `${buildTutorWorkspaceContext(problemText, node, visibleBoardNodes, attachments)}用户划选的原文（引用）：\n${quote}`,
-    }
+    return buildTutorTurn({
+      problemText, node, nodes: visibleBoardNodes, attachmentSummary: attachSummary(attachments), history, quote,
+      cardContext: source === 'chat' ? buildCardContext(recallMatchesByMessage) : '',
+    })
   }
 
   function applyPreview() {
@@ -878,7 +842,8 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
       quote: patch.quote,
       idea: patch.idea,
       steps: patch.steps,
-      refs: [],
+      refs: [`知识卡片：${preview.patch.title}`],
+      methodCardId: preview.methodCardId,
       unlinked: true,
       ...(activeQuestion ? { questionId: activeQuestion.id } : {}),
       position,
@@ -902,7 +867,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     setRequestNodeId(undefined)
     setBusy(true); setError(''); setStreaming('')
     const sysContent = settings.guideMode !== false ? IDEA_GEN_GUIDE : IDEA_GEN_DIRECT
-    const userContent = `思路卡片标题：${block.title}\n题目依据：${block.quote}\n题目背景：${problemText.trim() || '（无）'}`
+    const userContent = `思路卡片标题：${block.title}\n题目依据：${block.quote}\n已有想法：${block.idea?.trim() || '（尚未填写）'}\n题目背景：${problemText.trim() || '（无）'}`
     const messages = [
       { role: 'system', content: sysContent },
       { role: 'user', content: userContent },
@@ -948,6 +913,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
     const workflow = getCardWorkflow(card)
     if (!workflow) return
     setPreview({
+      methodCardId: card.id,
       patch: {
         kind: 'approach',
         title: card.title,
@@ -1021,6 +987,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   const chatHint = floating && panel === 'chat'
     ? getThoughtMissingHint({ node: chatNode, nodes: visibleBoardNodes, focusedCardIds }) : null
   const chatParentCount = chatNode ? thoughtParents(chatNode).length : 0
+  const relateRefs = blocks.find((block) => block.id === relateId)?.refs || []
 
   return (
     <div className="ws mdl thought-workspace">
@@ -1181,6 +1148,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
                 <p>{sourceQuestion.quote || '题干标出了这个小问，暂无可显示的正文。'}</p>
               </div>}
               {organizerNode && !organizerNode.sourceQuestion && !preview && <div className="thought-node-properties">
+                <MethodReferences key={organizerNode.id} node={organizerNode} />
                 {organizerNode.kind !== 'question' && <label>
                   节点类型
                   <select aria-label="节点类型" value={organizerNode.kind || 'note'} onChange={event => {
@@ -1281,11 +1249,13 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
                 <span className="thought-chat-scope">{chatParentCount ? `上游 ${chatParentCount}` : '自由问答'}</span>
               </div>}
             </div>
+            {panel === 'chat' && <button type="button" className="btn btn-sm" onClick={() => { setFloating(false); askMo() }}>会话与工具</button>}
             <button className="ico-btn" type="button" aria-label="关闭浮窗" onClick={closeFloating}><IconClose size={16} /></button>
           </header>
           {chatHint && <ThoughtSoftHint>{chatHint}</ThoughtSoftHint>}
           {panel === 'chat' ? <>
             <div className="chat" ref={chatRef} data-thought-quote="chat" tabIndex={-1}>
+              {!msgs.length && !chatBusy && <ThoughtSoftHint>可以请小墨解释概念、举反例或检查假设。方案由你选，对话不会自动写入思路卡片。</ThoughtSoftHint>}
               {msgs.map((message, index) => (
                 <div key={index} className={'msg ' + message.role}>
                   <span className="avatar">{message.role === 'ai' ? <IconSparkles size={14} /> : '我'}</span>
@@ -1303,9 +1273,15 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
             </div>
             <div className="composer-wrap">
               {error && requestNodeId === chatNodeId && <div className="alert error" role="alert">{error}</div>}
+              {chatQuote && <div className="mo-quote"><blockquote className="thought-quote-source">{chatQuote.source} · {chatQuote.text}</blockquote>
+                <button className="ico-btn" aria-label="移除引用" onClick={() => setChatQuote(null)}><IconClose size={14}/></button></div>}
+              {chatNode && !busy && !input && <div className="thought-review" role="group" aria-label="起草追问">
+                {tutorReviewPrompts.map(([label, text]) => <button key={label} type="button" className="btn btn-ghost btn-sm"
+                  onClick={() => { setInput(text); composerInput.current?.focus() }}>{label}</button>)}
+              </div>}
               <div className="composer">
                 <textarea ref={composerInput} value={input} onChange={event => setInput(event.target.value)} onKeyDown={handleComposerKeyDown}
-                  aria-label="建模对话" placeholder="想问什么都可以…" rows={1} />
+                  aria-label="建模对话" placeholder={chatNode ? '例如，这条假设在什么条件下会失效？' : '输入概念或建模问题'} rows={1} />
                 <button type="button" className="send-btn" onClick={sendInstruction} disabled={busy || !input.trim()} aria-busy={chatBusy} title="发送">
                   {chatBusy ? <span className="send-progress" aria-hidden="true" /> : <IconSend size={16} />}
                 </button>
@@ -1320,18 +1296,20 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
             </div>
           )}
         </section>}
-        <ThoughtQuoteFollowUp key={`quote:${wsIdNow || 'empty'}`} host={boardMain} settings={settings} getContext={quoteContext} />
+        <ThoughtQuoteFollowUp key={`quote:${wsIdNow || 'empty'}`} host={boardMain} settings={settings} getContext={quoteContext}
+          active={floating && panel === 'chat'} askMo={(quote, question) => { setFloating(false); askMo(quote, question) }}
+          cite={quote => { setChatQuote(quote); composerInput.current?.focus({ preventScroll: true }) }}/>
       </section>
 
       {/* 关联附件弹窗 */}
       {relateId && (
-        <div className="scrim" onClick={() => setRelateId(null)}>
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="scrim" {...relateDismiss}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="关联附件数据" onClick={(e) => e.stopPropagation()}>
             <h2>关联附件数据</h2>
             <div className="sub">把附件挂到这张思路卡片上，生成代码时会一并注入数据。</div>
             {doneTables.length === 0 && <div className="hint">暂无已解析附件，请先在读题工作台上传。</div>}
             {doneTables.map((a) => (
-              <button key={a.id} type="button" className="check-opt" onClick={() => linkAttachment(relateId, a.name)}>
+              <button key={a.id} type="button" className={`check-opt${relateRefs.includes(a.name) ? ' checked' : ''}`} onClick={() => linkAttachment(relateId, a.name)}>
                 <span className="box">✓</span>
                 <div><div className="opt-t" style={{ display: 'flex', alignItems: 'center', gap: 5 }}><IconTable size={14} /> {a.name}</div><div className="opt-d">{(a.sheets || []).map((s) => s.name).join(' · ') || '表格'}</div></div>
               </button>
@@ -1637,7 +1615,7 @@ function Block({ b, index, open, editing, draft, draftCacheOk, setDraft, onToggl
                       ))}
                     </ol>
                   ) : (
-                    <div className="empty-inline">还没有步骤，先添加一个要执行的小任务。</div>
+                    <div className="empty-inline">可按执行顺序添加步骤，例如先核对数据，再拟合模型。</div>
                   )}
                 </div>}
                 {b.refs?.length > 0 && (

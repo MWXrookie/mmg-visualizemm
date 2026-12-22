@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模拟退火 · 要不要多走一步？</title>
+<style>
+*{box-sizing:border-box}
+:root{font-family:"Segoe UI","Microsoft YaHei",sans-serif;color:#163b35;background:#f5f6f0;--green:#076a53;--muted:#5d7169}
+body{margin:0;padding:clamp(14px,5vh,54px) 16px;min-height:100svh;display:grid;place-items:center}
+main{width:min(940px,100%)}
+header,footer,.brand,.scale,.trip,.links,.options{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin:0 3px 18px}
+.brand{font-weight:650;font-size:17px}
+.brand svg{width:30px}
+.brand b{font-size:20px;letter-spacing:-1px}
+.sep{height:18px;width:1px;background:#c5cfc5;margin:0 5px}
+header small{font-size:13px;color:var(--muted)}
+article{display:grid;grid-template-columns:53% 47%;border-radius:24px;box-shadow:0 12px 40px #314d4010;overflow:hidden;background:white;border:1px solid #dbe3da}
+figure{background:#edf4e9;margin:0;display:flex;flex-direction:column;justify-content:space-around;gap:8px;padding:26px 0 28px}
+.trip{padding:0 7%;justify-content:flex-start;align-items:baseline;color:#365b51;gap:8px;font-size:14px}
+#distance{font-size:29px;font-weight:650;color:#0b5545;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+#map svg{display:block;width:100%}
+#order{display:flex;align-items:center;justify-content:space-between;margin:0 7%;font-size:13px;color:#47665b}
+#order b{display:grid;place-items:center;border-radius:50%;font-size:17px;width:34px;height:34px;color:#125143;background:#ffffffae}
+#order b.lit{color:white;background:var(--green)}
+#order i{color:#809b8f;font-style:normal}
+section{display:flex;flex-direction:column;justify-content:center;min-width:0;padding:clamp(22px,3.5vw,46px)}
+h1{font-size:clamp(25px,2.5vw,32px);line-height:1.4;letter-spacing:-.045em;margin:0 0 13px;text-wrap:balance}
+p{line-height:1.8;font-size:17px;color:#49635b;margin:0;text-wrap:pretty}
+strong{color:#075f4d}
+button,input{font:inherit;cursor:pointer}
+button{border:none;padding:0;background:none;color:#48665c}
+button:focus-visible,input:focus-visible{outline:3px solid #da822e;outline-offset:4px}
+.options{margin-top:32px;justify-content:flex-start;flex-wrap:wrap;gap:12px}
+.options button{font-weight:600;padding:13px 20px;border:1px solid #a8c6b7;color:#105644;border-radius:13px;font-size:17px;min-height:52px}
+.options button:hover{background:#edf6f0}
+.options button:first-child{background:var(--green);color:white;border-color:transparent}
+.options button:first-child:hover{background:#035844}
+footer{margin:14px 5px 0;font-size:14px;min-height:32px;color:var(--muted)}
+footer button{padding:6px}
+footer button:hover{text-decoration:underline}
+[hidden]{display:none!important}
+#heat{margin-top:16px}
+#prob{font-size:28px;font-weight:650;color:var(--green);font-variant-numeric:tabular-nums}
+.scale{font-size:14px;color:#516c62}
+input{width:100%;display:block;margin:5px 0;height:26px;accent-color:var(--green)}
+@media(max-width:720px){
+ body{display:block;padding:18px 12px}
+ main{max-width:470px;margin:auto}
+ header{margin-bottom:12px}
+ article{display:block;border-radius:19px}
+ figure{padding:12px 0 15px;gap:5px}
+ #map svg{max-height:30svh}
+ #order b{font-size:15px;width:26px;height:26px}
+ #order{font-size:12px;margin:0 5%}
+ .trip{font-size:13px;padding:0 5%}
+ #distance{font-size:23px}
+ .brand{font-size:16px}
+ .brand svg{width:25px}
+ section{padding:21px 20px 24px}
+ h1{font-size:24px;margin-bottom:7px}
+ p{font-size:16px;line-height:1.65}
+ .options{margin-top:18px;gap:8px}
+ .options button{font-size:16px;padding:12px 14px;min-height:47px;flex:1 auto}
+ footer{margin-top:7px}
+}
+@media(max-width:720px) and (max-height:710px){
+ body{padding:9px 10px}
+ header{margin-bottom:7px}
+ #map svg{max-height:25svh}
+ figure{padding:7px 0 10px}
+ section{padding:14px 16px 16px}
+ h1{font-size:21px}
+ p{font-size:15px}
+ #heat,.options{margin-top:10px}
+ #prob{font-size:23px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .newEdge line{animation:trace .6s ease-out}
+ @keyframes trace{from{stroke:#b65318;stroke-width:6}to{stroke:#096c54;stroke-width:3.7}}
+}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#096754"/><path d="m6 25 7-15 5 11 5-11 7 15" stroke="#fff" fill="none" stroke-width="2.8" stroke-linejoin="round"/><circle cx="18" cy="25" r="2.5" fill="#f5b753"/></svg><b>MMG</b><span class="sep"></span>模拟退火</div><small>大学实验室</small></header>
+<article>
+<figure aria-label="路线">
+<div class="trip">全程 <span id="distance"></span> 公里</div>
+<div id="map"></div><figcaption id="order"></figcaption>
+</figure>
+<section>
+<div aria-live="polite"><h1 id="title"></h1><p id="story"></p></div>
+<div id="heat" hidden>
+<div class="scale"><label for="time">接受这次绕路的机会</label><output id="prob" for="time"></output></div>
+<input type="range" id="time" min="0" max="59" value="0">
+<div class="scale"><span>刚开始</span><span>接近结束</span></div>
+</div>
+<div class="options" id="actions"></div>
+</section>
+</article>
+<footer><button id="back">← 上一步</button><button id="reset">重新开始</button></footer>
+</main>
+<script>
+'use strict'
+const pts=[[0,4],[11,1],[7,4],[5,0],[2,0],[8,7]]
+const km=n=>(n/10).toFixed(1)
+const edges=s=>Array.from('0'+s,(a,i)=>a+(s+'0')[i])
+const distance=([a,b])=>Math.round(10*Math.hypot(pts[a][0]-pts[b][0],pts[a][1]-pts[b][1]))
+const cost=s=>edges(s).reduce((sum,e)=>sum+distance(e),0)
+const swap=(s,i)=>s.slice(0,i)+s[i+1]+s[i]+s.slice(i+2)
+const near=s=>[0,1,2,3].map(i=>swap(s,i))
+const start='12345',trap='21345'
+const probability=(d,t)=>d<=0?1:t>0?Math.exp(-d/10/t):0
+const $=id=>document.getElementById(id), html=(id,v)=>$(id).innerHTML=v, on=(id,fn)=>$(id).onclick=fn
+const labels=['起点','A','B','C','D','E'],letters=labels
+const pair=(s,i)=>labels[s[i]]+' ⇄ '+labels[s[i+1]], order=s=>Array.from('0'+s+'0',i=>letters[i]).join(' → ')
+const svg=(w,h,body,label)=>'<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+label+'">'+body+'</svg>'
+const txt=(x,y,t,c='#52696a',size=13,anchor='middle')=>'<text x="'+x+'" y="'+y+'" fill="'+c+'" font-size="'+size+'" text-anchor="'+anchor+'">'+t+'</text>'
+const line=(x,y,x2,y2,color='#d2ded9',attrs='')=>'<line x1="'+x+'" y1="'+y+'" x2="'+x2+'" y2="'+y2+'" stroke="'+color+'" '+attrs+'/>'
+const dot=(x,y,c,r=4)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+c+'" stroke="white" stroke-width="2"/>'
+const green='#096c54',orange='#bd591c',ink='#183a3b'
+function mapSvg(s,alt){
+ const xy=pts.map(([x,y])=>[63+44*x,36+44*y])
+ const key=e=>e.split('').sort().join('')
+ const old=edges(s),fresh=alt?edges(alt):old
+ let g='<defs><pattern id="grid" width="22" height="22" x="8" y="3" patternUnits="userSpaceOnUse"><circle cx="11" cy="11" r="1.3" fill="#cddbd5"/></pattern></defs><rect width="610" height="380" fill="#edf4e9"/><rect width="610" height="380" fill="url(#grid)"/>'+terrain()
+ const path=(e,c,dashed=false)=>{
+ const [[x,y],[X,Y]]=[xy[e[0]],xy[e[1]]],dx=X-x,dy=Y-y
+ return line(x,y,X,Y,c,'stroke-width="'+(dashed?4:3.7)+'"'+(dashed?' stroke-dasharray="8 6"':''))+
+ (c==='#99a9a6'?'':'<path d="M-6 -5 L4 0 L-6 5" fill="none" stroke="'+c+'" stroke-width="3" transform="translate('+(x+.54*dx)+' '+(y+.54*dy)+') rotate('+Math.atan2(dy,dx)*180/Math.PI+')"/>')
+ }
+ g+=fresh.map(e=>{
+  if(!old.some(v=>key(v)===key(e)))return '<g class="newEdge">'+path(e,green)+'</g>'
+  return old.includes(e)?path(e,green):'<g class="reverseEdge">'+path(e,green)+'</g>'
+ }).join('')
+ xy.forEach(([x,y],i)=>{
+ const changed=i&&highlight.includes(i+'')
+ g+='<g class="'+(changed?'changedPoint':'point')+'" font-weight="600">'+dot(x,y,changed?green:i?'#49766b':ink,i?21:30)+txt(x,y+7,letters[i],'white',21)+'</g>'
+ })
+ return svg(610,380,g,'当前顺序 '+order(alt||s))
+}
+function terrain(){
+ let lines=''
+ for(let k=0;k<11;k++){
+  lines+=`<path d="M${-96+15*k} 390 q120 -190 237 -90 t225 107 M${380+18*k} -10 q38 155 143 178 t140 86" fill="none" stroke="#8cb49d" opacity=".22"/>`
+ }
+ return lines+`<g transform="translate(558 311)"><path d="M0 -15 L8 10 L0 6 L-8 10Z" fill="#446e60"/><path d="M0 -15V6L8 10Z" fill="#9cbaaa"/>${txt(0,-21,'N',ink,14)}</g><path d="M33 341v6h88v-6" stroke="#426d62" fill="none" stroke-width="2"/>${txt(77,337,'2 km',ink,14)}`
+}
+const detour=swap(trap,3),finish=swap(detour,2)
+const extra=cost(detour)-cost(trap)
+const saving=cost(trap)-cost(finish)
+const lesson={
+ first:{route:start,focus:0,title:'能少走一点吗？',story:'经过五站再回到起点。如果先去 B，再去 A 呢？',actions:[['交换 A 和 B','stuck',0]]},
+ stuck:{route:trap,focus:3,title:`省了 ${km(cost(start)-cost(trap))} 公里！`,story:'可现在，随便交换哪两个相邻站，路都会变长。还要试吗？',actions:[['试换 D 和 E','choice',3],['先停下','stop']]},
+ stop:{route:trap,focus:3,title:'38.8 公里，真是最短吗？',story:'只换一次，确实没法更短了。这叫「局部最优」。如果多试一步呢？',actions:[['试换 D 和 E','choice',3]]},
+ choice:{route:detour,title:`多走了 ${extra*100} 米。`,story:'D 和 E 换了位置。你想保留这个新顺序，还是撤回？',actions:[['留下试试','kept'],['撤回','undo',3]]},
+ undo:{route:trap,focus:3,title:'又回到了原地。',story:'只要路一变长就撤回，我们就走不出这里。要不要破一次例？',actions:[['再换 D 和 E，先不撤回','kept',3]]},
+ kept:{route:detour,focus:2,title:'看，C 和 E 挨在一起了。',story:'刚才它们中间隔着 D。现在可以直接交换了。',actions:[['交换 C 和 E','win',2]]},
+ win:{route:finish,title:`比绕路前短了 ${saving/10} 公里！`,story:`先多走 ${extra*100} 米，才有机会抄近路。可下次绕路，未必也能省。`,actions:[['电脑会怎么选？','chance']]},
+ chance:{route:detour,title:'再看那 600 米',story:'把滑块往右拖。搜索快结束时，电脑还愿意绕这段路吗？',actions:[['为什么会这样？','end']]},
+ end:{route:finish,title:'这就是模拟退火。',story:'开始时「温度」高，电脑敢试更长的路。随着降温，它越来越谨慎，最后选出走过的最短路线。',actions:[['再走一遍','first']]}
+}
+let highlight='',current='first',stack=[],moving=false
+function chance(){
+ const step=+$('time').value
+ const p=probability(extra,2*.94**step)
+ $('prob').textContent=p<.001?'低于 0.1%':(100*p).toFixed(1)+'%'
+ $('time').setAttribute('aria-valuetext',`第 ${step+1} 步，接受机会 ${$('prob').textContent}`)
+}
+function show(key,prev){
+ const entry=lesson[key],s=entry.route,i=entry.focus,from=lesson[prev]?.route
+ current=key
+ highlight=i===undefined?'':s.slice(i,i+2)
+ const changed=from&&near(from).includes(s)&&!['chance','end'].includes(key)&&prev!=='chance'
+ html('map',changed?mapSvg(from,s):mapSvg(s))
+ html('order',Array.from('0'+s+'0',n=>n==='0'?'起点':`<b class="${highlight.includes(n)?'lit':''}">${letters[n]}</b>`).join('<i>→</i>'))
+ html('distance',km(cost(s)))
+ html('title',entry.title)
+ html('story',entry.story)
+ $('heat').hidden=key!=='chance'
+ if(key==='chance')chance()
+ $('back').hidden=!stack.length
+ $('reset').hidden=!stack.length||key==='end'
+ html('actions',entry.actions.map(([label])=>`<button>${label}</button>`).join(''))
+ $('actions').querySelectorAll('button').forEach((button,index)=>{
+  const [,dest,position]=entry.actions[index]
+  button.onclick=()=>dest==='first'?reset():stepTo(dest,position)
+ })
+}
+async function stepTo(key,i,back=false){
+ if(moving)return
+ moving=true
+ const before=current
+ try{
+  if(i!==undefined&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   const nodes=$('order').querySelectorAll('b'),a=nodes[i],b=nodes[i+1],dx=b.offsetLeft-a.offsetLeft
+   const slide=(el,x,y)=>el.animate([{transform:'none'},{transform:`translate(${x/2}px,${y}px)`},{transform:`translate(${x}px,0)`}],{duration:480,easing:'ease-in-out',fill:'forwards'}).finished
+   await Promise.all([slide(a,dx,-16),slide(b,-dx,16)])
+  }
+  if(back)stack.pop()
+  else stack.push({before,i})
+  show(key,before)
+  if(document.querySelector('article').getBoundingClientRect().top<0)document.querySelector('article').scrollIntoView()
+ }finally{moving=false}
+}
+function reset(){
+ if(moving)return
+ stack=[];$('time').value=0;show('first')
+}
+on('back',()=>{const p=stack.at(-1);if(p)stepTo(p.before,p.i,true)})
+on('reset',reset)
+$('time').oninput=chance
+reset()
+</script>
+</body>
+</html>

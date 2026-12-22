@@ -36,7 +36,7 @@
       font-weight: 600;
       transition: 0.16s;
     }
-    button:hover:not(:disabled),
+    button:where(:hover:not(:disabled, [aria-pressed='true'], .main)),
     select:hover {
       border-color: var(--g);
       background: #ecf6f0;
@@ -914,7 +914,16 @@
     }
     .cuts button[aria-pressed='true'] {
       background: #18483f;
+      color: white;
     }
+    #cutChange {
+      margin: 10px 0 14px;
+      font-size: 15px;
+      line-height: 1.65;
+    }
+    #cutChange b { color: var(--g) }
+    #g3 .bit.changed { outline: 2px solid currentColor; outline-offset: -3px }
+    #g3 .insight { font-weight: 400 }
     .cutline {
       position: relative;
     }
@@ -1402,19 +1411,66 @@
     .in-reader main.wrap {width:100%}
     .in-reader #intro h1 {font-size:clamp(22px,3.2vw,32px)}
     .in-reader #intro {padding-top:0}
-    html.in-reader[data-theme="dark"] {background:#19292d;color-scheme:dark}
-    .in-reader[data-theme="dark"] body {color:#e8f2ef;--g:#7bdac8;--line:#354948}
-    .in-reader[data-theme="dark"] :is(.board,.chapter p,.mapping,.muted,small,.hint,.insight,.trace,.note,#intro p,.text p,.analogy div,.summaryline span,#practice,.eyebrow,.bridge,strong,mark) {color:#d5ebe6}
-    .in-reader[data-theme="dark"] :is(.board,#practice,.note,.hint,.insight,.analogy div,.summaryline span,.values b,mark) {background:#213835}
-    .in-reader[data-theme="dark"] :is(button,.worker,.bit,.gene,.chart) {color:#173831}
-    .in-reader[data-theme="dark"] button[aria-pressed=true],.in-reader[data-theme="dark"] button.main {background:#86dec8;color:#153b36}
-    .in-reader[data-theme="dark"] :is(.worker,.bit,.gene,button,.chart) :is(small,strong,b) {color:inherit}
-    .in-reader[data-theme="dark"] :is(.worker,.bit,.gene,button,.chart) {color-scheme:light}
-    .in-reader[data-theme="dark"] :is(.chapter .eyebrow,.chapter h2 i,.intro a) {color:#86dec8}
-    .in-reader[data-theme="dark"] #area .worker small {color:#35534e}
-    .in-reader[data-theme="dark"] :is(h2 .ordinal,details p) {color:#a6ded4}
-    .in-reader[data-theme="dark"] .bit.discard {background-color:#eef1ed}
-    .in-reader[data-theme="dark"] .theorem strong {color:#ffcc91}
+    /* Shared reading palette and hierarchy */
+    body {background:#f7f8f6;color:#243b39;--g:#07695f;--line:#dce4e0}
+    button, select {border-radius:6px;transition:border-color .16s,background-color .16s,color .16s}
+    #intro {padding:12px 0 14px}
+    #intro h1 {font-weight:720;margin-bottom:12px}
+    #intro p,.chapter p {font-size:clamp(15px,1.55vw,17px);font-weight:400;line-height:1.8}
+    #intro .label {font-size:13px;letter-spacing:.035em}
+    .chapter {border-color:var(--line)}
+    .chapter h2 {font-weight:680;font-size:clamp(20px,2.35vw,26px)}
+    .eyebrow i {border-radius:5px;background:#e3ece7;color:#075b50;font-family:inherit}
+    .board {border-radius:9px;box-shadow:none}
+    .chart {border-radius:6px}
+    .hint,.insight {font-size:15px;font-weight:400;border-left-width:2px;background:#edf4f0;border-radius:0 5px 5px 0}
+    .note {border-radius:5px;line-height:1.7}
+    .stats {gap:12px}
+    .stats b {font-size:clamp(18px,2.25vw,24px)}
+    .theorem {border-radius:8px;background:#eaf3ef;color:#173e37;border:1px solid #cadfd4;box-shadow:inset 3px 0 #07695f}
+    .theorem > div {color:#12675d;letter-spacing:.04em}
+    .theorem h2 {font-size:clamp(22px,2.8vw,28px)}
+    .theorem p {color:#173e37;font-size:clamp(16px,1.8vw,19px);font-weight:550}
+    .theorem strong {color:#075b50}
+    .theorem small {color:#405c54;border-color:#cadfd4;font-size:14px}
+    #steps .muted {display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px}
+    #steps a {padding:3px 0;border-bottom:1px solid var(--line);font-weight:600}
+    #practice {border-radius:9px}
+    #practice [role=status]:empty {display:none}
+    .ordinal {margin-right:10px}
+    @media(max-width:420px) {
+      .chapter {padding-top:20px}
+      .theorem {padding:18px}
+      .row button {min-height:42px}
+      .stats div {min-width:112px}
+      .mapping > div {border-color:var(--line)}
+    }
+    html[data-theme="dark"] {background:#19292d;color-scheme:dark}
+    [data-theme="dark"] body {background:#19292d;color:#e8f2ef;--g:#7bdac8;--o:#ffb67e;--line:#354948}
+    html.in-reader[data-theme="dark"] body {background:transparent}
+    [data-theme="dark"] :is(.board,.chapter p,.mapping,.muted,small,.hint,.insight,.trace,.note,#intro p,.text p,.analogy div,.summaryline span,#practice,.eyebrow,.bridge,strong) {color:#d5ebe6}
+    [data-theme="dark"] :is(.board,#practice) {background:#213335;border-color:var(--line)}
+    [data-theme="dark"] :is(.note,.hint,.insight,.analogy div,.summaryline span,.values b) {background:#263c3a}
+    [data-theme="dark"] button {background:#293e3d;color:#dfefeb;border-color:#58716b}
+    [data-theme="dark"] button:where(:hover:not(:disabled,[aria-pressed='true'],.main)) {background:#36504a;color:#a5eee0}
+    [data-theme="dark"] button[aria-pressed=true],[data-theme="dark"] button.main {background:#86dec8;color:#153b36;border-color:#86dec8}
+    [data-theme="dark"] nav button {background:transparent;border-color:transparent}
+    [data-theme="dark"] nav button[aria-pressed=true] {background:transparent;color:#86dec8}
+    [data-theme="dark"] nav button[aria-pressed=true] small {color:#a6ded4}
+    [data-theme="dark"] :is(.worker,.bit,.gene,.chart,.items button) {color-scheme:light}
+    [data-theme="dark"] :is(.worker,.bit,.gene) :is(small,strong,b) {color:inherit}
+    [data-theme="dark"] .worker:not(.center),[data-theme="dark"] .bit:not(.green,.amber,.flipped,.discard,.on) {background:#304542;color:#dcebe7}
+    [data-theme="dark"] .worker.center {background:#b8e6d5;color:#173f35}
+    [data-theme="dark"] #area .worker small {color:inherit}
+    [data-theme="dark"] :is(.chapter .eyebrow,.ordinal,details p,.trace b) {color:#a6ded4}
+    [data-theme="dark"] .theorem {background:#253b37;border-color:#4b6d60;box-shadow:inset 3px 0 #7bdac8;color:#e6f0eb}
+    [data-theme="dark"] .theorem p {color:#e6f0eb}
+    [data-theme="dark"] .theorem strong,[data-theme="dark"] .theorem > div {color:#9fe7d1}
+    [data-theme="dark"] .theorem small {color:#bdd6cc;border-color:#4b6d60}
+    [data-theme="dark"] :is(.team,.mapping > div,.chapter,nav,details,footer) {border-color:var(--line)}
+    [data-theme="dark"] .bridge:after {background:var(--line)}
+    [data-theme="dark"] :is(.mark,.eyebrow i) {background:#385a50;color:#c7f0e3}
+    [data-theme="dark"] mark {color:#183c33;background:#f4d8a7}
   </style>
   <header>
     <div class="wrap">
@@ -1450,29 +1506,29 @@
       [
         '中位数',
         '直观对照',
-        '工资涨了，排在中间的人变了吗？',
-        '先看一次涨薪，再换一个人试试。',
+        '一人的收入提高，平均数和中位数如何变化？',
+        '改变一个人的收入，观察排序、平均数与中位数如何变化。',
         'M6 31V24 M13 31V21 M20 31V18 M27 31V14 M34 31V5 M3 18H39',
       ],
       [
         '线性回归',
-        '故事与拟合',
-        '明明在预测，为什么叫“回归”？',
-        '从 15 个家庭的身高出发，看看我们为什么会用一条直线来预测。',
+        '数据拟合',
+        '残差之和为零，能否确定最佳拟合直线？',
+        '用 15 个家庭的身高数据拟合直线，比较不同的误差度量。',
         'M4 33L36 7M8 24h2M14 28h2M20 12h2M28 18h2M34 13h2',
       ],
       [
         '相关性',
         '反直觉实验',
-        '散点藏着怎样的规律？',
-        '先看七个点往哪边走，再判断一个数字能告诉你多少。',
+        '相关系数为零，两个变量就独立吗？',
+        '用散点图比较直线趋势与 U 形关系，理解相关系数的含义。',
         'M4 8Q20 55 36 8M5 18h2M14 28h2M24 28h2M33 18h2',
       ],
       [
         '模拟退火',
-        '决策游戏',
-        '想走到最低点，为什么要先上坡？',
-        '每次只能走到相邻位置。试着从一个小山谷走出去，再看看“温度”怎样改变接受上坡的机会。',
+        '随机搜索',
+        '搜索最优解时，为什么有时要接受更差的方案？',
+        '在相邻方案之间搜索。调节温度，比较接受较差方案的概率与搜索结果。',
         'M3 8Q10 39 18 16T28 23Q33 39 39 20',
       ],
     ]
@@ -1583,7 +1639,7 @@
         'PEARSON CORRELATION',
         '皮尔逊相关系数',
         '皮尔逊相关系数 r 衡量两个变量的线性关系有多强、方向如何。两个变量都存在变化时，r 介于 −1 和 1 之间。',
-        '越靠近 1，正线性关系越强。越靠近 −1，负线性关系越强。r 为零时，仍可能存在明确的非线性关系。',
+        '越靠近 1，正线性关系越强。越靠近 −1，负线性关系越强。r 为零时，仍可能存在明确的非线性关系，不能据此判断两个变量独立。',
         '回到第二幅图的七个点',
         '一次测量里，浇水和生长几乎不相关？',
         '假设浇水太少会缺水，太多又会积水。花苗在中等水量下长得最高。把所有数据放在一起，相关系数可能接近零。',
@@ -1636,6 +1692,7 @@
     function challenge() {
       const [question, choices, correct, reason] = exercises[topic],
         choice = replies[topic]
+      const feedback = topic === 0 ? ['再想一步。', '判断正确。'] : ['参考以下依据。', '判断成立。']
       $('practice').innerHTML =
         '<div class="label">试着判断</div><h3>' +
         question +
@@ -1649,7 +1706,7 @@
         '</div><div role="status">' +
         (choice === undefined
           ? ''
-          : note('<b>' + (choice === correct ? '判断正确。' : '再想一步。') + '</b> ' + reason)) +
+          : note('<b>' + feedback[choice === correct ? 1 : 0] + '</b> ' + reason)) +
         '</div>'
     }
     function respond(i) {
@@ -1672,7 +1729,7 @@
         '<section class="chapter"><h2>' +
         back +
         '</h2><div id="reflection"></div><a class="jump" href="#experiment">↑ 返回实验，换个条件再看</a></section>' +
-        '<section class="chapter transfer"><div class="label">换个场景 · 实际应用</div><h2>' +
+        '<section class="chapter transfer"><div class="label">迁移应用</div><h2>' +
         question +
         '</h2><p>' +
         example +
@@ -1726,25 +1783,25 @@
             d <= 0
               ? '成本没有增加，不论温度是多少都接受这一步。'
               : temp === 0
-                ? '现在温度为 0，按实验规则拒绝上坡。试试把温度升到 8。'
+                ? '温度为 0 时，实验规则拒绝所有上坡移动。将温度升至 8 后，接受概率如何变化？'
                 : '当前温度为 ' +
                   temp.toFixed(2) +
                   '，接受概率为 exp(−' +
                   d +
                   ' / ' +
-                  temp +
+                  temp.toFixed(2) +
                   ') ≈ <b>' +
                   (p * 100).toFixed(1) +
                   '%</b>。概率表示机会，不保证这次能过去。',
           ],
         ],
         pos === 2
-          ? '这里比相邻两点都低，却比 7 号点高。只准下坡就会困在这里，这就是<b>局部最优</b>。'
-          : pos === 7
-            ? '你已到达图中最低点。即使接下来又爬高了，历史纪录仍是 0。'
+          ? '这里比相邻两点都低，却比 ' + (lowest + 1) + ' 号点高。只准下坡就会困在这里，这就是<b>局部最优</b>。'
+          : pos === lowest
+            ? '你已到达图中最低点。即使接下来又爬高了，历史纪录仍是 ' + low + '。'
             : low < heights[pos]
               ? '你现在站得比之前更高。记住最低处，就能在探索结束时找回更好的方案。'
-              : '当前高度与历史最低相同。试试向别处走，比较当前值和历史纪录。',
+              : '当前位置也是历史最低点。移动后可对比当前高度与历史最低值。',
       )
     }
 
@@ -1785,8 +1842,33 @@
     function plans() {
       return [mine, ...initial.slice(1)]
     }
-    function child() {
-      return plans()[p].slice(0, cut) + plans()[q].slice(cut)
+    function child(at = cut) {
+      return plans()[p].slice(0, at) + plans()[q].slice(at)
+    }
+    function moveCut(at) {
+      if (at === cut) return
+      const previous = cut
+      cut = at
+      update(previous)
+    }
+    function compareCuts(previous, z) {
+      if (previous === undefined)
+        return '更换切点后，哪些物品会发生变化？对照下方清单检验预测。'
+      const before = child(previous)
+      const from = pack(before), to = pack(z)
+      const source = cut > previous ? '原先看乙，现在看甲' : '原先看甲，现在看乙'
+      const changes = [...z].flatMap((v, i) =>
+        before[i] === v ? [] : [(v === '1' ? '装入' : '取出') + names[i]],
+      )
+      const start = Math.min(previous, cut), end = Math.max(previous, cut)
+      const range = end - start === 1 ? abc[start] + ' 项' : abc[start] + ' 到 ' + abc[end - 1] + ' 项'
+      const shift = '<b>' + abc[previous - 1] + ' 后 → ' + abc[cut - 1] + ' 后</b>　' +
+        range + source + '。'
+      if (!changes.length) return shift + '两份清单在这里的决定相同，重量和分数都没变。'
+      return shift + changes.join('、') + '。<br><b>' + from.w + ' → ' + to.w + ' kg　' +
+        from.v + ' → ' + to.v + ' 分</b>　' +
+        (to.w > 12 ? '超重 ' + (to.w - 12) + ' kg，这个分数不能参与排名。' :
+          from.w > 12 ? '现在装得下了，可以参与排名。' : '两份清单都能装下。')
     }
     function changed() {
       return [...child()].map((v, i) => v ^ mask[i]).join('')
@@ -1800,10 +1882,10 @@
     const brief = (b) => pack(b).w + ' kg · ' + pack(b).v + ' 分'
     const label = (b) => words(b) + '（' + brief(b) + '）'
     const best = (list) => pack(rank(list)[0]).v
-    function update() {
+    function update(previous) {
       history = []
       verified = false
-      ga()
+      ga(previous)
     }
     function reset() {
       displaced = null
@@ -1834,6 +1916,7 @@
       update()
     }
     function pick(i, side) {
+      if ((side === 0 ? p : q) === i) return
       displaced = null
       if (side === 0) {
         if (q === i) q = p
@@ -1845,6 +1928,7 @@
       update()
     }
     function undoFlip() {
+      if (!mask.includes('1')) return
       mask = '000000'
       update()
     }
@@ -1908,9 +1992,10 @@
         '</div></section>'
       )
     }
-    function ga() {
+    function ga(previous) {
       $('steps').innerHTML =
-        '<div class="muted">沿着同一份清单往下看，随时可以回头修改。也可以直接看 <a href="#g3">交叉示范 ↓</a>　<a href="#definition">定义与应用 ↓</a></div>'
+        '<div class="muted"><span>沿着同一份清单往下看，随时可以回头修改。也可以直接看</span>' +
+        '<a href="#g1">自己装包 ↓</a><a href="#g3">交叉示范 ↓</a><a href="#definition">定义与应用 ↓</a><a href="#practice">试着判断 ↓</a></div>'
       const pool = plans(),
         a = pool[p],
         b = pool[q],
@@ -2015,7 +2100,8 @@
           '<p class="footnote" style="margin-top:12px">点甲选前段，点乙选后段。两人不能相同，选到对方时互换。</p>',
         '这批方案叫<strong>种群</strong>。选出的两份叫<strong>父代</strong>。当前最高只表示这批里得分最高，还没和其他可能的装法比过。',
       )
-      const tint = (i) => (i < cut ? 'green' : 'amber')
+      const prior = previous === undefined ? z : child(previous)
+      const tint = (i) => (i < cut ? 'green' : 'amber') + (prior[i] !== z[i] ? ' changed' : '')
       const prev = pack(z),
         after = pack(y),
         d = prev.v - base
@@ -2043,13 +2129,14 @@
                 (i) =>
                   '<button aria-pressed="' +
                   (i === cut) +
-                  '" onclick="cut=' +
+                  '" onclick="moveCut(' +
                   i +
-                  ';update()">' +
+                  ')">' +
                   abc[i - 1] +
                   ' 后</button>',
               )
               .join('') +
+            '</div><div id="cutChange" role="status">' + compareCuts(previous, z) +
             '</div><div class="cutline" style="--cut:' +
             (100 * cut) / 6 +
             '%"><div class="bridge">甲 · ' +
@@ -2088,8 +2175,7 @@
                 ? '新清单追平了纪录。'
                 : '新清单比已有纪录少 ' + -d + ' 分。交叉也可能把好方案拆散。') +
             ' ' +
-            comparison +
-            ' 这份新清单叫<strong>子代</strong>。',
+            comparison + ' 这份新清单叫<strong>子代</strong>。',
         )
       const omitted = [...a].findIndex((v, i) => v === '0' && b[i] === '0')
       const edits = [...mask].flatMap((v, i) => (+v ? [names[i] + (y[i] == 1 ? '加入' : '移除')] : []))
@@ -2168,6 +2254,8 @@
       evolution()
     }
     function evolution() {
+      const focused = document.activeElement
+      const action = $('ev').contains(focused) ? focused.getAttribute('onclick') : null
       const first = rank(plans().filter((s) => pack(s).w <= 12)),
         h = history.at(-1),
         current = h?.pool || first,
@@ -2261,6 +2349,11 @@
             '</details>'
           : '')
       recap(first, current)
+      if (action) {
+        const controls = [...$('ev').querySelectorAll('button')]
+        const target = controls.find(el => el.getAttribute('onclick') === action) || controls[0]
+        target.focus({ preventScroll: true })
+      }
     }
     function recap(first, current) {
       const a = plans()[p],
@@ -2439,7 +2532,7 @@
         stage(
           1,
           '排在中间的人，工资也变了吗？',
-          '五个人的平均工资和排在中间的工资都是 5,000 元。先给小赵涨一次薪，看看谁的位置变了。',
+          '五人的平均工资和中位数都是 5,000 元。只提高小赵的工资，哪一个统计量会改变？',
           '<div class="row">' +
             act('小赵涨到 10 万', 'pay[4]=100000;person=4;median()', 'main') +
             act('恢复五人', 'pay=[3000,4000,5000,6000,7000];person=4;median()') +
@@ -2449,8 +2542,8 @@
         ) +
           stage(
             2,
-            '让一个人穿过队伍',
-            '挑一位，把收入调低到 2,000 元，再慢慢往上调。人会按收入自动换位。看清绿色底标出的中间位置。',
+            '调整收入，观察排序与中间位置',
+            '选一人并调节收入，观察其排序和两个统计量。绿色底标出中间位置，橙框标出当前调整的对象。',
             '<div class="row" id="choosePerson"></div>' +
               slider(
                 '调整月收入（元）',
@@ -2458,7 +2551,7 @@
                 1000,
                 100000,
                 pay[person],
-                'pay[person]=+this.value;income()',
+                'changeIncome(+this.value)',
                 500,
               ) +
               '<div id="ordered"></div><div id="position"></div>',
@@ -2486,7 +2579,12 @@
       }
       median()
     }
-    function income() {
+    let payStart
+    function changeIncome(value) {
+      pay[person] = value
+      income(true)
+    }
+    function income(adjusting = false) {
       const order = pay.map((v, i) => i).sort((a, b) => pay[a] - pay[b]),
         n = pay.length,
         lo = Math.floor((n - 1) / 2),
@@ -2495,6 +2593,11 @@
         right = pay[order[hi]],
         med = (left + right) / 2,
         avg = pay.reduce((a, b) => a + b, 0) / n
+      const rankNow = order.indexOf(person) + 1
+      if (!adjusting) payStart = { rank: rankNow, med }
+      const progress = payStart.med === med
+        ? (lo === hi ? '排在中间的工资没变。' : '中间两人的平均工资没变。')
+        : '中位数从 ' + fmt(payStart.med) + ' 变为 ' + fmt(med) + ' 元。'
       const queue = order
         .map(
           (i, k) =>
@@ -2539,14 +2642,15 @@
           : '(' + fmt(left) + ' + ' + fmt(right) + ') ÷ 2 = ' + fmt(med) + ' 元。'
       $('position').innerHTML =
         stats(['平均数', fmt(avg) + ' 元'], ['中位数', fmt(med) + ' 元']) +
-        note(who[person] + '现在排第 ' + (order.indexOf(person) + 1) + '。' + calc)
+        note(who[person] + (rankNow === payStart.rank ? '' : '原来排第 ' + payStart.rank + '，') +
+          '现在排第 ' + rankNow + '。' + calc + (adjusting ? progress : ''))
       reflect(
         [
           ['按位置找', calc],
           ['按总量算', fmt(pay.reduce((a, b) => a + b, 0)) + ' ÷ ' + n + ' ≈ ' + fmt(avg) + ' 元。'],
         ],
         med === avg
-          ? '两种算法现在恰好得到同一个数。把排在最后一位的收入调高试试。'
+          ? '平均数与中位数此时相等。保持排序不变，只调整最高或最低收入，观察两者的变化。'
           : '两者相差约 ' + fmt(Math.abs(avg - med)) + ' 元。只改末位收入、且不改变排序时，中位数不会动。',
       )
     }
@@ -2567,15 +2671,15 @@
           1,
           '父母高出 20 厘米，孩子平均也高出 20 吗？',
           '1886 年，高尔顿研究了父母与子女的身高。这里用模拟数据重现他的观察。把父母身高换算到同一尺度后取平均，假设人群平均为 170 厘米。',
-          '<b>父母身高指标为 190 厘米，猜一猜这组成年子女的平均身高。</b>' +
+          '<b>父母身高指标为 190 厘米时，这组成年子女的平均身高预计是多少？</b>' +
             slider('你的预测 · 厘米', 'guess', 150, 200, guess, 'guess=+this.value;prediction()') +
             act('揭开五组观测', 'revealed=true;prediction()', 'main') +
             '<div id="pred"></div>',
         ) +
           stage(
             2,
-            '同一个家庭身高指标，能对应不同的孩子',
-            '浅色点是个人，深色点是每组三人的平均身高。试着用一条直线概括五组平均水平。横、纵轴单位均为厘米。',
+            '用直线拟合各组身高数据',
+            '浅色点为个人观测，深色点为组平均。转动或平移直线，观察预测变化与残差平方和。横、纵轴单位均为厘米。',
             '<div id="plot"></div>' +
               slider(
                 '父母指标每增加 1 厘米，预测变化多少',
@@ -2594,8 +2698,8 @@
           ) +
           stage(
             3,
-            '一高一低，能互相抵消吗？',
-            '单独看中间一组里身高 160 和 180 的两个人。用同一条线预测他们，两条橙色竖线的长度就是各自猜偏的距离。',
+            '两种误差度量的区别',
+            '中间一组有两人分别为 160、180 厘米。橙线是实际值与预测值的差（残差）。比较残差直接相加和平方后相加的结果。',
             '<div id="resid"></div>' +
               act('让两人的残差之和为零', 'base=170;fit()') +
               note('把残差平方再加，就不会正负相抵。也可以加绝对值，平方会让较大的误差受到更重的惩罚。'),
@@ -2618,7 +2722,12 @@
           )
         : ''
     }
+    function residualSum(a, b) {
+      return samples.reduce((sum, group, i) =>
+        sum + group.reduce((total, v) => total + (v - (b + (i - 2) * 10 * a)) ** 2, 0), 0)
+    }
     function solveFit() {
+      const previous = residualSum(slope, base)
       let num = 0,
         den = 0
       samples.forEach((g, i) =>
@@ -2629,14 +2738,14 @@
       )
       slope = num / den
       base = 170
-      fit()
+      fit(previous)
     }
-    function fit() {
+    function fit(previous) {
       const f = (i) => base + (i - 2) * 10 * slope,
         x = (i) => 85 + i * 94,
         y = (v) => 224 - (v - 140) * 3.3
-      let s = '',
-        err = 0
+      let s = ''
+      const err = residualSum(slope, base)
       $('slope').textContent = slope.toFixed(2)
       $('base').textContent = base
       document.querySelector('#experiment input[oninput^="slope"]').value = slope
@@ -2645,7 +2754,6 @@
       samples.forEach((g, i) => {
         s += txt(x(i), 244, 150 + i * 10)
         g.forEach((v) => {
-          err += (v - f(i)) ** 2
           s += dot(x(i), y(v), 6, '#90b6ac')
         })
         s += dot(x(i), y(g[1]), 7)
@@ -2654,7 +2762,12 @@
       $('plot').innerHTML =
         graph(s, '横轴父母指标，纵轴成年子女身高') +
         stats(['父母为 190 时', fmt(f(4)) + ' cm'], ['15 人残差平方和', fmt(err) + ' cm²']) +
-        note('横轴是父母指标，纵轴是子女身高。模型预测的是一组人的平均水平，无法保证每个孩子都在直线上。')
+        '<div id="fitChange" role="status">' + note(previous === undefined
+          ? '试着转动或平移直线，让 15 个人的残差平方和尽量小。再点下方的“拟合最优直线”作比较。'
+          : '<b>残差平方和　' + fmt(previous) + ' → ' + fmt(err) + ' cm²</b>。' +
+            (Math.abs(previous - err) < 1e-8 ? '刚才的直线已经达到最小值。' :
+              '减少了 ' + fmt(previous - err) + ' cm²。') +
+            '整体误差最小，单个人的预测仍可能有偏差。') + '</div>'
       let a = 160 - base,
         b = 180 - base
       $('resid').innerHTML =
@@ -2707,8 +2820,8 @@
       lesson(
         stage(
           1,
-          '看方向，再看排得有多整齐',
-          '从左往右，点越来越高叫正相关，越来越低叫负相关。试着把点推离直线，观察 r 的大小。',
+          '观察直线趋势的方向与强弱',
+          '散点总体上升时呈正相关，总体下降时呈负相关。调节偏离程度，观察皮尔逊相关系数 r。',
           '<div class="row">' +
             act('向上直线', 'direction=1;noise=0;corr()') +
             act('向下直线', 'direction=-1;noise=0;corr()') +
@@ -2718,7 +2831,7 @@
         ) +
           stage(
             2,
-            '换一组点，你能猜中 r 吗？',
+            '对称的 U 形数据，线性相关系数 r 是多少？',
             '这里的规则是 y = x²。只要知道 x，就能准确算出 y。你觉得相关系数更接近哪个数？',
             '<div id="bowl"></div><div class="row">' +
               [-1, 0, 1].map((v) => act(String(v), 'answer=' + v + ';bowl()')).join('') +
@@ -2726,7 +2839,7 @@
           ) +
           stage(
             3,
-            '左右两边怎样抵消？',
+            '追溯对称点的贡献',
             '把横、纵坐标分别减去均值，再把偏差相乘。选一对对称点，看看它们各自贡献了多少。',
             '<div class="row">' +
               [1, 2, 3].map((i) => act('看 ±' + i, 'pair=' + i + ';bowl()')).join('') +
@@ -2781,8 +2894,8 @@
         answer === null
           ? ''
           : note(
-              (answer === 0 ? '猜对了。' : '你选了 ' + answer + '。') +
-                ' 实际 r = 0。左半边往下，右半边往上。',
+              (answer === 0 ? '预测与计算结果一致。' : '预测值为 ' + answer + '。') +
+                ' 实际 r = 0。对称点对线性相关的贡献相互抵消。这里 <b>y = x²</b>，已知 x = 2，y 就只能是 4。零相关不能推出独立。',
             )
       $('balance').innerHTML =
         stats(
@@ -2815,6 +2928,7 @@
       )
     }
     const heights = [7, 4, 2, 4, 6, 3, 1, 0, 3]
+    const lowest = heights.indexOf(Math.min(...heights))
     let pos = 2,
       temp = 0,
       low = 2,
@@ -2826,8 +2940,8 @@
       lesson(
         stage(
           1,
-          '先试一条规矩：只往低处走',
-          '把方案的成本当成高度。橙色是你，雾里只能看见相邻位置。选一个方向，看看能不能离开这里。',
+          '只接受更低成本的方案',
+          '用高度表示方案成本，越低越好。橙点是当前位置，初始只能看到相邻位置。先试向左或向右搜索。',
           '<div id="fog"></div><div class="row">' +
             act('向左下探', 'probe(-1)') +
             act('向右下探', 'probe(1)') +
@@ -2836,8 +2950,8 @@
         ) +
           stage(
             2,
-            '允许上坡，但不是每次都答应',
-            '金属受热时，原子更有机会越过能量障碍。算法借用“温度”控制冒险的机会。先用温度 0 试着往右走，再升温重试。',
+            '调整接受更高成本方案的概率',
+            '温度 T 是控制接受较差方案概率的参数。先用 T = 0 尝试向右，再升温重试，比较接受概率与实际结果。',
             '<div id="hill"></div>' +
               slider('温度 T · 算法参数', 'heat', 0, 10, temp, 'pauseRun();temp=+this.value;hill()', 0.01) +
               '<div id="particles" aria-hidden="true"></div><small>粒子扰动仅作类比。温度越高，越容易接受相同的上坡。</small><div class="row">' +
@@ -2849,8 +2963,8 @@
           ) +
           stage(
             3,
-            '把每一步交给算法，看看它怎样冷静下来',
-            '每一步随机选相邻方向，降坡必走，上坡抽签。自动每步将温度乘以 0.95。留意橙点和历史最低处有没有分开。',
+            '自动搜索与逐步降温',
+            '每步随机尝试相邻位置，接受成本下降，按概率接受成本上升。自动搜索每步将 T 乘以 0.95，同时记录历史最低成本。',
             '<div id="movie"></div><div class="row">' +
               act('自动走 20 步', 'startRun()', 'main') +
               act('暂停', 'pauseRun()') +
@@ -2889,7 +3003,8 @@
       $('stuck').innerHTML = note(
         trial +
           (openMap
-            ? ' 3 号是附近最低点，叫局部最优。全图最低是 7 号，高度 0，叫全局最优。'
+            ? ' 3 号是附近最低点，叫局部最优。全图最低是 ' + (lowest + 1) + ' 号，高度 ' +
+              heights[lowest] + '，叫全局最优。'
             : ' 你觉得 3 号已经是全图最低了吗？'),
       )
     }
@@ -3012,7 +3127,14 @@
         '</div>'
       heatReview()
     }
-    if (window !== window.parent && new URLSearchParams(location.search).has('embedded')) document.documentElement.classList.add('in-reader')
+    if (window !== window.parent && new URLSearchParams(location.search).has('embedded')) {
+      document.documentElement.classList.add('in-reader')
+    } else {
+      const preference = matchMedia('(prefers-color-scheme: dark)')
+      const syncTheme = () => { document.documentElement.dataset.theme = preference.matches ? 'dark' : 'light' }
+      syncTheme()
+      preference.addEventListener('change', syncTheme)
+    }
     const startTopic = Number(new URLSearchParams(location.search).get('lesson'))
     show(Number.isInteger(startTopic) && topics[startTopic] ? startTopic : 0)
   </script>

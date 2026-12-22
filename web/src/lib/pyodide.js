@@ -1,5 +1,5 @@
 /** Pyodide 浏览器内 Python 执行封装
- * - 动态从 CDN 加载 Pyodide（首次加载较慢；自托管离线场景受限，README 已注明）
+ * - CDN 不可用时，生产构建回退到同版本的本地核心。附加包仍可能需要网络。
  * - 捕获 stdout/stderr；约定：代码末尾 plt.savefig('/plot.png') 可自动回传图片
  */
 import { PYTHON_PACKAGES } from './pythonEnvironment.js'
@@ -46,7 +46,7 @@ function loadScript(src) {
     s.src = src
     const fail = () => {
       s.remove()
-      reject(new Error('Pyodide 加载失败：请检查网络（需要访问 jsdelivr CDN），恢复后可再次运行'))
+      reject(new Error('Pyodide 加载失败：请检查网络和本机 Python 资源，恢复后可再次运行'))
     }
     s.onload = () => typeof window.loadPyodide === 'function' ? resolve() : fail()
     s.onerror = fail
@@ -59,9 +59,18 @@ export function getPyodide() {
     setState('loading-script')
     pyPromise = (async () => {
       try {
-        await loadScript(PYODIDE_URL)
-        setState('loading-pyodide')
-        const py = await window.loadPyodide()
+        let py
+        try {
+          await loadScript(PYODIDE_URL)
+          setState('loading-pyodide')
+          py = await window.loadPyodide()
+        } catch (error) {
+          if (!import.meta.env?.PROD) throw error
+          const indexURL = new URL('./python-core/', document.baseURI).href
+          await loadScript(indexURL + 'pyodide.js')
+          setState('loading-pyodide')
+          py = await window.loadPyodide({ indexURL })
+        }
         setState('ready')
         return py
       } catch (e) {

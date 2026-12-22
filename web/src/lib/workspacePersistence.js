@@ -13,7 +13,7 @@ export function workspacePayload(w) {
   }
 }
 
-/** 常规自动保存使用普通请求；仅 pagehide 使用 keepalive 或同步兜底。 */
+/** 离页时只尽力发送小请求，不将其视为已确认的保存。 */
 export function persist(w, expectedUpdatedAt, unloading = false) {
   if (!w || !w.id) return
   const body = JSON.stringify({ ...workspacePayload(w), expectedUpdatedAt })
@@ -30,23 +30,15 @@ export function persist(w, expectedUpdatedAt, unloading = false) {
       return result.updatedAt
     })
   }
-  // keepalive 请求体有约 64KB 上限，大工作区在 pagehide 时直接走同步兜底。
+  // 大工作区依赖正常保存和离页前的未保存警告。卸载期间浏览器会限制同步 XHR。
   if (new TextEncoder().encode(body).byteLength <= 60 * 1024) {
     fetch('/api/workspaces', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body,
       keepalive: true,
+    }).then(response => {
+      if (!response.ok) console.warn('[persist] 离页保存失败：HTTP', response.status)
     }).catch((error) => console.warn('[persist] 离页保存失败：', error))
-    return
-  }
-  try {
-    const xhr = new XMLHttpRequest()
-    xhr.open('POST', '/api/workspaces', false)
-    xhr.setRequestHeader('Content-Type', 'application/json')
-    xhr.send(body)
-    if (xhr.status < 200 || xhr.status >= 300) console.warn('[persist] 离页保存失败：HTTP', xhr.status)
-  } catch (error) {
-    console.warn('[persist] 离页保存失败：', error)
   }
 }

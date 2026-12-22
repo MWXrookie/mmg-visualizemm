@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react'
 import {
   IconArrowLeft,
   IconSearch,
-  IconPlay,
+  IconBook,
   IconChevronRight,
   IconMoon,
   IconSun,
@@ -21,18 +21,14 @@ const samples = './MMG-Explore.html'
 
 function SampleLink() {
   return (
-    <a className="sample-link" href={samples} target="_blank" rel="noopener">
-      <IconPlay size={17} />
-      <span>
-        <b>五篇探索实验</b>
-        <small>遗传算法、中位数、线性回归、相关性、模拟退火</small>
-      </span>
-      <span className="sample-launch">打开手册 ↗</span>
+    <a className="sample-link" href={samples} target="_blank" rel="noopener"
+      title="遗传算法、中位数、线性回归、相关性、模拟退火（新窗口打开）">
+      <IconBook size={15} /> 实验手册 <span aria-hidden="true">↗</span>
     </a>
   )
 }
 
-function PersonalSpace({ experiments }) {
+function PersonalSpace({ experiments, studyTarget }) {
   const [queries, setQueries] = React.useState({})
   const mode = experiments ? 'experiment' : 'study'
   const placeholder = experiments ? '搜索实验' : '搜索方法或问题'
@@ -45,6 +41,7 @@ function PersonalSpace({ experiments }) {
         <a href="#/university/experiments" aria-current={experiments ? 'page' : undefined}>
           实验
         </a>
+        <SampleLink />
         <input
           type="search"
           aria-label={placeholder}
@@ -53,9 +50,9 @@ function PersonalSpace({ experiments }) {
           onChange={(ev) => setQueries({ ...queries, [mode]: ev.target.value })}
         />
       </nav>
-      <SampleLink />
       <React.Suspense fallback={<p>正在打开目录…</p>}>
-        <KnowledgeLibrary scope={mode} query={queries[mode] || ''} />
+        <KnowledgeLibrary scope={mode} query={queries[mode] || ''} studyTarget={studyTarget}
+          onSearchMethods={() => setQueries(current => ({...current, study:current.experiment || ''}))}/>
       </React.Suspense>
     </div>
   )
@@ -69,6 +66,7 @@ export default function LearningEntry({
   resumeWorkspace,
   onStart,
   onResume,
+  studyTarget,
 }) {
   const heading = useRef(null)
 
@@ -80,14 +78,14 @@ export default function LearningEntry({
   const isHome = view === 'home'
   const experiments = view === 'university/experiments'
   const isUniversity = view === 'university' || experiments
-  const title = isHome ? '数学建模工作台' : isUniversity ? '大学生学习' : '中学生学习'
-  const eyebrow = isHome ? 'MMG   /   LEARNING STUDIO' : isUniversity ? '个人学习区' : '初中与高中'
+  const title = isHome ? '数学建模工作台' : experiments ? '建模实验室' : isUniversity ? '建模方法库' : '中学生学习'
+  const eyebrow = isHome ? 'MMG   /   LEARNING STUDIO' : '初中与高中'
   const subtitle = isHome
     ? '从一个问题开始，或打开上次的工作区。'
     : isUniversity
       ? experiments
-        ? '挑一个实验，先猜一猜结果，再动手改变条件，看看什么发生了变化。'
-        : '从感兴趣的问题开始，查方法、看例子，或收藏想再读的内容。'
+        ? '调整参数，对比图形与数值的变化。'
+        : '按问题查找方法，了解适用条件与局限。'
       : '选一个问题，先说说你的猜想，再用图表检验。'
 
   return (
@@ -110,7 +108,7 @@ export default function LearningEntry({
                 /
               </span>
               <span className="learning-crumb-current" aria-hidden="true">
-                {isUniversity ? '01 大学生学习' : '02 中学生学习'}
+                {isUniversity ? '大学学习' : '02 中学生学习'}
               </span>
             </div>
           )}
@@ -134,10 +132,10 @@ export default function LearningEntry({
       <section className="learning-entry-body" aria-labelledby="learning-entry-title">
         <div className="learning-hero">
           {!isHome && <MathLandscape key={view} mode={view} />}
-          <div className="learning-eyebrow">
+          {!isUniversity && <div className="learning-eyebrow">
             <span className="learning-eyebrow-rule" aria-hidden="true" />
             <span>{eyebrow}</span>
-          </div>
+          </div>}
           <h1 id="learning-entry-title" ref={heading} tabIndex={-1}>
             {title}
           </h1>
@@ -200,7 +198,7 @@ export default function LearningEntry({
             )}
           </>
         )}
-        {isUniversity && <PersonalSpace experiments={experiments} />}
+        {isUniversity && <PersonalSpace experiments={experiments} studyTarget={studyTarget} />}
 
         {view === 'secondary' && (
           <div className="learning-secondary-wrap">

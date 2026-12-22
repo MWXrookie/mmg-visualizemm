@@ -5,12 +5,14 @@ import 'katex/dist/katex.min.css'
 import { IconStar, IconPlus, IconRefresh } from '../components/Icons.jsx'
 import { loadFavorites, saveFavorites } from '../store.js'
 import { chapters, sources } from '../university/guide.js'
-import { cards, experiments, explorations, CARD_BY_ID, archivedTitles, companion } from '../university/catalog.js'
+import { cards, CARD_STARTER_IDS, EXPERIMENT_DEPTHS, CARD_BY_ID, archivedTitles, companion } from '../university/catalog.js'
 import { labs } from '../university/Lab.jsx'
+import { dispatchExperiment } from '../lib/moExperiment.js'
 import '../university/studio.css'
 
 export {
   CARD_BY_ID,
+  CARD_STARTER_IDS,
   getCardWorkflow,
   methodThinkingPrompt,
   findConceptMatches,
@@ -18,7 +20,6 @@ export {
   findConcept,
 } from '../university/catalog.js'
 export const ALL_CARD_IDS = cards.map((c) => c.id)
-export const CARD_STARTER_IDS = [...new Set([...Object.keys(explorations), ...Object.keys(experiments)])]
 export const KNOWLEDGE_CARD_DRAG_TYPE = 'application/x-mmg-knowledge-card'
 
 const subscribe = (callback) => {
@@ -38,6 +39,7 @@ function Star({ id }) {
   return (
     <button
       type="button"
+      aria-label={saved ? '已收藏' : '收藏方法'}
       aria-pressed={saved}
       onClick={() => {
         const old = loadFavorites()
@@ -46,13 +48,14 @@ function Star({ id }) {
       }}
     >
       <IconStar size={16} filled={saved} />
-      {saved ? '已收藏' : '收藏方法'}
+      <span>{saved ? '已收藏' : '收藏方法'}</span>
     </button>
   )
 }
 
 function Drawing({ id }) {
   const curves = {
+    'residual-basics': ['M15 51L106 17M60 35V12', 'M55 12H65M55 35H65'],
     median: ['M14 54H106M21 54V41M40 54V32M80 54V25M99 54V9','M60 54V29M51 29H69'],
     'simulated-annealing': ['M8 14L24 41 39 28 53 10 72 42 91 56 110 26','M24 41L39 28 53 10'],
     variance: ['M14 48H106', 'M22 45V58M41 30V58M60 8V58M79 30V58M98 45V58'],
@@ -79,7 +82,7 @@ function Drawing({ id }) {
   )
 }
 
-function Experiment({ card, scope }) {
+function Experiment({ card, scope, onUseConclusion }) {
   const [labFirst, setLabFirst] = useState(scope === 'experiment')
   const [choice, choose] = useState(null),
     [reset, restart] = useState(0)
@@ -87,22 +90,24 @@ function Experiment({ card, scope }) {
     Lab = labs[card.id]
   const explanation = (
     <section key="explanation" className="u-exposition">
-      <h3>先猜一猜</h3>
-      <p>{e.predict}</p>
-      <div className="u-row">
-        {e.options.map((option, i) => (
-          <button key={i} aria-pressed={choice === i} onClick={() => choose(i)}>
-            {option}
-          </button>
-        ))}
-      </div>
-      {choice !== null && (
-        <p className="u-feedback" role="status">
-          <b>{choice === e.correct ? '判断正确。' : '再看一眼图中的变化。'}</b>
-          {e.why}
-        </p>
-      )}
-      <h3>理解原理</h3>
+      {e.predict && <>
+        <h3>实验预测</h3>
+        <p>{e.predict}</p>
+        <div className="u-row">
+          {e.options.map((option, i) => (
+            <button key={i} aria-pressed={choice === i} onClick={() => choose(i)}>
+              {option}
+            </button>
+          ))}
+        </div>
+        {choice !== null && (
+          <p className="u-feedback" role="status">
+            <b>{choice === e.correct ? '预测与结果一致。' : '在给定条件下，结果为「' + e.options[e.correct] + '」。'}</b>
+            {e.why}
+          </p>
+        )}
+      </>}
+      <h3 className="u-principle">理解原理</h3>
       <p>{card.definition}</p>
       <div
         className="u-equation"
@@ -114,20 +119,20 @@ function Experiment({ card, scope }) {
   const bench = (
     <section key="bench" className="u-bench">
       <div className="u-bench-top">
-        <h3>动手实验</h3>
+        <h3>交互实验</h3>
         <button onClick={() => restart(reset + 1)}>
           <IconRefresh size={14} />
           重置
         </button>
       </div>
       <p>{e.lab}</p>
-      <Lab key={reset} />
+      <Lab key={reset} onUseConclusion={onUseConclusion} />
     </section>
   )
   return (
     <>
       {scope && scope !== 'workbench' && (
-        <div className="u-row u-order">
+        <div className="u-row u-order" role="group" aria-label="调整内容顺序">
           <button aria-pressed={!labFirst} onClick={() => setLabFirst(false)}>
             先看原理
           </button>
@@ -143,11 +148,20 @@ function Experiment({ card, scope }) {
   )
 }
 
-function ExploreLesson({card, onClose, scope}) {
+function ExploreLesson({card, onClose, scope, active, onUseConclusion}) {
   const frame = useRef(null)
   const [extended, setExtended] = useState(false)
+  useLayoutEffect(() => {
+    const article = frame.current.closest('article')
+    const showLesson = event => { if (event.defaultPrevented) setExtended(true) }
+    article.addEventListener('mmg:experiment', showLesson)
+    return () => article.removeEventListener('mmg:experiment', showLesson)
+  }, [])
   const close = useRef(onClose)
   close.current = onClose
+  useLayoutEffect(() => {
+    if (!active || extended) frame.current.contentWindow?.pauseRun?.()
+  }, [active, extended])
   useLayoutEffect(() => {
     const el = frame.current
     let dispose
@@ -161,7 +175,8 @@ function ExploreLesson({card, onClose, scope}) {
       const colors = new MutationObserver(theme)
       colors.observe(document.documentElement, {attributes:true,attributeFilter:['data-theme']})
       const size = new ResizeObserver(()=>{
-        el.style.height = Math.ceil(doc.body.getBoundingClientRect().height) + 2 + 'px'
+        const height = doc.body.getBoundingClientRect().height
+        if (height) el.style.height = Math.ceil(height) + 2 + 'px'
       })
       size.observe(doc.body)
       function escape(event){
@@ -187,16 +202,17 @@ function ExploreLesson({card, onClose, scope}) {
     return ()=>{el.removeEventListener('load',connect);dispose?.()}
   },[])
   return <>
-    {card.exp && <div className="u-row u-order">
+    {card.exp && <div className="u-row u-order" role="group" aria-label="选择实验">
       <button aria-pressed={!extended} onClick={()=>setExtended(false)}>引导探索</button>
       <button aria-pressed={extended} onClick={()=>setExtended(true)}>进阶实验与 Python</button>
     </div>}
     <iframe hidden={extended} ref={frame} className="u-explore" title={card.title+' · 引导探索'}
       src={'./MMG-Explore.html?lesson='+card.lesson[0]+'&embedded=1'} />
     {card.exp && <div hidden={!extended}>
-      <p>以下是独立的补充算例，Python 复算使用这里的数据。</p>
-      <Experiment card={card} scope={scope}/>
+      <p className="u-scenario">进阶实验使用独立数据，切换页面会保留两边的进度。Python 示例随本页参数更新。</p>
+      <Experiment card={card} scope={scope} onUseConclusion={onUseConclusion}/>
       <section className="u-case">
+        <small>应用练习</small>
         <h3>{card.exp.transfer}</h3>
         <details><summary>查看推理过程</summary><p>{card.exp.answer}</p></details>
       </section>
@@ -204,34 +220,91 @@ function ExploreLesson({card, onClose, scope}) {
   </>
 }
 
-export function Reader({ initial, scope, onClose, onAddToBreakdown, onPlaceMethod, deposited }) {
+function relatedIds(card) {
+  return card.exp?.related || cards
+    .filter(c => c.chapter === card.chapter && c.id !== card.id)
+    .sort((a, b) => Number(!!b.exp) - Number(!!a.exp))
+    .slice(0, 3)
+    .map(c => c.id)
+}
+
+function ReadingMenu({card, visit}) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef(null)
+  const menuId = useId()
+  return (
+    <div className="u-reading-menu"
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}
+      onKeyDown={e => {
+        if (e.key === 'Escape' && open) {
+          e.preventDefault()
+          setOpen(false)
+          trigger.current.focus()
+        }
+      }}>
+      <button ref={trigger} aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}>
+        关联查阅 ▾
+      </button>
+      <div hidden={!open} id={menuId} className="u-reading-links">
+        {relatedIds(card).map(other => (
+          <button key={other} onClick={() => {
+            setOpen(false)
+            visit(other, trigger.current)
+          }}>{CARD_BY_ID.get(other).title}<span aria-hidden="true">↗</span></button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+export function Reader({ initial, initialAction, scope, onClose, returnLabel = '返回卡片', studyTarget, onAddToBreakdown = studyTarget?.preview, onPlaceMethod, deposited }) {
   const dialog = useRef(null),
     scroll = useRef(null),
     heading = useRef(null),
     label = useId()
   const [trail, setTrail] = useState([initial]),
     [notes, setNotes] = useState({})
+  const positions = useRef(new Map())
   const id = trail.at(-1),
-    card = CARD_BY_ID.get(id),
-    e = card.exp
-  const chapter = chapters[card.chapter],
-    note = notes[id] || ''
-  const related =
-    e?.related ||
-    cards
-      .filter((c) => c.chapter === card.chapter && c.id !== id)
-      .sort((a, b) => Number(!!b.exp) - Number(!!a.exp))
-      .slice(0, 3)
-      .map((c) => c.id)
+    card = CARD_BY_ID.get(id)
+  const note = notes[id] || ''
+  const opening = useRef(initialAction)
   useLayoutEffect(() => {
     const el = dialog.current
     el.showModal()
+    if (opening.current) {
+      dispatchExperiment(el, opening.current)
+      opening.current = null
+    }
     return () => el.close()
   }, [])
   useLayoutEffect(() => {
-    scroll.current.scrollTop = 0
-    heading.current.focus({ preventScroll: true })
+    const saved = positions.current.get(id)
+    scroll.current.scrollTop = saved?.top ?? 0
+    const focus = saved?.trigger?.isConnected ? saved.trigger : heading.current
+    focus.focus({ preventScroll: true })
+    positions.current.delete(id)
   }, [id])
+  function visit(other, trigger) {
+    const index = trail.indexOf(other)
+    if (index < 0) positions.current.set(id, { top: scroll.current.scrollTop, trigger })
+    else for (const item of trail.slice(index + 1)) positions.current.delete(item)
+    // Reuse the previous copy when following a link back to an ancestor.
+    setTrail(index < 0 ? [...trail, other] : trail.slice(0, index + 1))
+  }
+  function jump(section) {
+    const article = scroll.current.querySelector('article:not([hidden])')
+    const frame = article.querySelector('iframe:not([hidden])')
+    const inside = {theory:'#definition', lab:'#g1, #experiment', practice:'#practice'}
+    const local = {theory:'.u-principle, .u-brief h3', lab:'.u-bench', example:'.u-example',
+      practice:'.u-case', note:'.u-apply textarea'}
+    const target = frame && inside[section] ? frame.contentDocument?.querySelector(inside[section]) :
+      article.querySelector(local[section])
+    if (!target) return
+    if (section !== 'note') target.tabIndex = -1
+    target.focus({preventScroll: true})
+    target.scrollIntoView({block: 'start'})
+  }
   function add() {
     onClose()
     onAddToBreakdown({ ...card, studentNote: note.trim() })
@@ -249,106 +322,35 @@ export function Reader({ initial, scope, onClose, onAddToBreakdown, onPlaceMetho
     >
       <div className="u-window">
         <div className="u-toolbar">
-          <button onClick={onClose}>← 返回卡片</button>
+          <button onClick={onClose}>← {returnLabel}</button>
           {trail.length > 1 && <button onClick={() => setTrail(trail.slice(0, -1))}>上一张</button>}
-          <div className="u-space" />
+          <span className="u-space" aria-hidden="true">{card.title}</span>
+          <div className="u-row u-jumps" role="group" aria-label="阅读定位">
+            <button onClick={() => jump('theory')}>{card.learning ? '查定义' : '看概念'}</button>
+            {card.learning ? <button onClick={() => jump('lab')}>做实验</button>
+              : <button onClick={() => jump('example')}>看例子</button>}
+            <button onClick={() => jump('practice')}>看练习</button>
+            <ReadingMenu card={card} visit={visit} />
+          </div>
           <Star id={id} />
+          <div className="u-assistant-slot" />
         </div>
         <div ref={scroll} className="u-scroll">
-          <article key={id}>
-            <div className="u-byline">
-              {card.lesson ? '探索实验　/　' + card.lesson[1] : e
-                ? '实验 ' + e.unit + '　/　' + e.kind
-                : '速查　/　' + chapter.title + '　·　' + { A: '基础', B: '常用', C: '专题' }[card.level]}
-            </div>
-            <h2 id={label} ref={heading} tabIndex={-1}>
-              {card.title}
-            </h2>
-            {!card.lesson && <p className="u-question">{card.question}</p>}
-            {card.lesson ? (
-              <ExploreLesson card={card} scope={scope} onClose={onClose} />
-            ) : e ? (
-              <Experiment card={card} scope={scope} />
-            ) : (
-              <section className="u-brief">
-                <h3>如何使用</h3>
-                <p>{card.when}</p>
-                <h3>适用边界</h3>
-                <p>{card.cautions}</p>
-                <div className="u-case">
-                  <small>随堂推演</small>
-                  <h3>{card.practice[0]}</h3>
-                  <details>
-                    <summary>查看推理过程</summary>
-                    <p>{card.practice[1]}</p>
-                  </details>
-                </div>
-                <details>
-                  <summary>延伸阅读 · 本章案例</summary>
-                  <h3>{chapter.example[0]}</h3>
-                  <p>{chapter.example[1]}</p>
-                  <p>{chapter.example[2]}</p>
-                </details>
-              </section>
-            )}
-            {e && !card.lesson && (
-              <section className="u-pair">
-                <div>
-                  <h3>什么时候用</h3>
-                  <p>{card.when}</p>
-                </div>
-                <div>
-                  <h3>适用边界</h3>
-                  <p>{card.cautions}</p>
-                </div>
-              </section>
-            )}
-            {e && !card.lesson && (
-              <section className="u-case">
-                <small>迁移练习</small>
-                <h3>{e.transfer}</h3>
-                <details>
-                  <summary>查看推理过程</summary>
-                  <p>{e.answer}</p>
-                </details>
-              </section>
-            )}
-            <section className="u-apply">
-              <h3>{onAddToBreakdown || onPlaceMethod ? '回到你的题目' : '试着用一用'}</h3>
-              <p>{(card.lesson ? card.when : e?.apply) || '想一个可以用到这个方法的问题。它能回答什么？哪条假设可能不成立？'}</p>
-              {onAddToBreakdown && (
-                <>
-                  <textarea
-                    aria-label="我的选择依据"
-                    placeholder="我的数据满足哪些条件？我准备用什么证据检验结果？"
-                    value={note}
-                    onChange={(ev) => setNotes({ ...notes, [id]: ev.target.value })}
-                  />
-                  <small>草稿只在本次阅读保留。选择「加入思路树」后可在预览里确认。</small>
-                </>
-              )}
-            </section>
-            <h3>接着读</h3>
-            <div className="u-row">
-              {related.map((other) => (
-                <button key={other} onClick={() => setTrail([...trail, other])}>
-                  {CARD_BY_ID.get(other).title} ↗
-                </button>
-              ))}
-            </div>
-            <details className="u-source">
-              <summary>资料与延伸阅读</summary>
-              <p>{card.sourceBrief}。本章参考如下，实验为教学构造。</p>
-              {chapter.refs.map((n) => (
-                <a key={n} target="_blank" rel="noreferrer" href={sources[n - 1][1]}>
-                  {sources[n - 1][0]} ↗
-                </a>
-              ))}
-            </details>
-          </article>
+          {trail.map(item => (
+            <ReaderArticle key={item} card={CARD_BY_ID.get(item)} active={item === id}
+              {...{scope, label, heading, onClose, onAddToBreakdown, onPlaceMethod, visit}}
+              note={notes[item] || ''} editNote={value => setNotes(old => ({...old, [item]: value}))} />
+          ))}
         </div>
         {(onPlaceMethod || onAddToBreakdown) && (
           <div className="u-footer">
+            {studyTarget && <>
+              <span className="u-target" title={studyTarget.title}>{studyTarget.title}</span>
+              <button onClick={() => { onClose(); studyTarget.returnToProblem() }}>回到题目</button>
+            </>}
+            {onAddToBreakdown && <button className="u-note-jump" onClick={() => jump('note')}>
+              {note.trim() ? '编辑依据' : '写依据'}
+            </button>}
             {onPlaceMethod && (
               <button
                 disabled={!!note.trim()}
@@ -364,7 +366,7 @@ export function Reader({ initial, scope, onClose, onAddToBreakdown, onPlaceMetho
             {onAddToBreakdown && (
               <button className="u-primary" disabled={deposited?.has('card:' + id)} onClick={add}>
                 <IconPlus size={15} />
-                {deposited?.has('card:' + id) ? '已加入思路树' : '加入思路树'}
+                {deposited?.has('card:' + id) ? '已加入思路树' : studyTarget ? '预览加入思路树' : '加入思路树'}
               </button>
             )}
           </div>
@@ -375,8 +377,118 @@ export function Reader({ initial, scope, onClose, onAddToBreakdown, onPlaceMetho
   )
 }
 
+function ReaderArticle({ card, active, label, heading, scope, onClose, onAddToBreakdown, onPlaceMethod, visit, note, editNote }) {
+  const onUseConclusion = onAddToBreakdown && ((conclusion, button) => {
+    const entry = '实验观察（示例） · ' + conclusion.trim()
+    if (!note.split('\n').includes(entry)) editNote(note ? note + '\n' + entry : entry)
+    const field = button.closest('article').querySelector('.u-apply textarea')
+    field?.focus({ preventScroll:true })
+    field?.scrollIntoView({ block:'center' })
+  })
+  const {exp: e} = card
+  const chapter = chapters[card.chapter]
+  const related = relatedIds(card)
+  return (
+    <article hidden={!active} data-mo-card={card.id}>
+      <div className="u-byline">
+        {card.learning ? EXPERIMENT_DEPTHS[card.learning.depth] + '　/　' + card.learning.approach
+          : '速查　/　' + chapter.title + '　·　' + { A: '基础', B: '常用', C: '专题' }[card.level]}
+      </div>
+      {active && <h2 id={label} ref={heading} tabIndex={-1}>
+        {card.title}
+      </h2>}
+      {!card.lesson && <p className="u-question">{card.question}</p>}
+      {card.lesson ? (
+        <ExploreLesson card={card} scope={scope} onClose={onClose} active={active} onUseConclusion={onUseConclusion}/>
+      ) : e ? (
+        <Experiment card={card} scope={scope} onUseConclusion={onUseConclusion}/>
+      ) : (
+        <section className="u-brief">
+          <h3>概念</h3>
+          <p>{card.definition}</p>
+          <p className="u-example"><strong>例子</strong>{card.example}</p>
+          <div className="u-pair">
+            <div><h3>适用条件</h3><p>{card.when}</p></div>
+            <div><h3>适用边界</h3><p>{card.cautions}</p></div>
+          </div>
+          <div className="u-case">
+            <small>应用练习</small>
+            <h3>{card.practice[0]}</h3>
+            <details>
+              <summary>查看推理过程</summary>
+              <p>{card.practice[1]}</p>
+            </details>
+          </div>
+          <details>
+            <summary>延伸阅读 · 本章案例</summary>
+            <h3>{chapter.example[0]}</h3>
+            <p>{chapter.example[1]}</p>
+            <p>{chapter.example[2]}</p>
+          </details>
+        </section>
+      )}
+      {e && !card.lesson && (
+        <section className="u-pair">
+          <div>
+            <h3>什么时候用</h3>
+            <p>{card.when}</p>
+          </div>
+          <div>
+            <h3>适用边界</h3>
+            <p>{card.cautions}</p>
+          </div>
+        </section>
+      )}
+      {e && !card.lesson && (
+        <section className="u-case">
+          <small>应用练习</small>
+          <h3>{e.transfer}</h3>
+          <details>
+            <summary>查看推理过程</summary>
+            <p>{e.answer}</p>
+          </details>
+        </section>
+      )}
+      {(e?.apply || onAddToBreakdown) && <section className="u-apply">
+        <h3>{onAddToBreakdown ? '我的选择依据' : '应用到实际问题'}</h3>
+        {e?.apply && <p>{e.apply}</p>}
+        {onAddToBreakdown && (
+          <>
+            <textarea
+              aria-label="我的选择依据"
+              placeholder="这道题满足哪些条件？可以用什么证据检验结果？（选填）"
+              value={note}
+              onChange={(ev) => editNote(ev.target.value)}
+            />
+            <small>草稿仅在本次阅读有效，确认后才写入思路树。</small>
+          </>
+        )}
+      </section>}
+      <h3 className="u-related">相关方法</h3>
+      <div className="u-row">
+        {related.map((other) => (
+          <button key={other} onClick={(event) => visit(other, event.currentTarget)}>
+            {CARD_BY_ID.get(other).title} ↗
+          </button>
+        ))}
+      </div>
+      <details className="u-source">
+        <summary>资料与延伸阅读</summary>
+        <p>{card.sourceBrief}。{card.learning && '实验数据为教学示例。'}</p>
+        {chapter.refs.map((n) => (
+          <a key={n} target="_blank" rel="noreferrer" href={sources[n - 1][1]}>
+            {sources[n - 1][0]} ↗
+          </a>
+        ))}
+      </details>
+    </article>
+  )
+}
+
 export function KnowledgeLibrary({
   scope = 'workbench',
+  studyTarget,
+  onSearchMethods,
   query = '',
   onAddToBreakdown,
   onPlaceMethod,
@@ -386,7 +498,8 @@ export function KnowledgeLibrary({
   const tabs = study ? ['全部方法', '我的收藏'] : ['实验', '全部方法', '我的收藏']
   const [selected, setTab] = useState(tabs[0]),
     tab = scope === 'experiment' ? '实验' : selected,
-    [chapter, filter] = useState(''),
+    [chapter, setChapter] = useState(''),
+    [depth, setDepth] = useState(''),
     [active, open] = useState(null)
   const stars = useStars()
   const term = query.trim().toLowerCase()
@@ -397,9 +510,14 @@ export function KnowledgeLibrary({
     (c) =>
       (!inCollection || stars.includes(c.id)) &&
       (tab !== '全部方法' || !chapter || String(c.chapter) === chapter) &&
+      (!experimentsOnly || !depth || c.learning?.depth === depth) &&
       (!term ||
-        [c.title, c.question, c.tag, ...c.terms, c.when, c.cautions].join(' ').toLowerCase().includes(term)),
+        [c.title, c.question, c.tag, ...c.terms, c.definition, c.when, c.cautions, EXPERIMENT_DEPTHS[c.learning?.depth], c.learning?.approach]
+          .join(' ')
+          .toLowerCase()
+          .includes(term)),
   )
+  if (term) visible.sort((a, b) => Number(b.title.toLowerCase() === term) - Number(a.title.toLowerCase() === term))
   const old = stars.filter(
     (id) =>
       !CARD_BY_ID.has(id) &&
@@ -416,26 +534,36 @@ export function KnowledgeLibrary({
             aria-pressed={tab === t}
             onClick={() => {
               setTab(t)
-              filter('')
+              setChapter('')
             }}
           >
             {t === '实验' && term ? '搜索结果' : t}
           </button>
         ))}
       </div>
-      {tab === '全部方法' && (
-        <select aria-label="按章节筛选" value={chapter} onChange={(ev) => filter(ev.target.value)}>
-          <option value="">全部章节</option>
-          {chapters.map((c, i) => (
-            <option key={c.title} value={i}>
-              {c.title}
-            </option>
-          ))}
-        </select>
-      )}
       <div className="u-count">
-        {experimentsOnly ? '选一个问题，动手验证' : term ? '搜索结果' : '方法目录'}
-        <span>{visible.length} 项</span>
+        {experimentsOnly ? (
+          <select aria-label="按学习深度筛选实验" value={depth} onChange={(ev) => setDepth(ev.target.value)}>
+            <option value="">全部深度</option>
+            {Object.entries(EXPERIMENT_DEPTHS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        ) : tab === '全部方法' ? (
+          <select aria-label="按章节筛选" value={chapter} onChange={(ev) => setChapter(ev.target.value)}>
+            <option value="">全部章节</option>
+            {chapters.map((c, i) => (
+              <option key={c.title} value={i}>
+                {c.title}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span>{term ? '搜索结果' : '已收藏方法'}</span>
+        )}
+        <span aria-live="polite">{visible.length} 项</span>
       </div>
       <nav aria-label="知识卡片目录">
         {visible.map((c) => (
@@ -458,7 +586,9 @@ export function KnowledgeLibrary({
             )}
             <span className="u-entry-body">
               <span className="u-kicker">
-                {c.lesson ? '实验　' + c.lesson[1] : c.exp ? '实验 ' + c.exp.unit + '　' + c.exp.kind : '速查　' + c.tag}
+                {c.learning
+                  ? `实验 · ${EXPERIMENT_DEPTHS[c.learning.depth]} · ${c.learning.approach}`
+                  : '速查 · ' + c.tag}
               </span>
               <b>{c.title}</b>
               <span>{c.question}</span>
@@ -480,18 +610,44 @@ export function KnowledgeLibrary({
         </details>
       )}
       {!visible.length && !(inCollection && old.length > 0) && (
-        <p>{inCollection ? '还没有匹配的收藏。' : '没有匹配的内容，请调整关键词或章节。'}</p>
+        <div className="u-empty">
+          <p role="status">{inCollection
+            ? stars.length ? '收藏中没有符合条件的方法。' : '暂无收藏。打开卡片后，选择右上角的星标即可收藏。'
+            : experimentsOnly
+              ? depth ? '当前深度下没有匹配的实验。' : '实验室只列出可操作的实验。查找概念或定义，请使用方法库。'
+              : chapter ? '当前章节没有匹配的方法。' : '未找到对应的方法。可尝试关键词，例如「拟合」或「抽样」。'}</p>
+          {experimentsOnly && depth && <button onClick={()=>setDepth('')}>查看全部深度</button>}
+          {!experimentsOnly && chapter && <button onClick={()=>setChapter('')}>查看全部章节</button>}
+          {inCollection && <button onClick={()=>setTab('全部方法')}>查看全部方法</button>}
+          {scope === 'experiment' && term && onSearchMethods &&
+            <a href="#/university" onClick={onSearchMethods}>在方法库搜索「{query.trim()}」</a>}
+        </div>
       )}
       {active && (
         <Reader
           scope={scope}
           initial={active}
           onClose={() => open(null)}
-          {...{ onAddToBreakdown, onPlaceMethod, deposited }}
+          {...{ onAddToBreakdown, onPlaceMethod, deposited, studyTarget }}
         />
       )}
     </div>
   )
+}
+
+export function MethodReferences({ node }) {
+  const [active, open] = useState(null)
+  const ids = new Set([node.methodCardId])
+  for (const ref of node.refs || []) {
+    if (typeof ref === 'string' && ref.startsWith('知识卡片：')) ids.add(cards.find(card => '知识卡片：' + card.title === ref)?.id)
+  }
+  return <>
+    {[...ids].filter(id => CARD_BY_ID.has(id)).map(id =>
+      <button type="button" key={id} className="focus-text-action" aria-haspopup="dialog" onClick={() => open(id)}>
+        回看{CARD_BY_ID.get(id).title} ↗
+      </button>)}
+    {active && <Reader initial={active} scope="study" returnLabel="返回思路树" onClose={() => open(null)} />}
+  </>
 }
 
 export function KnowledgeCard({

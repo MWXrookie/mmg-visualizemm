@@ -89,7 +89,12 @@ app.use((err, _req, res, next) => {
   next(err)
 })
 
-const server = app.listen(PORT, () => {
+const localOnly = isTestServer || process.env.MMG_LOCAL_ONLY === '1'
+const server = app.listen(PORT, localOnly ? '127.0.0.1' : undefined, () => {
+  if (localOnly) {
+    console.log(`[server] MMG ${isTestServer ? '隔离环境' : '本机工作台'} http://127.0.0.1:${PORT}`)
+    return
+  }
   // 监听所有网卡（0.0.0.0）：本机用 127.0.0.1，局域网内其他人用本机局域网 IP
   const nets = networkInterfaces()
   const lanIps = []

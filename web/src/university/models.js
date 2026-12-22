@@ -6,9 +6,18 @@ export function spread(d) {
   const variance = sum(data.map((x) => (x - 6) ** 2)) / data.length
   return { data, variance, sd: Math.sqrt(variance) }
 }
+const curves = [
+  { name: '线性关系', y: x => 2 * x },
+  { name: '单调弯曲', y: x => x ** 3 / 8 },
+  { name: 'U 形关系', y: x => x * x - 8 },
+  { name: '水平直线', y: () => 3 },
+]
+export const correlationShapes = curves.map(curve => curve.name)
+export const formatCoefficient = value => Number.isFinite(value) ? value.toFixed(3) : '未定义'
+
 export function correlation(shape) {
   const x = Array.from({ length: 17 }, (_, i) => (i - 8) / 2)
-  const y = x.map((v) => (shape === 0 ? v * 2 : shape === 1 ? v ** 3 / 8 : v * v - 8))
+  const y = x.map(curves[shape].y)
   return { x, y, r: pearsonCorrelation(x, y), rho: spearmanCorrelation(x, y) }
 }
 export function regression(a, b, extreme) {
@@ -16,8 +25,13 @@ export function regression(a, b, extreme) {
     avg = sum(y) / 5
   const slope = sum(y.map((v, i) => v * (i - 2))) / 10
   const intercept = avg - 3 * slope
-  const error = (m, c) => sum(y.map((v, i) => (v - m * (i + 1) - c) ** 2))
-  return { y, slope, intercept, sse: error(a, b), min: error(slope, intercept) }
+  const predict = (m, c) => y.map((_, i) => m * (i + 1) + c)
+  const predictions = predict(a, b)
+  const residuals = predictions.map((v, i) => Math.abs(y[i] - v) < 1e-10 ? 0 : y[i] - v)
+  const sse = sum(residuals.map(e => e ** 2))
+  const min = sum(predict(slope, intercept).map((v, i) => (y[i] - v) ** 2))
+  const isOptimal = Math.abs(a - slope) < 1e-9 && Math.abs(b - intercept) < 1e-9
+  return { y, slope, intercept, sse, min, predictions, residuals, prediction6: 6 * a + b, isOptimal }
 }
 export const density = (x) => Math.exp((-x * x) / 2) / Math.sqrt(2 * Math.PI)
 // Abramowitz–Stegun 26.2.17, positive half only.

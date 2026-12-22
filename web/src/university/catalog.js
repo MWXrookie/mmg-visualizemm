@@ -1,4 +1,5 @@
 import { practice } from './practice.js'
+import { briefs } from './briefs.js'
 import { chapters, entries, sources } from './guide.js'
 import legacy from './legacy.json' with { type: 'json' }
 
@@ -7,17 +8,17 @@ export const experiments = {
     title: '方差与标准差',
     kind: '基础概念',
     unit: '01',
-    related: ['quantile', 'outliers', 'interval'],
+    related: ['residual-basics', 'quantile', 'outliers', 'interval'],
     definition:
       '平均数给出中心。把每个观测到中心的距离平方再取平均，就得到这组数据的总体方差。开平方后，标准差回到原来的单位。',
-    lab: '两条队列的平均等待都是 6 分钟。把一名同学的等待时间缩短，再给另一名同学加上同样的时间。',
+    lab: '甲队五人都等了 6 分钟，乙队平均也等 6 分钟。设为对照后，调整乙队第 1 和第 5 人的等待时间。哪队的等待时间更稳定？',
     formula: String.raw`\sigma=\sqrt{\frac{1}{N}\sum_{i=1}^N (x_i-\mu)^2}`,
     symbols: 'N 为全部人数，μ 为平均等待时间。平方让正负偏差不会抵消。用样本估计总体方差时通常改除以 n−1。',
     predict: '均值固定时，把两端拉开，标准差会怎样？',
     options: ['保持不变', '变大', '变小'],
     correct: 1,
-    why: '中心不动，两端的平方偏差却都变大了。比较两组平均值相同的数据时，仍要看离散程度。',
-    apply: '对两条线路分别计算平均耗时和标准差。若迟到代价高，再比较超过上课时间的比例。',
+    why: '如果两人都离均值更远，偏差的平方就会变大。其余三人不变时，方差和标准差都会增大。',
+    apply: '先确认各组测量的是同一个量、单位相同，再比较均值和标准差。说明哪些偏离会影响你的判断。',
     transfer: '把分钟换成秒，标准差和方差各变为多少倍？',
     answer: '每个偏差放大 60 倍，标准差也放大 60 倍，方差放大 3600 倍。',
   },
@@ -26,14 +27,14 @@ export const experiments = {
     kind: '统计方法',
     unit: '02',
     related: ['variance', 'linear-regression', 'experiment'],
-    definition: '把成对观测画成散点。Pearson 关注两个量是否沿直线一起变化，Spearman 关注它们的排序是否一起变化。',
-    lab: '同样的横坐标配上不同形状的纵坐标。先看点云，再读两个系数。',
+    definition: '把成对观测画成散点。Pearson 关注两个量是否沿直线一起变化，Spearman 关注它们的排序是否一起变化。若两个变量独立，知道 x 的值也不会改变 y 取各个值的概率。',
+    lab: '保持 17 个横坐标不变，切换图形。哪些变化会改变点的排列顺序？哪些只改变曲线的形状？',
     formula: String.raw`r=\frac{\sum (x_i-\bar x)(y_i-\bar y)}{\sqrt{\sum (x_i-\bar x)^2\sum (y_i-\bar y)^2}}`,
     symbols: '分子把每对偏差相乘后求和。左右对称的 U 形中，两侧可以恰好抵消。某列恒定时分母为零。',
-    predict: '当 y = x²，且 x 关于零对称时，Pearson r 等于多少？',
+    predict: '在本实验的 17 个点上，若 y = x² − 8，Pearson r 等于多少？',
     options: ['−1', '0', '1'],
     correct: 1,
-    why: '横坐标相反的两点有同一个高度，偏差乘积一正一负。即使能由 x 精确算出 y，线性相关仍为零。',
+    why: '横坐标互为相反数的两点高度相同，偏差乘积之和为零。虽然能由 x 精确算出 y，线性相关仍为零。零相关不能推出独立。',
     apply: '先定义每一对观测的对象和时刻。画散点并按组着色，识别曲线和离群点，再选择线性或秩相关。',
     transfer: '若只保留 U 形的右半边，两个系数都会等于 1 吗？',
     answer: '右半边严格递增，Spearman 为 1。三点以上的抛物线段并非直线，Pearson 小于 1。',
@@ -42,17 +43,17 @@ export const experiments = {
     title: '线性回归',
     kind: '数学模型',
     unit: '03',
-    related: ['correlation', 'residual', 'validation'],
+    related: ['residual-basics', 'correlation', 'residual', 'validation'],
     definition:
       '用直线描述输入与平均结果之间的关系。每个点到直线的竖直差叫残差，最小二乘法寻找残差平方和最小的直线。',
-    lab: '五次练习用了 1 至 5 小时，成绩依次是 52、58、65、69、76 分。调节直线，尽量缩短所有残差线段。',
+    lab: '用 1 至 5 小时的成绩拟合直线。设为对照后，可以单独改第 5 点、手调直线或重新拟合。6 小时的预测属于外推，无法保证实际成绩。',
     formula: String.raw`\min_{a,b}\sum_i [y_i-(a x_i+b)]^2`,
     symbols: 'a 表示每增加一小时，预测成绩改变多少分。b 是直线在零小时处的值，可能在样本范围外。',
     predict: '能让正负残差相加为零的直线有几条？',
     options: ['只有一条', '有无数条'],
     correct: 1,
     why: '任何经过样本中心的直线都满足这一条件。平方损失进一步区分偏得近和偏得远的直线。',
-    apply: '拟合用时与成绩后查看残差，再用另一批记录检验预测。学习基础等因素可能同时影响两个量。',
+    apply: '明确要预测的量和解释变量，拟合后查看残差，再用未参与拟合的记录检验预测。',
     transfer: '可以用拟合直线保证学习 6 小时的成绩吗？',
     answer: '6 超出已观测的 1 至 5 小时，而且个体有波动。模型只给外推估计，无法保证个体结果。',
   },
@@ -88,7 +89,7 @@ export const experiments = {
     options: ['一个', '两个', '无穷多个'],
     correct: 2,
     why: '在 x + y = 8 上，目标值恒为 16。从 (2,6) 到 (5,3) 的整条线段都满足约束。',
-    apply: '把每种资源的单位用量列成表，分别写出上限约束。枚举可行顶点核对求解器，并检查哪些资源有余量。',
+    apply: '列出决策变量、目标和约束，检查它们能否用线性关系表示。把求出的方案代回每条约束核对。',
     transfer: '若原料只能按整包购买，刚才那条线段上还剩几个解？',
     answer: 'x 只能取 2、3、4、5，y 由 8−x 确定，只剩四组。一般整数问题需要单独求解。',
   },
@@ -108,7 +109,7 @@ export const experiments = {
     correct: 1,
     why: '最佳方案原样保留，保证当前纪录不会下降。不过，最优值不变并不意味着已找到全局最优。',
     apply:
-      '先设计能表达所有合法方案的编码与修复规则，再固定计算预算，多次运行。这里可穷举全部 64 个编码作为对照。',
+      '先说明怎样编码和识别不可行方案，再固定计算预算，多次运行。用能穷举的小规模实例核对结果。',
     transfer: '连续十代没有改进，是否足以证明找到全局最优？',
     answer: '不足。种群可能失去多样性。小题可穷举验证，大题可尝试求界，或改变初始种群比较。',
   },
@@ -125,9 +126,22 @@ export const experiments = {
     options: ['始终选甲', '乙转为甲', '始终选乙'],
     correct: 1,
     why: '两条得分线在 50% 处相交。跨过交点之后，便利得分的优势超过了经济得分的劣势。',
-    apply: '先排除不满足硬性要求的地点，再用有依据的权重范围重算。把临界值与参与者的实际偏好区间比较。',
+    apply: '选一个可能影响结论的参数，在有依据的范围内改变它。记录结论何时改变，再判断这个变化是否现实。',
     transfer: '若调查只支持权重在 55% 至 65% 之间，首选还会变吗？',
     answer: '在这个区间内都选甲。该结论仍依赖评分本身不变，还需核对评分误差。',
+  },
+  'residual-basics': {
+    title: '残差',
+    kind: '轻量概念',
+    unit: '08',
+    related: ['linear-regression', 'variance', 'residual'],
+    definition: '对同一个观测，实际值减去模型给出的拟合值，得到残差。正数表示模型估低了，负数表示模型估高了。',
+    lab: '模型预测为 70 分。把实际成绩 76 分设为对照，再选 64 分。残差的正负和大小各有什么变化？',
+    formula: String.raw`e_i = y_i - \hat{y}_i`,
+    symbols: '这里 y 是实际成绩，ŷ 是模型的拟合成绩。残差的单位也用分。',
+    apply: '找一对实际值和拟合值，说明模型在这一次估高还是估低。',
+    transfer: '某天记录的用水量为 18 吨，模型拟合值为 21 吨。残差是多少？',
+    answer: '18 − 21 = −3 吨。模型把当天的用水量估高了 3 吨。',
   },
 }
 
@@ -143,12 +157,33 @@ const extra = [
 
 // Index in the offline handbook. Keep existing workspace and favorite IDs.
 export const explorations = {
-  'genetic-algorithm': [0, '过程推演', '遗传算法，到底“遗传”了什么？', '在 12 千克限制下选物资，跟踪两份清单的选择、交叉、变异与逐代筛选。'],
-  median: [1, '直观对照', '工资涨了，排在中间的人变了吗？', '调整任意一人的收入，增加第六位成员，对照中间位置与平均数。'],
-  'linear-regression': [2, '故事与拟合', '明明在预测，为什么叫“回归”？', '从五组模拟身高观察均值回归，拟合 15 个观测，比较残差和与残差平方和。'],
-  correlation: [3, '反直觉实验', '散点藏着怎样的规律？', '比较正负线性趋势，猜测 U 形数据的相关系数，检查对称点的贡献如何抵消。'],
-  'simulated-annealing': [4, '决策游戏', '想走到最低点，为什么要先上坡？', '从局部低谷出发，逐步观察温度、上坡概率、随机接受和历史最优值。'],
+  'genetic-algorithm': [0, '过程推演', '遗传算法，到底“遗传”了什么？', '遗传算法是一种寻找好方案的方法。它让新方案继承旧方案的一部分，再偶尔改一处。保留表现好的，继续试。'],
+  median: [1, '直观对照', '一人的收入提高，平均数和中位数如何变化？', '调整任意一人的收入，增加第六位成员，对照中间位置与平均数。'],
+  'linear-regression': [2, '数据拟合', '残差之和为零，能否确定最佳拟合直线？', '从五组模拟身高观察均值回归，拟合 15 个观测，比较残差和与残差平方和。'],
+  correlation: [3, '反直觉实验', '相关系数为零，两个变量就独立吗？', '比较正负线性趋势，预测 U 形数据的相关系数，检查对称点的贡献如何抵消。'],
+  'simulated-annealing': [4, '随机搜索', '搜索最优解时，为什么有时要接受更差的方案？', '从局部低谷出发，逐步观察温度、上坡概率、随机接受和历史最优值。'],
 }
+
+export const EXPERIMENT_DEPTHS = {
+  brief: '轻量概念',
+  foundation: '基础理解',
+  deep: '深度探索',
+}
+
+// Depth describes how much the main experiment asks students to connect.
+const experimentLearning = {
+  'genetic-algorithm': ['deep'],
+  median: ['brief'],
+  'linear-regression': ['deep'],
+  correlation: ['foundation'],
+  'simulated-annealing': ['deep'],
+  variance: ['foundation', '对比辨析'],
+  significance: ['deep', '对照实验'],
+  'linear-programming': ['deep', '图解推演'],
+  sensitivity: ['foundation', '问题探索'],
+  'residual-basics': ['brief', '直观解释'],
+}
+export const CARD_STARTER_IDS = [...new Set([...Object.keys(explorations), ...Object.keys(experiments)])]
 
 const additions = [
   ['median','A','中位数','','希望描述排序后的中间水平，且少受极端数值大小影响时使用。','中位数不能还原总量，也不反映尾部的等待时间。',['中位数','median']],
@@ -158,12 +193,22 @@ const exercises = {
   median: ['四个等待时间为 2、3、7、20 分钟，中位数是多少？','取中间两项的平均，得到 5 分钟。'],
   'simulated-annealing': ['成本上升 2，温度为 8，接受的概率是多少？','exp(−2/8) 约为 77.9%。接受与否还要看随机抽样。'],
 }
-export const cards = [...entries, extra, ...additions].map(([id, level, title, question, when, cautions, terms], i) => {
-  const chapter = id === 'median' ? 1 : i >= entries.length ? 9 : Math.floor(i / 6)
+// 手册原有的每章六组保留章节编号，补充概念独立插入。
+const rows = entries.map((row, i) => [Math.floor(i / 6), ...row])
+rows.splice(rows.findIndex(([, id]) => id === 'linear-regression'), 0, [
+  5, 'residual-basics', 'A', '残差', '模型估了 70 分，实际得了 76 分，为什么是 +6？',
+  '比较同一条记录的实际值和拟合值，检查偏差的方向和大小。',
+  '一个点的残差为零，只能说明模型恰好拟合了这个点。评价预测能力还要看新数据。',
+  ['残差', 'residual', '拟合值'],
+])
+rows.push([9, ...extra], ...additions.map(row => [row[0] === 'median' ? 1 : 9, ...row]))
+export const cards = rows.map(([chapter, id, level, title, question, when, cautions, terms]) => {
   const lesson = explorations[id]
-  const task = exercises[id] || practice[id]
   const group = chapters[chapter]
   const exp = experiments[id]
+  const [concept, example] = briefs[id] || []
+  const task = id === 'residual-basics' ? [exp.transfer, exp.answer] : exercises[id] || practice[id]
+  const [depth, approach] = experimentLearning[id] || []
   return {
     id,
     level,
@@ -172,10 +217,12 @@ export const cards = [...entries, extra, ...additions].map(([id, level, title, q
     title: exp?.title || title,
     question: lesson?.[2] || question,
     lesson,
+    learning: depth ? { depth, approach: lesson?.[1] || approach } : undefined,
     when,
     cautions,
     terms: [...new Set([title, ...terms, exp?.title].filter(Boolean))],
-    definition: ({ median: "排序后取中间项，偶数个观测通常取中间两项的平均。", "simulated-annealing": "在邻域搜索中按温度以一定概率接受变差的方案，并逐步降低温度。" })[id] || exp?.definition || when,
+    definition: ({ median: "排序后取中间项，偶数个观测通常取中间两项的平均。", "simulated-annealing": "在邻域搜索中按温度以一定概率接受变差的方案，并逐步降低温度。" })[id] || exp?.definition || concept,
+    example,
     note: exp?.apply || task[1],
     practice: task,
     demoGuide: lesson?.[3] || exp?.lab,
@@ -203,7 +250,7 @@ export function getCardWorkflow(card) {
   if (!c) return null
   return {
     signal: c.when,
-    idea: c.studentNote || c.question,
+    idea: c.studentNote?.trim() || '',
     firstStep: c.exp?.apply || c.when,
     method: c.cautions,
   }
@@ -211,7 +258,7 @@ export function getCardWorkflow(card) {
 export function methodThinkingPrompt(id) {
   const card = CARD_BY_ID.get(id)
   return card
-    ? '试着想一想：' + card.question + ' ' + card.cautions + ' 你打算怎么用？'
+    ? card.cautions + ' 在这道题里，你准备用什么证据检验这个方法？'
     : legacy[id]
       ? '已归档 · ' + legacy[id] + '。保留原方案，请核对使用条件。'
       : ''
@@ -222,6 +269,7 @@ export function findConceptMatches(text = '', threshold = 2) {
     .replace(/(?:暂不|无需|不必|不建议|不宜|不)(?:采用|使用|考虑|选择)[^，。！？；：、\n]*/gu, '')
   return cards
     .map(({ id, terms }) => {
+      if (id === 'residual-basics' && input.includes('残差诊断')) return { id, keywords: [], score: 0 }
       if (id === "quantile" && input.includes("中位数") && !/分位数|均值/.test(input)) return { id, keywords: [], score: 0 }
       const keywords = terms.filter((t) =>
         /^[a-z]+$/i.test(t) ? new RegExp('\\b' + t + '\\b', 'i').test(input) : input.includes(t.toLowerCase()),

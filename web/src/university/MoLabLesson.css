@@ -1,0 +1,51 @@
+.mo-lab-lesson {
+  min-width: 0;
+  margin: 12px 0 18px;
+  padding: 14px 16px;
+  border-left: 2px solid var(--u-teal);
+  background: var(--u-wash);
+  overflow-wrap: anywhere;
+}
+.mo-lab-lesson header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: var(--u-ink);
+  margin-bottom: 8px;
+}
+.mo-lab-lesson p { margin: 8px 0; }
+.mo-lab-lesson small { font-size: 12px; color: var(--muted); }
+.mo-lab-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.mo-lab-lesson button { margin: 2px 4px 2px 0; max-width: 100%; white-space: normal; }
+.mo-lab-observation { border-left: 2px solid var(--u-teal); padding-left: 10px; }
+.mo-lab-lesson table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  margin: 10px 0 4px;
+  text-align: center;
+}
+.mo-lab-lesson th, .mo-lab-lesson td { padding: 5px 2px; border-bottom: 1px solid var(--u-rule); }
+.mo-lab-actions { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--u-rule); }
+@media (max-width:480px) {
+  .mo-lab-actions { padding-right:42px }
+}
+.mo-lab-conclusion { display: block; font-size: 13px; }
+.mo-lab-conclusion textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 6px 0;
+  color: var(--u-ink);
+  background: var(--u-paper);
+  border: 1px solid var(--u-rule);
+  border-radius: 6px;
+  font: inherit;
+  padding: 7px;
+  resize: vertical;
+}

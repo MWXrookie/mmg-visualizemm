@@ -11,12 +11,13 @@ export default function QuickOpen({ pages, workspaces, select, close }) {
     ...pages.map((p) => ({ ...p, type: '导航' })),
     ...workspaces.map((w) => ({ type: '工作区', label: w.title || '未命名题目', id: w.id })),
     ...cards.map((c) => ({
-      type: c.lesson ? '探索实验' : '大学方法',
+      type: c.learning ? '探索实验' : '大学方法',
       label: c.title,
       keywords: [c.question, ...c.terms].join(' '),
       id: c.id,
     })),
   ].filter((item) => !value || (item.label + ' ' + (item.keywords || '')).toLowerCase().includes(value))
+  if (value) list.sort((a, b) => Number(b.label.toLowerCase() === value) - Number(a.label.toLowerCase() === value))
   const active = Math.min(list.length - 1, index)
   useLayoutEffect(() => {
     const el = dialog.current

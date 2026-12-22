@@ -13,12 +13,12 @@
   text-align: left;
   overflow-wrap: anywhere;
 }
-.u-studio :is(button, select, textarea) {
+.u-studio :is(button, select, textarea):not(:where(.mo-panel *, .mo-launch, .mo-picker)) {
   font: inherit;
   color: inherit;
 }
-.u-studio button,
-.u-studio select {
+.u-studio button:not(:where(.mo-panel *, .mo-launch, .mo-picker)),
+.u-studio select:not(:where(.mo-panel *)) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -37,7 +37,7 @@
     background 0.16s,
     border-color 0.16s;
 }
-.u-studio button:is(:hover, [aria-pressed='true']):not(:disabled) {
+.u-studio button:is(:hover, [aria-pressed='true']):not(:disabled):not(:where(.mo-panel *, .mo-launch, .mo-picker)) {
   color: var(--u-teal);
   border-color: var(--u-teal);
   background: var(--u-wash);
@@ -50,7 +50,7 @@
   outline: 2px solid var(--u-teal);
   outline-offset: 2px;
 }
-.u-studio select {
+.u-studio select:not(:where(.mo-panel *)) {
   display: block;
   width: 100%;
   margin-top: 14px;
@@ -65,6 +65,9 @@
 .u-library {
   container-type: inline-size;
 }
+.u-library .u-empty { padding:20px 4px; color:var(--muted); overflow-wrap:anywhere }
+.u-library .u-empty a { color:var(--u-teal); text-decoration:underline; text-underline-offset:4px }
+.u-library .u-empty button { margin:0 12px 8px 0 }
 .u-tabs {
   display: flex;
   gap: 17px;
@@ -97,6 +100,16 @@
 .u-count {
   margin: 18px 0 9px;
   font-size: 12px;
+}
+.u-library .u-count select {
+  width: auto;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  text-align: left;
+}
+.u-count > span:last-child {
+  flex: none;
 }
 .u-library nav {
   display: grid;
@@ -210,12 +223,13 @@ dialog.u-dialog {
   margin: auto;
   padding: 0;
   background: var(--u-paper);
-  border-radius: 22px;
+  border-radius: 14px;
   border: 1px solid var(--u-rule);
   box-shadow: 0 18px 80px #071c3445;
   color: var(--u-ink);
   font-size: 15px;
   line-height: 1.8;
+  font-family: var(--font);
 }
 .u-dialog::backdrop {
   background: rgba(13, 26, 40, 0.52);
@@ -235,7 +249,96 @@ dialog.u-dialog {
 }
 .u-space {
   flex: 1;
+  min-width:0;
+  padding-inline:10px;
+  color:var(--muted);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  font-size:13px;
 }
+.u-assistant-slot { flex:none; width:76px }
+.u-dialog .u-assistant-slot button.mo-launch {
+  position:static; width:100%; min-height:36px; padding:6px; box-shadow:none;
+  border-radius:6px; font:500 13px/1.5 var(--font); white-space:nowrap; gap:4px;
+}
+.u-toolbar .u-jumps {
+  gap: 0;
+  padding-right: 12px;
+  border-right: 1px solid var(--u-rule);
+}
+.u-jumps button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--u-teal);
+}
+.u-scroll :is(.u-principle, .u-bench, .u-brief h3, .u-example, .u-case, .u-apply textarea, .u-related) {
+  scroll-margin-block-start: 22px;
+}
+.u-scroll :is(.u-principle, .u-bench, .u-brief h3, .u-example, .u-case):focus-visible {
+  outline:2px solid var(--u-teal);
+  outline-offset:4px;
+}
+.u-jumps .u-reading-menu { position: relative; }
+.u-reading-links {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 2;
+  display: grid;
+  width: min(278px, 78vw);
+  padding: 6px;
+  background: var(--u-paper);
+  border: 1px solid var(--u-rule);
+  border-radius: 12px;
+  box-shadow: 0 12px 26px #09242d24;
+}
+.u-reading-links button {
+  justify-content: space-between;
+  text-align: left;
+  color: var(--u-ink);
+}
+.u-residual svg {
+  display: block;
+  width: 100%;
+  margin: 8px auto;
+  fill: currentColor;
+  text-anchor: middle;
+  font-size: 13px;
+}
+.u-residual .u-actual { font-weight: 700; fill: var(--u-teal); }
+.u-difference {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.u-difference .u-metrics { border-bottom:0; padding-bottom:0 }
+.u-difference strong { color: var(--u-teal); font-size: 21px; }
+.u-dialog .u-principle:first-child { margin-top: 0; }
+.u-brief .u-example {
+  margin-block: 16px 0;
+  padding: 12px 16px;
+  background:var(--u-wash);
+  border-left: 2px solid var(--u-teal);
+}
+.u-example strong { margin-right: 12px; color: var(--u-teal); }
+.u-dialog .u-brief .u-pair { grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px }
+.u-dialog .u-pair h3 { font-size:15px; margin-bottom:4px }
+.u-pair p { margin-top:0 }
+.u-dialog .u-brief .u-pair p { margin-bottom:0 }
+.u-dialog .u-brief > h3:first-child { margin-top:0 }
+.u-dialog .u-byline { color:var(--muted); font-size:12px; font-weight:500; letter-spacing:0 }
+.u-toolbar > button,.u-dialog .u-order button,.u-dialog .u-bench button,.u-footer button { border-radius:6px }
+.u-dialog .u-order { gap:0; border-bottom:1px solid var(--u-rule) }
+.u-dialog .u-order button:not(:disabled) {
+  background:transparent; border:none; border-bottom:2px solid transparent; border-radius:0;
+  color:var(--muted); padding:6px 4px; margin-right:18px;
+}
+.u-dialog .u-order button:is([aria-pressed=true],:hover):not(:disabled) { color:var(--u-teal); border-bottom-color:currentColor }
+.u-dialog .u-scenario { color:var(--muted); font-size:13px }
+.u-dialog .u-apply { margin-top:20px; border-top:1px solid var(--u-rule) }
+.u-dialog .u-case + .u-apply { border-top:0 }
+.u-dialog .u-apply textarea { display:block; margin-bottom:6px; line-height:1.6; color:var(--u-ink) }
+.u-dialog .u-related + .u-row button { background:transparent; border:0; padding:4px 12px 4px 0; color:var(--u-teal); text-align:left }
 .u-footer {
   border-top: 1px solid var(--u-rule);
   border-bottom: none;
@@ -247,13 +350,22 @@ dialog.u-dialog {
   font-weight: 650;
   border-color: transparent;
 }
+.u-footer .u-target {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 13px;
+}
 .u-scroll {
   overflow: auto;
   overscroll-behavior: contain;
   min-width: 0;
 }
 .u-scroll article {
-  padding: 26px clamp(18px, 4vw, 50px) 40px;
+  padding: 26px clamp(18px, 4vw, 50px) 76px;
   max-width: 1100px;
   margin: auto;
 }
@@ -267,20 +379,19 @@ dialog.u-dialog {
   margin: 6px 0 14px;
 }
 .u-dialog h2 {
-  font:
-    700 clamp(26px, 3.2vw, 38px) / 1.35 'SimSun',
-    serif;
+  font: 600 clamp(24px, 2.5vw, 32px)/1.4 var(--font);
   margin: 5px 0;
   outline: none;
 }
 .u-dialog .u-question {
-  font-size: clamp(16px, 2vw, 20px);
-  margin-bottom: 22px;
+  font-size: clamp(15px, 1.5vw, 17px);
+  color:var(--muted);
+  margin-bottom: 18px;
 }
 .u-dialog h3 {
   font-size: 16px;
   line-height: 1.6;
-  font-weight: 700;
+  font-weight: 600;
   margin: 20px 0 8px;
 }
 .u-study,
@@ -294,20 +405,23 @@ dialog.u-dialog {
   .u-study.lab-first { grid-template-columns: minmax(0, 1.24fr) minmax(0, 0.91fr); }
 }
 .u-exposition {
-  padding-top: 14px;
-  border-top: 2px solid var(--u-teal);
+  padding-top: 12px;
+  min-width:0;
 }
 .u-exposition > h3:first-child,
 .u-bench-top h3 {
   margin: 0;
 }
-.u-exposition .u-feedback,
-.u-case {
+.u-exposition .u-feedback {
   background: var(--u-wash);
-  border-radius: 12px;
-  padding: 16px 20px;
+  border-radius:6px;
+  padding:12px;
   margin: 18px 0;
 }
+.u-dialog .u-case { border-block:1px solid var(--u-rule); margin:22px 0 12px; padding:16px 0 10px }
+.u-dialog .u-case h3 { font:500 16px/1.65 var(--font); margin:4px 0 }
+.u-dialog .u-case summary { font-weight:500 }
+.u-dialog .u-case details[open] p { margin-top:0 }
 .u-feedback b {
   color: var(--u-teal);
 }
@@ -316,7 +430,7 @@ dialog.u-dialog {
   font-size: clamp(14px, 1.4vw, 17px);
   padding: 0 3px;
   background: var(--u-wash);
-  border-radius: 12px;
+  border-radius: 6px;
 }
 .u-equation .katex-display {
   width: max-content;
@@ -327,8 +441,9 @@ dialog.u-dialog {
   line-height: 1.85;
 }
 .u-bench {
-  padding: 16px 21px;
-  border-radius: 16px;
+  min-width:0;
+  padding: 14px 18px;
+  border-radius: 9px;
   border: 1px solid var(--u-rule);
   background: color-mix(in srgb, var(--u-ink) 2%, var(--u-paper));
 }
@@ -336,6 +451,13 @@ dialog.u-dialog {
   font-size: 14px;
   line-height: 1.7;
 }
+.u-bench [data-lesson-idle] {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center;
+  gap:10px; padding:10px 12px; margin:12px 0;
+}
+.u-bench [data-lesson-idle] header { display:grid; gap:2px; margin:0; line-height:1.5 }
+.u-bench [data-lesson-idle] header strong { font-size:14px; font-weight:600 }
+.u-bench [data-lesson-idle] > button { margin:0; white-space:nowrap }
 .u-bench-top button {
   min-height: 30px;
   background: transparent;
@@ -343,12 +465,25 @@ dialog.u-dialog {
   color: var(--muted);
 }
 .u-metrics {
-  display: flex;
-  gap: 14px;
-  justify-content: space-between;
+  display:grid;
+  grid-auto-columns:minmax(0,1fr);
+  grid-auto-flow:column;
+  gap:10px;
   padding: 12px 0;
   border-block: 1px solid var(--u-rule);
   font-variant-numeric: tabular-nums;
+}
+.u-metrics > div { display:grid; grid-template-rows:subgrid; grid-row:1 / span 2; gap:3px }
+.u-metrics:has(.u-baseline) > div { grid-row:1 / span 3 }
+.u-metrics small { line-height:1.45; text-wrap:balance; align-self:end }
+.u-reference { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 8px; margin:8px 0; line-height:1.55 }
+.u-reference > span { flex:1; min-width:115px; font-size:13px }
+.u-reference small { display:block; color:var(--muted); font-size:12px }
+.u-bench .u-reference button { font-size:12px; padding:4px 8px; min-height:32px }
+.u-metrics .u-baseline { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums }
+.u-dialog .u-bench .u-observe { font-size:14px; line-height:1.8 }
+.u-dialog .u-controls .mo-lab-receipt:not(:empty),.u-residual .mo-lab-receipt:not(:empty) {
+  align-items:center; color:var(--muted); font-size:13px; margin:10px 0;
 }
 .u-metrics strong {
   display: block;
@@ -396,6 +531,15 @@ dialog.u-dialog {
   margin: 15px 0 5px;
   border-left: 2px solid var(--u-amber);
   padding-left: 12px;
+}
+.u-regression-detail table { width:100%; font-size:13px; border-collapse:collapse; font-variant-numeric:tabular-nums }
+.u-regression-detail :is(th,td) { text-align:right; padding:5px 0; border-bottom:1px solid var(--u-rule) }
+.u-regression-detail th { font-weight:500; color:var(--muted) }
+.u-regression-detail :is(th,td):first-child { text-align:left }
+.u-regression-detail tbody tr:last-child { color:var(--u-teal); font-weight:600 }
+@media(max-width:520px) {
+  .u-lab:has(.u-regression-detail) .u-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:row }
+  .u-lab:has(.u-regression-detail) .u-metrics > div { grid-row:auto; grid-template-rows:auto }
 }
 .u-pop {
   display: grid;
@@ -466,6 +610,18 @@ dialog.u-dialog {
   border: 1px solid var(--u-rule);
 }
 @media (max-width: 820px) {
+  .u-dialog .u-brief .u-pair { grid-template-columns:1fr; gap:0 }
+  .u-toolbar .u-space { padding:0; color:transparent }
+  .u-toolbar .u-jumps {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: center;
+    padding-right: 0;
+    border-right: 0;
+  }
+  .u-toolbar { position: relative; }
+  .u-jumps .u-reading-menu { position: static; }
+  .u-reading-links { right: 50%; transform: translateX(50%); top: 100%; }
   .u-study,
   .u-pair {
     grid-template-columns: minmax(0, 1fr);
@@ -488,7 +644,7 @@ dialog.u-dialog {
   .u-footer {
     padding-bottom: max(10px, env(safe-area-inset-bottom));
   }
-  .u-dialog button {
+  .u-dialog .u-window button {
     padding-inline: 9px;
     min-height: 40px;
   }
@@ -501,7 +657,20 @@ dialog.u-dialog {
   .u-plot text {
     font-size: 15px;
   }
-  .u-case {
-    padding: 14px;
-  }
+  .u-dialog .u-jumps button { font-size:13px; padding-inline:7px }
+  .u-dialog .u-footer .u-target { flex-basis:100%; text-align:left }
+  .u-dialog .u-assistant-slot { width:66px }
+  .u-dialog .u-assistant-slot button.mo-launch { min-height:40px }
+  .u-dialog .u-reference button { min-height:36px }
+  .u-dialog .u-metrics small { font-size:12px }
+  .u-dialog .u-order button:not(:disabled) { margin-right:10px }
+}
+@media(max-width:380px) {
+  .u-dialog .u-jumps button,.u-dialog .u-toolbar > button,.u-dialog .u-footer button { padding-inline:5px }
+  .u-dialog .u-toolbar .u-reading-links button { padding-inline:10px }
+}
+@media(max-width:440px) {
+  .u-dialog .u-choices:has(> :nth-child(4)) { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .u-dialog .u-toolbar > button[aria-pressed] span { display:none }
+  .u-dialog .u-toolbar > button[aria-pressed] { width:38px }
 }

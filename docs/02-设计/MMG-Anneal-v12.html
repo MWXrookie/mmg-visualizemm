@@ -1,0 +1,1118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>模拟退火 · 雾中测绘 | MMG</title>
+<style>
+:root{--ink:#153c3a;--muted:#506a64;--green:#096754;--line:#d9e4dd;--terra:#a6461c;--shade:#f0f6f2}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5ef;color:var(--ink);font:16px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+button{font-weight:550;cursor:pointer;background:none;border:0;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1.4;padding:9px 12px;touch-action:manipulation;transition:background .14s,color .14s}
+button:disabled{cursor:default;opacity:.46}
+button:not(:disabled):hover{background:#e2efe6;color:#085844}
+button:not(:disabled):active{transform:translateY(1px)}
+:focus-visible{outline:3px solid #e5933e;outline-offset:3px}
+[hidden],:empty#extra,:empty#panel{display:none!important}
+main{width:min(924px,94%);margin:auto;padding:clamp(16px,4.5vh,50px) 0 16px}
+header,footer,.row,.brand,nav,.between,#actions,#extra,.tools{display:flex;align-items:center;gap:10px}
+header,footer,.between{justify-content:space-between}
+header{margin:0 5px 15px}
+.brand{font-size:17px;font-weight:660}
+.brand b{font-size:21px;letter-spacing:-1px}
+.brand svg{width:34px}
+.brand i{background:#c6d6cd;width:1px;height:21px;margin:0 4px}
+nav{gap:3px}
+nav button,footer button,#extra button{font-size:14px;color:#45635c}
+nav svg,button svg{width:18px;height:18px;flex-shrink:0}
+.soft,.action{background:white;border:1px solid #c8dacf;color:var(--green)}
+nav .soft{margin-left:5px}
+article,dialog{background:#fff;border:1px solid #dee7dc;border-radius:25px;box-shadow:0 12px 44px #1439260a,0 2px 3px #16382906}
+article{padding:28px 28px 19px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,3.25vw,34px);line-height:1.36;letter-spacing:-.04em;text-wrap:balance}
+h2{font-size:22px;line-height:1.45}
+.intro{text-align:center;min-height:97px;padding:0 10px 17px}
+#sub{font-size:16px;color:var(--muted);margin:7px auto 0;text-wrap:pretty}
+strong{font-weight:650;color:var(--green)}
+#view{border-radius:17px;position:relative;isolation:isolate;background:#d7eee9;overflow:hidden}
+canvas{display:block;width:100%;height:clamp(295px,41vh,386px);touch-action:pan-y;cursor:crosshair}
+canvas:focus-visible{outline-offset:-4px}
+canvas[data-paint=yes]{touch-action:none;cursor:ns-resize}
+canvas[data-live=no]{cursor:default}
+.hud{position:absolute;pointer-events:none;display:flex;align-items:center;gap:6px;top:14px;left:14px;right:14px;font-size:14px;font-weight:500;line-height:1.45}
+.badge{padding:7px 12px;border-radius:12px;background:#fffffff2;box-shadow:0 1px 6px #13352c0b;display:flex;gap:7px;align-items:center;white-space:nowrap}
+.badge b{font-size:17px;letter-spacing:-.03em}
+.dot{background:#ec682e;width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 1px #c94f28}
+.profile{margin:10px 0 0}
+.profile svg{width:100%;height:auto;display:block}
+.profile figcaption{text-align:center;margin-top:3px;font-size:13px;color:#435e56}
+.flag{font-size:17px;color:#076451;line-height:1}
+#phase{margin-left:auto;color:#234a46;background:#ffffffbd;font-size:13px}
+#panel{margin:16px auto 0}
+#actions,#extra,.tools{justify-content:center;flex-wrap:wrap}
+#actions{margin-top:19px;gap:11px}
+.action{padding:11px 18px;min-height:46px;font-size:16px}
+.action.main{background:var(--green);color:white;border-color:var(--green)}
+.action.main:hover:not(:disabled){background:#084c40;color:white}
+.action[aria-pressed=true]{background:#e4f3ec;border-color:#5d9986}
+#extra{margin-top:7px;gap:8px}
+#extra button{color:#306759}
+footer{margin:9px 3px 0}
+footer button{font-size:14px;padding:7px 9px}
+footer .row{gap:3px}
+.note,.readout{color:var(--muted);text-align:center;font-size:14px;text-wrap:pretty}
+.readout{font-size:16px}
+.note{margin-top:8px}
+.warm{color:var(--terra);font-weight:600}
+.instrument{max-width:705px;margin:auto;display:grid;grid-template-columns:1fr 1.2fr;gap:32px}
+.instrument.live{align-items:center;min-height:58px;text-align:center;font-size:14px;gap:10px}
+.instrument label,.thermo,.odds{display:block;min-width:0}
+.instrument .between{font-size:14px;line-height:1.5;gap:3px}
+.instrument b{font-size:16px}
+.meter{height:14px;border-radius:5px;background:#e2ebe6;position:relative;margin:9px 0}
+.meter span{height:100%;display:block;border-radius:5px 1px 1px 5px;background:#168268}
+.meter i{position:absolute;top:-3px;height:20px;width:3px;transform:translateX(-50%);background:#143e38;border-radius:3px;box-shadow:0 0 0 1px white}
+.meter i:before{content:"";position:absolute;top:5px;left:-4px;width:8px;height:8px;border-radius:50%;background:#ffcc54;border:2px solid #163e37}
+input[type=range]{appearance:none;margin:0;display:block;width:100%;height:31px;cursor:ew-resize;background:linear-gradient(90deg,#84c4e2,#e8e4af,#f28543) center/100% 8px no-repeat;border-radius:9px}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:19px;height:19px;background:white;border:3px solid #294f4c;box-shadow:0 1px 4px #122f2e18;border-radius:100%}
+input[type=range]::-moz-range-thumb{background:white;border:3px solid #294f4c;border-radius:50%}
+#heat:disabled{opacity:.88;cursor:default}
+dialog{width:min(94%,500px);max-height:88svh;padding:23px 26px;color:var(--ink)}
+dialog::backdrop{background:#102d2c60;backdrop-filter:blur(3px)}
+dialog p{margin:12px 0;color:#365750}
+dialog button{font-size:15px}
+details{border-top:1px solid var(--line);padding:13px 0}
+summary{font-weight:600;color:var(--green);cursor:pointer}
+details p{font-size:15px}
+#close{font-size:23px;line-height:1}
+.box{background:var(--shade);border-radius:14px;padding:12px 17px;margin:14px 0}
+.box p{margin:3px 0}
+.compare{display:grid;grid-template-columns:1.1fr 1fr 1fr;text-align:right;padding:8px 0;gap:6px}
+.compare+.compare{border-top:1px solid var(--line)}
+.compare span:first-child{text-align:left}
+#paper .folio,#paper .imprint,#paper nav{display:flex;align-items:center;gap:12px;justify-content:space-between}
+#paper{max-width:min(94%,812px);margin:16px auto 36px}
+ #paper nav,.folio,.imprint{display:flex;align-items:center;gap:12px;justify-content:space-between}
+#paper nav{margin:0 0 14px}
+#paper nav #switch{margin-left:auto}
+#paper article{padding:44px 58px;line-height:1.8}
+#paper .folio,#paper .imprint{color:#386457;font-size:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+#paper .imprint{margin-top:25px;padding:11px 0 0;border-top:1px solid var(--line);border-bottom:none;font-size:13px}
+#paper h1{margin:23px 0 12px}
+#paper h2{margin:22px 0 6px;line-height:1.5;font-size:20px;color:var(--green)}
+#paper p{margin:5px 0}
+#paper .lead{font-size:17px;font-weight:500}
+#paper .work{padding:12px 17px;background:#eff7f1;border-left:3px solid #399074;border-radius:0 12px 12px 0;margin-top:14px}
+#paper .teach{margin-top:12px}
+#paper table{border-collapse:collapse;width:100%;text-align:left;font-size:15px}
+#paper caption{font-size:14px;margin:12px 0 5px;color:var(--mid);text-align:left}
+#paper td,#paper th{padding:7px;border-bottom:1px solid #dbe6df}
+#paper th{background:#edf6f0}
+
+@media(min-width:681px) and (max-height:800px){
+ main{padding-top:14px}header{margin-bottom:10px}article{padding:20px 22px 13px}
+ .intro{min-height:85px;padding-bottom:14px}h1{font-size:29px}#sub{margin-top:5px}
+ #actions{margin-top:12px}#panel{margin-top:11px}#extra,footer{margin-top:4px}
+ canvas{height:clamp(241px,39vh,310px)}
+}
+@media(max-width:680px){
+ main{width:96%;padding:11px 0}
+ header{margin:0 5px 10px}
+ .brand{gap:6px;font-size:15px}.brand svg{width:26px}.brand b{font-size:18px}.brand i{margin:0 1px}
+ nav{gap:0}nav button,footer button,#extra button{padding:8px 6px;font-size:13px}
+ nav .soft{margin-left:3px}
+ nav button svg{display:none}
+ article{border-radius:20px;padding:21px 10px 13px}
+ h1{font-size:clamp(22px,5.3vw,26px)}
+ .intro{padding:0 5px 14px;min-height:98px}#sub{margin-top:6px;font-size:15px;line-height:1.55}
+ #view{border-radius:14px}
+ canvas{height:clamp(247px,37vh,321px)}
+ .hud{top:8px;left:7px;right:7px;gap:4px}
+ .badge,#phase{gap:4px;font-size:12px;padding:5px 7px;border-radius:9px}
+ .badge b{font-size:14px}.flag{font-size:15px}.dot{width:7px;height:7px}
+ #panel{margin-top:13px}.instrument{gap:12px;margin:0 4px;grid-template-columns:.9fr 1.12fr}
+ .instrument .between{font-size:12px}.instrument b{font-size:13px}
+ .note{font-size:13px;margin:6px 3px 0}.readout{font-size:14px;padding:0 3px}
+ #actions{gap:7px;margin-top:13px}.action{font-size:14px;padding:10px 12px;min-height:43px}
+ #extra{gap:6px;margin-top:5px}footer{gap:2px;margin:5px 0 0}
+ footer .row{gap:0}dialog{padding:17px}h2{font-size:20px}
+ #paper article{padding:22px 15px;font-size:15px}#paper .folio,#paper .imprint{font-size:12px}#paper nav{gap:5px}
+ #paper .lead{font-size:15px}#paper h2{font-size:18px}
+ #paper table{font-size:12px}#paper td,#paper th{padding:5px 2px}
+}
+@media(max-width:375px){
+ .brand b,.brand i{display:none}.brand{gap:4px}
+ .action{padding:10px 8px;font-size:13px}
+ .badge,#phase{font-size:11px;padding:5px 6px}
+ .badge b{font-size:13px}#actions{gap:5px}
+ .instrument .between{font-size:11px}
+ footer button,#extra button{font-size:12px;padding:7px 5px}
+}
+@media(max-height:710px) and (max-width:680px){
+ main{padding-top:7px}header{margin-bottom:7px}article{padding:14px 9px 9px}
+ .intro{min-height:85px;padding-bottom:10px}h1{font-size:21px}#sub{font-size:14px;margin-top:5px}
+ #panel,#actions{margin-top:9px}canvas{height:clamp(205px,37vh,256px)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@page{size:A4;margin:16mm 17mm}
+@media print{
+ body{background:white}
+ #paper{max-width:none;margin:0}
+ #paper nav{display:none}
+ #paper article{padding:0;border:0;box-shadow:none;font-size:10.8pt;line-height:1.65}
+ #paper .folio,#paper .imprint{font-size:9pt;padding-bottom:7px}
+ #paper .imprint{margin-top:15px}
+ #paper h1{margin:13px 0 7px;font-size:22pt}
+ #paper h2{font-size:13pt;margin:14px 0 6px}
+ #paper .lead{font-size:11pt}
+ #paper table,#paper caption{font-size:10pt}
+ #paper td,#paper th{padding:5px}
+ #paper .work{padding:7px 14px;margin:8px 0}
+ .profile{margin-top:6px}.profile svg{max-height:20mm}.profile figcaption{font-size:9pt}
+}
+
+
+#world {touch-action:pan-y}
+.action.probe{border-color:#8fb9ad;background:#eaf6ef;min-width:128px}
+.action.probe:hover:not(:disabled){background:#d0eddf}
+#scrub{background:linear-gradient(#b4d9ce,#b4d9ce) center/100% 6px no-repeat}
+#rowinfo svg,.poss svg{width:100%;display:block;margin:4px 0 8px}
+.poss{font-size:14px;color:var(--green)}
+.centred{display:flex;align-items:center;justify-content:center;gap:20px;margin-top:15px}
+select{border:1px solid #a0b8ab;font:inherit;background:#fff;padding:6px 8px;border-radius:7px;color:var(--ink)}
+.box .compare{font-size:14px;grid-template-columns:1.4fr 1fr 1fr}
+.dialog h2{font-size:20px}
+.instruction{font-size:14px;color:var(--muted)}
+#view{box-shadow:0 3px 6px #1d3b3009}
+@media(max-width:550px){
+ .action.probe{min-width:107px}
+ .intro{min-height:99px}
+ .hud .badge{font-size:12px;padding:6px 7px}
+ .hud .badge b{font-size:14px}
+ #extra button{font-size:13px}
+ .readout{font-size:14px}
+ .box{padding:10px 14px}
+ .box .compare{font-size:13px}
+}
+@media(max-width:380px){
+ .hud .badge,.hud #phase{font-size:11px;padding:5px 6px}
+ .hud .badge b{font-size:12px}
+ nav button,#extra button{font-size:12px}
+ .action.probe{min-width:102px}
+}
+@media(max-width:350px){
+ .flag,.dot{display:none}
+ #extra button{font-size:12px;padding-inline:4px}
+ .tools{gap:6px}
+ .tools button{font-size:13px;padding:7px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#096754"/><path d="m6 25 7-15 5 11 5-11 7 15" stroke="#fff" fill="none" stroke-width="2.8" stroke-linejoin="round"/><circle cx="18" cy="25" r="2.5" fill="#f5b753"/></svg><b>MMG</b><i></i>模拟退火</div>
+<nav aria-label="地图和知识工具">
+<button id="new"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m2 19 7-14 4 8 3-5 6 11zM6 11l3 2 3-2"/></svg>换座山</button>
+<button id="switchScene">校车排班</button>
+<button id="lookup" class="soft">速查</button>
+</nav></header>
+<article>
+<div class="intro" aria-live="polite"><h1 id="title"></h1><p id="sub"></p></div>
+<div id="view">
+<canvas id="world" tabindex="0" aria-label="观测图。左右方向键试探相邻点。"></canvas>
+<div class="hud"><span class="badge"><i class="dot"></i><span id="who">当前</span> <b id="here"></b></span><span class="badge"><span class="flag">⚑</span>已知最低 <b id="best"></b></span><span id="phase" class="badge"></span></div>
+</div>
+<div id="panel"></div>
+<div id="actions"></div>
+<div id="extra"></div>
+</article>
+<footer><button id="history">试探记录</button><div class="row"><button id="student">学生讲义</button><button id="teacher">教师说明</button></div><button id="reset">结束并核对</button></footer>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle"><div class="between"><h2 id="modalTitle"></h2><button id="close" aria-label="关闭">×</button></div><div id="content"></div></dialog>
+<section id="paper" hidden></section>
+<script>
+'use strict'
+
+const $=id=>document.getElementById(id),html=(id,x)=>$(id).innerHTML=x
+const clip=(v,min,max)=>Math.max(min,Math.min(max,v)),rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1))
+const end=20,limit=48,cool=.94,reduce=matchMedia('(prefers-reduced-motion: reduce)')
+const canvas=$('world'),c=canvas.getContext('2d'),bg=document.createElement('canvas')
+
+let W=0,H=0,dpr=1,ax=0,ay=0,base=0,gap=0,auto=null,motion=null,timer=0,frame=0,s,source,backup=[null,null]
+let viewLo=0,viewHi=end
+const X=i=>ax+(i-viewLo)*gap,Y=v=>base-v*ay
+function frameObserved(){
+ const obs=observed()
+ const lo=Math.max(0,obs[0]-2),hi=Math.min(end,obs.at(-1)+2)
+ const span=s.full?end:Math.min(end,Math.max(W<560?7:12,hi-lo))
+ viewLo=clip(s.start-Math.floor(span/2),Math.max(0,hi-span),Math.min(lo,end-span))
+ viewHi=viewLo+span;gap=(W-2*ax)/span
+}
+const fmt=n=>Number(n.toFixed(n<.1?4:2)).toString()
+const pct=p=>p===1?'100%':p<.001?'＜0.1%':p>.999?'>99.9%':Number((p*100).toFixed(1))+'%'
+const rd=(ctx,x,y,w,h,r,color)=>{ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=color;ctx.fill()}
+function circle(g,x,y,r,color){g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}
+function path(g,pts,col,fill=false,width=1){
+ g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y))
+ if(fill){g.closePath();g.fillStyle=col;g.fill()}
+ else{g.strokeStyle=col;g.lineWidth=width;g.lineJoin='round';g.lineCap='round';g.stroke()}
+}
+function gradient(g,y,z,stops){
+ const a=g.createLinearGradient(0,y,0,z)
+ for(const [v,k] of stops)a.addColorStop(v,k)
+ return a
+}
+function tree(g,x,y,h,col){
+ path(g,[[x,y],[x,y-h*.68]],col,false,Math.max(.9,h*.055))
+ for(let k=0;k<3;k++){
+  const tip=y-h+k*h*.2,r=h*(.16+.032*k)
+  path(g,[[x,tip],[x-r,tip+h*.46],[x+r,tip+h*.46]],col,true)
+ }
+}
+function landscape(){
+ bg.width=canvas.width;bg.height=canvas.height
+ const g=bg.getContext('2d');g.scale(dpr,dpr)
+ g.fillStyle=gradient(g,0,H,[[0,'#a6d8e7'],[.39,'#f8eecf'],[.74,'#fff1c6'],[1,'#dfddaf']])
+ g.fillRect(0,0,W,H)
+ const sunX=W*.755,sunY=H*.275
+ circle(g,sunX,sunY,H*.148,'#fff6cf36');circle(g,sunX,sunY,H*.113,'#fff7ce60')
+ circle(g,sunX,sunY,H*.088,'#fff7ce')
+ function cloud(x,y,w){
+  g.save();g.translate(x,y);g.scale(w/100,w/100);g.globalAlpha=.7
+  g.beginPath();g.moveTo(-54,4);g.quadraticCurveTo(-46,-4,-28,-3)
+  g.bezierCurveTo(-23,-18,-8,-16,0,-10);g.bezierCurveTo(8,-34,34,-26,37,-7)
+  g.quadraticCurveTo(56,-6,63,4);g.closePath();g.fillStyle='#fffdf2';g.fill();g.restore()
+ }
+ cloud(W*.22,H*.247,H*.32);cloud(W*.9,H*.355,H*.22);cloud(W*.51,H*.15,H*.14)
+ for(let i=0;i<3;i++){
+  const x=W*(.56+i*.031),y=H*(.27+Math.sin(i*3.5)*.045+i*.02),r=H*(i===1?.018:.013)
+  path(g,[[x-r,y-r*.24],[x-r*.45,y-r*.18],[x,y+r*.33],[x+r*.42,y-r*.25],[x+r,y-r*.37]],'#52767a',false,1.3)
+ }
+ g.globalAlpha=.38
+ const ridge=[[0,.53],[.08,.36],[.12,.41],[.2,.29],[.29,.49],[.34,.42],[.405,.23],[.46,.34],[.485,.32],[.58,.52],[.655,.385],[.72,.51],[.79,.43],[.88,.25],[.92,.36],[.96,.33],[1,.42],[1,1],[0,1]]
+ const poly=(pts,col)=>path(g,pts.map(([x,y])=>[x*W,y*H]),col,true)
+ poly(ridge,'#b3cacf')
+ poly([[.405,.23],[.46,.34],[.485,.32],[.58,.52],[.51,.61],[.41,.41],[.435,.416]],'#9fbec5')
+ poly([[.88,.25],[.92,.36],[.96,.33],[1,.42],[1,.64],[.896,.43]],'#9abac0')
+ poly([[.373,.323],[.405,.23],[.444,.309],[.421,.291],[.412,.319],[.398,.283],[.387,.317]],'#f8f8e9')
+ poly([[.844,.322],[.88,.25],[.91,.333],[.882,.299],[.875,.315],[.864,.294]],'#f6f6e9')
+ poly([[.168,.338],[.2,.29],[.232,.361],[.202,.332],[.19,.34],[.188,.323]],'#f3f4e4')
+ for(let k=0;k<3;k++){
+  const col=['#8eb6b4','#70a39e','#4c8d84'][k]
+  const edge=x=>H*(.49+k*.096+.062*Math.sin(x/W*10+k*3)+.044*Math.cos(x/W*21-k*2)+.011*Math.sin(x/W*56+k))
+  const pts=[]
+  for(let x=-3;x<W+7;x+=3){
+   const y=edge(x);pts.push([x,y])
+   if(k>0&&x%6===0)tree(g,x,y+3,6+Math.abs(Math.sin(x*64.29))*H*.057*k,col)
+  }
+  path(g,[...pts,[W,H],[0,H]],col,true)
+ }
+
+ g.globalAlpha=1
+ g.fillStyle=gradient(g,H*.16,H,[[0,'#e9f8f100'],[.3,'#e7f4f3a0'],[.78,'#c4dee4ed'],[1,'#92bac4']])
+ g.fillRect(0,0,W,H)
+}
+function label(x,y,str,col='#174d46',ink='#fff'){
+ c.save();c.font='600 13px "Segoe UI","Microsoft YaHei",sans-serif'
+ const width=c.measureText(str).width+18,h=25
+ x=clip(x,width/2+4,W-width/2-4);y=clip(y,16,H-16)
+ rd(c,x-width/2,y-h/2,width,h,8,col);c.textAlign='center';c.textBaseline='middle';c.fillStyle=ink;c.fillText(str,x,y+.5);c.restore()
+}
+function rover(x,y,angle,spin){
+ c.save();c.translate(x,y);c.rotate(angle)
+ const size=clip(gap/27,.82,1.22)
+ c.scale(size,size);c.translate(0,-7)
+ c.fillStyle='#123a373e';c.beginPath();c.ellipse(0,7,22,3,0,0,Math.PI*2);c.fill()
+ path(c,[[-14,-12],[-15,-26]],'#234445',false,1.8)
+ circle(c,-15,-26,2.2,'#ffd251')
+ rd(c,-13,-19,24,15,4,'#163d3d');rd(c,-11,-17,20,12,2,'#ffce73')
+ rd(c,-9,-16,7,8,1,'#335d62');rd(c,0,-16,7,8,1,'#335d62')
+ path(c,[[1,-15],[6,-15],[1,-11]],'#aed6d9',true)
+ rd(c,-12,-21,21,3,1.5,'#124841')
+ rd(c,-18,-10,37,13,4,'#153c38');rd(c,-17,-9,35,10,3,'#ff753c')
+ rd(c,-14,-8,26,2,1,'#ffbd6c');rd(c,14,-7,4,4,1,'#fff4bf')
+ rd(c,-5,-5,10,3,1,'#ffdf9b')
+ for(const i of [-11,11]){
+  circle(c,i,2,6,'#182e30');circle(c,i,2,3.5,'#f5eacb');circle(c,i,2,1.8,'#476465')
+  circle(c,i+Math.cos(spin)*2,2+Math.sin(spin)*2,.85,'#244441')
+ }
+ c.restore()
+}
+function textAt(text,x,y,color,size=13,align='center',weight=500){
+ c.fillStyle=color;c.font=`${weight} ${size}px "Segoe UI","Microsoft YaHei",sans-serif`
+ c.textAlign=align;c.textBaseline='middle';c.fillText(text,x,y)
+}
+function busIcon(x,y,ang,spin){
+ c.save();c.translate(x,y);c.rotate(ang);c.scale(W<480 ? .78 : 1,W<480 ? .78 : 1)
+ rd(c,-22,-27,44,25,5,'#23443f');rd(c,-20,-25,40,21,4,'#ffb044')
+ rd(c,-18,-23,36,10,2,'#31585d')
+ for(let i=-10;i<18;i+=9)rd(c,i,-23,2,11,0,'#ffd27c')
+ rd(c,-20,-11,40,3,0,'#fff0cb')
+ for(const i of [-13,13]){circle(c,i,-4,5,'#1f3535');circle(c,i,-4,2.3,'#eeebdc');circle(c,i+Math.cos(spin),-4+Math.sin(spin),.7,'#23443f')}
+ c.restore()
+}
+function paint(){
+ if(!s||!W||!H)return
+ c.setTransform(dpr,0,0,dpr,0,0);c.drawImage(bg,0,0,W,H)
+ frameObserved()
+ const data=s.h.slice(),active=s.at,review=!!s.full&&!s.hideFull,small=W<550
+ if(review){
+  const upto=motion?.kind==='reveal'?Math.floor(motion.t*(end+1)):end
+  for(let i=0;i<=upto;i++)data[i]=s.full.h[i]
+ }
+ const fixed=base-ay*(s.bus?300:90)
+ for(let i=viewLo;i<=viewHi;i++){
+  const x=X(i)
+  if(gap>22||i%5===0)path(c,[[x,fixed],[x,base]],'#3b6b741c',false,1)
+ }
+ for(const v of (s.bus?[0,100,200]:[0,30,60])){
+  const yy=Y(v)
+  c.setLineDash([3,5]);path(c,[[ax-6,yy],[X(viewHi)+6,yy]],'#305d692f');c.setLineDash([])
+  textAt(v,ax-9,yy,'#42696c',small?10:12,'right')
+ }
+ if(!review){
+  c.setLineDash([5,5])
+  path(c,[[ax-5,Y(data[active])],[X(active),Y(data[active])]],'#20655f77',false,1.4)
+  c.setLineDash([])
+  for(const i of indices)if(data[i]==null){
+   const x=X(i)
+   const selected=motion?.kind==='scan'&&motion.b===i
+   if(selected){
+    const a=fixed+Math.sin(motion.t*Math.PI)*(base-fixed)
+    rd(c,x-gap*.45,fixed,.9*gap,base-fixed,5,'#fff3bb66')
+    path(c,[[x-gap*.43,a],[x+gap*.43,a]],'#e88c43',false,3)
+   }
+  }
+ }
+ // The only terrain segments we draw join adjacent measurements. No hidden slope or tangent.
+ let last=-1
+ for(let j=0;j<=end+1;j++){
+  if(j<=end&&data[j]!=null){if(last<0)last=j;continue}
+  if(last<0)continue
+  const span=indices.slice(last,j).map(i=>[X(i),Y(data[i])])
+  const x0=span[0][0],x1=span.at(-1)[0]
+  if(span.length>1){
+   const floor=gradient(c,fixed,base,[[0,'#529380'],[1,'#16564f']])
+   path(c,[...span,[x1,base],[x0,base]],floor,true)
+   c.save();c.clip()
+   for(let k=0;k<18;k++)path(c,span.map(([x,y])=>[x,y+12+k*10]),'#ccebb020',false,1.2)
+   c.restore()
+   for(let i=last+1;i<j;i++){
+    const edge=[[X(i-1),Y(data[i-1])],[X(i),Y(data[i])]]
+    const known=isKnown(i)&&isKnown(i-1)
+    path(c,edge,'#315b4f',false,7)
+    path(c,edge,known?'#ffbe69':'#e9faf4',false,3.5)
+   }
+  }else{
+   const y=span[0][1],r=clip(gap*.48,11,20)
+   const p=gradient(c,y,base,[[0,'#378878'],[1,'#2263553b']])
+   rd(c,x0-r,y,2*r,Math.max(3,base-y),3,p)
+   path(c,[[x0-r,y],[x0+r,y]],'#fdb566',false,4)
+  }
+  last=-1
+ }
+ const check=s.full?null:s.pending?.to,inspect=review?s.inspect:null
+ for(const i of indices){
+  const x=X(i),y=Y(data[i]??0),seen=data[i]!=null
+  if(seen){
+   if(i===check||i===inspect)circle(c,x,y,11,'#fff6d3cb')
+   circle(c,x,y,i===check||i===inspect?6.3:4.4,'#14483f')
+   circle(c,x,y,i===check||i===inspect?4.2:2.8,isKnown(i)?'#ffcd80':'#f5fffe')
+  }
+  if(review&&seen&&s.full.global.includes(i)){
+   c.beginPath();c.arc(x,y,9,0,Math.PI*2);c.strokeStyle='#9c3b1d';c.lineWidth=3;c.stroke()
+  }
+ }
+ if(!review&&!s.pending&&s.mode==='walk'&&!auto&&!motion){
+  for(const j of edges(active)){
+   if(isKnown(j))continue
+   const x=X(j),y=clip(Y(data[active])-5,fixed+20,base-22)
+   if(Math.abs(x-X(active))<28)continue
+   c.setLineDash([3,4]);path(c,[[x,y],[x,base]],'#2c696582',false,1.3);c.setLineDash([])
+   circle(c,x,y,17,'#ffffff7d');circle(c,x,y,13,'#ffffff')
+   textAt('?',x,y,'#0b5d53',18,'center',700)
+  }
+ }
+ const i=s.best,dir=i===viewHi?-1:1,fx=clip(X(i)+(i===active?-dir*14:0),9,W-9)
+ const fy=Y(data[i]),top=fy-(i===active?47:32)
+ path(c,[[fx,fy-3],[fx,top]],'#fff',false,4);path(c,[[fx,fy-3],[fx,top]],'#145f50',false,2)
+ path(c,[[fx,top],[fx+dir*18,top+6],[fx,top+12]],'#fff',true)
+ path(c,[[fx,top+1],[fx+dir*15,top+6],[fx,top+10]],'#048660',true)
+ let x=X(active),y=Y(data[active]),angle=0,spin=0
+ if(review){y-=13;path(c,[[x,y],[x,y+9]],'#1d5149',false,1.6)}
+ if(motion?.kind==='move'){
+  const {a,b,t}=motion,u=(1-Math.cos(Math.PI*t))*.5
+  x=X(a)+(X(b)-X(a))*u;y=Y(data[a])+(Y(data[b])-Y(data[a]))*u
+  angle=clip(Math.atan((Y(data[b])-Y(data[a]))/(X(b)-X(a))),-.56,.56)*Math.sin(t*Math.PI);spin=(x-X(a))/5
+ }
+ if(s.bus)busIcon(x,y,angle,spin)
+ else rover(x,y,angle,spin)
+ const point=check??inspect
+ if(point!=null&&data[point]!=null&&!motion&&point!==s.at){
+  const side=point>=active?1:-1,near=Math.abs(X(point)-X(active))<58
+  const lx=clip(X(point)+(near?side*(W<500?21:36):0),s.bus?56:36,W-(s.bus?56:36))
+  const ly=clip(Y(data[point])-(near?56:27),small?56:65,base-17)
+  path(c,[[X(point),Y(data[point])-5],[lx,ly+10]],'#9e451d',false,1.3)
+  label(lx,ly,(s.bus?time(point)+' · ':'')+data[point]+(s.bus?' 分':' 米'),'#fff8e8','#913d14')
+ }
+ // Known and unknown x positions share the same flat axis.
+ rd(c,0,base+1,W,H-base,0,'#164641')
+ for(let j=0;j<=end;j++){
+  if(j<viewLo||j>viewHi)continue
+  const x=X(j),selected=j===active||j===check||j===inspect
+  circle(c,x,base+6,selected?3.5:2,isKnown(j)?'#ffbd67':data[j]!=null?'#f9ffff':'#709991')
+  if(!selected&&j%5!==0&&gap<28&&j!==viewLo&&j!==viewHi)continue
+  if(!selected&&[active,check,inspect].some(k=>k!=null&&Math.abs(X(k)-x)<(small?22:27)))continue
+  if(small&&j!==active&&selected&&Math.abs(X(active)-x)<18)continue
+  textAt(j,x,base+18,selected?'#ffd598':'#d1e8df',small?11:12,'center',selected?700:500)
+ }
+ if(viewLo>0)textAt('…',12,base+14,'#bcd6d0',14)
+ if(viewHi<end)textAt('…',W-20,base+14,'#bcd6d0',12)
+ textAt('x',W-8,base+17,'#e6f5eb',13,'center',700)
+}
+function resize(){
+ if(!canvas.clientWidth||!canvas.clientHeight)return
+ W=canvas.clientWidth;H=canvas.clientHeight;dpr=Math.min(devicePixelRatio||1,3)
+ canvas.width=Math.round(dpr*W);canvas.height=Math.round(dpr*H)
+ ax=W<540?33:43;gap=(W-2*ax)/end;base=H-30;ay=(base-(W<550?76:81))/(s.bus?300:90)
+ landscape();paint()
+}
+
+function mountain(){
+ const count=rnd(3,4),troughs=[],peaks=[0],points=[]
+ for(let j=1;j<count;j++){
+  const center=Math.round(end*j/count)
+  peaks.push(clip(center+rnd(-1,1),peaks.at(-1)+4,end-(count-j)*4))
+ }
+ peaks.push(end)
+ const deepest=rnd(0,count-1)
+ for(let j=0;j<count;j++){
+  const l=peaks[j],r=peaks[j+1]
+  troughs.push([rnd(l+2,r-2),j===deepest?rnd(5,13):rnd(16,39)])
+ }
+ for(let j=0;j<=count;j++){
+  const baseHeight=Math.max(troughs[j]?.[1]??0,troughs[j-1]?.[1]??0)
+  const top=(j===0||j===count)?rnd(51,68):baseHeight+rnd(9,29)
+  points.push([peaks[j],top])
+  if(j<count)points.push(troughs[j])
+ }
+ const h=[]
+ for(let j=1;j<points.length;j++){
+  const [x,a]=points[j-1],[z,b]=points[j]
+  for(let i=x;i<z;i++){
+   const t=(i-x)/(z-x),r=t*.28+.36*(1-Math.cos(Math.PI*t))
+   h[i]=Math.round(a+(b-a)*r)
+  }
+ }
+ h[end]=points.at(-1)[1]
+ return i=>h[i]
+}
+// Only measure() and the final verification may ask the objective for a value.
+const indices=Array.from({length:end+1},(_,i)=>i)
+const edges=i=>[i-1,i+1].filter(j=>j>=0&&j<=end)
+const isKnown=i=>s.h[i]!=null
+const observed=()=>indices.filter(isKnown)
+const local=i=>isKnown(i)&&edges(i).every(j=>isKnown(j)&&s.h[j]>=s.h[i])
+const val=x=>s.h[x]
+const time=x=>'17:'+String(x).padStart(2,'0')
+const position=i=>s.bus?time(i):`x = ${i}`
+const unit=()=>s.bus?'分钟':'米'
+const value=v=>v+' '+unit()
+const costText=(i,h=s.h)=>s.bus?`${time(i)} 发车，总共等 ${h[i]} 分钟`:`f(${i}) = ${h[i]} 米`
+const ioText=(i,h=s.h)=>s.bus?`${time(i)} → ${h[i]} 分`:`f(${i}) = ${h[i]}`
+const waitCost=(a,x)=>(a<=x?x:30)-a
+const prob=(d,t)=>d<=0?1:Math.exp(-d/t)
+const leftRight=(a,b)=>b<a?'左':'右'
+const newHeat=bus=>bus?55:28
+function makeCase(bus=false,start=null){
+ let evaluate,arrivals=null
+ if(bus){
+  arrivals=[rnd(0,2),rnd(1,4),rnd(2,5),rnd(5,7),rnd(6,9),rnd(9,12),rnd(11,14),rnd(13,16),rnd(15,18),rnd(17,20)].sort((a,b)=>a-b)
+  evaluate=x=>arrivals.reduce((sum,a)=>sum+waitCost(a,x),0)
+ }else evaluate=mountain()
+ const i=start??rnd(6,14)
+ return {bus,evaluate,arrivals,start:i}
+}
+function launch(problem){
+ stop()
+ source=problem
+ const {bus,start}=problem
+ s={bus,h:Array(end+1).fill(null),at:start,best:start,start,rows:[],pending:null,held:null,mode:'walk',
+  saCount:0,heat:newHeat(bus),judgment:null,localSeen:[],full:null,probeCount:0,inspect:null,hideFull:false,
+  saBase:null,beforeStop:null}
+ measure(start,true)
+ resize();render()
+}
+function measure(i,initial=false){
+ if(!initial&&!edges(s.at).includes(i))throw Error('Only immediate neighbors may be queried')
+ if(!isKnown(i)){
+  s.h[i]=source.evaluate(i)
+  s.probeCount++
+  if(val(i)<val(s.best))s.best=i
+ }
+}
+function newTask(bus){
+ const old=backup[+bus]
+ if(old){
+  stop();source=old.source;s=old.state;backup[+bus]=null
+  resize();render()
+ }else launch(makeCase(bus))
+}
+function switchScene(){
+ stop();backup[+s.bus]={source,state:s}
+ newTask(!s.bus)
+}
+function stop(){
+ clearTimeout(timer);cancelAnimationFrame(frame)
+ if(motion?.kind==='scan'&&s.mode==='sa'&&s.saCount>0)s.held=s.rows.at(-1)
+ if(auto==='down'&&s.pending)s.pending.method='walk'
+ motion=null;auto=null
+}
+function pause(){stop();render()}
+function defer(fn,ms){
+ clearTimeout(timer)
+ timer=setTimeout(fn,reduce.matches?Math.min(ms,55):ms)
+}
+function animate(kind,a,b,ms,after){
+ const m={kind,a,b,t:0},beg=performance.now()
+ motion=m
+ function done(){
+  motion=null;after()
+ }
+ if(reduce.matches){done();return}
+ function tick(now){
+  if(motion!==m)return
+  m.t=clip((now-beg)/ms,0,1)
+  paint()
+  if(m.t<1)frame=requestAnimationFrame(tick)
+  else done()
+ }
+ frame=requestAnimationFrame(tick)
+}
+function sample(to,method,randomDirection=null){
+ if(motion||s.pending||s.full||!edges(s.at).includes(to))return
+ const a=s.at,fresh=!isKnown(to)
+ s.held=null;s.judgment=null
+ const wasBest=s.best
+ const show=()=>{
+  measure(to)
+  if(local(a)&&!s.localSeen.includes(a))s.localSeen.push(a)
+  const diff=val(to)-val(a)
+  s.pending={a,to,diff,wasBest,fresh,method,randomDirection,heat:s.heat,u:null}
+  if(method==='sa')prepareTicket()
+  render()
+  if(auto==='down')defer(()=>commit(diff<0),520)
+  if(auto==='sa')defer(()=>commit(algorithmDecision()),400)
+ }
+ if(!fresh){show();return}
+ animate('scan',a,to,auto?245:490,show)
+ if(motion)render()
+}
+function prepareTicket(){
+ const r=s.pending
+ r.heat=s.heat
+ // A uniform is kept per attempt for matched replays. It is consulted only for an uphill move.
+ if(r.u==null)r.u=Math.random()
+ r.p=prob(r.diff,r.heat)
+}
+function algorithmDecision(){const r=s.pending;return r.diff<=0||r.u<r.p}
+function commit(accept,guess=null){
+ const r=s.pending
+ if(!r||motion)return
+ const sa=r.method==='sa'
+ if(sa)accept=algorithmDecision()
+ const row={...r,accept,guess,after:accept?r.to:r.a}
+ s.pending=null
+ s.held=row;s.rows.push(row)
+ if(accept)s.at=r.to
+ if(sa){
+  s.heat=r.heat*cool;s.saCount++
+ }
+ if(local(s.at)&&!s.localSeen.includes(s.at))s.localSeen.push(s.at)
+ const complete=()=>{
+  if(sa&&s.saCount>=limit){
+   auto=null;openFinish();return
+  }
+  render()
+  if(auto==='down')defer(greedyStep,300)
+  if(auto==='sa')defer(randomStep,265)
+ }
+ if(accept){
+  animate('move',r.a,r.to,auto?250:420,complete)
+  if(motion)render()
+ }else complete()
+}
+function greedy(){
+ if(s.pending||motion)return
+ s.mode='walk';auto='down';s.held=null
+ greedyStep()
+}
+function greedyStep(){
+ if(auto!=='down')return
+ const around=edges(s.at)
+ // Look only at measured entries. Query one new neighbor at a time.
+ const lower=around.find(i=>isKnown(i)&&val(i)<val(s.at))
+ const to=lower??around.find(i=>!isKnown(i))
+ if(to==null){
+  auto=null
+  if(!s.localSeen.includes(s.at))s.localSeen.push(s.at)
+  s.held=null;render();return
+ }
+ sample(to,'down')
+}
+function beginSA(){
+ if(motion||s.full)return
+ clearTimeout(timer);auto=null
+ s.saBase={x:s.at,best:s.pending?s.pending.wasBest:s.best,count:s.rows.length}
+ s.mode='sa';s.heat=newHeat(s.bus);s.saCount=0;s.held=null
+ if(s.pending){s.pending.method='sa';prepareTicket()}
+ render()
+}
+function randomStep(){
+ if(s.pending||motion||s.mode!=='sa')return
+ const d=Math.random(),e=edges(s.at)
+ sample(e[Math.floor(d*e.length)],'sa',d)
+}
+function play(){
+ if(auto){pause();return}
+ if(motion||s.mode!=='sa')return
+ auto='sa'
+ if(s.pending)commit(algorithmDecision())
+ else randomStep()
+}
+function reconsider(){
+ if(!s.held||motion||auto)return
+ const r=s.rows.pop()
+ s.at=r.a
+ if(r.method==='sa'){
+  s.saCount--;s.heat=r.heat
+  r.again=true
+ }
+ s.held=null;s.pending=r;s.judgment=null
+ render()
+}
+function openFinish(){
+ stop()
+ if(!s.full&&s.mode!=='check'){
+  s.beforeStop=s.mode;s.mode='check';s.judgment=null
+ }
+ render()
+}
+function continueRun(){
+ s.mode=s.beforeStop;s.judgment=null
+ if(s.beforeStop==='sa'&&s.saCount>=limit){s.mode='walk';s.held=null;s.pending=null}
+ render()
+}
+function reveal(){
+ if(s.mode!=='check'||s.full||s.judgment==null)return
+ const h=indices.map(i=>isKnown(i)?val(i):source.evaluate(i))
+ const min=Math.min(...h)
+ s.full={h,min,global:indices.filter(i=>h[i]===min)}
+ s.inspect=s.localSeen.find(i=>val(i)>min)??s.localSeen.at(-1)??s.best;s.mode='review';s.hideFull=false
+ animate('reveal',0,end,1000,()=>render())
+ render()
+}
+
+let bindings=[]
+function btn(id,label,fn,type='',disabled=false){
+ bindings.push([id,fn])
+ return `<button id="${id}" class="${type==='link'?'':'action '+type}"${disabled?' disabled':''}>${label}</button>`
+}
+const link=(id,label,fn)=>btn(id,label,fn,'link')
+const note=t=>`<p class="note">${t}</p>`
+const info=t=>`<p class="readout">${t}</p>`
+function header(title,sub){
+ $('title').textContent=title;html('sub',sub)
+}
+function stats(){
+ $('who').textContent=s.bus?'当前':'小车'
+ $('here').textContent=val(s.at)+(s.bus?' 分':' 米')
+ $('best').textContent=val(s.best)+(s.bus?' 分':' 米')
+ $('phase').textContent=s.full&&!s.hideFull?'全图核对':`已测 ${s.probeCount} / ${end+1}`
+ $('new').lastChild.nodeValue=s.bus?'换批乘客':'换座山'
+ $('switchScene').textContent=s.bus?'回山谷':'校车排班'
+ $('reset').textContent=s.full?'新一轮':s.mode==='check'?'返回探索':'结束并核对'
+ $('reset').disabled=!!motion&&motion.kind==='reveal'
+ $('history').disabled=!s.rows.length
+ canvas.dataset.live=(!motion&&!auto&&!s.hideFull&&(s.full||(!s.pending&&s.mode==='walk')))?'yes':'no'
+ canvas.setAttribute('aria-label',`当前 ${costText(s.at)}。已测 ${s.probeCount} 个位置，已知最低 ${value(val(s.best))}。`+(s.full?'点图核对。':'方向键左右测量相邻点。'))
+}
+function render(){
+ if(!motion&&s.mode==='sa'&&s.saCount>=limit){openFinish();return}
+ const focus=document.activeElement?.id
+ bindings=[];stats();paint()
+ let {panel='',buttons='',links=''}=view()
+ html('panel',panel);html('actions',buttons);html('extra',links)
+ for(const [id,fn] of bindings)if($(id))$(id).onclick=fn
+ if($('heat'))$('heat').oninput=adjustHeat
+ if(focus&&$(focus)&&!$(focus).disabled&&focus!=='heat')$(focus).focus({preventScroll:true})
+}
+function view(){
+ if(s.full)return review()
+ if(s.mode==='check')return finishView()
+ const sa=s.mode==='sa',a=s.at,now=val(a),bus=s.bus,p=s.pending,held=s.held
+ if(auto||motion){
+  const scan=motion?.kind==='scan'
+  const target=scan?motion.b:p?.to
+  if(auto==='sa'){
+   const r=p??held,n=s.saCount+(held?0:1)
+   const t=r?.heat??s.heat
+   const metering=r&&r.diff>0?`<div class="odds"><div class="between"><span>接受 <b>${pct(r.p)}</b></span><span>签在 ${pct(r.u)}</span></div><div class="meter"><span style="width:${r.p*100}%"></span><i style="left:${r.u*100}%"></i></div></div>`:
+    `<strong>${scan?'测量后再决定':'没有变差，直接接受'}</strong>`
+   const verdict=held?`，<strong>${decision(held)}</strong>`:''
+   const live=scan?`随机试${leftRight(a,target)}边的 ${position(target)}，先${bus?'计算总等待时间':'测高度'}。`:
+    `${ioText(r.a)} → ${ioText(r.to)}，${change(r)}${verdict}。`
+   header(`模拟退火 · 第 ${n} / ${limit} 步`,live)
+   return {panel:`<div class="instrument live"><span>温度 ${fmt(t)}${held?' → '+fmt(s.heat):''}</span>${metering}</div>`,buttons:btn('pause','暂停',pause,'main')}
+  }
+  const name=auto==='down'?'只往更低处走':''
+  const sub=scan?`先试${leftRight(a,target)}边的 ${position(target)}，${bus?'算出总等待时间':'测出高度'}以后再决定。`:
+   p?`${costText(p.to)}，${change(p)}。`:held?`${ioText(held.to)}，${decision(held)}。现在从 ${position(a)} 继续。`:'每次只看相邻的候选点。'
+  header(name|| (scan?(bus?'正在计算等待时间':'正在测量这一格'):'从新位置继续'),sub)
+  return {panel:info(`当前 ${costText(a)}`),buttons:auto?btn('pause','暂停',pause,'main'):''}
+ }
+ if(p)return proposalView(p)
+ if(sa)return saView()
+ const vicinity=edges(a)
+ const atMinimum=local(a),noData=s.rows.length===0&&s.probeCount===1
+ const left=vicinity.filter(j=>!isKnown(j))
+ const probe=dir=>{
+  const dest=a+dir
+  if(!vicinity.includes(dest))return ''
+  const side=dir<0?'左':'右',name=bus?(dir<0?'早 1 分':'晚 1 分'):side+'边'
+  return btn(dir<0?'left':'right',isKnown(dest)?`${name} · ${val(dest)}${bus?' 分':' 米'}`:bus?`试${name}`:`测${side}边`,()=>sample(dest,'walk'),'probe')
+ }
+ const explore=probe(-1)+probe(1)
+ let panel='',links='',buttons=explore
+ if(noData){
+  header(bus?'第一班校车，几点发车合适？':vicinity.length===1?'从边界出发，下一点多高？':'看不见全图，先探哪一边？',
+   bus?'10 名同学等车。首班可在 17:00 至 17:20 发车，下一班 17:30。让大家的总等待时间尽量短。':
+   `找出 0 到 20 号点中最低的一处。小车只知道脚下的高度，${vicinity.length===1?'现在只能测相邻那一点。':'两边要测过才知道。'}`)
+  panel=info(`<strong>${costText(a)}</strong>`+(bus?'':'　x 是位置，f(x) 是高度。'))
+  links=link('meaning',bus?'怎样算总等待？':'为什么看不见全图？',bus?busMath:meaning)+link('start','换起点',pickStart)
+ }else if(atMinimum){
+  const other=val(s.best)<now
+  header(other?'这里是局部最低，别处却更低':'邻点都不比这里低，能停吗？',
+   `当前 ${ioText(a)}。${vicinity.map(j=>(bus?time(j):leftRight(a,j)+'邻')+'为 '+val(j)).join('，')}。这满足<strong>局部最小</strong>的条件。`)
+  panel=info(other?`你还测到过 ${value(val(s.best))}。`:`${s.probeCount} 个已知点，${end+1-s.probeCount} 个未知点。`)
+  buttons=btn('proof','这里是全局最低吗？',evidence,'main')+btn('sa','试试模拟退火',beginSA)
+  links=vicinity.map(j=>link(j<a?'left':'right',bus?`再试 ${time(j)}`:`我想试${leftRight(a,j)}边`,()=>sample(j,'walk'))).join('')
+ }else{
+  const lower=vicinity.find(i=>isKnown(i)&&val(i)<now)
+  const rejected=held&&!held.accept
+  header(rejected?`留在 ${position(a)}，再试哪里？`:`到了 ${position(a)}，再往哪边试？`,
+   lower!=null?`${costText(a)}。已测过的${leftRight(a,lower)}邻更低，可以回头，也可以继续探路。`:
+   left.length?`${costText(a)}。${left.length===1?'还有一边没测过。':'还不知道旁边有没有更低的点。'}`:`${costText(a)}。再选一边比较。`)
+  buttons=explore
+  links=link('down','让电脑只往低处走',greedy)+link('sa','交给模拟退火',beginSA)
+ }
+ if(held&&!atMinimum)links+=link('revise','改上一步',reconsider)
+ return {panel,buttons,links}
+}
+function change(r){
+ const delta=Math.abs(r.diff)
+ return r.diff===0?'代价相同':(s.bus?(r.diff>0?'多等 ':'少等 '):(r.diff>0?'升高 ':'降低 '))+value(delta)
+}
+function decision(r){return r.accept?'接受':'拒绝'}
+function proposalView(p){
+ if(p.method==='sa')return guessView(p)
+ const a=p.a,b=p.to,here=val(a),near=edges(a),all=near.every(isKnown)
+ const low=local(a)
+ const sub=`${ioText(a)} → ${ioText(b)}，${change(p)}。`
+ let why=low?'这里是局部最低点。再往外探，需要先离开这里。':
+  p.diff>0&&!all?'另一边还没测过。留在原处可以接着测。':
+  p.diff<0?'它比当前位置低。采用后，下次从那里继续试。':'试到这个点，不代表一定要采用它。'
+ if(low&&val(s.best)<here)why='这里是局部最低点，你还测到过更低的值。'
+ if(low&&observed().length===end+1)why='所有点都已测过。你已经可以核对全局最低值。'
+ header(p.diff>0?'试到更高的值，走不走？':p.diff<0?'发现更低的值，要采用吗？':'代价一样，要换位置吗？',sub+why)
+ const buttons=btn('take',s.bus?'采用 '+time(b):'走到 '+b+' 号点',()=>commit(true),'probe')+
+  btn('reject','留在原处',()=>commit(false),'probe')
+ let links=link('useSA','这一步让退火判断',beginSA)
+ if(low)links=link('proof','能确定全局最低吗？',evidence)+links
+ else if(s.bus)links=link('calc','核对等待时间',busMath)+links
+ else links+=link('meaning','测和走有什么区别？',meaning)
+ return {buttons,links}
+}
+function saView(){
+ const r=s.held
+ if(r&&r.method==='sa'){
+  const correct=r.guess==null?'':r.guess===r.accept?'判对了。':'再看依据。'
+  const result=r.diff>0?`签在 ${pct(r.u)}，绿区占 ${pct(r.p)}。${r.accept?'落在绿区内。':'落在绿区外。'}`:'新值不高于当前值，直接接受。'
+  header(`${decision(r)}，下一步从 ${position(s.at)} 继续`,`${correct}${result}温度 ${fmt(r.heat)} → ${fmt(s.heat)}。`)
+  return {panel:info(`当前 <strong>${ioText(s.at)}</strong>　已知最低 ${value(val(s.best))}`),buttons:btn('next','随机试下一格',randomStep,'main')+btn('play','自动走完',play),
+   links:(r.diff>0?link('retry','同一张签换温度',reconsider):'')+link('detail','看这一步',historyDialog)+link('rules','规则',rules)}
+ }
+ const stuck=local(s.at)&&edges(s.at).every(i=>val(i)>val(s.at))
+ header(stuck?(s.bus?'多等几分钟，也值得试吗？':'不肯上坡，就走不出这里'):'让电脑从这里接着找',
+  (stuck?'下一步一定会变差。次次拒绝会卡住，次次接受又容易走远。':'随机试一个相邻方案。')+
+  '<strong>模拟退火遇到更好或持平的方案就接受，变差才抽签。</strong>')
+ return {panel:info(`从 ${position(s.at)} 出发　温度 ${fmt(s.heat)}`)+note('每试一次都降温。同样的退步，越到后面越难被接受。'),
+  buttons:btn('next','随机测一个邻点',randomStep,'main')+btn('play','自动试 48 步',play),
+  links:link('rules','为什么要抽签？',rules)+link('backManual','继续自己测',manual)}
+}
+function manual(){stop();s.mode='walk';s.held=null;s.pending=null;s.saBase=null;render()}
+function guessView(r){
+ const rise=r.diff>0
+ const sub=(r.randomDirection==null&&!r.again?'方向由你选，退火决定走不走。':'')+`${ioText(r.a)} → ${ioText(r.to)}，${change(r)}。`
+ header(r.again?'同一张签，换个温度呢？':`第 ${s.saCount+1} 步，电脑会怎么选？`,sub+
+  (rise?r.again?'只改温度，观察绿区能否盖住刚才的签。':'签在绿区内就接受。温度越高，绿区越大。':'不比当前值差就接受，无需抽签。'))
+ const meter=`<div class="instrument"><label class="thermo"><span class="between"><span>温度</span><b id="temp">${fmt(r.heat)}</b></span><input id="heat" aria-label="温度" type="range" min=".01" max="${s.bus?130:75}" step="0.01" value="${r.heat}"></label>
+ <div class="odds"><div class="between"><span>接受 <b id="prob">${pct(r.p)}</b></span><span>签在 ${pct(r.u)}</span></div><div class="meter"><span id="fill" style="width:${r.p*100}%"></span><i style="left:${r.u*100}%"></i></div></div></div>`
+ return {panel:rise?meter:info(`温度 ${fmt(r.heat)}　当前 ${value(val(r.a))}　已知最低 ${value(val(s.best))}`),
+  buttons:btn('yes','会接受',()=>commit(true,true),'probe')+btn('no','会拒绝',()=>commit(false,false),'probe'),
+  links:link('solve','让电脑做这一步',()=>commit(algorithmDecision()))+link('play','自动走完',play)+link('rules','看规则',rules)}
+}
+function adjustHeat(e){
+ s.heat=Number(e.target.value);prepareTicket()
+ $('temp').textContent=fmt(s.pending.heat);$('prob').textContent=pct(s.pending.p)
+ $('fill').style.width=s.pending.p*100+'%'
+}
+function finishView(){
+ const n=observed().length,b=val(s.best),d=val(s.at)!==b,all=n===end+1
+ if(s.judgment==null){
+  header(d?'停在这里，应该交哪个值？':'现在能确认全局最低了吗？',d?`当前 ${value(val(s.at))}，测到过的最低值是 ${value(b)}。目标是让函数值尽可能小。`:
+   `已测 ${n} / ${end+1} 个点。绿旗记下 ${costText(s.best)}。`)
+  const uphill=s.saBase?s.rows.slice(s.saBase.count).filter(q=>q.method==='sa'&&q.diff>0):[]
+  const up=uphill.filter(r=>r.accept)
+  const panel=uphill.length?info(`退火试了 ${s.saCount} 步，遇到 ${uphill.length} 次变差，接受了 ${up.length} 次。`):''
+  const example=up[0]??uphill[0]
+  const replay=example?link('whyStep',up.length?'回看为何接受退步':'回看一次拒绝',()=>historyDialog(s.rows.indexOf(example))):''
+  return {panel,buttons:d?btn('answer1',`当前 ${value(val(s.at))}`,()=>answer(false),'probe')+btn('answer2',`纪录 ${value(b)}`,()=>answer(true),'probe'):
+   btn('answer1','能确认',()=>answer(all),'probe')+btn('answer2','证据还不够',()=>answer(!all),'probe'),links:replay+link('more','先继续探索',continueRun)}
+ }
+ const reason=d?`继续试要从 ${value(val(s.at))} 出发，停止时交出已测的 ${value(b)}。`:
+  all?'所有候选点都已测过，可以直接比较。':'没测过的地方可能还有更低的值。'
+ header(s.judgment?'判断正确':'再看现有证据',reason)
+ return {panel:info(all?'查看所有点的比较结果。':`接下来单独补测剩余 ${end+1-n} 个点，只作核对。`),
+  buttons:btn('reveal','揭开全图核对',reveal,'main'),links:link('more','先继续探索',continueRun)}
+}
+function answer(ok){s.judgment=ok;render()}
+function review(){
+ const {h,min,global}=s.full,i=s.inspect,v=h[i],delta=val(s.best)-min
+ const localNow=edges(i).every(j=>h[j]>=v)
+ const troughs=indices.filter(k=>edges(k).every(j=>h[j]>=h[k]))
+ const nextValley=troughs[(troughs.indexOf(i)+1)%troughs.length]
+ const other=!s.hideFull&&nextValley!==i?link('valley',s.bus?'比较局部最小值':'看另一个谷底',()=>{s.inspect=nextValley;render()}):''
+ const which=global.includes(i)?'是全局最低点，也满足局部最小条件':localNow?'是局部最低点，别处还有更低的值':'还有更低的相邻点'
+ const place=position(global[0])+(global.length>1?' 等 '+global.length+' 处':'')
+ header(s.hideFull?'搜索时只知道这些值':delta>0?`已知最低比全局最低高 ${value(delta)}`:'这轮找到了全局最低值',
+  s.hideFull?`只显示搜索时测过的 ${s.probeCount} 个点。核对时补测的点不算进搜索纪录。`:
+  `绿旗记录 ${value(val(s.best))}。全图最低在 <strong>${place}</strong>，值为 ${value(min)}。`)
+ const near=edges(i).map(j=>s.bus?`${time(j)} 等 ${h[j]} 分`:`${leftRight(i,j)}邻 ${h[j]}`).join('，')
+ const panel=s.hideFull?info('橙色圆点是搜索时测过的位置。'):info(`${ioText(i)}（${near}），${which}。`)+note('点图换个位置比较。全局最低一定也是局部最低，反过来未必成立。')
+ return {panel,buttons:btn('mask',s.hideFull?'再看全图':'只看当时所知',()=>{s.hideFull=!s.hideFull;render()})+
+  btn('another',s.bus?'换一批同学':'换到校车排班',()=>s.bus?launch(makeCase(true)):switchScene(),'main'),
+  links:other+(s.saBase&&s.saCount?link('compare','换种规则对照',compareDialog):'')+(s.bus?link('calc','核对等待时间',busMath):link('explain','从图像到函数',meaning))}
+}
+
+function popup(title,body){
+ if(motion||auto)pause()
+ $('modalTitle').textContent=title;html('content',body)
+ if(!$('modal').open)$('modal').showModal()
+ $('modal').scrollTop=0
+}
+const closeModal=()=>$('modal').close()
+function meaning(){
+ popup('从小车到函数',`<p>把一个方案编号为 <strong>x</strong>。试这个方案，才得到它的代价 <strong>f(x)</strong>。目标是找到让 f(x) 尽量小的 x。</p>
+ <div class="box"><p>山路上，x 是测点，f(x) 是高度。</p><p>校车排班中，x 是 17 点后多少分钟发车，f(x) 是所有人的等待时间之和。</p></div>
+ <p><strong>测</strong>只增加一条信息。<strong>走</strong>会改变下次从哪里出发。绿旗保存测过的最低值，即使小车后来离开也会保留。</p>
+ <p>真实问题可能需要一次仿真才能得到一个值。这张图只连接已测过的相邻位置，空白处还没有证据。</p>`)
+}
+const math=`<details><summary>接受概率怎样算？</summary><p>求最小时，令 Δ 等于新值减当前值。Δ ≤ 0 就接受。Δ &gt; 0 时，给定正温度 T，接受概率为 <strong>exp(−Δ / T)</strong>。</p>
+ <p>均匀抽取 0 到 1 之间的数 u。u 小于接受概率就走，否则留在原处。画面上的百分数取了近似值，判断时使用原值。</p></details>`
+const stepsText=`<p>每次随机选一个相邻方案，计算它的代价。变好或持平就接受，变差时抽签决定。退步越大，接受的机会越小。</p>
+ <p>接受就换到新方案，拒绝就留在原处。每试一次都降温。这里每步降到原来的 94%，最多试 48 步，最后报告见过的最好方案。</p>`
+function rules(){
+ popup('为什么给退步一次机会？',`<p>拒绝每次上坡，可能被困在浅谷。每次都走，又容易走远。模拟退火用抽签让小车有机会越过眼前的小坡。</p>
+ ${stepsText}<p>温度是控制冒险程度的数。前期可以多探索，临近结束时，更想在好位置附近找。降温后，同一段上坡更难被接受。</p>${math}`)
+}
+function lookup(){
+ popup('模拟退火',`<p>当方案太多、逐个求值代价太高时，可以靠随机的小改动寻找较优方案。偶尔接受退步，给自己走出局部最优的机会。</p>
+ <details><summary>局部最小和全局最小</summary><p>局部最小只需要和允许一步到达的邻居比较。全局最小要和所有可行方案比较。全局最小一定满足局部最小条件，反过来未必成立。</p>
+ <p>这里的函数只在 21 个整数位置上定义，连线只是为了看清变化。边界只有一个邻点，平手也算不更差。</p></details>
+ <details><summary>模拟退火怎样运行？</summary>${stepsText}<p>名字来自材料加热后再缓慢冷却的过程。温度和步数是示例参数，不是通用设置。有限次尝试没有全局最优保证。</p></details>
+ ${math}<details><summary>两次随机分别决定什么？</summary><p>第一次挑要试的方向。算出新值以后，只有变差才需要第二次随机决定是否接受。测过的点可以再次试，保存的函数值不用重算。</p></details>
+ <details><summary>地图、手动探索和自动搜索</summary><p>橙点表示已测位置，绿旗是已知最低，橙线连接相邻已测点。揭图后，浅色线段表示核对时才补全的部分，红圈标出全局最低点。</p><p>手动选择方向或改温度是教学实验。连续自动搜索按退火规则执行，只访问相邻点。核对时才遍历剩余位置，这一步不属于模拟退火。</p></details>`)
+}
+function pickStart(){
+ popup('先选起点，再测出它的值',`<p>新一轮会重新生成${s.bus?'乘客到站时间':'一条山路'}。选一个位置开始，此时只测这个点。</p>
+ <div class="centred"><label>起点 <select id="startIndex">${indices.map(i=>`<option value="${i}"${s.at===i?' selected':''}>${position(i)}</option>`).join('')}</select></label><button id="useStart" class="action main">开始测量</button></div>`)
+ $('useStart').onclick=()=>{const x=+$('startIndex').value;closeModal();launch(makeCase(s.bus,x))}
+}
+function graph(vals,mask,full=false,trace=null){
+ const n=indices.length,w=406,px=i=>12+i*(w-24)/(n-1),py=z=>108-z/(s.bus?300:90)*94
+ const segments=indices.slice(1).filter(i=>vals[i]!=null&&vals[i-1]!=null).map(i=>{
+  const known=mask[i]&&mask[i-1]
+  return `<line x1="${px(i-1)}" x2="${px(i)}" y1="${py(vals[i-1])}" y2="${py(vals[i])}" stroke="${known?'#077561':full?'#84a4a0':'#638397'}" stroke-width="${known?3:2}" ${known||full?'':'stroke-dasharray="4 3"'}/>`
+ }).join('')
+ const mark=trace?`<circle cx="${px(trace.after)}" cy="${py(vals[trace.after])}" r="8" fill="none" stroke="#036557" stroke-width="3"/>
+ <path d="M${px(trace.to)-5} ${py(vals[trace.to])-16}h10l-5 7Z" fill="#c24a14"/>`:''
+ return `<svg viewBox="0 0 406 121" role="img" aria-label="位置与函数值示意"><rect x="1" y="1" width="404" height="119" rx="10" fill="#edf5f3"/>
+ ${indices.map(i=>`<circle cx="${px(i)}" cy="113" r="1.6" fill="#99aba8"/>`).join('')}${segments}
+ ${vals.map((z,i)=>z==null?'':`<circle cx="${px(i)}" cy="${py(z)}" r="${mask[i]?4.5:2.5}" fill="${mask[i]?'#d55d2a':'#54807b'}"/>`).join('')}${mark}</svg>`
+}
+function evidence(){
+ const a=s.at,known=observed(),z=val(a),best=val(s.best),given=known.length
+ const label=`${ioText(a)}，${edges(a).map(j=>ioText(j)).join('，')}。`
+ const hasLower=best<z,all=given===end+1
+ popup('这个点一定是全局最低吗？',`<p>${label}</p><div class="tools">
+ <button class="action" id="sure">一定是</button><button class="action" id="unsure">还不能确定</button><button class="action" id="false">已经能排除</button></div>
+ <div id="reason" role="status"></div>`)
+ for(const id of ['sure','unsure','false'])$(id).onclick=()=>{
+  const correct=id===(hasLower?'false':all?'sure':'unsure')
+  const feedback=correct?'判断正确。':'再看一下证据。'
+  if(hasLower||all||s.bus){
+   html('reason',`<p>${feedback}${hasLower?`你已经测到更低的值 ${costText(s.best)}。`:all?'所有可行位置都测过了，当前值不高于任何一个。':`目前只算过 ${given} 个发车时刻。把首班车挪到另一批人刚好赶得上的时刻，结果可能更好。`}</p>`);return
+  }
+  const hidden=indices.filter(j=>!isKnown(j))
+  const far=hidden.reduce((u,v)=>Math.abs(u-a)>Math.abs(v-a)?u:v)
+  const fake=indices.map(i=>isKnown(i)?val(i):Math.round(z+(85-z)*(.54+.28*Math.sin(i*.77))))
+  const other=fake.map((v,i)=>isKnown(i)?v:Math.min(v,Math.max(2,Math.floor(z*.55))+Math.abs(i-far)*10))
+  html('reason',`<p>${feedback}橙点是你的实测值。下面是两种假想的函数，虚线都能接上这些点。</p>
+  <div class="poss"><b>可能一　这里就是最低点</b>${graph(fake,s.h.map(v=>v!==null))}
+  <b>可能二　别处还有更低点</b>${graph(other,s.h.map(v=>v!==null))}</div>
+  <p>和邻点比过，只能确认<strong>局部最小</strong>。要弄清远处的情况，就得先离开这里。</p>
+  <div class="tools"><button id="fromProof" class="action main">试试模拟退火</button></div>`)
+  $('fromProof').onclick=()=>{closeModal();beginSA()}
+  $('reason').scrollIntoView({block:'nearest'})
+ }
+}
+function historyDialog(at=null){
+ const rows=s.rows
+ if(!rows.length)return
+ popup('试过哪些位置？',`<div class="between"><button class="soft" id="prev">上一步</button><strong id="index"></strong><button id="nxt" class="soft">下一步</button></div><input id="scrub" type="range" aria-label="查看第几次尝试" min="1" max="${rows.length}" value="${rows.length}" ${rows.length===1?'disabled':''}/><div id="rowinfo"></div>`)
+ let k=Number.isInteger(at)&&at>=0&&at<rows.length?at:rows.length-1
+ const show=()=>{
+  const r=rows[k],algorithm=r.method==='sa'
+  const vals=Array(end+1).fill(null)
+  vals[s.start]=val(s.start)
+  for(const q of rows.slice(0,k+1))vals[q.to]=val(q.to)
+  const known=vals.map(z=>z!=null)
+  const best=Math.min(...vals.filter(z=>z!=null))
+  $('scrub').value=k+1
+  $('prev').disabled=k===0;$('nxt').disabled=k===rows.length-1
+  $('index').textContent=`${k+1} / ${rows.length}`
+  html('rowinfo',`${graph(vals,known,false,r)}<div class="note">橙色箭头是试探点，绿圈是决定后的位置。</div><p>${algorithm?'退火':r.method==='walk'?'手动':'只往低处走'} · ${r.fresh?'首次测量':'复用已有值'}</p>
+   <p>${ioText(r.a)} → 试 ${ioText(r.to)}，${change(r)}。</p>
+   ${algorithm?`<p>温度 ${fmt(r.heat)} → ${fmt(r.heat*cool)}。${r.diff>0?`接受机会 ${pct(r.p)}，签在 ${pct(r.u)}。`:'没有变差，直接接受。'}</p>`:''}
+   <div class="box"><strong>${decision(r)}</strong>，下一步从 ${position(r.after)} 开始。此时已知最低 ${value(best)}。</div>`)
+ }
+ $('scrub').oninput=e=>{k=Number(e.target.value)-1;show()}
+ $('prev').onclick=()=>{k--;show()};$('nxt').onclick=()=>{k++;show()};show()
+}
+function compareDialog(){
+ if(!s.full||!s.saBase)return
+ const moves=s.rows.slice(s.saBase.count).filter(r=>r.method==='sa'),h=s.full.h
+ const sims=['只接受不变差','保持初温','本轮退火'].map((name,key)=>{
+  let x=s.saBase.x,best=h[s.saBase.best]
+  for(const r of moves){
+   const e=edges(x),d=r.randomDirection??(r.to<r.a ? .25 : .75),to=e[Math.floor(d*e.length)],change=h[to]-h[x]
+   const accept=change<=0||(key!==0&&r.u<prob(change,key===2?r.heat:moves[0].heat))
+   if(accept)x=to
+   best=Math.min(h[x],best)
+  }
+  return {name,last:h[x],best}
+ })
+ popup('同一组方向和签',`<p>只复盘最近一轮退火中已做决定的 ${moves.length} 步。三种走法都从 ${position(s.saBase.x)} 出发，继承当时的最低纪录。${s.pending?'最后一个候选点只测了值，还没做决定，不计入对照。':''}</p>
+ <div class="box"><div class="compare"><span>走法</span><span>最后值</span><span>最低值</span></div>${sims.map(q=>`<div class="compare"><span>${q.name}</span><span>${q.last}</span><strong>${q.best}</strong></div>`).join('')}</div>
+ <p>第一种从不接受变差，第二种温度保持在 ${fmt(moves[0].heat)}。最后一种采用你这轮的实际温度。每一步都从各自的位置出发，端点只有一个邻居。</p>
+ <p>原本没有变差的步子不需要抽签。复盘时若另一路变差，就用该步预留的随机数。单次结果不能证明哪种走法总能取胜。</p>`)
+}
+function busMath(){
+ const x=s.full?(s.hideFull?s.at:s.inspect):(s.pending?.to??s.at)
+ popup('怎样计算总等待时间？',`<p>假设 10 名同学陆续到站，座位足够。首班 ${time(x)}，第二班 17:30。同时到站也能上车。</p>
+ <div class="box"><div class="compare"><span>到站</span><span>乘车</span><span>等候</span></div>
+ ${source.arrivals.map(a=>`<div class="compare"><span>${time(a)}</span><span>${time(a<=x?x:30)}</span><span>${waitCost(a,x)} 分</span></div>`).join('')}</div>
+ <p>等候时间相加，<strong>f(${x}) = ${s.h[x]??s.full.h[x]} 分钟</strong>。首班稍晚，车上的人会多等，但也可能让刚才没赶上的同学少等很多。</p>`)
+}
+
+const student=`<div class="folio"><b>MMG　大学数学建模</b><span>优化方法　/　学生讲义</span></div>
+<h1>模拟退火 · 看不见全图，怎样找最低点？</h1>
+<p class="lead">目标是找到让函数 f(x) 尽量小的位置 x。选一个 x，计算一次，才知道这个位置的值。模拟退火是一种在有限尝试中寻找较优方案的算法。</p>
+<h2>测过、采用过、见过的最好值</h2>
+<table><thead><tr><th>图像</th><th>函数</th><th>校车发车时间</th></tr></thead>
+<tbody><tr><td>小车所在点</td><td>当前方案 x</td><td>暂定的发车时刻</td></tr>
+<tr><td>试探左邻或右邻</td><td>候选方案 x′</td><td>早或晚一分钟</td></tr>
+<tr><td>一个点的高度</td><td>代价 f(x)</td><td>十人等待时间之和</td></tr>
+<tr><td>绿旗</td><td>已经测到的最低值</td><td>目前总等待最短的方案</td></tr></tbody></table>
+<h2>为什么局部最低可能还不够？</h2>
+<p>局部最小只跟允许一步到达的邻居比较，全局最小需要跟全部可行点比较。全局最小一定也是局部最小，反过来未必成立。只接受更低的点，可能走不出浅谷。</p>
+<div class="work"><b>每一步先测，再决定</b><p>随机挑一个邻居，算出新值。没变差就接受，变差才抽签。接受就从新位置继续，拒绝就留在原处。另存已知最低值和它的位置。每次尝试后都降低温度。</p></div>
+<h2>为什么同一段上坡，决定会不同？</h2>
+<p>设 Δ = f(x′) − f(x)。Δ &gt; 0 时，接受概率为 <strong>exp(−Δ / T)</strong>，T 为正温度。比如增加 10，温度从 20 降到 5，接受机会从约 60.7% 降到 13.5%。同一张 40% 的签，前者接受，后者拒绝。</p>
+<h2>停止时能保证什么？</h2>
+<p>交出见过的最好方案。有限次搜索不能保证全局最优。本例只有 21 个位置，能在搜索结束后另外算完剩下的点，核对差距。实际问题中，穷举可能代价很高。</p>
+<div class="imprint">MMG　·　模拟退火　　V12<span>学生讲义　1 / 1</span></div>`
+const teacher=`<div class="folio"><b>MMG　大学数学建模</b><span>优化方法　/　教师说明</span></div>
+<h1>学生的判断用了哪些信息？</h1>
+<p class="lead">先让学生独立试探，暂缓揭图。看他能否区分尚未测量、已经测量、当前采用和历史最好这几种状态。</p>
+<h2>一　小车还没动，为什么已经知道旁边的高度？</h2>
+<p>测量相当于计算候选方案的函数值，移动才是采用这个方案。第一次测量前，两边都未知，任选方向都有道理。测完后追问，假如拒绝这一步，下一次还能从哪里出发？</p>
+<h2>二　左右都更高，能证明全局最低吗？</h2>
+<p>点击“让电脑只往低处走”，直到邻点都已测完。若没有更低的已知点，打开局部与全局的判断题。两幅假想曲线共有全部实测值，远处最低值可以完全不同。请学生指出，哪部分还缺证据。</p>
+<h2>三　随机性在哪两处起作用？</h2>
+<p>先随机挑一个邻居，再在变差时用另一个随机数决定是否接受。让学生预测一次上坡，之后用同一张签改温度。请他解释为什么高温更容易接受，并指出第一次随机和第二次随机分别改变了什么。</p>
+<h2>四　核对时补测的点，算法之前知道吗？</h2>
+<p>结束时先记录当前值和已知最低值，再揭开全图。任选一个局部最低点跟全局最低点比较。切回“只看当时所知”，要求学生说明搜索的证据边界。即使这次恰好找到最优，也不能据此保证下次成功。</p>
+<div class="work"><b>迁移到校车排班</b><p>首班稍晚，早到的乘客会多等，晚到的可能刚好赶上。请学生用一组实际计算说明这种变化，再尝试找总等待时间最少的首班时刻。</p></div>
+<p>本例用一维离散函数演示，连线不代表测过中间值。人工选择起点和调温是教学实验。学习效果还需要真实试学验证。</p>
+<div class="imprint">MMG　·　模拟退火　　V12<span>教师说明　1 / 1</span></div>`
+let scrollPos=0
+function currentProfile(){
+ const visible=s.full&&!s.hideFull
+ return `<figure class="profile">${graph(visible?s.full.h:s.h,s.h.map(v=>v!=null),visible)}<figcaption>${s.bus?'校车排班':'山谷测绘'}　橙点为搜索时已知位置${visible?'，灰点为结束后补测':''}。当前 ${ioText(s.at)}，纪录 ${ioText(s.best)}。</figcaption></figure>`
+}
+function openPaper(key){
+ pause()
+ if($('paper').hidden)scrollPos=window.scrollY
+ document.querySelector('main').hidden=true;$('paper').hidden=false
+ const study=key==='student'
+ html('paper',`<nav><button id="resume">← 回到探索</button><button class="soft" id="switch">${study?'教师说明':'学生讲义'}</button><button id="print" class="soft">打印</button></nav><article>${(study?student:teacher).replace('</h1>','</h1>'+currentProfile())}</article>`)
+ $('resume').onclick=()=>{
+  $('paper').hidden=true;document.querySelector('main').hidden=false;resize();render();window.scrollTo(0,scrollPos)
+ }
+ $('switch').onclick=()=>openPaper(study?'teacher':'student')
+ $('print').onclick=()=>window.print()
+ window.scrollTo(0,0)
+}
+function requestNew(){
+ if(!s.full&&(s.probeCount>1||s.pending)){
+  popup('重新开始一轮？',`<p>本轮的测量记录会清空，${s.bus?'到站时间':'地形'}也会重新生成。可以先结束核对或保留当前探索。</p><div class="tools"><button class="soft" id="stay">继续当前探索</button><button class="action main" id="replace">重新生成</button></div>`)
+  $('stay').onclick=closeModal;$('replace').onclick=()=>{closeModal();launch(makeCase(s.bus))}
+ }else launch(makeCase(s.bus))
+}
+function interact(i){
+ if(motion||auto||s.hideFull)return
+ if(s.full){s.inspect=i;render();return}
+ if(s.pending||s.mode!=='walk'||i===s.at)return
+ sample(s.at+Math.sign(i-s.at),'walk')
+}
+canvas.onkeydown=e=>{
+ if(!['ArrowLeft','ArrowRight'].includes(e.key))return
+ e.preventDefault()
+ const next=clip((s.full?s.inspect:s.at)+(e.key==='ArrowLeft'?-1:1),0,end)
+ interact(next)
+}
+canvas.onclick=e=>{
+ const x=e.clientX-canvas.getBoundingClientRect().left
+ const i=clip(viewLo+Math.round((x-ax)/gap),0,end)
+ interact(i)
+}
+$('new').onclick=requestNew
+$('switchScene').onclick=switchScene
+$('lookup').onclick=lookup
+$('reset').onclick=()=>s.full?launch(makeCase(s.bus)):s.mode==='check'?continueRun():openFinish()
+$('history').onclick=historyDialog
+$('student').onclick=()=>openPaper('student')
+$('teacher').onclick=()=>openPaper('teacher')
+$('close').onclick=closeModal
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(motion||auto))pause()})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('paper').hidden)$('resume').click()})
+launch(makeCase())
+new ResizeObserver(()=>{if(canvas.clientWidth&&(canvas.clientWidth!==W||canvas.clientHeight!==H))resize()}).observe(canvas)
+
+</script>
+</body>
+</html>

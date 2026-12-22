@@ -1,12 +1,14 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import MathMark from './components/MathMark.jsx'
 import { persist, workspacePayload } from './lib/workspacePersistence.js'
+import { useModalDismiss } from './lib/useModalDismiss.js'
 import { loadSettings, loadTheme, saveTheme, getCurrentWsId, setCurrentWsId } from './store.js'
 import { loadWorkspace, saveWorkspace, listWorkspaces, deleteWorkspace, exportWorkspaceBackup, importWorkspaceBackup, trackUsage } from './api.js'
-import { IconSearch, IconLayers, IconPlay, IconBook, IconCompass, IconCode, IconHome, IconGear, IconSun, IconMoon, IconEdit, IconTrash, IconMenu, IconClose } from './components/Icons.jsx'
+import { IconSearch, IconLayers, IconBook, IconCompass, IconCode, IconHome, IconGear, IconSun, IconMoon, IconEdit, IconTrash, IconMenu, IconClose } from './components/Icons.jsx'
 
 const Workbench = React.lazy(() => import('./pages/Workbench.jsx'))
 const Modeling = React.lazy(() => import('./pages/Modeling.jsx'))
+const MoAssistant = React.lazy(() => import('./components/MoAssistant.jsx'))
 const Coding = React.lazy(() => import('./pages/Coding.jsx'))
 const Settings = React.lazy(() => import('./pages/Settings.jsx'))
 const LearningEntry = React.lazy(() => import('./pages/LearningEntry.jsx'))
@@ -14,8 +16,7 @@ const QuickOpen = React.lazy(() => import('./components/QuickOpen.jsx'))
 const Method = React.lazy(() => import('./pages/Cards.jsx').then(m=>({default:m.Reader})))
 const LEARN = [
   { id: 'home', label: '首页', icon: <IconHome size={17}/> },
-  { id: 'university', label: '大学学习', icon: <IconBook size={17}/> },
-  { id: 'university/experiments', label: '大学实验', icon: <IconPlay size={17}/> },
+  { id: 'university', label: '大学', icon: <IconBook size={17}/> },
   { id: 'secondary', label: '中学学习', icon: <IconLayers size={17}/> },
 ]
 const pageLoading = <div className="page-loading" role="status">页面加载中…</div>
@@ -27,6 +28,7 @@ const VIEWS = [
 ]
 
 const UNIVERSITY_VIEWS = ['university', 'university/experiments']
+const LEAVE_SETTINGS = '模型设置有未保存的修改，确定离开吗？离开后这些修改会丢失。'
 const ENTRY_VIEWS = ['home', ...UNIVERSITY_VIEWS, 'secondary']
 
 function getView() {
@@ -47,6 +49,10 @@ export default function App() {
   const wsCollapsed = view !== 'settings' && collapsed
   const [lookup, setLookup] = useState(false)
   const [method, setMethod] = useState(null)
+  const [moReturn, setMoReturn] = useState(null)
+  const mo = useRef(null)
+  const [evidenceFocus, setEvidenceFocus] = useState(null)
+  const [studyDraft, setStudyDraft] = useState(null)
   useEffect(()=>{
     function hotkey(e){
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==='k' && !e.isComposing && !document.querySelector('dialog[open], [aria-modal="true"]')){
@@ -103,6 +109,9 @@ export default function App() {
     return () => clearTimeout(t)
   }, [toast])
 
+  const viewRef = useRef(view)
+  viewRef.current = view
+  const settingsDirty = useRef(false)
   const wsRef = useRef(null)
   wsRef.current = ws
   const wsIdRef = useRef(wsId)
@@ -111,11 +120,13 @@ export default function App() {
   const [dialogBusy, setDialogBusy] = useState(false)
   const deleting = useRef(null)
   const writes = useRef(Promise.resolve())
+  const savingId = useRef(null)
   const saved = useRef(null)
   const version = useRef(null)
   const [conflictId, setConflictId] = useState(null)
   const switchSeqRef = useRef(0)
   const backupInputRef = useRef(null)
+  const wsDialogDismiss = useModalDismiss(Boolean(wsDialog), () => { if (!dialogBusy) setWsDialog(null) })
 
   useEffect(() => { wsIdRef.current = wsId }, [wsId])
 
@@ -127,6 +138,8 @@ export default function App() {
 
   // hash 路由
   function setView(nextView) {
+    if (nextView !== 'settings') setMoReturn(null)
+    if (nextView !== 'workbench') setStudyDraft(null)
     if (nextView !== 'workbench') pendingReadingFocus.current = false
     setRoute((route) => route.view === nextView ? route : {
       view: nextView,
@@ -137,6 +150,13 @@ export default function App() {
   useEffect(() => {
     const onHash = () => {
       const v = getView()
+      if (viewRef.current === 'settings' && v !== 'settings' && settingsDirty.current) {
+        if (!window.confirm(LEAVE_SETTINGS)) {
+          history.replaceState(null, '', '#/settings')
+          return
+        }
+        settingsDirty.current = false
+      }
       setView(v)
       setLookup(false)
       setMobileMenuOpen(false)
@@ -146,6 +166,10 @@ export default function App() {
   }, [])
 
   function go(v) {
+    if (view === 'settings' && v !== 'settings' && settingsDirty.current) {
+      if (!window.confirm(LEAVE_SETTINGS)) return
+      settingsDirty.current = false
+    }
     closeMobileMenu()
     location.hash = `#/${v}`
     setView(v)
@@ -194,11 +218,14 @@ export default function App() {
       if (snapshot.id !== wsIdRef.current) return
       if (snapshot === saved.current) return
       let updatedAt
+      savingId.current = snapshot.id
       try {
         updatedAt = await persist(snapshot, version.current)
       } catch (error) {
         if (error.status === 409 && snapshot.id === wsIdRef.current) setConflictId(snapshot.id)
         throw error
+      } finally {
+        savingId.current = null
       }
       if (snapshot.id !== wsIdRef.current) return
       version.current = updatedAt ?? version.current
@@ -220,7 +247,7 @@ export default function App() {
     } while (snapshot !== wsRef.current)
   }
 
-  // 自动保存：首次获得工作区 id 时立即落库，之后防抖 800ms；pagehide 强刷
+  // 首次获得工作区 id 或附件发生变化时立即安排保存，普通编辑防抖 800ms。
   const lastWorkspace = useRef(null)
   useEffect(() => {
     const previous = lastWorkspace.current
@@ -250,15 +277,30 @@ export default function App() {
     return () => { current = false; clearTimeout(t) }
   }, [ws, saveRetry])
 
-  // 关闭/刷新页面时强刷保存
+  // 未确认时让用户有机会留在页面。不要在另一次写入尚未返回时用旧版本抢写。
   useEffect(() => {
-    const flush = () => {
+    const pending = () => {
       const current = wsRef.current
-      if (current && current !== saved.current && deleting.current !== current.id) persist(current, version.current, true)
+      return current && current !== saved.current && deleting.current !== current.id ? current : null
     }
+    const warn = event => {
+      if (!pending()) return
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    const flush = event => {
+      const current = pending()
+      if (!event.persisted && current && savingId.current !== current.id && conflictId !== current.id) {
+        persist(current, version.current, true)
+      }
+    }
+    addEventListener('beforeunload', warn)
     addEventListener('pagehide', flush)
-    return () => removeEventListener('pagehide', flush)
-  }, [])
+    return () => {
+      removeEventListener('beforeunload', warn)
+      removeEventListener('pagehide', flush)
+    }
+  }, [conflictId])
 
   // 服务端支持按指定 ID 新建，首次输入即分配 ID，多次更新直接合并到同一份状态。
   function ensureWorkspace() {
@@ -500,6 +542,8 @@ export default function App() {
   }
 
   const pageProps = {
+    askMo: (quote, question) => mo.current?.open(quote, question),
+    minimizeMo: () => mo.current?.minimize(),
     settings,
     ws,
     patchWs,
@@ -509,9 +553,19 @@ export default function App() {
     onExpandSidebar: () => setWsCollapsed(false),
   }
   const isEntry = ENTRY_VIEWS.includes(view)
+  const isLearnActive = (id) => id === 'university' ? UNIVERSITY_VIEWS.includes(view) : view === id
+  // Only the loaded problem is a destination. A recent item may be a different workspace.
+  const studyTarget = ws?.id === wsId && ws?.problemText?.trim() && view !== 'secondary' ? {
+    title: ws.title || ws.problemText.trim().split('\n')[0],
+    returnToProblem: () => go('workbench'),
+    preview(card) {
+      setStudyDraft({ workspaceId: ws.id, card })
+      go('workbench')
+    },
+  } : null
   const resumeWorkspace = wsList.find((item) => item.id === wsId) || wsList[0]
   const recentWs = resumeWorkspace
-    ? [resumeWorkspace, ...wsList.filter(w => w.id !== resumeWorkspace.id).slice(0, isEntry ? 0 : 3)]
+    ? [resumeWorkspace, ...wsList.filter(w => w.id !== resumeWorkspace.id).slice(0, isEntry ? 2 : 3)]
     : []
   const visibleWs = showAllWs
     ? wsList.filter(w => (w.title || '未命名题目').toLowerCase().includes(wsQuery.trim().toLowerCase()))
@@ -573,8 +627,8 @@ export default function App() {
             <span className="ic"><IconSearch size={17}/></span>
             {!wsCollapsed && <>快速打开<kbd>Ctrl K</kbd></>}
           </button>
-          {LEARN.map(page=><button key={page.id} className={'nav-item'+(view===page.id?' active':'')}
-            onClick={()=>go(page.id)} aria-current={view===page.id?'page':undefined} title={page.label} aria-label={page.id==='university'&&!isEntry?'返回大学生学习入口':page.label}>
+          {LEARN.map(page=><button key={page.id} className={'nav-item'+(isLearnActive(page.id)?' active':'')}
+            onClick={()=>go(page.id)} aria-current={isLearnActive(page.id)?'page':undefined} title={page.label} aria-label={page.id==='university'&&!isEntry?'返回大学生学习入口':page.label}>
             <span className="ic">{page.icon}</span>{!wsCollapsed && page.label}
           </button>)}
         </div>
@@ -608,7 +662,7 @@ export default function App() {
                   <button className="sb-ws-main" aria-label={w.title || '未命名题目'} aria-description={w.updatedAt ? new Date(w.updatedAt).toLocaleString('zh-CN') : undefined} disabled={workspaceCreating || backupBusy} onClick={() => { resumeLearning(w.id); closeMobileMenu() }} title={w.title || '未命名题目'} aria-current={wsId === w.id ? 'true' : undefined}>
                     <span className="sb-ws-title">{w.title || '未命名题目'}
                       {w.updatedAt && <small>{new Date(w.updatedAt).toLocaleString('zh-CN', {
-                        month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+                        month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit',
                       })}</small>}
                     </span>
                   </button>
@@ -661,18 +715,19 @@ export default function App() {
         </div>
       </aside>
       <Suspense fallback={null}>
-        {lookup && <QuickOpen pages={[...LEARN,...VIEWS,{id:'settings',label:'模型设置'}]} workspaces={wsList}
+        {lookup && <QuickOpen pages={[...LEARN.map(page => page.id === 'university' ? { ...page, label: '大学学习' } : page),{id:'university/experiments',label:'大学实验'},...VIEWS,{id:'settings',label:'模型设置'}]} workspaces={wsList}
           close={()=>setLookup(false)} select={item=>{
             setLookup(false)
             if(item.type==='工作区') resumeLearning(item.id)
             else if(item.type==='大学方法'||item.type==='探索实验') setMethod(item.id)
             else go(item.id)
           }}/>}
-        {method && <Method initial={method} scope="study" onClose={()=>setMethod(null)} />}
+        {method && <Method initial={method.card || method} initialAction={method.action ? method : null}
+          scope={method.action ? 'experiment' : 'study'} studyTarget={studyTarget} onClose={()=>setMethod(null)} />}
       </Suspense>
       <main className="content" inert={workspaceCreating || backupBusy ? '' : undefined} aria-busy={workspaceCreating || backupBusy} style={{ minWidth: 0, overflow: 'hidden' }}>
         <Suspense fallback={pageLoading}>
-          {isEntry && <LearningEntry onLookup={()=>setLookup(true)} view={view} theme={theme} onToggleTheme={toggleTheme} resumeWorkspace={resumeWorkspace} onStart={startLearning} onResume={resumeLearning} />}
+          {isEntry && <LearningEntry onLookup={()=>setLookup(true)} view={view} theme={theme} onToggleTheme={toggleTheme} resumeWorkspace={resumeWorkspace} onStart={startLearning} onResume={resumeLearning} studyTarget={studyTarget} />}
         </Suspense>
         {wsId && !ws && VIEWS.some(item => item.id === view) && (
           <div className="page-loading" role="status">
@@ -687,12 +742,13 @@ export default function App() {
           {/* 工作台首次进入时加载，切页后保留已挂载的状态。 */}
           <Suspense fallback={view === 'workbench' ? pageLoading : null}>
             <div ref={focusReadingInput} className={`page-view ${view === 'workbench' ? 'active' : ''}`}>
-              {visited.has('workbench') && <Workbench {...pageProps} workspaceCreating={workspaceCreating} onNewWorkspace={() => newWorkspace()} />}
+              {visited.has('workbench') && <Workbench {...pageProps} workspaceCreating={workspaceCreating} onNewWorkspace={() => newWorkspace()}
+                studyDraft={view === 'workbench' ? studyDraft : null} consumeDraft={setStudyDraft} />}
             </div>
           </Suspense>
           <div className={`page-view ${view === 'modeling' ? 'active' : ''}`}>
             <Suspense fallback={pageLoading}>
-              {visited.has('modeling') && <Modeling {...pageProps} />}
+              {visited.has('modeling') && <Modeling {...pageProps} evidenceFocus={view === 'modeling' ? evidenceFocus : null} clearEvidenceFocus={setEvidenceFocus} />}
             </Suspense>
           </div>
           <div className={`page-view ${view === 'coding' ? 'active' : ''}`}>
@@ -702,9 +758,16 @@ export default function App() {
           </div>
         </>}
         <Suspense fallback={pageLoading}>
-          {view === 'settings' && <Settings settings={settings} setSettings={setSettings} />}
+          {view === 'settings' && <Settings settings={settings} setSettings={setSettings} onDirtyChange={(dirty) => { settingsDirty.current = dirty }}
+            returnToMo={moReturn ? () => go(moReturn) : null} />}
         </Suspense>
       </main>
+      <Suspense fallback={null}>
+        {!['home', 'secondary'].includes(view) && (!wsId || ws?.id === wsId) && <MoAssistant key={wsId || 'study'} ref={mo}
+          {...pageProps} view={view} blocked={!!(lookup || workspaceCreating || backupBusy || mobileMenuOpen || wsDialog)}
+          navigate={go} configure={() => { setMoReturn(view); go('settings') }}
+          openCard={setMethod} onLocate={receipt => { setEvidenceFocus(receipt); go('modeling') }} />}
+      </Suspense>
       {workspaceCreating ? <div className="toast" role="status">正在创建新工作区，请稍候…</div>
         : conflictId && conflictId === ws?.id
           ? <div className="toast save-error" role="alert">
@@ -721,25 +784,25 @@ export default function App() {
           ? <div className="toast save-error" role="status"><span>工作区保存失败，当前修改仍保留</span><button type="button" onClick={() => setSaveRetry((count) => count + 1)}>重试保存</button></div>
           : toast && <div className="toast" role="status">{toast}</div>}
       {wsDialog && (
-        <div className="scrim" onClick={() => !dialogBusy && setWsDialog(null)}>
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="scrim" {...wsDialogDismiss}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="ws-dialog-title" onClick={(e) => e.stopPropagation()}>
             {wsDialog.mode === 'rename' ? (
               <>
-                <h2>重命名工作区</h2>
+                <h2 id="ws-dialog-title">重命名工作区</h2>
                 <p className="sub">给这个工作区换个更好认的名字。</p>
                 <input
                   className="bk-input"
                   value={wsDialog.value}
                   onChange={(e) => setWsDialog((prev) => (prev ? { ...prev, value: e.target.value } : prev))}
                   autoFocus
-                  onKeyDown={(e) => { if (e.key === 'Enter') submitWsDialog() }}
+                  onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) submitWsDialog() }}
                   placeholder="输入名称"
                   style={{ width: '100%' }}
                 />
               </>
             ) : (
               <>
-                <h2>删除工作区</h2>
+                <h2 id="ws-dialog-title">删除工作区</h2>
                 <p className="sub">确定删除「{wsDialog.title}」吗？这个工作区会从列表中移除。</p>
                 <div className="hint">这一步无法撤销。</div>
               </>
@@ -747,7 +810,7 @@ export default function App() {
             {wsDialog.error && <p className="alert error" role="alert">{wsDialog.error}</p>}
             <div className="sheet-actions">
               <button className="btn btn-ghost" disabled={dialogBusy} onClick={() => setWsDialog(null)}>取消</button>
-              <button className={`btn ${wsDialog.mode === 'delete' ? 'btn-accent' : 'btn-primary'}`} disabled={dialogBusy} onClick={submitWsDialog}>
+              <button className={`btn ${wsDialog.mode === 'delete' ? 'btn-danger' : 'btn-primary'}`} disabled={dialogBusy || (wsDialog.mode === 'rename' && !wsDialog.value?.trim())} onClick={submitWsDialog}>
                 {wsDialog.mode === 'delete' ? '删除' : '保存'}
               </button>
             </div>

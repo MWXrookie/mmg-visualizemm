@@ -12,6 +12,9 @@
   --on-status: #ffffff;
   --reading: var(--primary); --modeling: #445d96; --coding: #71528f;
   --teal: #0f766e; --on-teal: #ffffff;
+  --assistant-fill: #344971; --on-assistant: #ffffff;
+  --role-constraint: #c27803; --role-target: #1d4ed8; --role-known: #0f766e; --role-assumption: #6d28d9; --role-bg: #7c6f64;
+  --on-role: #ffffff; --role-guide: #1d4ed8; --role-guide-rule: #1d4ed8; --role-guide-soft: #eef4ff;
   --chrome: #f7faf7; --paper: #fafbf9;
   --action-fill: var(--primary);
   --grad: linear-gradient(var(--action-fill), var(--action-fill));
@@ -67,6 +70,9 @@
   --on-status: #101218;
   --reading: var(--primary); --modeling: #adbef3; --coding: #d5b8ee;
   --teal: #62a38a; --on-teal: #101614;
+  --assistant-fill: #3e5a8a; --on-assistant: #ffffff;
+  --role-constraint: #e5a93b; --role-target: #6366f1; --role-known: #2ec492; --role-assumption: #b580ff; --role-bg: #b5aba0;
+  --on-role: #0c0e12; --role-guide: #7eb0ff; --role-guide-rule: #4c8bf5; --role-guide-soft: #1b2232;
   --chrome: #132225; --paper: #172528;
   --accent-soft: color-mix(in srgb, var(--primary) 14%, var(--chrome));
   --accent-soft-2: color-mix(in srgb, var(--primary) 8%, var(--chrome));
@@ -140,6 +146,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 .btn-primary:hover:not(:disabled) { background: var(--primary-strong); border-color: var(--primary-strong); filter: none; }
 .btn-accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn-accent:hover:not(:disabled) { filter: brightness(1.06); }
+.btn-danger { border-color: color-mix(in srgb, var(--err) 45%, var(--border)); background: transparent; color: var(--err); }
+.btn-danger:hover:not(:disabled) { border-color: var(--err); background: color-mix(in srgb, var(--err) 10%, var(--surface)); }
 .btn-ghost { border-color: var(--border); background: transparent; color: var(--fg); }
 .btn-ghost:hover:not(:disabled) { background: var(--surface-2); border-color: var(--border-strong); }
 .btn-sm { height: 30px; padding: 0 11px; font-size: 12.5px; }
@@ -373,7 +381,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
   cursor: pointer;
   white-space: nowrap;
 }
-.wb-tools-dropdown button:hover { background: var(--surface-2); }
+.wb-tools-dropdown button:hover:not(:disabled) { background: var(--surface-2); }
+.wb-tools-dropdown button:disabled { opacity: .45; cursor: not-allowed; }
 .wb-tools-dropdown button.danger { color: var(--err); }
 .wb-tools-dropdown button.danger:hover { background: color-mix(in srgb, var(--err) 12%, transparent); }
 .wb-tools-sep { height: 1px; background: var(--border); margin: 3px 4px; }
@@ -435,8 +444,7 @@ body.resizing * { cursor: col-resize !important; }
 .empty-btn-copy { display: grid; gap: 3px; }
 .empty-btn-copy small { font-size: 11px; font-weight: 400; color: var(--muted); }
 .reading-welcome { position: relative; padding-right: 72px; }
-.reading-eyebrow { display: flex; align-items: center; gap: 8px; color: var(--primary); font: 600 11px var(--mono); letter-spacing: .12em; margin-bottom: 12px; }
-.reading-eyebrow::before { content: ''; width: 20px; height: 2px; background: var(--primary); }
+.reading-welcome .empty-title { font-family:var(--font); letter-spacing:0 }
 .reading-welcome p { color: var(--muted); font-size: 14px; line-height: 1.8; margin-top: 12px; max-width: 430px; }
 .reading-mark { position: absolute; right: 0; top: 0; width: 23%; max-width: 148px; color: var(--primary); }
 .reading-mark .math-landscape { position: static; transform: none; width: 100%; }
@@ -540,17 +548,11 @@ h3.pdf-document-heading { font-size: 16px; }
   transition: border-color var(--motion-fast), box-shadow var(--motion-fast);
 }
 .role-card:hover { border-color: color-mix(in srgb, var(--fg) 34%, var(--border-strong)); }
-.role-card.role-constraint { --rc-tone: #c27803; }
-.role-card.role-target { --rc-tone: #1d4ed8; }
-.role-card.role-known { --rc-tone: #0f766e; }
-.role-card.role-assumption { --rc-tone: #6d28d9; }
-.role-card.role-bg { --rc-tone: #7c6f64; }
-:root[data-theme='dark'] .role-card { background: #191a1f; border-color: #363945; }
-:root[data-theme='dark'] .role-card.role-constraint { --rc-tone: #e5a93b; }
-:root[data-theme='dark'] .role-card.role-target { --rc-tone: #6366f1; }
-:root[data-theme='dark'] .role-card.role-known { --rc-tone: #2ec492; }
-:root[data-theme='dark'] .role-card.role-assumption { --rc-tone: #b580ff; }
-:root[data-theme='dark'] .role-card.role-bg { --rc-tone: #b5aba0; }
+.role-card.role-constraint { --rc-tone: var(--role-constraint); }
+.role-card.role-target { --rc-tone: var(--role-target); }
+.role-card.role-known { --rc-tone: var(--role-known); }
+.role-card.role-assumption { --rc-tone: var(--role-assumption); }
+.role-card.role-bg { --rc-tone: var(--role-bg); }
 
 .role-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .role-head-left { display: flex; align-items: center; gap: 7px; min-width: 0; flex-wrap: wrap; }
@@ -564,10 +566,9 @@ h3.pdf-document-heading { font-size: 16px; }
   padding: 1px 6px;
   border-radius: 3px;
   background: var(--rc-tone);
-  color: #ffffff;
+  color: var(--on-role);
   flex: none;
 }
-:root[data-theme='dark'] .role-card-num { color: #0c0e12; }
 
 .role-card-excerpt {
   font-family: var(--display);
@@ -587,7 +588,6 @@ h3.pdf-document-heading { font-size: 16px; }
   line-height: 1.65;
   color: var(--fg);
 }
-:root[data-theme='dark'] .role-card-takeaway { color: #f3f4f6; }
 .role-card-impact {
   display: flex;
   flex-direction: column;
@@ -596,7 +596,6 @@ h3.pdf-document-heading { font-size: 16px; }
   line-height: 1.65;
   color: color-mix(in srgb, var(--fg) 86%, var(--muted));
 }
-:root[data-theme='dark'] .role-card-impact { color: #d2d5de; }
 .role-card-impact p { margin: 0; }
 .role-impact-label {
   font-size: 11.5px;
@@ -610,15 +609,11 @@ h3.pdf-document-heading { font-size: 16px; }
   flex-direction: column;
   gap: 4px;
   padding: 9px 12px;
-  border-left: 3px solid #1d4ed8;
+  border-left: 3px solid var(--role-guide-rule);
   border-radius: 0 4px 4px 0;
-  background: #eef4ff;
+  background: var(--role-guide-soft);
   font-size: 13px;
   line-height: 1.65;
-}
-:root[data-theme='dark'] .role-guide-box {
-  border-left-color: #4c8bf5;
-  background: #1b2232;
 }
 .role-guide-title {
   display: inline-flex;
@@ -626,11 +621,9 @@ h3.pdf-document-heading { font-size: 16px; }
   gap: 5px;
   font-size: 11.5px;
   font-weight: 700;
-  color: #1d4ed8;
+  color: var(--role-guide);
 }
-:root[data-theme='dark'] .role-guide-title { color: #7eb0ff; }
 .role-guide-box p { margin: 0; color: var(--fg); }
-:root[data-theme='dark'] .role-guide-box p { color: #eceff5; }
 
 .role-concepts { display: flex; flex-wrap: wrap; gap: 10px; }
 .role-concept-chip {
@@ -1173,7 +1166,8 @@ pre.code, pre.code-highlight { white-space: pre; font-size: 13.5px; line-height:
   font-size: 13px;
 }
 .coding-handoff-banner p { margin: 0 0 6px; overflow-wrap: anywhere; }
-.coding-handoff-actions { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+.coding-handoff-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.coding-handoff-actions > span { color: var(--muted); font-size: 12px; }
 .coding-handoff-close {
   position: absolute;
   inset: 6px 6px auto auto;
@@ -1349,7 +1343,7 @@ pre.code, pre.code-highlight { white-space: pre; font-size: 13.5px; line-height:
 .result-box .v { font-family: var(--mono); font-weight: 700; color: var(--primary); }
 
 /* AI 生成弹窗 */
-.scrim { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); display: flex; align-items: center; justify-content: center; z-index: 80; }
+.scrim { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); display: flex; align-items: center; justify-content: center; z-index: 2100; }
 .sheet { width: 560px; max-width: 92vw; background: var(--surface); border-radius: var(--radius-lg); padding: 22px; box-shadow: var(--shadow); animation: ui-panel-in var(--motion-enter) var(--motion-ease); }
 .sheet h2 { font-size: 17px; margin-bottom: 6px; }
 .sheet .sub { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
@@ -1358,6 +1352,7 @@ pre.code, pre.code-highlight { white-space: pre; font-size: 13.5px; line-height:
 .check-opt.checked { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 6%, var(--surface)); }
 .check-opt .box { width: 18px; height: 18px; border-radius: 5px; border: 2px solid var(--border); flex: none; margin-top: 1px; display: flex; align-items: center; justify-content: center; color: #fff; }
 .check-opt.checked .box { background: var(--primary); border-color: var(--primary); }
+.check-opt:not(.checked) .box { color: transparent; }
 .check-opt:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .opt-t { font-weight: 600; font-size: 13.5px; }
 .opt-d { font-size: 12px; color: var(--muted); }
@@ -1725,7 +1720,7 @@ pre.code, pre.code-highlight { white-space: pre; font-size: 13.5px; line-height:
 .role-stream { font-size: 12px; line-height: 1.6; color: var(--muted); white-space: pre-wrap; word-break: break-word; max-height: 220px; overflow: auto; font-family: var(--mono); }
 
 /* 全局轻提示 */
-.toast { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow); z-index: 300; animation: toast-in .2s ease-out; pointer-events: none; }
+.toast { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 18px; border-radius: 10px; font-size: 13px; font-weight: 600; box-shadow: var(--shadow); z-index: 2200; animation: toast-in .2s ease-out; pointer-events: none; }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* 划词精读记录列表（累积卡片） */
@@ -1735,9 +1730,11 @@ pre.code, pre.code-highlight { white-space: pre; font-size: 13.5px; line-height:
 .role-card { position: relative; margin-bottom: 10px; }
 .role-card-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid color-mix(in srgb, var(--border) 72%, transparent); }
 .role-deposited { display: inline-flex; align-items: center; min-height: 30px; padding: 0 10px; border-radius: 8px; color: var(--ok); background: color-mix(in srgb, var(--ok) 9%, var(--surface)); font-size: 12px; font-weight: 600; }
-.deposit-sheet { max-height: min(720px, 90vh); overflow: auto; }
+.deposit-sheet { display: flex; flex-direction: column; max-height: min(760px, 90dvh); overflow: auto; }
+.deposit-body { min-height: 0; overflow: auto; padding: 0 3px 3px; }
+.deposit-sheet .sheet-actions { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 10px; }
 .deposit-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.deposit-head .sub { margin-bottom: 0; }
+.deposit-head .sub { margin-bottom: 0; overflow-wrap: anywhere; }
 .deposit-head .ico-btn { width: 32px; height: 32px; display: grid; place-items: center; flex: none; border: none; border-radius: 8px; color: var(--muted); background: transparent; cursor: pointer; }
 .deposit-head .ico-btn:hover { background: var(--surface-2); color: var(--fg); }
 .deposit-mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 18px 0 14px; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); }
@@ -1831,7 +1828,7 @@ pre.code, pre.code-highlight { white-space: pre; font-size: 13.5px; line-height:
   scrollbar-color: var(--code-scroll-thumb) var(--code-scroll-track);
 }
 .gen-summary-section { display: flex; flex-direction: column; gap: 5px; }
-.gen-summary-label { font-size: 11px; font-weight: 700; color: var(--muted); }
+.gen-summary-label { font-size: 13px; font-weight: 600; color: var(--fg); }
 .gen-chip-list { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .gen-chip { max-width: 100%; overflow-wrap: anywhere; border: 1px solid var(--border); background: var(--surface-2); color: var(--fg); border-radius: 7px; padding: 3px 8px; font-size: 11.5px; line-height: 1.5; }
 .gen-chip.soft { color: var(--primary); background: color-mix(in srgb, var(--primary) 9%, var(--surface)); border-color: color-mix(in srgb, var(--primary) 24%, var(--border)); }

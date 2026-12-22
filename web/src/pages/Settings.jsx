@@ -63,12 +63,15 @@ function TelemetryCard() {
   useEffect(() => { refresh() }, [])
 
   async function onClear() {
+    if (!window.confirm('清空本机的全部使用记录？此操作无法撤销。')) return
     setLoading(true)
     try {
       await clearTelemetry()
       await refresh()
       window.__notify?.('本地使用记录已清空')
-    } catch { /* ignore */ }
+    } catch {
+      window.__notify?.('清空失败，请稍后重试')
+    }
     setLoading(false)
   }
 
@@ -92,7 +95,7 @@ function TelemetryCard() {
   )
 }
 
-export default function Settings({ settings, setSettings }) {
+export default function Settings({ settings, setSettings, returnToMo, onDirtyChange }) {
   const [providerId, setProviderId] = useState(settings.providerId)
   const [baseUrl, setBaseUrl] = useState(settings.baseUrl)
   const [apiKey, setApiKey] = useState(settings.apiKey)
@@ -115,12 +118,24 @@ export default function Settings({ settings, setSettings }) {
   const isDirty = draftFingerprint(draft) !== draftFingerprint(settings)
   const hasKey = Boolean(apiKey.trim())
   const provider = PROVIDERS.find((p) => p.id === providerId) || PROVIDERS[0]
+  // 测试通过但还没保存时，把「保存设置」提升为主按钮。
+  const testedUnsaved = result?.ok === true && !result.saved && isDirty
+
+  useEffect(() => { onDirtyChange?.(isDirty) }, [isDirty]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onDirtyChange?.(false), []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!isDirty) return
+    const warn = (event) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [isDirty])
 
   function clearResult() {
     if (result) setResult(null)
   }
 
   function onProviderChange(id) {
+    if (id !== providerId) setApiKey('')
     setProviderId(id)
     if (id !== 'custom') {
       const p = applyProvider(id)
@@ -167,7 +182,8 @@ export default function Settings({ settings, setSettings }) {
         <div>
           <div className="eyebrow">MODEL CONNECTION</div>
           <h1 className="page-title">模型设置</h1>
-          <p className="page-desc">配置自己的模型服务。Key 只在本浏览器加密保存，不会在应用服务器持久化；测试时仅由本地中继临时转发。</p>
+          <p className="page-desc">连接文字模型后，小墨可以自由问答。也可以只在本次打开期间使用，刷新后恢复原配置。</p>
+          {returnToMo && <button type="button" className="btn btn-ghost" onClick={returnToMo}>返回小墨</button>}
         </div>
         <div className={`settings-status ${hasKey ? 'configured' : 'empty'}`}>
           <span className="settings-status-dot" />
@@ -202,7 +218,16 @@ export default function Settings({ settings, setSettings }) {
               <input id="api-key" type={showKey ? 'text' : 'password'} value={apiKey} onChange={(e) => { setApiKey(e.target.value); clearResult() }} placeholder="粘贴服务商生成的 sk-... Key" autoComplete="new-password" spellCheck="false" />
               <button type="button" className="btn btn-ghost key-toggle" onClick={() => setShowKey(!showKey)}>{showKey ? '隐藏' : '显示'}</button>
             </div>
-            <span className="field-hint">不会把 Key 写入项目文件或服务器存储；测试请求只经过本地中继临时转发。</span>
+            <span className="field-hint">请核对接收密钥的服务地址。也可以从本机选择仅含一行密钥的文本文件。</span>
+            <input aria-label="从本机读取密钥文件" type="file" accept=".txt,.key" onChange={async event => {
+              const file = event.target.files?.[0]
+              event.target.value = ''
+              if (!file) return
+              const key = file.size <= 1024 ? (await file.text().catch(() => '')).trim() : ''
+              if (!/^[\x21-\x7e]{8,1024}$/.test(key)) return setResult({ok:false,message:'请选择仅含一行密钥的纯文本文件。'})
+              setApiKey(key)
+              clearResult()
+            }}/>
           </div>
 
           <div className="field">
@@ -218,13 +243,21 @@ export default function Settings({ settings, setSettings }) {
           </div>
 
           <div className="settings-option">
-            <div><b>引导模式（防代做）</b><span>AI 会优先追问和拆解关键决策，不直接给出完整成品答案。</span></div>
-            <button type="button" className={`switch ${guideMode ? 'on' : ''}`} onClick={() => { setGuideMode((v) => !v); clearResult() }} role="switch" aria-checked={guideMode} aria-label="切换引导模式"><span className="knob" /></button>
+            <div><b>思路草稿引导</b><span>仅影响「AI 帮我写思路」。开启时为关键判断留空，关闭时用一句话整理已有想法。小墨对话和编程台不受影响。</span></div>
+            <button type="button" className={`switch ${guideMode ? 'on' : ''}`} onClick={() => { setGuideMode((v) => !v); clearResult() }} role="switch" aria-checked={guideMode} aria-label="切换思路草稿引导"><span className="knob" /></button>
           </div>
 
           <div className="settings-actions">
-            <button className="btn btn-primary" onClick={onTest} disabled={testing || saving}><IconRefresh size={15} />{testing ? '测试中…' : '测试当前配置'}</button>
-            <button className="btn btn-ghost" onClick={onSave} disabled={testing || saving}><IconCheck size={15} />{saving ? '保存中…' : '保存设置'}</button>
+            <button className={testedUnsaved ? 'btn btn-ghost' : 'btn btn-primary'} onClick={onTest} disabled={testing || saving}><IconRefresh size={15} />{testing ? '测试中…' : '测试当前配置'}</button>
+            <button className={testedUnsaved ? 'btn btn-primary' : 'btn btn-ghost'} onClick={onSave} disabled={testing || saving}><IconCheck size={15} />{saving ? '保存中…' : '保存设置'}</button>
+            <button className="btn btn-ghost" disabled={testing || saving} onClick={() => {
+              const validation = validateDraft(draft)
+              if (validation) return setResult({ok:false, message:validation})
+              setSettings({...draft, sessionOnly:true})
+              onDirtyChange?.(false)
+              setResult({ok:true, saved:true, message:'仅本次打开生效，未写入浏览器存储。'})
+              returnToMo?.()
+            }}>仅本次使用</button>
           </div>
 
           {result && <div className={`alert settings-result ${result.ok === null ? 'pending' : result.ok ? 'success' : 'error'}`} role={result.ok === null ? 'status' : result.ok ? 'status' : 'alert'}>{result.message}{result.ok === true && !result.saved && isDirty && <span className="result-next"> 测试通过后请保存。</span>}</div>}
@@ -238,7 +271,7 @@ export default function Settings({ settings, setSettings }) {
               <div><dt>模型</dt><dd title={model}>{model || '未填写'}</dd></div>
               <div><dt>API Key</dt><dd className={hasKey ? 'ok' : 'muted'}>{hasKey ? '已填写' : '未填写'}</dd></div>
               <div><dt>网络代理</dt><dd className={proxyUrl.trim() ? 'ok' : 'muted'}>{proxyUrl.trim() ? '已配置' : '直连'}</dd></div>
-              <div><dt>本地保存</dt><dd>{isDirty ? '待保存' : '已同步'}</dd></div>
+              <div><dt>本地保存</dt><dd>{isDirty ? '待保存' : settings.sessionOnly ? '仅本次使用' : '已同步'}</dd></div>
             </dl>
           </section>
 

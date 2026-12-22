@@ -4,9 +4,12 @@ import { streamChat, chat, attachSummary, retrieveKnowledge, formatKnowledgeCont
 import { IconDownload, IconSparkles, IconPlay, IconChart, IconTable, IconFile, IconZoomIn, IconBookmark, IconClip, IconInfo, IconClock, IconClose } from '../components/Icons.jsx'
 import { SANITY_CHECK } from '../lib/modelingExpert.js'
 import { codeQualityIssues, pythonCommentIndex } from '../lib/codeQuality.js'
+import { useModalDismiss } from '../lib/useModalDismiss.js'
 import { CODE_PRESENTATION_PROMPT } from '../lib/codePresentationPrompt.js'
 import { PYTHON_ENVIRONMENT_PROMPT, runtimeRepairContext } from '../lib/pythonEnvironment.js'
-import { buildThoughtProblem, thoughtAncestors } from '../lib/thoughtProblem.js'
+import { buildThoughtProblem, focusThoughtQuestion, thoughtAncestors } from '../lib/thoughtProblem.js'
+import { needsDirections } from '../lib/moIntent.js'
+import { MoReminder, useCodingReminder } from '../components/MoReminder.jsx'
 
 // Session-only, workspace-scoped snapshots survive switching between workstations.
 const runSessions = new Map()
@@ -60,9 +63,11 @@ const GEN_SYSTEM =
   '10. 如果需要多张图，请合成到一个 matplotlib figure 的多个子图里，并统一保存到 /plot.png；如果本题不需要图，也要用 print 输出清楚结果。\n' +
   '11. 代码内自带最小 Sanity：对结果做合理性检查（量纲/数量级/NaN/边界），异常时 print 警告而不是静默输出。\n' +
   '12. 数值计算、标准化、加权和排序使用未舍入值；只在最终展示时格式化小数。需要核对得分或误差时默认至少输出小数点后 9 位，不要将 round、.round() 或格式化后的值写回参与后续计算的变量。\n' +
+  '13. 只实现题目明确规定和用户指定的分析。缺少关键取舍、数据或权重时，生成能执行的检查并输出待确认项，不擅自补值、选定模型或编造运行结果。运行成功也不能证明模型成立。\n' +
   SANITY_CHECK + CODE_PRESENTATION_PROMPT + PYTHON_ENVIRONMENT_PROMPT
 
 const IMPROVE_SYSTEM =
+  '保留用户的建模选择、数据来源和检验口径。未运行时不能声称已验证，不把修复程序当作验证模型。\n' +
   '你是 Python 代码优化助手。用户会给出一段数学建模 Python 代码，请改进它（修复错误、提高可读性与数值稳定性），并保留输出与 plt.savefig(\'/plot.png\')。\n' +
   '改进时重点检查：数值稳定性（除零/溢出/NaN）、量纲与单位、边界情形、结果数量级合理性——发现可疑结果在代码注释中标注"⚠ 检查"。\n' +
   '检查是否在标准化、加权、误差计算或排序之前提前舍入；计算保持未舍入值，round、.round() 和小数格式化仅用于最终展示，关键数值默认至少输出小数点后 9 位。\n' +
@@ -591,7 +596,8 @@ function normalizeOutWidthValue(v) {
   return '50%'
 }
 
-export default function Coding({ settings, ws, patchWsAt, active = true, saveStatus = 'idle' }) {
+export default function Coding({ settings, ws, patchWsAt, askMo, active = true, saveStatus = 'idle' }) {
+  const codingReminder = useCodingReminder(ws?.id, active)
   const [code, setCode] = useState('')
   // TextMate only updates the inert display layer, never the editable DOM.
   const [highlight, setHighlight] = useState(null)
@@ -617,6 +623,24 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
   const [busyAction, setBusyAction] = useState('')
   const [error, setError] = useState('')
   const [genOpen, setGenOpen] = useState(false)
+  const genDismiss = useModalDismiss(genOpen && active, () => setGenOpen(false))
+  const [moreOpen, setMoreOpen] = useState(false) // 工具栏「更多」菜单
+  const moreMenuRef = useRef(null)
+  useEffect(() => {
+    if (!moreOpen) return
+    const onOutside = (event) => { if (!moreMenuRef.current?.contains(event.target)) setMoreOpen(false) }
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return
+      setMoreOpen(false)
+      moreMenuRef.current?.querySelector('button')?.focus()
+    }
+    document.addEventListener('mousedown', onOutside)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onOutside)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [moreOpen])
   const [genText, setGenText] = useState('')
   const [genPreview, setGenPreview] = useState(null) // AI 生成/改进的流式预览 {title, content}
   const [selected, setSelected] = useState(new Set())
@@ -783,13 +807,16 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
 
   const wsIdNow = ws?.id
   const breakdown = useMemo(() => (ws?.breakdown || []).filter(node => node.kind !== 'question'), [ws?.breakdown])
-  const blockGroups = useMemo(() => {
-    if (!genOpen) return []
+  const thoughtNodes = useMemo(() => {
     const sourceQuestions = buildThoughtProblem(ws?.problemText || '', ws?.problemSourceKind, ws?.problemPages).questions
-    const nodes = [...sourceQuestions, ...(ws?.breakdown || [])]
-    return groupGenerationBlocks(nodes, nodes.filter(node => node.kind === 'question'), breakdown)
-  }, [genOpen, ws?.problemText, ws?.problemSourceKind, ws?.problemPages, ws?.breakdown, breakdown])
+    return [...sourceQuestions, ...(ws?.breakdown || [])]
+  }, [ws?.problemText, ws?.problemSourceKind, ws?.problemPages, ws?.breakdown])
+  const blockGroups = useMemo(() => genOpen
+    ? groupGenerationBlocks(thoughtNodes, thoughtNodes.filter(node => node.kind === 'question'), breakdown)
+    : [], [genOpen, thoughtNodes, breakdown])
   const handoffIndices = useMemo(() => matchingHandoffIndices(breakdown, handoff), [breakdown, handoff])
+  const selectedQuestion = handoff && selected.size && [...selected].every(index => handoffIndices.has(index))
+    ? handoff.questionTitle : ''
   const attachments = ws?.attachments || []
   const dataFiles = useMemo(() => attachmentDataFiles(attachments), [attachments])
 
@@ -825,14 +852,21 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
       raw = sessionStorage.getItem(`${HANDOFF_KEY}:${wsIdNow}`)
       const value = JSON.parse(raw)
       if (typeof value?.questionId === 'string' && typeof value.questionTitle === 'string' && Array.isArray(value.nodeIds)) {
-        next = value
+        const question = thoughtNodes.find(node => node.kind === 'question' && node.id === value.questionId)
+        if (question) {
+          const eligible = new Set(focusThoughtQuestion(thoughtNodes, question.id).map(node => node.id))
+          next = { ...value, questionTitle: question.title, nodeIds: value.nodeIds.filter(id => eligible.has(id)) }
+        }
       }
     } catch (error) {
       console.warn('无法读取编程接力信息', error)
     }
     const previous = handoffSelection.current
-    handoffSelection.current = { workspaceId: wsIdNow, raw, breakdown, active }
-    const handoffChanged = previous?.workspaceId !== wsIdNow || previous.raw !== raw
+    const questionTitle = next?.questionTitle
+    const nodeKey = JSON.stringify(next?.nodeIds)
+    handoffSelection.current = { workspaceId: wsIdNow, raw, breakdown, active, questionTitle, nodeKey }
+    const handoffChanged = previous?.workspaceId !== wsIdNow || previous.raw !== raw ||
+      previous.questionTitle !== questionTitle || previous.nodeKey !== nodeKey
     if (handoffChanged || (next && active && !previous.active)) {
       setHandoff(next)
       setSelected(matchingHandoffIndices(breakdown, next))
@@ -843,12 +877,12 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
         return matchingHandoffIndices(breakdown, { nodeIds: ids })
       })
     }
-  }, [active, wsIdNow, breakdown])
+  }, [active, wsIdNow, breakdown, thoughtNodes])
 
   function dismissHandoff() {
     try {
       sessionStorage.removeItem(`${HANDOFF_KEY}:${wsIdNow}`)
-      handoffSelection.current.raw = null
+      Object.assign(handoffSelection.current, { raw: null, questionTitle: undefined, nodeKey: undefined })
     } catch (error) {
       console.warn('无法清除编程接力信息', error)
     }
@@ -874,8 +908,11 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
     runSessions.set(sourceWsId, session)
     const runNumber = session.next++
     const startedAt = new Date().toISOString()
+    // A new handoff changes the selection, not the provenance of code already in the editor.
+    const questionTitle = genInfo?.generatedCode === sourceCode ? genInfo.questionTitle : ''
+    const runSource = { number: runNumber, startedAt, code: sourceCode, questionTitle }
     const recordRun = result => {
-      const record = { number: runNumber, startedAt, code: sourceCode, status: result.error ? 'error' : 'done', ...result }
+      const record = { ...runSource, status: result.error ? 'error' : 'done', ...result }
       session.latest = record
       session.records = [record, ...session.records]
       setLatestRun(record); setRunHistory(session.records)
@@ -884,7 +921,7 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
     const isCurrent = () => ownsRequest() && sourceCode === codeRef.current
     const runSummary = summarizeGeneratedCode(code, [{ title: '当前代码' }], dataFiles)
     const plotSummary = runSummary.plotSummary || inferPlotSummary(code, [])
-    setLatestRun({ number: runNumber, startedAt, code: sourceCode, status: 'running' })
+    setLatestRun({ ...runSource, status: 'running' })
     setRunning(true); setError(''); setImg(null); setRunOutput('本次运行中，请稍候…'); setRunTime('')
     pushLog('core', '$ python3 main.py')
     // 首次运行需下载 Pyodide 运行时（约 10MB），给用户明确提示
@@ -902,6 +939,7 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
       if (!isCurrent() || !r) return
       trackUsage({ workspaceId: ws?.id, page: 'coding', action: r.error ? 'code_error' : 'code_run', target: r.img ? 'with_plot' : 'text_only' })
       recordRun({ img: r.img, output: r.output || '', error: r.error || '', title: plotSummary.display || '运行结果图表' })
+      codingReminder.recordRun(r.error)
       setRunOutput(resultOutputFromRun(r.output, r.error))
       if (r.error) { setError(r.error); setOutOpen(true) }
       const out = (r.output || '').trim()
@@ -920,6 +958,7 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
       pushLog(r.error ? 'err' : 'ok', (r.error ? '运行结束，但代码有错误 ' : '运行完成 ') + new Date().toTimeString().slice(0, 8))
     } catch (e) {
       if (!isCurrent()) return
+      codingReminder.recordRun(null)
       trackUsage({ workspaceId: ws?.id, page: 'coding', action: 'code_error', target: 'runtime_exception' })
       recordRun({ img: null, output: '', error: e.message, title: '运行失败' })
       setRunOutput(resultOutputFromRun('', e.message)); setOutOpen(true)
@@ -929,7 +968,7 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
       if (!ownsRequest()) return
       setRunning(false)
       if (!isCurrent()) {
-        setLatestRun({ number: runNumber, startedAt, code: sourceCode, status: 'stale' })
+        setLatestRun({ ...runSource, status: 'stale' })
         setRunOutput('代码已修改，本次旧运行结果未应用；请重新运行当前代码')
         pushLog('core', '代码已修改，旧运行结果不再应用；请运行当前代码')
         return
@@ -1008,8 +1047,21 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
     else if (e.key === 'End') setOutWidth(window.innerWidth * 0.68)
   }
 
-  async function generateCode(indices = selected, questionTitle = '') {
+  function requestDirections(intent, questionTitle) {
+    if (!needsDirections(intent)) return false
+    setGenOpen(false)
+    if (askMo) {
+      const quote = questionTitle ? { source: '编程台 · 当前小问', text: questionTitle } : null
+      askMo(quote, intent.trim())
+    } else {
+      setError('请打开小墨，确认本次是否查看解题方向。')
+    }
+    return true
+  }
+
+  async function generateCode(indices = selected, questionTitle = '', goal = genText) {
     if (running) return
+    if (requestDirections(goal, questionTitle)) return
     setBusyAction('AI生成')
     if (!settings.apiKey) return setError('请先在「模型设置」配置 API Key')
     const chosen = breakdown.filter((_, i) => indices.has(i))
@@ -1031,14 +1083,14 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
     // 题目全文注入：让 AI 生成代码时能读到完整题干（不只思路卡片+附件摘要）
     const problemCtx = (ws?.problemText || '').trim() ? `【完整题目】\n${ws.problemText}\n\n` : ''
     const questionCtx = questionTitle ? `当前小问：${questionTitle}\n\n` : ''
-    const user = `${problemCtx}${questionCtx}建模思路卡片：\n${blocksDesc}\n\n${summary ? `数据附件摘要：\n${summary}\n\n` : ''}${dataFilePrompt(dataFiles)}\n产出目标：${genText || '请根据所选思路卡片，自动决定需要输出的文字结果、表格结果和图表结果，并在代码开头注释说明。'}`
+    const user = `${problemCtx}${questionCtx}建模思路卡片：\n${blocksDesc}\n\n${summary ? `数据附件摘要：\n${summary}\n\n` : ''}${dataFilePrompt(dataFiles)}\n产出目标：${goal || '请根据所选思路卡片，自动决定需要输出的文字结果、表格结果和图表结果，并在代码开头注释说明。'}`
     setLog((prev) => [...prev, { time: now(), cls: 'core', text: '✨ AI 生成代码中…' }])
     setGenPreview({ title: '✨ AI 生成代码中…（实时输出）', content: '' })
     try {
       let content = ''
       let finishReason = null
-      // RAG：检索与建模环节相关的获奖论文方法知识，注入生成提示
-      const hits = await retrieveKnowledge(blocksDesc || genText, settings, 3)
+      // 检索材料只作实现参考，建模取舍以题目和用户输入为准。
+      const hits = await retrieveKnowledge(blocksDesc || goal, settings, 3)
       if (!isCurrent()) return
       const kbContext = formatKnowledgeContext(hits)
       const msgs = [
@@ -1118,7 +1170,7 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
           }
         }
         applyCode(c)
-        setGenInfo({ action: '生成', source: chosen.map((b) => b.title).join('、') || '未选思路卡片', lines: c.split('\n').length, time: now(), summary: summarizeGeneratedCode(c, chosen, dataFiles) })
+        setGenInfo({ action: '生成', questionTitle, generatedCode: c, source: chosen.map((b) => b.title).join('、') || '未选思路卡片', lines: c.split('\n').length, time: now(), summary: summarizeGeneratedCode(c, chosen, dataFiles) })
         setSelected(new Set()); setGenText('')
         if (interrupted) {
           setError(`生成未完成：${finishHint}。已保留当前代码供检查，请勿将其视为可运行结果。`)
@@ -1159,6 +1211,7 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
 
   async function improveCode(intent) {
     if (running || !code.trim() || !intent) return
+    if (requestDirections(intent)) return
     setBusyAction('AI改进')
     if (!settings.apiKey) return setError('请先在「模型设置」配置 API Key')
     const isCurrent = beginAiRequest()
@@ -1304,6 +1357,7 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
   const hasCode = Boolean(code.trim())
   const visibleError = error || latestRun?.error
   const improvementIntent = [improvePreset, improveText.trim()].filter(Boolean).join('\n')
+  const generationNeedsDirections = needsDirections(genText)
   const tabCounts = { params: tunableParams.length, history: runHistory.length }
 
   function onOutputTabKeyDown(event, index) {
@@ -1335,19 +1389,28 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
           <div className="code-actions">
             <button className={`btn btn-sm ${hasCode ? 'btn-ghost' : 'btn-primary'}`} onClick={() => setGenOpen(true)} disabled={running}><IconSparkles size={13} /> AI生成</button>
             <button className="btn btn-ghost btn-sm" onClick={() => openImprovement()} disabled={running || !hasCode}><IconSparkles size={13} /> AI改进</button>
-            <button className="btn btn-ghost btn-sm" onClick={localizeCurrentCodeComments} disabled={running || !hasCode}>中文化批注</button>
-            <button className="btn btn-ghost btn-sm" onClick={exportCode} disabled={!hasCode} title="导出代码 .py"><IconDownload size={13} /> 导出</button>
+            <div className="wb-tools-menu" ref={moreMenuRef}>
+              <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>更多<span aria-hidden="true"> ▾</span></button>
+              {moreOpen && (
+                <div className="wb-tools-dropdown" role="menu">
+                  <button type="button" role="menuitem" disabled={running || !hasCode} onClick={() => { setMoreOpen(false); localizeCurrentCodeComments() }}>中文化批注</button>
+                  <button type="button" role="menuitem" disabled={!hasCode} title="导出代码 .py" onClick={() => { setMoreOpen(false); exportCode() }}><IconDownload size={13} /> 导出</button>
+                </div>
+              )}
+            </div>
             <button className={`btn btn-sm ${hasCode ? 'btn-primary' : 'btn-ghost'}`} onClick={() => doRun()} disabled={running || !hasCode}
               aria-keyshortcuts="Control+Enter Meta+Enter" title="运行（Ctrl/Cmd + Enter）">{running && busyAction === '运行' ? '运行中…' : <><IconPlay size={13} /> 运行</>}</button>
           </div>
         </div>
 
-        {!hasCode && handoff && (
+        {handoff && (
           <div className="coding-handoff-banner">
             <p role="status">已从思路树带入：<strong>{handoff.questionTitle}</strong>（含 {handoffIndices.size} 张思路卡）</p>
             <div className="coding-handoff-actions">
-              <button type="button" className="btn btn-primary btn-sm" disabled={running || !handoffIndices.size} onClick={() => generateCode(handoffIndices, handoff.questionTitle)}>按这套思路生成初版代码</button>
-              <button type="button" className="btn btn-ghost btn-sm" disabled={running} onClick={() => setGenOpen(true)}>调整选卡</button>
+              {!hasCode && <button type="button" className="btn btn-primary btn-sm" disabled={running || !handoffIndices.size} onClick={() => generateCode(handoffIndices, handoff.questionTitle, '')}>按这套思路生成初版代码</button>}
+              {hasCode && <span>各小问共用本题代码，切换小问保留现有内容。</span>}
+              <button type="button" className="btn btn-ghost btn-sm" disabled={running} onClick={() => { setSelected(handoffIndices); setGenOpen(true) }}>调整选卡</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => { location.hash = '#/modeling' }}>返回思路树</button>
             </div>
             <button type="button" className="ico-btn coding-handoff-close" aria-label="关闭接力提示" onClick={dismissHandoff}><IconClose size={14} /></button>
           </div>
@@ -1393,7 +1456,7 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
           </div>
           <div className="ed-status">
             <span className={`save-indicator save-${saveStatus}`}>●</span><span className="ed-save-state" role="status">Python · {{pending:'待保存',saving:'保存中…',saved:'已保存',error:'保存失败'}[saveStatus] || 'Pyodide'}</span>
-            <span>Ln {lineCount}, Col 1</span>
+            <span>共 {lineCount} 行</span>
             <span className={`ed-activity ${running ? 'busy' : pyState === 'error' ? 'failed' : ''}`} aria-live="polite">{activityText}</span>
           </div>
         </div>
@@ -1451,7 +1514,11 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
             }} disabled={running} title="将当前代码和最近一次报错交给 AI，改写后可撤销">让 AI 帮我修这个错</button>}
           </div>
         )}
-        {latestRun && <div className="latest-run-status" role="status">第 {latestRun.number} 次运行 · {new Date(latestRun.startedAt).toLocaleString('zh-CN', { hour12: false })} · {latestRun.status === 'running' ? '运行中' : latestRun.status === 'stale' ? '结果未应用' : latestRun.error ? '运行失败' : '运行完成'}{latestRun.code !== code && ' · 代码已修改，请重新运行'}</div>}
+        {latestRun && <div className="latest-run-status" role="status">
+          {latestRun.questionTitle && <strong>{latestRun.questionTitle} · </strong>}
+          第 {latestRun.number} 次运行 · {new Date(latestRun.startedAt).toLocaleString('zh-CN', { hour12: false })} · {latestRun.status === 'running' ? '运行中' : latestRun.status === 'stale' ? '结果未应用' : latestRun.error ? '运行失败' : '运行完成'}{latestRun.code !== code && ' · 代码已修改，请重新运行'}
+        </div>}
+        <MoReminder {...codingReminder} localLabel="本页不再提醒" />
         <div className="out-tabs" role="tablist" aria-label="编程产出">
           {OUTPUT_TABS.map(({ id, label }, index) => (
             <button key={id} id={`coding-tab-${id}`} type="button" role="tab" aria-controls={`coding-out-${id}`}
@@ -1561,11 +1628,11 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
               {currentCodeSummary && (
                 <div className="gen-summary">
                   <div className="gen-summary-section">
-                    <span className="gen-summary-label">会读什么</span>
+                    <span className="gen-summary-label">输入数据</span>
                     <div className="gen-chip-list">{currentCodeSummary.data.map((x, i) => <span key={i} className="gen-chip">{x}</span>)}</div>
                   </div>
                   <div className="gen-summary-section">
-                    <span className="gen-summary-label">会做什么</span>
+                    <span className="gen-summary-label">计算步骤</span>
                     <ul className="gen-summary-list guide-step-list">
                       {currentCodeSummary.sections.map((item, i) => {
                         const text = typeof item === 'string' ? item : item.text
@@ -1591,7 +1658,7 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
                     </ul>
                   </div>
                   <div className="gen-summary-section">
-                    <span className="gen-summary-label">结果看哪里</span>
+                    <span className="gen-summary-label">输出结果</span>
                     <ul className="gen-summary-list">{currentCodeSummary.outputs.map((x, i) => <li key={i}>{x}</li>)}</ul>
                   </div>
                   {currentCodeSummary.checks.length > 0 && (
@@ -1608,7 +1675,7 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
             <div className="history-actions"><span>已选 {selectedRuns.size} 条</span><button type="button" className="btn btn-ghost btn-sm" disabled={!selectedRuns.size} onClick={deleteSelectedRuns}>删除所选记录</button></div>
             {deletedRuns && <div role="status">已删除 {deletedRuns.records.length} 条历史记录，当前结果与代码保留。<button type="button" className="btn btn-ghost btn-sm" onClick={undoDeletedRuns}>撤销删除</button></div>}
             {runHistory.map(record => <div className="run-history-entry" key={record.number}><input type="checkbox" aria-label={'选择第 ' + record.number + ' 次运行'} checked={selectedRuns.has(record.number)} onChange={event => setSelectedRuns(previous => { const next = new Set(previous); event.target.checked ? next.add(record.number) : next.delete(record.number); return next })} /><details className="run-history-item">
-              <summary>第 {record.number} 次运行 <time dateTime={record.startedAt}>{new Date(record.startedAt).toLocaleString('zh-CN', { hour12: false })}</time><span>{record.error ? '运行失败' : record.img ? '已生成图像' : '无图像输出'}</span></summary>
+              <summary>{record.questionTitle && record.questionTitle + ' · '}第 {record.number} 次运行 <time dateTime={record.startedAt}>{new Date(record.startedAt).toLocaleString('zh-CN', { hour12: false })}</time><span>{record.error ? '运行失败' : record.img ? '已生成图像' : '无图像输出'}</span></summary>
               {record.img && <><button type="button" className="btn btn-ghost btn-sm" onClick={event => { chartZoomTrigger.current = event.currentTarget; setHistoryImage(record); setImgModal(true) }}>放大第 {record.number} 次图像</button><img src={record.img} alt={'第 ' + record.number + ' 次运行图像'} loading="lazy" /></>}
               {record.error && <p className="alert error">{record.error}</p>}
               {!record.img && !record.error && <p className="hint">本次没有生成图像。</p>}
@@ -1619,10 +1686,11 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
 
       {/* AI 生成弹窗 */}
       {genOpen && (
-        <div className="scrim generation-scrim" onClick={() => setGenOpen(false)}>
+        <div className="scrim generation-scrim" {...genDismiss}>
           <div className="sheet generation-sheet" role="dialog" aria-modal="true" aria-label="生成代码" onClick={(e) => e.stopPropagation()}>
             <h2>生成代码</h2>
-            <p className="sub">先选要解决的思路卡片，再说明希望运行后看到什么结果。</p>
+            <p className="sub">{selectedQuestion ? `当前小问 · ${selectedQuestion}` : '先选要解决的思路卡片，再说明希望运行后看到什么结果。'}
+              {hasCode && ' 生成成功后会替换本题现有代码。'}</p>
             <div className="generation-sheet-body">
               <div className="fgroup-title" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                 <span>选择思路卡片 <span className="generation-selection-count">已选 {selected.size} / {breakdown.length}</span></span>
@@ -1661,7 +1729,9 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
             </div>
             <div className="sheet-actions">
               <button className="btn btn-ghost" onClick={() => setGenOpen(false)}>取消</button>
-              <button className="btn btn-primary" onClick={() => generateCode()} disabled={running || selected.size === 0}>生成</button>
+              <button className="btn btn-primary" onClick={() => generateCode(selected, selectedQuestion)} disabled={running || (!generationNeedsDirections && selected.size === 0)}>
+                {generationNeedsDirections ? '向小墨询问方向' : '生成'}
+              </button>
             </div>
           </div>
         </div>
@@ -1677,7 +1747,7 @@ export default function Coding({ settings, ws, patchWsAt, active = true, saveSta
             improveCode(improvementIntent)
           }}>
             <h2 id="coding-improvement-title">AI 改进</h2>
-            <p className="sub" id="coding-improvement-note">选择改进方向或写下具体要求。确认后 AI 会改写当前代码，改完不满意可随时 Ctrl+Z 撤销。</p>
+            <p className="sub" id="coding-improvement-note">选择改进方向或说明具体要求。确认后将替换当前代码，可按 Ctrl+Z 撤销。</p>
             <div className="improvement-intents" role="group" aria-label="快捷改进方向">
               {IMPROVEMENT_INTENTS.map((intent, index) => (
                 <button key={intent} type="button" className="btn btn-ghost btn-sm" aria-pressed={improvePreset === intent}

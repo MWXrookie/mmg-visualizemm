@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>明明在预测，为什么叫回归？ · 线性回归 | MMG</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#173336;--soft:#506668;--paper:#f6f8f6;--rule:#d7e1de;--teal:#046a60;--rust:#ac481d;--wash:#edf5f1;--mono:Consolas,monospace}
+html{scroll-behavior:smooth;scroll-padding-top:68px}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.7 "Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+.wrap{width:min(1120px,92%);margin:auto}
+header{position:sticky;top:0;z-index:4;background:#fffffff7;border-bottom:1px solid var(--rule)}
+header .wrap,.row,nav,.tools,.brand,.switch,.end{display:flex;align-items:center;gap:10px}
+header .wrap,.tools,.end{justify-content:space-between}
+.brand{font-weight:700;letter-spacing:1px;font-size:20px}.brand span{font-weight:400;letter-spacing:0}
+header svg{width:32px}.brand span,small,summary,.sub,.caption{font-size:13px;color:var(--soft)}
+header .wrap{min-height:64px}nav{gap:28px}nav a{padding:19px 0 15px;border-bottom:3px solid transparent;font-size:14px;color:var(--soft)}
+nav a.active{border-color:var(--teal);color:var(--teal);font-weight:600}
+a,button,input,summary{touch-action:manipulation}
+a{text-decoration:none;color:var(--teal)}a:hover{text-decoration:underline;text-underline-offset:4px}nav a:hover{text-decoration:none;color:var(--teal)}
+.row,.end,.tools{flex-wrap:wrap}.row{gap:8px}
+button,.button{border:1px solid #c8d6d1;color:var(--teal);background:white;border-radius:8px;min-height:39px;font-family:inherit;font-size:14px;font-weight:600;line-height:1.45;cursor:pointer;padding:8px 15px;transition:background .16s}
+button:hover,.button:hover{background:#edf5f1;text-decoration:none}button:active{transform:scale(.985)}
+button:disabled{color:#849794;cursor:default;background:#f6f8f6}
+.primary{background:var(--teal);border-color:var(--teal);color:white}.primary:hover{background:#02564f}
+button[aria-pressed="true"]{background:#e3f1eb;border-color:#56978c;color:#09524d}
+:focus-visible{outline:3px solid #cc7540;outline-offset:3px}
+main{padding-bottom:90px}
+section{padding:42px 0 10px}section+section{border-top:1px solid var(--rule);margin-top:32px}
+h1,h2,h3,p,figure{margin:0}
+h1,h2{font-size:clamp(26px,3.2vw,37px);line-height:1.36;letter-spacing:-.035em;font-weight:650}
+h2{font-size:clamp(23px,2.8vw,30px)}h3{font-size:18px;line-height:1.5}
+.kicker{font-size:13px;letter-spacing:1.2px;font-weight:600;color:var(--teal);margin-bottom:8px}
+.lead{margin:11px 0 22px;color:var(--soft);font-size:16px;max-width:895px}
+.panel{background:white;border:1px solid var(--rule);border-radius:15px;overflow:hidden}
+.split{display:grid;grid-template-columns:1.48fr 1fr}.split>*{min-width:0}
+.pad,aside{padding:24px 27px}aside{border-left:1px solid var(--rule);display:flex;flex-direction:column;justify-content:center;gap:16px}
+.frame{background:#f4f8f6;border-radius:10px;border:1px solid #e5ede9;overflow:hidden}
+figure svg{display:block;width:100%;font-family:inherit}
+#family{margin-top:14px}#family svg{max-height:327px}
+#family [data-group]{cursor:pointer}#family [data-group]:hover .track{stroke:#238f82}
+#family .bloom{animation:appear .3s ease-out}
+@keyframes appear{from{opacity:.25;transform:translateX(-5px)}}
+.switch{padding:3px;background:#eff3f1;border-radius:9px;gap:1px}
+.switch button{border:1px solid transparent;background:transparent;min-height:32px;padding:4px 12px;font-weight:500;color:var(--soft)}
+.switch button[aria-pressed=true]{background:white;border-color:#d7e1dd;color:var(--teal);font-weight:600}
+.caption{margin-top:10px}.group{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.group button{padding-inline:0}
+.readout{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.big{font-size:30px;line-height:1.2;font-weight:600;letter-spacing:-.6px}
+.good{color:var(--teal)}.rust{color:var(--rust)}.divider{border-top:1px solid var(--rule);padding-top:14px}
+details summary{cursor:pointer;color:var(--teal);font-size:14px;font-weight:600}
+details p,.stack>*+*{margin-top:9px}.brief{color:var(--soft);font-size:14px}
+.end{margin-top:16px}.next{font-weight:600;padding:7px 0}
+#plot{position:relative;user-select:none}#plot [data-grip]{cursor:ns-resize;touch-action:none}#plot svg{max-height:385px}
+label{display:flex;gap:6px;justify-content:space-between;align-items:baseline;font-size:14px}
+label b,output{color:var(--teal);font-weight:600}
+input[type=range]{width:100%;margin:4px 0 0;accent-color:var(--teal);cursor:pointer;height:24px}
+input[type=checkbox]{accent-color:var(--teal);vertical-align:middle;width:17px;height:17px}
+.pred{font-size:33px;font-weight:600;color:var(--teal);line-height:1.4}
+.caption b{font-size:14px}.key{display:flex;gap:15px;align-items:center;font-size:13px;flex-wrap:wrap;color:var(--soft)}
+.key span:before{display:inline-block;content:'';width:21px;vertical-align:middle;border-top:3px solid var(--teal);margin-right:5px}
+.key span.old:before{border-top:2px dashed #7a8a91}.key span.obs:before{width:8px;height:8px;border:0;border-radius:50%;background:#34555c}
+.key span.err:before{border-color:#c06132}
+.ref{font-weight:600;color:#425d61}
+#feedback{background:var(--wash);border-radius:9px;padding:15px 18px;margin:18px 0 13px}
+#scores,#errors{width:100%;border-collapse:collapse;text-align:right;font-size:15px}
+th{font-size:13px;color:var(--soft);font-weight:500}th,td{padding:12px 10px;border-bottom:1px solid var(--rule)}td:first-child,th:first-child{text-align:left}
+td strong{font-size:19px;font-weight:600}
+#scores tbody tr:last-child{color:var(--teal)}
+.columns{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+.mini{display:grid;grid-template-columns:1fr 1fr;gap:8px 28px;margin:18px 0 8px}
+.definition{border-left:4px solid var(--teal);padding:2px 0 2px 20px}
+.formula{font:italic 22px Georgia,serif;letter-spacing:.4px;line-height:1.4;color:var(--teal)}
+#challenge button{font-weight:500}
+#answer:empty{display:none}
+#answer{border-top:1px solid var(--rule);padding-top:12px}
+#marked{padding-top:9px;font-size:14px;min-height:35px;color:var(--soft)}
+#follow{font-size:14px;line-height:1.65}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[hidden]{display:none!important}
+@media(max-width:900px){
+ .split{grid-template-columns:1.25fr 1fr}.pad,aside{padding:19px}nav{gap:17px}
+ .brand span{display:none}.big{font-size:26px}.readout{gap:7px}
+}
+@media(max-width:760px){
+ html{scroll-padding-top:98px}header .wrap{flex-wrap:wrap;padding-top:10px;gap:1px}
+ nav{order:3;flex-basis:100%;justify-content:space-between;gap:0}
+ nav a{padding:8px 0 7px;font-size:13px}
+ .brand{font-size:18px}.brand span{display:inline;font-size:12px}header svg{width:26px}
+ section{padding-top:26px}section+section{margin-top:18px}.lead{font-size:15px;margin-bottom:16px}
+ .split,.columns{grid-template-columns:1fr}.columns{gap:24px}aside{border:0;border-top:1px solid var(--rule);gap:12px}
+ .pad,aside{padding:16px}.mini{gap:10px 18px}.caption{font-size:12px}
+ .tools{gap:7px}.switch button{font-size:13px;padding-inline:9px}
+ #plot,#family{margin-inline:-7px}.key{gap:6px 12px;font-size:12px}
+ .pad h3{font-size:16px}#scores,#errors{font-size:13px}td strong{font-size:15px}
+ td,th{padding:10px 3px}th{font-size:12px}#scores small{font-size:11px}
+ .button,button{font-size:13px;padding:8px 11px}#follow{font-size:13px}
+ #fit aside{display:grid;grid-template-columns:1fr 1fr;gap:9px 16px}
+ #fit aside>*{grid-column:1/-1}#fit aside .control{grid-column:auto}
+ #fit aside .control label{flex-wrap:wrap;line-height:1.4;font-size:13px}
+ #fit aside .prediction{display:flex;justify-content:space-between;align-items:center;gap:8px}
+ .pred{font-size:25px}.prediction small{font-size:12px}.prediction .brief{display:none}
+ #fit aside .control output{white-space:nowrap}#fit .pad{padding-bottom:10px}
+ .mini{grid-template-columns:1fr}#compare .pad{padding:14px}.defText{font-size:14px}
+}
+@media(max-width:400px){
+ .wrap{width:94%}h1{font-size:23px}h2{font-size:22px}.pad,aside{padding:14px}
+ .tools b{font-size:14px}.big{font-size:24px}.group button{min-height:37px}
+ #family{margin-top:10px}td strong{font-size:14px}.brand span{display:none}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation:none!important;transition:none!important}}
+</style></head>
+<body>
+<header><div class="wrap">
+<div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#07675f"/><path d="M6 22L12 9L17 19L23 7L26 22" stroke="white" stroke-width="2" fill="none" stroke-linejoin="round"/></svg>MMG<span>大学实验室</span></div>
+<nav aria-label="本篇导航"><a class="active" href="#story">名字由来</a><a href="#fit">亲手画线</a><a href="#compare">比较误差</a><a href="#principle">定义与应用</a></nav>
+<a class="sub" href="MMG-Anneal-v5.html" target="_blank" rel="noopener">模拟退火 ↗</a>
+</div></header>
+<main class="wrap">
+<section id="story">
+<div class="kicker">01　/　线性回归</div>
+<h1>明明在预测，为什么叫“回归”？</h1>
+<p class="lead">1886 年，高尔顿研究了父母与成年子女的身高。父母比平均水平高出 20 厘米，子女平均也会高出 20 厘米吗？</p>
+<div class="panel split">
+<div class="pad">
+<div class="tools"><b>五组家庭的身高</b><div class="switch" aria-label="身高图视角"><button id="means" aria-pressed="true">看平均</button><button id="individual" aria-pressed="false">看每个人</button></div></div>
+<figure id="family" class="frame" aria-label="按父母身高分为五组，点线条选择一组"></figure>
+<p class="caption">模拟数据 · 每组 3 人。父母身高先换算到同一尺度再取平均，图中称为“父母指标”。单位为厘米。</p>
+</div>
+<aside>
+<div class="stack"><h3>选一组，沿线看向右边</h3><div id="groups" class="group" aria-label="选择父母指标"></div></div>
+<div id="detail" class="stack" aria-live="polite"></div>
+<div class="divider stack"><b>每个人都会靠近平均水平吗？</b>
+<div id="discovery" class="brief"></div></div>
+</aside>
+</div>
+<div class="end"><details><summary>“回归”这个名字的来历</summary><p class="brief">两端的组平均都比父母指标更接近总体平均，这种现象叫作<strong>向均值回归</strong>。后来，回归分析被用来研究许多变量之间的关系。名称保留下来，并不要求每个模型都出现这种现象。</p><p class="brief">本页只借用历史问题，15 个数值为教学模拟，不能用来预测个人身高。<a href="https://pdf.galton.org/essays/1880-1889/galton-1886-jaigi-regression-stature.pdf" target="_blank" rel="noopener noreferrer">高尔顿 1886 年论文原文 ↗</a></p></details>
+<a href="#fit" class="next">两组之间怎么估？ ↓</a></div>
+</section>
+<section id="fit">
+<div class="kicker">02　/　从五组数据到一条线</div>
+<h2>父母指标是 175 厘米，图上没有这一组</h2>
+<p class="lead">175 在 170 和 180 之间。把刚才的 15 个人画成点，试着用一条线概括他们的趋势。拖中间的圆环平移，拖右边的圆环转动。</p>
+<div class="panel split">
+<div class="pad">
+<div class="key"><span>当前线</span><span class="old">对照线</span><span class="obs">个人身高</span><span class="err">预测偏差</span></div>
+<figure id="plot" class="frame" style="margin-top:13px"><svg id="scatter" role="img" aria-label="15 个身高观测和预测直线。可拖动圆环，或使用旁边的滑块调整"></svg></figure>
+<div id="marked"></div><div class="row" id="observe" aria-label="选择一个人的实测身高"></div>
+</div>
+<aside>
+<div class="prediction"><div><small>父母指标 175 厘米时</small><div class="brief">预测的子女平均身高</div></div><div class="pred" id="estimate" aria-live="polite"></div></div>
+<div class="control"><label for="slope">改变倾斜程度 <output id="slopeVal"></output></label><input id="slope" type="range" min="-0.25" max="1.25" step=".01" value=".8"></div>
+<div class="control"><label for="base">整体上下移动 <output id="baseVal"></output></label><input id="base" type="range" min="162" max="178" step=".5" value="170"></div>
+<div id="follow" class="brief"></div>
+<div class="row"><button class="primary" id="save">用这条线作对照</button><button id="undo" disabled>撤回</button><button id="reset">重置</button></div>
+<div class="brief" id="status" role="status"></div>
+</aside></div>
+<div class="end"><small id="refNote"></small><a href="#compare" class="next">凭什么选这条线？ ↓</a></div>
+</section>
+<section id="compare">
+<div class="kicker">03　/　检验你的选择</div>
+<h2>把所有偏差加起来，越接近零就越好吗？</h2>
+<p class="lead">实际值减去预测值，得到<strong>残差</strong>。估低了是正，估高了是负。试着让两条线都经过中间的平均点，看看 15 个人的残差相加能不能分出高下。</p>
+<div class="panel pad">
+<div class="tools"><h3>同一批 15 人</h3><div class="row"><button id="center">让两条线都过平均点</button><button id="pair">换一对线比较</button></div></div>
+<table id="scores"><thead><tr><th>直线</th><th>175 处预测<br><small>厘米</small></th><th>残差相加<br><small>厘米</small></th><th>先平方再加<br><small>平方厘米</small></th></tr></thead><tbody id="scoresBody"></tbody></table>
+<div id="feedback" role="status"></div>
+<div class="mini"><div><label for="tilt">当前线的倾斜程度 <output id="tiltVal"></output></label><input id="tilt" type="range" min="-.25" max="1.25" step=".01" value=".8"></div>
+<div><label for="height">在 170 处的预测 <output id="heightVal"></output></label><input id="height" type="range" min="162" max="178" step=".5" value="170"></div></div>
+<div class="tools"><div class="row"><button class="primary" id="solve">找出平方和最小的线</button><button id="back" disabled>撤回</button></div><a href="#fit">回图上看这两条线 ↑</a></div>
+<div class="stack divider" style="margin-top:18px"><p id="cancel" class="brief"></p>
+<details id="calc"><summary>展开核对每个人的偏差</summary><table id="errors"><thead><tr><th>父母指标</th><th>实际</th><th>当前预测</th><th>残差</th><th>残差²</th></tr></thead><tbody id="ledger"></tbody></table><p class="brief">前三列和残差的单位为厘米，最后一列为平方厘米。表格仅展示当前线，合计按未舍入值计算。</p></details></div>
+</div></section>
+<section id="principle">
+<div class="kicker">04　/　定义与应用</div>
+<h2>从身高研究到线性回归</h2>
+<p class="lead">身高故事解释了名字的由来。今天我们还可以用一条直线，估计练习时间与成绩、距离与费用等变量之间的平均关系。</p>
+<div class="panel pad columns">
+<div class="stack defText"><div class="stack definition"><h3>一元线性回归</h3>
+<p>用一个输入量 x 的线性函数，描述给定 x 时输出量 Y 的条件平均值。</p>
+<p class="formula">E(Y | x) = β₀ + β₁x</p>
+<p>β₀ 是截距，β₁ 是斜率。x 每增加 1 个单位，模型给出的平均值就改变 β₁ 个单位。</p></div>
+<p id="formula" class="good"></p>
+<p><b>普通最小二乘法</b>从所有候选直线中，选出使残差平方和最小的一条。平方让正负不再抵消，也会放大大偏差的影响。</p>
+<details><summary>平方和最小的线是怎么求出来的？</summary><p>这批数据的两个平均值都是 170。直线经过平均点时，固定斜率下的平方和最小。再用每个人的两个偏离量相乘后求和，除以父母指标偏离量的平方和。</p>
+<p class="formula">a = Σ[(x − 170)(y − 170)] / Σ(x − 170)²</p><p id="derivation"></p>
+<p>如果输入全相等，分母为零，无法用这些观测唯一确定斜率。</p></details>
+<p class="brief">还要检查散点是否接近直线、是否有异常点。最低的样本平方和不能保证新数据也预测得准，相关趋势也不能证明因果。</p></div>
+<div class="stack divider" id="challenge"><div class="kicker">换一组数据</div><h3>哪条线更贴近这三次成绩？</h3>
+<p>练习 2、4、6 小时，实际成绩分别是 60、72、78 分。两条线给出不同的预测。</p>
+<p><b>甲</b>　64、70、76 分<br><b>乙</b>　60、70、80 分</p>
+<p>如果沿用刚才的平方和标准，你会选哪一条？</p>
+<div class="row" id="choices"><button>甲更好</button><button>乙更好</button><button>一样好</button></div>
+<div id="answer" role="status"></div>
+<details><summary>查看推理过程</summary><p>甲的残差是 −4、+2、+2，乙的是 0、+2、−2。两组直接相加都是 0。平方再加，甲是 16 + 4 + 4 = 24，乙是 0 + 4 + 4 = 8（单位均为分²）。</p><p>按这个标准在两条线中选乙。这还不足以断言乙在所有直线中最优，也不能据此推断多练两小时一定会提高多少分。</p></details>
+</div></div>
+<div class="end"><a class="next" href="#story">回看身高研究 ↑</a><a href="MMG-Anneal-v5.html" target="_blank" rel="noopener">试试另一种决策 · 模拟退火 →</a></div>
+</section></main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const samples=[[153,158,163],[159,163,167],[160,170,180],[173,177,181],[177,182,187]];
+const xs=samples.map((_,i)=>150+10*i);
+const total=values=>values.reduce((a,b)=>a+b,0);
+const average=values=>total(values)/values.length;
+const points=samples.flatMap((group,i)=>group.map(y=>({x:xs[i],y})));
+const meanX=average(points.map(p=>p.x)),meanY=average(points.map(p=>p.y));
+const cross=total(points.map(p=>(p.x-meanX)*(p.y-meanY)));
+const squares=total(points.map(p=>(p.x-meanX)**2));
+const best={a:cross/squares,b:meanY};
+const teal='#076d61',ink='#28454a',rust='#ae4a20',gray='#708486';
+const fmt=(v,n=2)=>String(+v.toFixed(n)).replace('-','−');
+const signed=v=>(v>1e-8?'+':'')+fmt(v);
+const line=(x,y,X,Y,color,w=1,attr='')=>'<line x1="'+x+'" y1="'+y+'" x2="'+X+'" y2="'+Y+'" stroke="'+color+'" stroke-width="'+w+'" '+attr+'/>';
+const dot=(x,y,r,color,attr='')=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'" '+attr+'/>';
+const label=(x,y,txt,color=ink,sz=14,anchor='middle',bold=500)=>'<text x="'+x+'" y="'+y+'" fill="'+color+'" font-size="'+sz+'" font-weight="'+bold+'" text-anchor="'+anchor+'">'+txt+'</text>';
+let selected=4,individual=false,person=0;
+xs.forEach((x,i)=>{
+  const btn=document.createElement('button');
+  btn.textContent=x;btn.onclick=()=>selectGroup(i);$('groups').append(btn)
+});
+function selectGroup(i){
+  selected=i;person=0;story();render()
+}
+$('family').onclick=e=>{
+  const g=e.target.closest('[data-group]');if(g)selectGroup(+g.dataset.group)
+};
+$('means').onclick=()=>{individual=false;story()};
+$('individual').onclick=()=>{individual=true;story()};
+function story(){
+  $('means').setAttribute('aria-pressed',!individual);
+  $('individual').setAttribute('aria-pressed',individual);
+  [...$('groups').children].forEach((b,i)=>b.setAttribute('aria-pressed',selected===i));
+  const narrow=$('family').clientWidth<440;
+  const w=narrow?350:560,L=narrow?69:98,R=w-L,Y=v=>182-(v-170)*5.7;
+  const group=samples[selected],x=xs[selected],m=average(group);
+  let g=label(L,29,'父母指标',gray,15)+label(R,29,individual?'子女个人身高':'子女平均身高',gray,15);
+  for(const X of [L,R]){
+    g+=line(X,50,X,310,'#c1d1cc');
+    for(let v=150;v<=190;v+=2)g+=line(X-3,Y(v),X+3,Y(v),'#b2c6bf');
+  }
+  g+=line(15,Y(170),w-15,Y(170),'#b9c9c4',1,'stroke-dasharray="4 5"');
+  for(const i of [...xs.keys()].filter(i=>i!==selected).concat(selected)){
+    const on=i===selected,c=on?teal:'#99afa9',y=Y(xs[i]),avg=average(samples[i]);
+    g+='<g data-group="'+i+'">'+label(L-18,y+6,xs[i],on?teal:ink,18,'end',on?700:500);
+    const ends=on&&individual?samples[i]:[avg];
+    for(const t of ends){
+      const endY=Y(t),col=on&&individual&&Math.abs(t-170)>Math.abs(xs[i]-170)?rust:c;
+      if(!individual||on)g+=line(L,y,R,endY,col,on?3:1.7,'class="track"')+line(L,y,R,endY,'transparent',16)+dot(R,endY,on?5:4,col);
+      if(!individual||on)g+=label(R+14,endY+5,t,on?col:ink,on?18:16,'start',on?700:500)
+    }
+    g+=dot(L,y,on?6:4.5,c)+dot(L,y,15,'transparent')+'</g>';
+  }
+  if(!individual&&x!==170){
+    const mid=(L+R)/2;
+    g+=label(mid,168,'平均 170',gray,13);
+    const offset=x>170?-14:24;
+    g+=label(mid,(Y(x)+Y(m))/2+offset,'靠近 '+Math.abs(x-m)+' 厘米',teal,15,'middle',600)
+  }
+  $('family').innerHTML='<svg viewBox="0 0 '+w+' 330" aria-hidden="true">'+g+'</svg>';
+  const rel=d=>d===0?'与平均相同':(d>0?'高出 ':'低于 ')+Math.abs(d);
+  $('detail').innerHTML='<div class="readout"><span class="big">'+x+'</span> → <span class="big good">'+m+'</span><small>厘米 · 两代的组平均</small></div>'+
+    (x===170?'<p>两边的平均数相同，但组内每个人的身高可以相差很大。</p>':'<p>以 170 厘米为参照，父母这一组'+rel(x-170)+' 厘米，子女平均'+rel(m-170)+' 厘米。两端的组平均都向中间靠近，这就是<strong class="good">向均值回归</strong>。</p>');
+  const far=group.filter(v=>Math.abs(v-170)>Math.abs(x-170));
+  $('discovery').innerHTML=individual?'<p>这一组是 '+group.join('、')+' 厘米。'+(far.length?'<strong class="rust">'+far.join(' 和 ')+' 厘米</strong>比父母指标离 170 更远。组平均的趋势不能套到每个人身上。':'这三人都更接近 170。换到 <b>180</b> 组，看看还能不能这样说。')+'</p>':'切换到“看每个人”，再选 180 这一组。找一找，有没有人比父母指标离 170 更远？';
+}
+const initial=()=>({now:{a:.8,b:172},ref:{a:1,b:170},source:'默认对照',mode:'初始示例'});
+let state=initial(),historyLines=[];
+function predict(l,x){return l.b+l.a*(x-170)}
+function metrics(l){
+  const rows=points.map(p=>{let h=predict(l,p.x),r=p.y-h;return {...p,h,r,q:r*r}});
+  return {rows,sum:total(rows.map(p=>p.r)),sse:total(rows.map(p=>p.q)),estimate:predict(l,175)}
+}
+const same=(a,b)=>Math.abs(a.a-b.a)<1e-8&&Math.abs(a.b-b.b)<1e-8;
+function snapshot(){return JSON.stringify(state)}
+function remember(prev){
+  if(prev!==snapshot()){historyLines.push(prev);if(historyLines.length>100)historyLines.shift()}
+}
+function action(fn){const prev=snapshot();fn();remember(prev);render()}
+function undo(){if(historyLines.length){state=JSON.parse(historyLines.pop());render()}}
+$('undo').onclick=$('back').onclick=undo;
+$('save').onclick=()=>action(()=>{state.ref={...state.now};state.source='你保存的对照';state.mode='已保存，试着再调一次'});
+$('reset').onclick=()=>action(()=>{state=initial()});
+$('pair').onclick=()=>action(()=>{state={ref:{a:1,b:170},now:{a:.45,b:170},source:'示例对照',mode:'两条过平均点的示例线'}});
+$('center').onclick=()=>action(()=>{
+  if(state.ref.b!==170)state.source='移到平均点的对照';
+  state.now.b=state.ref.b=170;state.mode='两条线都经过平均点';
+});
+$('solve').onclick=()=>action(()=>{
+  state.now={...best};state.mode='按平方和拟合';
+});
+function adjust(key,v){
+  state.now[key]=key==='a'?Math.min(1.25,Math.max(-.25,Math.round(v*100)/100)):Math.min(178,Math.max(162,Math.round(v*2)/2));
+  state.mode='手调直线';
+}
+for(const [id,key] of [['slope','a'],['base','b'],['tilt','a'],['height','b']]){
+  const el=$(id);let prev;
+  el.oninput=()=>{if(!prev)prev=snapshot();adjust(key,+el.value);render()};
+  el.onchange=el.onblur=()=>{if(prev){remember(prev);prev=null;render()}};
+}
+let geom,drag=null;
+function chart(){
+  const w=$('plot').clientWidth<430?360:560,H=w===360?330:360;
+  const L=w===360?43:52,R=w-34,T=34,B=H-49;
+  const X=x=>L+(x-148)/44*(R-L),Y=y=>B-(y-136)/68*(B-T);
+  geom={L,R,T,B};
+  let g=label(12,20,'子女身高（厘米）',gray,13,'start');
+  for(let y=140;y<=200;y+=10)g+=line(L,Y(y),R,Y(y),'#dbe5e0')+label(L-8,Y(y)+4,y,gray,13,'end');
+  for(const x of xs)g+=line(X(x),T,X(x),B,'#e1eae5')+label(X(x),B+17,x,gray,13);
+  g+=label((L+R)/2,H-8,'父母指标（厘米）',gray,13);
+  const l=state.now,r=state.ref;
+  const trace=(v,c,width,attrs='')=>line(X(150),Y(predict(v,150)),X(190),Y(predict(v,190)),c,width,attrs);
+  g+=trace(r,'#7a8a91',2,'stroke-dasharray="6 5"');
+  for(const p of points)g+=line(X(p.x),Y(p.y),X(p.x),Y(predict(l,p.x)),'#c87545',2.2);
+  g+=trace(l,teal,2.8);
+  const chosen=points[selected*3+person];
+  g+=line(X(chosen.x),Y(chosen.y),X(chosen.x),Y(predict(l,chosen.x)),rust,3.5);
+  for(const p of points)g+=dot(X(p.x),Y(p.y),p===chosen?6:4.2,p===chosen?rust:ink,'stroke="#fff" stroke-width="1"');
+  const y=Y(predict(l,175));
+  g+=line(X(175),B,X(175),y,rust,1.5,'stroke-dasharray="4 4"')+dot(X(175),y,4,rust)+label(X(175),B+17,175,rust,12,'middle',700);
+  for(const [x,key] of [[170,'b'],[190,'a']]){
+    const cx=X(x),cy=Y(predict(l,x));
+    g+='<g data-grip="'+key+'"><title>'+(key==='a'?'上下拖动改变倾斜程度':'上下拖动整条线')+'</title>'+dot(cx,cy,9,'#ffffffb8','stroke="'+teal+'" stroke-width="2.5"')+dot(cx,cy,2.6,teal)+dot(cx,cy,19,'transparent')+'</g>'
+  }
+  $('scatter').setAttribute('viewBox','0 0 '+w+' '+H);$('scatter').innerHTML=g;
+}
+const svg=$('scatter');
+function position(e){return new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()).y}
+svg.onpointerdown=e=>{
+  const grip=e.target.closest('[data-grip]');if(!grip||drag||e.button!==0)return;
+  e.preventDefault();const key=grip.dataset.grip;
+  drag={id:e.pointerId,prev:snapshot(),key,origin:position(e),value:state.now[key]};
+  svg.setPointerCapture(e.pointerId)
+};
+svg.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const d=(drag.origin-position(e))*68/(geom.B-geom.T);
+  adjust(drag.key,drag.value+d/(drag.key==='a'?20:1));render()
+};
+svg.onlostpointercapture=svg.onpointerup=svg.onpointercancel=e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  remember(drag.prev);drag=null;render();
+};
+
+function render(){
+  const l=state.now,r=state.ref,m=metrics(l),ref=metrics(r),delta=m.sse-ref.sse;
+  for(const id of ['slope','tilt']){$(id).value=l.a;$(id+'Val').textContent=fmt(l.a)}
+  for(const id of ['base','height']){$(id).value=l.b;$(id+'Val').textContent=fmt(l.b)+' 厘米'}
+  $('estimate').textContent=fmt(m.estimate)+' 厘米';
+  const chosen=m.rows[selected*3+person];
+  $('marked').innerHTML='看 <b>'+chosen.x+'</b> 这一组。橙色点实际为 <strong class="rust">'+chosen.y+'</strong>，直线预测 '+fmt(chosen.h)+' 厘米。'+(Math.abs(chosen.r)<1e-8?'这次正好估准了。':(chosen.r>0?'估低了 ':'估高了 ')+fmt(Math.abs(chosen.r))+' 厘米。');
+  [...$('observe').children].forEach((button,i)=>{
+    button.textContent=samples[selected][i]+' 厘米';button.setAttribute('aria-pressed',i===person)
+  });
+  $('follow').textContent='父母指标为 170 时，线上的预测为 '+fmt(l.b)+' 厘米。指标每增加 1 厘米，预测'+(l.a===0?'不变。':(l.a>0?'增加 ':'减少 ')+fmt(Math.abs(l.a))+' 厘米。');
+  $('undo').disabled=$('back').disabled=!historyLines.length;
+  $('save').disabled=same(l,r);
+  $('solve').disabled=state.mode==='按平方和拟合';
+  $('status').textContent=state.mode+' · '+(same(l,r)?'两条线重合。':Math.abs(m.estimate-ref.estimate)<1e-8?'两条线在 175 处预测相同。':'175 处比对照'+(m.estimate>ref.estimate?'高 ':'低 ')+fmt(Math.abs(m.estimate-ref.estimate))+' 厘米。');
+  $('center').disabled=l.b===170&&r.b===170;
+  $('refNote').textContent=state.source+' · 倾斜程度 '+fmt(r.a)+'，170 处预测 '+fmt(r.b)+' 厘米。虚线作为参照，随时可换。';
+  chart();
+  function row(title,a,v){return '<tr><td>'+title+'<br><small>斜率 '+fmt(a.a)+'</small></td><td>'+fmt(v.estimate)+'</td><td><strong>'+signed(v.sum)+'</strong></td><td><strong>'+fmt(v.sse,4)+'</strong></td></tr>'}
+  $('scoresBody').innerHTML=row('对照',r,ref)+row('当前',l,m);
+  let f='';
+  if(same(l,r))f='两条线完全重合。调一调当前线的倾斜程度，看看哪一列会变化。';
+  else{
+    if(Math.abs(m.sum)<1e-8&&Math.abs(ref.sum)<1e-8)f='两条线的残差和都是 0。正负可以抵消，不能凭这一列选线。';
+    else if(Math.abs(m.sum-ref.sum)<1e-8)f='两条线的残差和相同。它们在 170 处的预测一样，但其他位置的预测可以不同。';
+    else f='残差和'+(m.sum>0?'为正，当前线整体估低了。':m.sum<0?'为负，当前线整体估高了。':'为零，只说明当前线正负偏差抵消。');
+    f+=Math.abs(delta)<1e-8?'两条线的平方和也相等，按这个标准打平，预测仍可能不同。':(delta<0?'当前线':'对照线')+'的平方和小 '+fmt(Math.abs(delta),4)+' 平方厘米，按这个标准更贴近这批数据。';
+  }
+  if(state.mode==='按平方和拟合')f+=' 计算得到斜率 '+fmt(best.a)+'，最小平方和 '+fmt(m.sse)+' 平方厘米。';
+  $('feedback').textContent=f;
+  const middle=m.rows.filter(p=>p.x===170),rs=middle.map(p=>p.r);
+  $('cancel').textContent='只看中间这组三人，预测都是 '+fmt(l.b)+'，实际为 160、170、180。残差依次为 '+rs.map(signed).join('、')+'，相加得 '+fmt(total(rs))+' 厘米，平方后相加得 '+fmt(total(rs.map(v=>v*v)))+' 平方厘米。只改变倾斜程度，这三人的预测不变，另外四组却会变。';
+  if($('calc').open)$('ledger').innerHTML=m.rows.map(p=>'<tr><td>'+p.x+'</td><td>'+p.y+'</td><td>'+fmt(p.h)+'</td><td>'+signed(p.r)+'</td><td>'+fmt(p.q,4)+'</td></tr>').join('');
+  $('formula').textContent='当前线的预测值 = '+fmt(l.b)+(l.a<0?' − ':' + ')+fmt(Math.abs(l.a))+' × (x − 170)。展开后，截距是 '+fmt(l.b-170*l.a)+'。它对应 x = 0，远在观测范围之外，不作身高解释。';
+  $('derivation').textContent='代入这 15 人，斜率为 '+cross+' ÷ '+squares+' = '+fmt(best.a)+'。把线放回平均点，得到预测值 170 + '+fmt(best.a)+' × (x − 170)。';
+}
+for(let i=0;i<3;i++){
+ const button=document.createElement('button');
+ button.onclick=()=>{person=i;render()};$('observe').append(button)
+}
+$('calc').ontoggle=render;
+[...$('choices').children].forEach((el,i)=>el.onclick=()=>{
+  for(const b of $('choices').children)b.setAttribute('aria-pressed',el===b);
+  $('answer').textContent=['甲在第一个人身上偏了 4 分。把这个偏差平方后，再和乙的两个 2 分偏差比较。','乙的平方和更小。试着说明为什么直接相加却看不出区别。','两条线的残差和确实一样。若先把每个偏差平方，4 分的一次偏差和 2 分的两次偏差代价一样吗？'][i]
+});
+const sections=[...document.querySelectorAll('section')],links=[...document.querySelectorAll('nav a')];
+function highlight(){
+ let idx=0;sections.forEach((s,i)=>{if(s.getBoundingClientRect().top<=130)idx=i});
+ if(window.scrollY+innerHeight>=document.documentElement.scrollHeight-3)idx=sections.length-1;
+ links.forEach((a,i)=>{a.classList.toggle('active',idx===i);if(idx===i)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')})
+}
+window.addEventListener('scroll',highlight,{passive:true});
+window.addEventListener('resize',()=>{story();chart();highlight()});story();render();highlight();
+</script>
+</body></html>

@@ -6,6 +6,7 @@ import { KnowledgeLibrary, KnowledgeCard, findConcepts, getCardWorkflow } from '
 import MD, { sanitize } from '../components/MD.jsx'
 import AttachmentList from '../components/AttachmentList.jsx'
 import ResizeHandle from '../components/ResizeHandle.jsx'
+import { useModalDismiss } from '../lib/useModalDismiss.js'
 import { IconSparkles, IconFile, IconTable, IconBookmark, IconBook, IconClock, IconMenu, IconPlus, IconLightbulb, IconClose, IconSearch, IconSend } from '../components/Icons.jsx'
 import { EXPERT_CORE, OVERVIEW_EXPERT, ROLE_GUIDE_EXPERT } from '../lib/modelingExpert.js'
 import { normalizeProblemText } from '../lib/problemText.js'
@@ -146,7 +147,7 @@ function detectQuestionId(quote, questions = []) {
   return matched?.id || ''
 }
 
-export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWorkspace, onExpandSidebar, onNewWorkspace, workspaceCreating = false }) {
+export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWorkspace, onExpandSidebar, onNewWorkspace, workspaceCreating = false, studyDraft, consumeDraft, askMo }) {
   const initialPanelState = useRef(loadWorkbenchPanelState(ws?.id))
   const [selResults, setSelResults] = useState(() => initialPanelState.current?.selResults || []) // 划词精读累积记录（角色判定卡列表，不因新划词被顶替）
   const [roleStream, setRoleStream] = useState('') // 划词精读流式输出（实时反馈）
@@ -164,6 +165,9 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
   const [depositOpen, setDepositOpen] = useState(false)
   const [depositMode, setDepositMode] = useState('new') // new | existing
   const [depositDraft, setDepositDraft] = useState(null)
+  const depositDismiss = useModalDismiss(depositOpen && Boolean(depositDraft), () => closeDeposit())
+  const editDismiss = useModalDismiss(editOpen, () => setEditOpen(false))
+  const clearDismiss = useModalDismiss(clearOpen, () => setClearOpen(false))
   const [deposited, setDeposited] = useState(() => initialPanelState.current?.deposited || new Set())
   const [cardQuery, setCardQuery] = useState(() => initialPanelState.current?.cardQuery || '')
   const [askThreads, setAskThreads] = useState(() => initialPanelState.current?.askThreads || [])
@@ -362,7 +366,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
     const user = summary ? `${problemText}\n\n【数据附件】\n${summary}\n\n请结合附件数据解读题目，并说明每个表格在题目中的角色。` : problemText
     let full = ''
     try {
-      // RAG：从本地获奖论文库检索与题目最相关的方法知识，注入 system prompt
+      // 方法库、知识卡和论文原文按来源分别标注。
       const hits = await retrieveKnowledge(problemText, settings, 3)
       if (!isCurrent()) { if (ownsRequest()) setBusy(false); return }
       const kbContext = formatKnowledgeContext(hits)
@@ -405,7 +409,8 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
     }
   }
 
-  function onSelect() {
+  function onSelect(event) {
+    if (event.target.closest('.att-list')) return setFloatSel(null)
     const sel = window.getSelection()
     const text = sel.toString().trim()
     const el = textRef.current
@@ -632,6 +637,12 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
     setDepositOpen(true)
   }
 
+  useEffect(() => {
+    if (!studyDraft) return
+    if (studyDraft.workspaceId === wsIdNow) openCardDeposit(studyDraft.card)
+    consumeDraft(null)
+  }, [studyDraft, wsIdNow, consumeDraft])
+
   function openCardDeposit(card) {
     const workflow = getCardWorkflow(card)
     if (!workflow) return
@@ -642,6 +653,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
       recordIndex: `card:${card.id}`,
       sourceKey: `card:${card.id}`,
       source: 'knowledge-card',
+      methodCardId: card.id,
       cardTitle: card.title,
       role: '知识卡片',
       kind: 'approach',
@@ -688,6 +700,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
         idea,
         steps,
         refs: fromCard ? [`知识卡片：${depositDraft.cardTitle || title}`] : [],
+        ...(fromCard ? { methodCardId: depositDraft.methodCardId } : {}),
         ...(questionId ? { questionId, parentId: questionId } : { unlinked: true }),
       }
       patchWs((prev) => ({ breakdown: [...(prev?.breakdown || []), block] }))
@@ -698,14 +711,13 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
           const matchesTarget = depositDraft.targetId ? block?.id === depositDraft.targetId : index === targetIndex
           if (!matchesTarget || block.kind === 'question') return block
           const oldQuote = String(block?.quote || '').trim()
-          const existingSteps = Array.isArray(block?.steps) ? block.steps : []
-          const hasSameStep = stepAction && existingSteps.some((step) => step?.action === stepAction && step?.method === stepMethod)
+          const oldIdea = String(block?.idea || '').trim()
+          const appendNote = fromCard && idea && oldIdea && !('\n' + oldIdea + '\n').includes('\n' + idea + '\n')
           const nextQuote = quote ? (oldQuote && oldQuote !== quote ? `${oldQuote}\n${quote}` : quote) : oldQuote
           return {
             ...block,
             quote: nextQuote,
-            idea: block?.idea || idea,
-            steps: fromCard && stepAction && !hasSameStep ? [...existingSteps, { action: stepAction, method: stepMethod }] : existingSteps,
+            idea: appendNote ? oldIdea + '\n' + idea : block?.idea || idea,
             refs: fromCard ? [...new Set([...(block?.refs || []), `知识卡片：${depositDraft.cardTitle || title}`])] : (block?.refs || []),
           }
         }),
@@ -774,7 +786,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
                   </div>
                 )}
               </div>
-              <button className="btn btn-ghost btn-sm" onClick={() => { location.hash = '#/modeling' }}>去思路树 →</button>
+              <button className="btn btn-primary btn-sm" onClick={() => { location.hash = '#/modeling' }}>去思路树 →</button>
             </div>
           )}
         </div>
@@ -786,9 +798,8 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
           {!hasContent && attachments.length === 0 ? (
             <div className="empty-state">
               <div className="reading-welcome">
-                <div className="reading-eyebrow">01 / 理解问题</div>
-                <h1 className="empty-title">从读懂一道题开始。</h1>
-                <p>把题目放在这里，理清目标与条件，再一步步形成自己的建模思路。</p>
+                <h1 className="empty-title">导入建模题目</h1>
+                <p>粘贴正文或上传题干。导入后可标记已知条件、拆分小问，或选中原文向小墨提问。</p>
                 <span className="reading-mark" aria-hidden="true"><MathLandscape mode="workbench" /></span>
               </div>
               <div className="paste-box">
@@ -796,7 +807,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
                 <textarea
                   id="reading-problem-input"
                   className="paste-input"
-                  placeholder="在此粘贴题目文本（或从下方上传 PDF/MD/TXT 题干）…"
+                  placeholder="粘贴题目正文，包括已知条件和需要解决的问题"
                   value={pasteText}
                   onChange={(e) => setPasteText(e.target.value)}
                   rows={4}
@@ -874,7 +885,10 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
           {/* 划词浮动工具栏：Antigravity 极简一体轻浮条 */}
           {floatSel && (
             <div className="float-toolbar" style={{ left: floatSel.x, top: floatSel.y }} onMouseDown={(e) => e.preventDefault()}>
-              <button type="button" className="float-action float-action-ask" onClick={() => openAskWithQuote(floatSel.text)} disabled={askBusy}><IconSparkles size={12} /> 问小墨</button>
+              <button type="button" className="float-action float-action-ask" onClick={() => {
+                askMo({ text: floatSel.text, source: '读题工作台 · 题干' })
+                setFloatSel(null)
+              }}><IconSparkles size={12} /> 问小墨</button>
               <span className="float-divider" aria-hidden="true" />
               <button type="button" className="float-action" onClick={explainSelection} disabled={busy}>AI 解读</button>
             </div>
@@ -950,7 +964,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
                       value={stackInput}
                       onChange={(e) => setStackInput(e.target.value)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
+                        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && e.keyCode !== 229) {
                           e.preventDefault()
                           sendStackQuestion(activeThread.id)
                         }
@@ -1021,7 +1035,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
               {selResults.length === 0 && !busy && !overview.trim() && <div className="reading-empty-guide">
                 <IconLightbulb size={25} />
                 <h2>划词批注，就地追问小墨</h2>
-                <p>选中题干任意一句话：点「问小墨」在原文旁展开栈式提问卡并自动收纳成角标；点「AI 解读」在右侧生成建模角色卡并双向定位。</p>
+                <p>选中题干后点「问小墨」临时追问，聊天中可直接引用。点「AI 解读」在右侧生成建模角色卡并双向定位。</p>
                 <div className="reading-role-tags"><span>目标</span><span>约束</span><span>已知条件</span><span>假设</span><span>背景</span></div>
               </div>}
               {busy && roleStream && (() => {
@@ -1129,22 +1143,26 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
         </div>
       </section>
       {depositOpen && depositDraft && (
-        <div className="scrim" onClick={closeDeposit}>
+        <div className="scrim" {...depositDismiss}>
           <div className="sheet deposit-sheet" role="dialog" aria-modal="true" aria-label="加入思路树" onClick={(e) => e.stopPropagation()}>
             <div className="deposit-head">
               <div>
                 <h2>加入思路树</h2>
-                <p className="sub">选好卡片类型与所属小问即可放入思路树，其余细节可稍后补充。</p>
+                <p className="sub">{depositDraft.source === 'knowledge-card'
+                  ? `当前题目 · ${ws?.title || ws?.problemText?.split('\n')[0] || '未命名题目'}`
+                  : '选择卡片类型和所属小问。其余内容可以稍后补充。'}</p>
               </div>
               <button type="button" className="ico-btn" onClick={closeDeposit} title="关闭"><IconClose size={15} /></button>
             </div>
+            <div className="deposit-body">
             <div className="deposit-mode">
-              <button type="button" className={`deposit-mode-btn ${depositMode === 'new' ? 'active' : ''}`} onClick={() => setDepositMode('new')}>
+              <button type="button" aria-pressed={depositMode === 'new'} className={`deposit-mode-btn ${depositMode === 'new' ? 'active' : ''}`} onClick={() => setDepositMode('new')}>
                 新建思路卡片
               </button>
               <button
                 type="button"
                 className={`deposit-mode-btn ${depositMode === 'existing' ? 'active' : ''}`}
+                aria-pressed={depositMode === 'existing'}
                 onClick={() => setDepositMode('existing')}
                 disabled={!(ws?.breakdown || []).some(block => block.kind !== 'question')}
               >
@@ -1168,6 +1186,13 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
                     </option>
                   ))}
                 </select>
+              </label>
+            )}
+            {depositMode === 'existing' && depositDraft.methodCardId && (
+              <label className="deposit-field">
+                <span>补充选择依据</span>
+                <textarea rows={2} value={depositDraft.idea} placeholder="这条方法怎样支持已有判断？"
+                  onChange={e => setDepositDraft(prev => ({ ...prev, idea: e.target.value }))} />
               </label>
             )}
             {depositMode === 'new' && (
@@ -1243,11 +1268,12 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
               </details>
             )}
             {depositMode === 'new' && (
-              <div className="deposit-note">卡片会按所选类型放入思路树，之后在梳理台可以随时改类型、拖连线或补写步骤。</div>
+              <div className="deposit-note">确认后新增一张思路卡片。可在思路树中修改类型、连接卡片或补充步骤。</div>
             )}
             {depositMode === 'existing' && (
-              <div className="deposit-note">原有卡片的思路与步骤不会被覆盖；这段依据会直接追加到卡片里。</div>
+              <div className="deposit-note">保留已有内容，追加本次填写的依据{depositDraft.methodCardId ? '和知识卡引用' : ''}。</div>
             )}
+            </div>
             <div className="sheet-actions">
               <button className="btn btn-ghost" onClick={closeDeposit}>取消</button>
               <button className="btn btn-primary" onClick={saveDeposit}>加入思路树</button>
@@ -1257,8 +1283,8 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
       )}
       {/* 编辑题干弹窗 */}
       {editOpen && (
-        <div className="scrim" onClick={() => setEditOpen(false)}>
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="scrim" {...editDismiss}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="编辑题干" onClick={(e) => e.stopPropagation()}>
             <h2>编辑题干</h2>
             <p className="sub">修改后显示与 AI 解读都使用新正文；PDF原件保留用于对照，不随文字编辑改变。保存后请重新生成解读。</p>
             <textarea
@@ -1284,13 +1310,13 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
         </div>
       )}
       {clearOpen && (
-        <div className="scrim" onClick={() => setClearOpen(false)}>
-          <div className="sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="scrim" {...clearDismiss}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="清空题干" onClick={(e) => e.stopPropagation()}>
             <h2>清空题干</h2>
             <p className="sub">会清掉当前题干、原件、整体解读、划词记录和追问。附件、思路卡片和代码会保留。</p>
             <div className="sheet-actions">
               <button className="btn btn-ghost" onClick={() => setClearOpen(false)}>取消</button>
-              <button className="btn btn-accent" onClick={clearProblem}>清空</button>
+              <button className="btn btn-danger" onClick={clearProblem}>清空</button>
             </div>
           </div>
         </div>

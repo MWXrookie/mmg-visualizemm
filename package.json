@@ -19,12 +19,16 @@
     "test:golden": "node --test tests/golden-fixtures.test.js",
     "test:browser": "npm run build && playwright test --config playwright.config.js",
     "eval:role": "node scripts/eval/role-classification.mjs",
+    "eval:retrieval": "node scripts/eval/university-retrieval.mjs",
+    "eval:guide": "node scripts/eval/university-guide.mjs",
     "generate:card-library": "node scripts/generate/card-library.mjs",
     "generate:golden-fixtures": "node scripts/generate/golden-original-fixtures.mjs",
     "generate:golden-open-data": "node scripts/generate/golden-open-data-fixtures.mjs",
     "check:syntax": "node --input-type=module -e \"import { readdirSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; for (const file of readdirSync('server')) if (file.endsWith('.js')) execFileSync(process.execPath, ['--check', 'server/' + file], { stdio: 'inherit' })\"",
     "check": "npm run test && npm run check:syntax && npm run build",
     "start": "node --use-system-ca server/index.js",
+    "xiaomo": "node --use-system-ca scripts/start-xiaomo.mjs",
+    "xiaomo:demo": "node --use-system-ca scripts/start-xiaomo.mjs --demo",
     "dev": "concurrently -n WEB,SRV -c blue,green \"npm:dev:web\" \"npm:dev:server\""
   },
   "dependencies": {
@@ -34,6 +38,7 @@
     "katex": "^0.18.4",
     "marked": "^18.0.11",
     "pdf-parse": "^2.4.5",
+    "pyodide": "0.26.4",
     "shiki": "^4.5.0"
   },
   "devDependencies": {
