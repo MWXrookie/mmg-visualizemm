@@ -10,7 +10,8 @@ Before analyzing the task, editing code, or proposing an implementation:
 
 1. Read the repository-root [`PROJECT_MEMORY.md`](PROJECT_MEMORY.md).
 2. Read linked authoritative documents when the task needs detail beyond that summary.
-3. Inspect current code and verification evidence before relying on remembered implementation or test results.
+3. **For any task involving Knowledge Cards or Modeling Labs (university or secondary)**, read [`docs/02-设计/MMG 知识卡片板块全局设计总纲.md`](docs/02-设计/MMG%20知识卡片板块全局设计总纲.md) first as the highest governing design authority. All local designs, individual preferences across collaborators (e.g., 文轩 and Dale), and agent proposals must conform to it. **Whenever anything is ambiguous, uncovered, or cannot be judged definitively against the master design outline, DO NOT guess or decide unilaterally — stop and return the question with clear options to the current operator.**
+4. Inspect current code and verification evidence before relying on remembered implementation or test results.
 
 Project memory is context, not an override. Current code, tests, verified behavior, and the user's latest request take priority when they conflict with it. Keep this project's memory in this repository; do not use another project's memory as a substitute.
 
