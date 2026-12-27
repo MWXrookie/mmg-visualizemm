@@ -1,6 +1,6 @@
 import { lessons } from '../lib/cardLessons.js'
 import { Reflection, Sketch } from '../components/Lesson.jsx'
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IconStar } from '../components/Icons.jsx'
 import { loadFavorites, saveFavorites } from '../store.js'
 
@@ -60,7 +60,7 @@ const CARDS = [
     boundary: '有起伏只说明数值在波动。判断周期要看相同的变化是否按大致相同的间隔重复。',
     example: '固定重复和不等间隔起伏',
     activity: '在两种曲线间切换，拖动标线比较同类峰值的间隔。',
-    control: { label: '猜测的间隔', unit: '小时', min: 4, max: 12, initial: 6 },
+    control: { label: '标线间隔', unit: '小时', min: 4, max: 12, initial: 6 },
     context: '这是简化的教学样本。圆点表示每隔 2 小时观测一次的潮高。',
   },
   {
@@ -93,6 +93,7 @@ function Comparison({ result, referenceMax }) {
       </div>
     ))}
     <p role="status">{answer}</p>
+    {threshold && <p className="secondary-legend"><i aria-hidden="true" />虚线：题设界线 {threshold} {unit}</p>}
   </div>
 }
 
@@ -134,12 +135,12 @@ function BudgetComparison({ budget }) {
         <div className="secondary-meter" aria-hidden="true"><i style={{ width: price / 160 * 100 + '%' }} /><em style={{ left: budget / 160 * 100 + '%' }} /></div>
       </div>
     })}
-    <p className="demo-note" role="status">预算 {budget} 元。竖线表示预算上限，数量至少为 30 的方案才可行。</p>
+    <p className="demo-note" role="status">预算 {budget} 元。数量至少为 30 的方案才可行。</p>
+    <p className="secondary-legend"><i aria-hidden="true" />虚线：当前预算上限 {budget} 元</p>
   </div>
 }
 
-function PeriodGraph({ interval }) {
-  const [regular, setRegular] = useState(true)
+function PeriodGraph({ interval, regular, onRegularChange }) {
   const heights = regular ? [1.6, 2.2, 2.7, 2.2, 1.6, 2.2, 2.7, 2.2, 1.6] : [1.6, 2.2, 2.7, 2.2, 2.6, 2.0, 2.3, 2.7, 1.6]
   const peaks = regular ? '峰值在第 4 和第 12 小时' : '峰值在第 4、8 和 14 小时'
   const x = (hour) => 36 + hour * 18
@@ -147,9 +148,9 @@ function PeriodGraph({ interval }) {
   return <>
     <div className="demo-controls" role="group" aria-label="选择变化规律">
       <button type="button" className={'btn btn-sm ' + (regular ? 'btn-primary' : 'btn-ghost')}
-        aria-pressed={regular} onClick={() => setRegular(true)}>规则重复</button>
+        aria-pressed={regular} onClick={() => onRegularChange(true)}>规则重复</button>
       <button type="button" className={'btn btn-sm ' + (!regular ? 'btn-primary' : 'btn-ghost')}
-        aria-pressed={!regular} onClick={() => setRegular(false)}>不等间隔起伏</button>
+        aria-pressed={!regular} onClick={() => onRegularChange(false)}>不等间隔起伏</button>
     </div>
     <svg viewBox="0 0 360 208" className="demo-svg" role="img"
       aria-label={'模拟水位折线，' + peaks + '。标线相隔 ' + interval + ' 小时。'}>
@@ -173,6 +174,7 @@ function PeriodGraph({ interval }) {
 function CardExample({ card }) {
   const [option, setOption] = useState(0)
   const [value, setValue] = useState(card.control?.initial)
+  const [periodRegular, setPeriodRegular] = useState(true)
   const { control } = card
   const result = card.results?.[option]
   const referenceMax = result ? Math.max(1, ...card.results.filter((item) => item.unit === result.unit).flatMap((item) => item.values)) : null
@@ -187,22 +189,56 @@ function CardExample({ card }) {
       <Comparison result={result} referenceMax={referenceMax} />
     </>}
     {control && <div className="demo-controls">
-      <label>{control.label} <input type="range" min={control.min} max={control.max} value={value} onChange={(event) => setValue(+event.target.value)} /><b>{value} {control.unit}</b></label>
+      <label>{control.label} <input type="range" min={control.min} max={control.max} value={value} aria-valuetext={value + ' ' + control.unit} onChange={(event) => setValue(+event.target.value)} /><b>{value} {control.unit}</b></label>
     </div>}
     {card.id === 'purchase-graph' && <PurchaseGraph quantity={value} />}
     {card.id === 'budget-constraints' && <BudgetComparison budget={value} />}
-    {card.id === 'tide-cycle' && <PeriodGraph interval={value} />}
+    {card.id === 'tide-cycle' && <PeriodGraph interval={value} regular={periodRegular} onRegularChange={setPeriodRegular} />}
+    <div className="secondary-demo-footer">
+      <button type="button" className="btn btn-ghost btn-sm secondary-reset" onClick={resetExample}
+        disabled={option === 0 && (!card.control || value === card.control.initial) && periodRegular}>恢复初始状态</button>
+    </div>
   </div>
+
+  function resetExample() {
+    setOption(0)
+    setValue(card.control?.initial)
+    setPeriodRegular(true)
+  }
+}
+
+// 卡片地址：#/secondary 是目录，#/secondary/<卡片 id> 直接打开一张卡。
+const LIST_HASH = '#/secondary'
+
+function cardIdFromHash(hash = location.hash) {
+  const match = /^#\/secondary\/([^/?#]+)\/?$/.exec(hash)
+  if (!match) return null
+  let id = match[1]
+  try { id = decodeURIComponent(id) } catch { /* 保留原样，下面按未知卡片处理 */ }
+  return CARDS.some((card) => card.id === id) ? id : null
+}
+
+function isSecondaryHash(hash = location.hash) {
+  return hash === LIST_HASH || hash.startsWith(LIST_HASH + '/')
 }
 
 export default function SecondaryCards() {
-  const [level, setLevel] = useState('初中')
-  const [selected, setSelected] = useState(null)
+  const [level, setLevel] = useState(() => CARDS.find(({ id }) => id === cardIdFromHash())?.level || '初中')
+  const [selected, setSelected] = useState(() => cardIdFromHash())
   const [favorites, setFavorites] = useState(() => loadFavorites('secondary'))
   const cardTitle = useRef(null)
   const lastButton = useRef(null)
+  // 从目录点开的卡片记一条历史，浏览器「后退」回到目录；直接用链接打开的卡片没有这条记录。
+  const openedFromList = useRef(false)
   const card = CARDS.find(({ id }) => id === selected)
   const visible = CARDS.filter((entry) => level === '收藏' ? favorites.includes(entry.id) : entry.level === level)
+  // 上一张 / 下一张：在收藏里打开时按收藏顺序，否则按本卡所属学段的目录顺序。
+  const sequence = card && level === '收藏' && favorites.includes(card.id)
+    ? visible
+    : CARDS.filter((entry) => entry.level === card?.level)
+  const position = card ? sequence.findIndex(({ id }) => id === card.id) : -1
+  const previous = position > 0 ? sequence[position - 1] : null
+  const next = position >= 0 && position < sequence.length - 1 ? sequence[position + 1] : null
 
   const restoreFocus = useRef(false)
   useLayoutEffect(() => {
@@ -215,15 +251,68 @@ export default function SecondaryCards() {
     }
   }, [selected])
 
+  useEffect(() => {
+    const syncFromHash = () => {
+      if (!isSecondaryHash()) return
+      const id = cardIdFromHash()
+      if (!id && location.hash !== LIST_HASH) history.replaceState(history.state, '', LIST_HASH)
+      setSelected((current) => {
+        if (current && !id) restoreFocus.current = true
+        return id
+      })
+      if (id) {
+        const target = CARDS.find((entry) => entry.id === id)
+        setLevel((current) => current === '收藏' || current === target.level ? current : target.level)
+      }
+    }
+    // 直接打开未知卡片地址时，回到目录地址。
+    if (isSecondaryHash() && !cardIdFromHash() && location.hash !== LIST_HASH) {
+      history.replaceState(history.state, '', LIST_HASH)
+    }
+    addEventListener('hashchange', syncFromHash)
+    addEventListener('popstate', syncFromHash)
+    return () => {
+      removeEventListener('hashchange', syncFromHash)
+      removeEventListener('popstate', syncFromHash)
+    }
+  }, [])
+
+  function openCard(id, fromList) {
+    if (fromList) {
+      lastButton.current = 'secondary-card-' + id
+      openedFromList.current = true
+      location.hash = '#/secondary/' + id
+    } else {
+      history.replaceState(history.state, '', '#/secondary/' + id)
+    }
+    setSelected(id)
+  }
+
   function returnToList() {
     restoreFocus.current = true
+    if (openedFromList.current && cardIdFromHash()) {
+      openedFromList.current = false
+      history.back()
+      return
+    }
+    if (location.hash !== LIST_HASH) history.replaceState(history.state, '', LIST_HASH)
+    setSelected(null)
+  }
+
+  function chooseLevel(group) {
+    setLevel(group)
+    if (selected) {
+      restoreFocus.current = false
+      openedFromList.current = false
+      if (location.hash !== LIST_HASH) history.replaceState(history.state, '', LIST_HASH)
+    }
     setSelected(null)
   }
 
   function toggleFavorite() {
-    const next = favorites.includes(selected) ? favorites.filter((id) => id !== selected) : [...favorites, selected]
-    setFavorites(next)
-    saveFavorites(next, 'secondary')
+    const nextFavorites = favorites.includes(selected) ? favorites.filter((id) => id !== selected) : [...favorites, selected]
+    setFavorites(nextFavorites)
+    saveFavorites(nextFavorites, 'secondary')
   }
 
   return (
@@ -233,7 +322,7 @@ export default function SecondaryCards() {
       </div>
       <div className="kl-scopes" role="group" aria-label="选择学段">
         {['初中', '高中', '收藏'].map((group) => (
-          <button key={group} type="button" aria-pressed={level === group} onClick={() => { setLevel(group); setSelected(null) }}>{group}</button>
+          <button key={group} type="button" aria-pressed={level === group} onClick={() => chooseLevel(group)}>{group}</button>
         ))}
       </div>
       {card ? <article className="secondary-reader" key={card.id}>
@@ -266,13 +355,19 @@ export default function SecondaryCards() {
           </section>
         </div>
         <Reflection id={card.id} />
+        <nav className="secondary-pager" aria-label="相邻卡片">
+          {previous ? <button type="button" className="btn btn-ghost secondary-pager-prev" onClick={() => openCard(previous.id, false)}>
+            <span aria-hidden="true">← </span>上一张：{previous.title}
+          </button> : <span />}
+          <span className="secondary-pager-position">{level === '收藏' && favorites.includes(card.id) ? '收藏' : card.level} {position + 1} / {sequence.length}</span>
+          {next ? <button type="button" className="btn btn-ghost secondary-pager-next" onClick={() => openCard(next.id, false)}>
+            下一张：{next.title}<span aria-hidden="true"> →</span>
+          </button> : <span />}
+        </nav>
       </article> : visible.length > 0 ? <div className="secondary-card-list">
         {visible.map((entry) => (
           <button key={entry.id} id={'secondary-card-' + entry.id} type="button" className="kl-entry"
-            onClick={(event) => {
-              lastButton.current = event.currentTarget.id
-              setSelected(entry.id)
-            }}>
+            onClick={() => openCard(entry.id, true)}>
             <span className="lesson-cover"><Sketch id={entry.id} /></span>
             <span className="lesson-entry-text"><small>{entry.level} · {entry.topic}</small><strong>{entry.title}</strong>
               <span>{lessons[entry.id].prompt}</span>

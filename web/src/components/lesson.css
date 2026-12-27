@@ -82,3 +82,36 @@
   .secondary-library .lesson-entry-text strong { font-size: 16px; }
   .secondary-library .lesson-entry-text > span { font-size: 13px; }
 }
+
+/* 中学知识卡 v1：图例、恢复初始状态、相邻卡片导航与触控区域 */
+.secondary-legend {
+  display: flex; align-items: center; gap: 6px; margin: 0;
+  font-size: 12.5px; color: var(--muted);
+}
+.secondary-legend i {
+  display: inline-block; width: 0; height: 14px; border-left: 2px dashed var(--fg);
+}
+.secondary-demo-footer { display: flex; justify-content: flex-end; margin-top: 10px; }
+.secondary-reset:disabled { opacity: .5; cursor: default; }
+.secondary-pager {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center; gap: 10px; margin-top: 18px; padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.secondary-pager .btn { min-height: 40px; white-space: normal; text-align: left; line-height: 1.4; }
+.secondary-pager-prev { justify-self: start; }
+.secondary-pager-next { justify-self: end; text-align: right; }
+.secondary-pager-position { font-size: 12.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (pointer: coarse), (max-width: 640px) {
+  .secondary-demo .demo-controls .btn-sm,
+  .secondary-demo-footer .btn-sm { min-height: 40px; height: auto; }
+  .secondary-demo .demo-controls input[type="range"] { height: 40px; width: 150px; }
+  .secondary-reader .lesson-check summary { min-height: 40px; display: flex; align-items: center; }
+}
+@container (max-width: 520px) {
+  .secondary-pager { grid-template-columns: minmax(0, 1fr); }
+  .secondary-pager-position { grid-row: 1; justify-self: center; }
+  .secondary-pager .btn { width: 100%; justify-content: center; text-align: center; }
+  .secondary-pager-prev { grid-row: 2; }
+  .secondary-pager-next { grid-row: 3; }
+}

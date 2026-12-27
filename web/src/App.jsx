@@ -34,6 +34,8 @@ const ENTRY_VIEWS = ['home', ...UNIVERSITY_VIEWS, 'secondary']
 function getView() {
   const hashView = location.hash.replace(/^#\//, '')
   if (hashView === 'examples') return 'university'
+  // 中学知识卡可以用 #/secondary/<卡片 id> 直接打开，仍属于中学学习页。
+  if (hashView.startsWith('secondary/')) return 'secondary'
   if (ENTRY_VIEWS.includes(hashView) || hashView === 'settings' || VIEWS.some(({ id }) => id === hashView)) return hashView
   return 'home'
 }
