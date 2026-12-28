@@ -37,9 +37,10 @@ function throwingStorage() {
 test('中学卡片 id 唯一、格式合法，地址可用', () => {
   assert.equal(new Set(SECONDARY_CARD_IDS).size, SECONDARY_CARD_IDS.length)
   for (const id of SECONDARY_CARD_IDS) assert.match(id, ID_PATTERN)
-  // v1 已发布的 6 张卡片 id 与顺序保持不变
+  // v1 已发布的 6 张卡片 id 与相对顺序保持不变；v3 在各学段末尾各加 1 张
   assert.deepEqual(SECONDARY_CARD_IDS, [
-    'purchase-variables', 'purchase-graph', 'water-check', 'budget-constraints', 'tide-cycle', 'tide-check',
+    'purchase-variables', 'purchase-graph', 'water-check', 'tiered-pricing',
+    'budget-constraints', 'tide-cycle', 'tide-check', 'growth-compare',
   ])
 })
 
@@ -48,8 +49,8 @@ test('中学卡片学段只能是 junior / senior，并有对应的中文显示'
   assert.equal(levelLabel('junior'), '初中')
   assert.equal(levelLabel('senior'), '高中')
   for (const card of SECONDARY_CARDS) assert.ok(['junior', 'senior'].includes(card.level), card.id + ' 学段无效：' + card.level)
-  assert.equal(SECONDARY_CARDS.filter((card) => card.level === 'junior').length, 3)
-  assert.equal(SECONDARY_CARDS.filter((card) => card.level === 'senior').length, 3)
+  assert.equal(SECONDARY_CARDS.filter((card) => card.level === 'junior').length, 4)
+  assert.equal(SECONDARY_CARDS.filter((card) => card.level === 'senior').length, 4)
 })
 
 test('中学卡片必填字段非空，互动控件配置完整', () => {

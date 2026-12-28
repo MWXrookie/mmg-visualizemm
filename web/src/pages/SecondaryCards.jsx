@@ -6,26 +6,39 @@ import { CardExample } from '../secondary/demos.jsx'
 import {
   loadSecondaryFavorites, saveSecondaryFavorites, loadLastViewed, saveLastViewed,
 } from '../secondary/storage.js'
+import { casesUsingCard, findSecondaryCase } from '../secondary/workbench/cases.js'
+import { caseHref } from '../secondary/workbench/CaseWorkbench.jsx'
+import { parseSecondaryHash } from '../secondary/routes.js'
 import '../components/lesson.css'
+
+function casesTitle(caseId) {
+  return findSecondaryCase(caseId)?.title || caseId
+}
 
 // 卡片地址：#/secondary 是目录，#/secondary/<卡片 id> 直接打开一张卡。
 const LIST_HASH = '#/secondary'
 
 function cardIdFromHash(hash = location.hash) {
-  const match = /^#\/secondary\/([^/?#]+)\/?$/.exec(hash)
-  if (!match) return null
-  let id = match[1]
-  try { id = decodeURIComponent(id) } catch { /* 保留原样，下面按未知卡片处理 */ }
-  return CARDS.some((card) => card.id === id) ? id : null
+  const route = parseSecondaryHash(hash)
+  return route.kind === 'card' ? route.cardId : null
+}
+
+// 从课堂案例跳来时，记录要返回的案例与环节。
+function caseReturnFromHash(hash = location.hash) {
+  const route = parseSecondaryHash(hash)
+  return route.kind === 'card' && route.fromCase ? { caseId: route.fromCase, step: route.step } : null
 }
 
 function isSecondaryHash(hash = location.hash) {
+  // 课堂案例地址由 SecondarySection 接管，这里不处理。
+  if (/^#\/secondary\/cases(\/|\?|$)/.test(hash)) return false
   return hash === LIST_HASH || hash.startsWith(LIST_HASH + '/')
 }
 
 export default function SecondaryCards() {
   const [level, setLevel] = useState(() => levelLabel(findSecondaryCard(cardIdFromHash())?.level) || '初中')
   const [selected, setSelected] = useState(() => cardIdFromHash())
+  const [caseReturn, setCaseReturn] = useState(() => caseReturnFromHash())
   const [favorites, setFavorites] = useState(() => loadSecondaryFavorites())
   const [lastViewed, setLastViewed] = useState(() => loadLastViewed())
   const cardTitle = useRef(null)
@@ -63,6 +76,7 @@ export default function SecondaryCards() {
     const syncFromHash = () => {
       if (!isSecondaryHash()) return
       const id = cardIdFromHash()
+      setCaseReturn(caseReturnFromHash())
       if (!id && location.hash !== LIST_HASH) history.replaceState(history.state, '', LIST_HASH)
       setSelected((current) => {
         if (current && !id) restoreFocus.current = true
@@ -86,12 +100,14 @@ export default function SecondaryCards() {
   }, [])
 
   function openCard(id, fromList) {
+    // 从课堂案例跳来的阅读中切换上一张 / 下一张时，保留返回案例的信息。
+    const caseQuery = caseReturn ? '?from=case:' + caseReturn.caseId + (Number.isInteger(caseReturn.step) ? '&step=' + (caseReturn.step + 1) : '') : ''
     if (fromList) {
       lastButton.current = 'secondary-card-' + id
       openedFromList.current = true
       location.hash = '#/secondary/' + id
     } else {
-      history.replaceState(history.state, '', '#/secondary/' + id)
+      history.replaceState(history.state, '', '#/secondary/' + id + caseQuery)
     }
     setSelected(id)
   }
@@ -128,6 +144,10 @@ export default function SecondaryCards() {
       <div className="secondary-library-heading">
         <h2 id="secondary-library-title">中学建模知识卡</h2>
       </div>
+      {!card && <a className="secondary-case-entry" href="#/secondary/cases">
+        <span><strong>课堂案例工作台</strong><span>初中采购、高中潮汐两个课堂案例，按五个环节完成一次建模并整理课堂小报告。</span></span>
+        <b>进入课堂案例 →</b>
+      </a>}
       <div className="kl-scopes" role="group" aria-label="选择学段">
         {['初中', '高中', '收藏'].map((group) => (
           <button key={group} type="button" aria-pressed={level === group} onClick={() => chooseLevel(group)}>{group}</button>
@@ -135,7 +155,9 @@ export default function SecondaryCards() {
       </div>
       {card ? <article className="secondary-reader" key={card.id}>
         <div className="secondary-reader-actions">
-          <button type="button" className="btn btn-ghost" onClick={returnToList}>← 返回卡片</button>
+          {caseReturn ? <a className="btn btn-ghost secondary-return-case" href={caseHref(caseReturn.caseId, caseReturn.step ?? undefined)}>
+            ← 返回课堂案例：{casesTitle(caseReturn.caseId)}
+          </a> : <button type="button" className="btn btn-ghost" onClick={returnToList}>← 返回卡片</button>}
           <button type="button" className="btn btn-ghost" aria-pressed={favorites.includes(selected)} onClick={toggleFavorite}>
             <IconStar size={16} filled={favorites.includes(selected)} /> {favorites.includes(selected) ? '已收藏' : '收藏卡片'}
           </button>
@@ -163,6 +185,10 @@ export default function SecondaryCards() {
           </section>
         </div>
         <Reflection id={card.id} />
+        {casesUsingCard(card.id).length > 0 && <div className="secondary-case-links">
+          <span>在课堂案例里用一用</span>
+          {casesUsingCard(card.id).map((item) => <a key={item.id} className="scw-chip" href={caseHref(item.id)}>{levelLabel(item.level)} · {item.title} →</a>)}
+        </div>}
         <nav className="secondary-pager" aria-label="相邻卡片">
           {previous ? <button type="button" className="btn btn-ghost secondary-pager-prev" onClick={() => openCard(previous.id, false)}>
             <span aria-hidden="true">← </span>上一张：{previous.title}

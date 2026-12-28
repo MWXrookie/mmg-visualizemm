@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { DEMO_KEYS, PERIOD_SAMPLES, PERIOD_STEP_HOURS, PERIOD_FIRST_MARK, observedPeaks, describeSecondMark } from './demos.js'
+import { DEMO_KEYS, PERIOD_SAMPLES, PERIOD_STEP_HOURS, PERIOD_FIRST_MARK, observedPeaks, describeSecondMark, TIERED, tieredCost, GROWTH, linearValue, exponentialValue } from './demos.js'
 
 // 中学互动示例组件。每个组件接收 { card, option, value, view, setView }：
 // - option：选项按钮当前选中的下标（卡片有 options 时）
@@ -116,12 +116,68 @@ function PeriodDemo({ value, view, setView }) {
   return <PeriodGraph interval={value} regular={regular} onRegularChange={(next) => setView({ ...view, regular: next })} />
 }
 
+
+const fmtNum = (value) => String(Math.round(value * 100) / 100)
+
+function TieredPricingDemo({ value }) {
+  const cost = tieredCost(value)
+  const x = (usage) => 40 + usage * 7.2
+  const y = (price) => 176 - price * 1.15
+  const points = [0, TIERED.breakPoint, 40].map((usage) => x(usage) + ',' + y(tieredCost(usage).total)).join(' ')
+  return <>
+    <svg viewBox="0 0 360 210" className="demo-svg" role="img"
+      aria-label={'用水量 ' + value + ' 吨，总价 ' + fmtNum(cost.total) + ' 元。转折点在 20 吨。'}>
+      <path d="M 40 20 V 176 H 340" className="kc-plot-axis" />
+      <text x="40" y="14" className="kc-plot-label">总价 / 元</text>
+      <text x="340" y="204" textAnchor="end" className="kc-plot-label">用水量 / 吨</text>
+      {[0, 10, 20, 30, 40].map((usage) => <text key={usage} x={x(usage)} y="194" textAnchor="middle" className="kc-plot-label">{usage}</text>)}
+      {[0, 50, 100, 150].map((price) => <text key={price} x="34" y={y(price) + 4} textAnchor="end" className="kc-plot-label">{price}</text>)}
+      <line x1={x(TIERED.breakPoint)} x2={x(TIERED.breakPoint)} y1="24" y2="176" className="kc-plot-guide" />
+      <text x={x(TIERED.breakPoint) + 4} y="34" className="kc-plot-label">转折点 20 吨</text>
+      <polyline points={points} className="kc-plot-goal" />
+      <circle cx={x(value)} cy={y(cost.total)} r="5" className="kc-plot-point" />
+    </svg>
+    <p className="demo-note" role="status">用水 {value} 吨：前 {fmtNum(cost.first)} 吨 × {TIERED.firstPrice} 元 = {fmtNum(cost.firstCost)} 元{cost.later > 0 ? '，超出的 ' + fmtNum(cost.later) + ' 吨 × ' + TIERED.laterPrice + ' 元 = ' + fmtNum(cost.laterCost) + ' 元' : ''}，总价 {fmtNum(cost.total)} 元。</p>
+  </>
+}
+
+function GrowthCompareDemo({ value }) {
+  const x = (month) => 40 + month * 12
+  const y = (amount) => 180 - amount * 0.05
+  const months = Array.from({ length: 25 }, (_, i) => i)
+  const line = (fn) => months.map((m) => x(m) + ',' + y(fn(m))).join(' ')
+  const linear = linearValue(value)
+  const exponential = exponentialValue(value)
+  return <>
+    <svg viewBox="0 0 360 214" className="demo-svg" role="img"
+      aria-label={'第 ' + value + ' 个月，线性增长 ' + fmtNum(linear) + '，指数增长 ' + fmtNum(exponential) + '。'}>
+      <path d="M 40 20 V 180 H 340" className="kc-plot-axis" />
+      <text x="40" y="14" className="kc-plot-label">数量</text>
+      <text x="340" y="208" textAnchor="end" className="kc-plot-label">时间 / 月</text>
+      {[0, 6, 12, 18, 24].map((m) => <text key={m} x={x(m)} y="198" textAnchor="middle" className="kc-plot-label">{m}</text>)}
+      {[0, 1000, 2000, 3000].map((v) => <text key={v} x="34" y={y(v) + 4} textAnchor="end" className="kc-plot-label">{v}</text>)}
+      <polyline points={line(linearValue)} className="kc-plot-goal" />
+      <polyline points={line(exponentialValue)} className="kc-plot-series" />
+      <line x1={x(value)} x2={x(value)} y1="20" y2="180" className="kc-plot-guide" />
+      <circle cx={x(value)} cy={y(linear)} r="5" className="kc-plot-point" />
+      <rect x={x(value) - 4} y={y(exponential) - 4} width="8" height="8" className="kc-plot-hollow" />
+    </svg>
+    <ul className="secondary-legend secondary-line-legend" aria-label="线型图例">
+      <li><i className="secondary-line-solid" aria-hidden="true" />实线：方案甲，线性增长（圆点）</li>
+      <li><i className="secondary-line-dashed" aria-hidden="true" />虚线：方案乙，指数增长（方块）</li>
+    </ul>
+    <p className="demo-note" role="status">第 {value} 个月：方案甲 {fmtNum(linear)}，方案乙 {fmtNum(exponential)}，方案乙减方案甲为 {fmtNum(exponential - linear)}。</p>
+  </>
+}
+
 // 互动示例登记表：键必须与 demos.js 的 DEMO_KEYS 一致。
 export const DEMO_COMPONENTS = {
   comparison: ComparisonDemo,
   'purchase-graph': ({ value }) => <PurchaseGraph quantity={value} />,
   'budget-constraints': ({ value }) => <BudgetComparison budget={value} />,
   'tide-cycle': PeriodDemo,
+  'tiered-pricing': TieredPricingDemo,
+  'growth-compare': GrowthCompareDemo,
 }
 
 export function CardExample({ card }) {

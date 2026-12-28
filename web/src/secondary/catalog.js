@@ -48,6 +48,16 @@ export const SECONDARY_CARDS = [
     context: '按旧记录估计每天用水 30 升。两条对照记录此前未用于估计。',
   },
   {
+    id: 'tiered-pricing', demo: 'tiered-pricing', level: 'junior', title: '分段计费与转折点', topic: '分段关系',
+    definition: '分段计费把用量分成几段，每一段按各自的单价计算。分段点就是计费规则改变的转折点，总价随用量变化的图像在这里改变倾斜程度。',
+    applications: '居民阶梯电价、出租车分段计价、超过一定数量后的批发折扣，都可以用分段计费描述。',
+    boundary: '超过转折点后，新的单价只适用于超出的那一部分，不是全部用量都按新单价计算。比较两段的单价时，要说清每一段从哪里开始、到哪里结束。',
+    example: '两段计价的用水量',
+    activity: '拖动用水量，观察总价在转折点前后怎样变化，以及超出部分单独算了多少钱。',
+    control: { label: '用水量', unit: '吨', min: 0, max: 40, initial: 15 },
+    context: '某地居民用水：每月 20 吨以内每吨 3 元，超过 20 吨的部分每吨 4.5 元。',
+  },
+  {
     id: 'budget-constraints', demo: 'budget-constraints', level: 'senior', title: '约束与可行解', topic: '理解限制',
     definition: '约束是一个方案必须满足的条件。可行解同时满足所有约束；可行集是所有可行解的集合。',
     applications: '约束可以是金额上限、出行时间限制或材料用量下限，也可以要求数量取整数。',
@@ -81,6 +91,16 @@ export const SECONDARY_CARDS = [
     ],
     context: '以水位为例，界线设为 2 米。两次预测都比实测高 0.2 米。',
   },
+  {
+    id: 'growth-compare', demo: 'growth-compare', level: 'senior', title: '线性增长与指数增长', topic: '比较增长方式',
+    definition: '线性增长每经过相同时间增加相同的数量；指数增长每经过相同时间乘以相同的倍数。两者起点相同时，前期的大小关系不一定保持到后期。',
+    applications: '固定存款利息与按比例增长的利息、匀速增加的产量与按百分比增长的数量，都可以用来比较这两种增长方式。',
+    boundary: '判断增长方式要看「增加多少」还是「乘以多少」。短期内看起来接近的两组数据，时间拉长后差距可能迅速变大。',
+    example: '同样起点的两种增长',
+    activity: '拖动时间，比较两种增长在各个时刻的数值，并记录两者大小关系发生变化的位置。',
+    control: { label: '时间', unit: '月', min: 0, max: 24, initial: 6 },
+    context: '方案甲：起始 100，每月增加 25。方案乙：起始 100，每月变为原来的 1.15 倍。',
+  },
 ]
 
 export const SECONDARY_CARD_IDS = SECONDARY_CARDS.map((card) => card.id)
@@ -106,6 +126,11 @@ export const lessons = {
     question: '实测 10 升和 100 升，都多估了 2 升，哪次相对误差更小？',
     answer: '分别用 2 除以实测值，得到 20% 和 2%。第二次相对误差小。若看容器能否装下，还得看实际差几升。',
   },
+  'tiered-pricing': {
+    task: '初中', prompt: '超过 20 吨以后，多出的每一吨要付多少钱？',
+    question: '前 10 千米 8 元，超过部分每千米 2 元。乘车 14 千米要付多少钱？',
+    answer: '前 10 千米 8 元，超出的 4 千米是 4 × 2 = 8 元，一共 16 元。不能把 14 千米都按 2 元计算。',
+  },
   'budget-constraints': {
     task: '高中', prompt: '总价没超预算，方案就一定能用吗？',
     question: '预算 100 元，每份 8 元，至少需要 13 份。有可行解吗？',
@@ -120,5 +145,10 @@ export const lessons = {
     task: '高中', prompt: '预测只差一点，会改变最后的决定吗？',
     question: '达到 5 米就暂停活动。预测 4.9 米，实测 5.1 米，结论变了吗？',
     answer: '预测在界线下方，实测达到暂停条件。虽然相差仅 0.2 米，两次判断却相反。应同时说明误差大小和离阈值的距离。',
+  },
+  'growth-compare': {
+    task: '高中', prompt: '每个月都在增加，增加的数量也一样吗？',
+    question: '一种数量每月增加 30，另一种每月变为原来的 1.5 倍，两者都从 60 开始。第 2 个月末分别是多少？',
+    answer: '线性增长：60 + 30 × 2 = 120。指数增长：60 × 1.5 × 1.5 = 135。同样经过两个月，增加的方式不同，结果也不同。',
   },
 }

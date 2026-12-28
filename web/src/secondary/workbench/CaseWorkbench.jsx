@@ -1,0 +1,282 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { SECONDARY_CASES, CASE_STEPS, findSecondaryCase } from './cases.js'
+import { loadCaseDraft, saveCaseDraft, clearCaseDraft, emptyDraft, buildCaseReport } from './draft.js'
+import { PurchaseChart, PurchaseReadings, TideChart, TideReadings } from './charts.jsx'
+import { findSecondaryCard, levelLabel } from '../catalog.js'
+import './workbench.css'
+
+const fmt = (value) => (Number.isFinite(value) ? String(Math.round(value * 100) / 100) : '—')
+
+export function caseHref(caseId, step) {
+  return '#/secondary/cases/' + caseId + (Number.isInteger(step) ? '?step=' + (step + 1) : '')
+}
+
+export function cardFromCaseHref(cardId, caseId, step) {
+  return '#/secondary/' + cardId + '?from=case:' + caseId + '&step=' + (step + 1)
+}
+
+function RelatedCards({ caseData, step }) {
+  return <div className="scw-related">
+    <span>关联知识卡</span>
+    {caseData.relatedCards.map((id) => {
+      const card = findSecondaryCard(id)
+      return card ? <a key={id} className="scw-chip" href={cardFromCaseHref(id, caseData.id, step)}>{card.title}</a> : null
+    })}
+  </div>
+}
+
+export function CaseList() {
+  return <section className="scw-list" aria-labelledby="scw-list-title">
+    <div className="scw-list-head">
+      <div>
+        <p className="scw-eyebrow">中学课堂</p>
+        <h2 id="scw-list-title">课堂案例工作台</h2>
+        <p>选一个案例，按五个环节走一遍：实际问题、抽象成数学问题、建立模型、模型求解、回到实际。每一步的判断都由你来写。</p>
+      </div>
+      <a className="btn btn-ghost" href="#/secondary">← 返回知识卡目录</a>
+    </div>
+    <div className="scw-case-grid">
+      {SECONDARY_CASES.map((caseData) => <a key={caseData.id} className="scw-case-card" href={caseHref(caseData.id)}>
+        <small>{levelLabel(caseData.level)} · 课堂案例</small>
+        <strong>{caseData.title}</strong>
+        <span>{caseData.summary}</span>
+        <span className="scw-case-cta">进入案例 →</span>
+      </a>)}
+    </div>
+  </section>
+}
+
+function CheckList({ items, selected, onToggle, name }) {
+  return <div className="scw-checks" role="group" aria-label={name}>
+    {items.map((item) => <label key={item.id} className={selected.includes(item.id) ? 'is-on' : ''}>
+      <input type="checkbox" checked={selected.includes(item.id)} onChange={() => onToggle(item.id)} />
+      <span><b>{item.label}</b> {item.value || ''}{item.unit ? '（' + item.unit + '）' : ''}{item.role ? <small>{item.role}</small> : null}</span>
+    </label>)}
+  </div>
+}
+
+function toggle(list, id) {
+  return list.includes(id) ? list.filter((item) => item !== id) : [...list, id]
+}
+
+export function CaseWorkbench({ caseId, stepFromHash }) {
+  const caseData = findSecondaryCase(caseId)
+  const [draft, setDraft] = useState(() => (caseData ? loadCaseDraft(caseData) : null))
+  const [saved, setSaved] = useState(true)
+  const [notice, setNotice] = useState('')
+  const [confirmClear, setConfirmClear] = useState(false)
+  const loadedCase = useRef(caseId)
+  const heading = useRef(null)
+
+  useEffect(() => {
+    if (!caseData) return
+    if (loadedCase.current !== caseId) {
+      setDraft(loadCaseDraft(caseData))
+      setNotice('')
+      setConfirmClear(false)
+    }
+  }, [caseId, caseData])
+
+  // 环节由组件自己记录。打开时：地址里带 step 就以地址为准（便于从知识卡返回原来的环节），否则用草稿里的环节。
+  // 切换环节用 replaceState 改地址，不会触发 hashchange，所以不能每次渲染都从地址读取。
+  const [step, setStep] = useState(() => (Number.isInteger(stepFromHash) ? stepFromHash : draft?.step ?? 0))
+  const seenHashStep = useRef(stepFromHash)
+  useEffect(() => {
+    if (loadedCase.current !== caseId) return
+    if (stepFromHash !== seenHashStep.current) {
+      seenHashStep.current = stepFromHash
+      if (Number.isInteger(stepFromHash)) setStep(stepFromHash)
+    }
+  }, [stepFromHash, caseId])
+  useEffect(() => {
+    if (loadedCase.current === caseId) return
+    loadedCase.current = caseId
+    seenHashStep.current = stepFromHash
+    setStep(Number.isInteger(stepFromHash) ? stepFromHash : loadCaseDraft(caseData)?.step ?? 0)
+  }, [caseId])
+
+  useEffect(() => {
+    if (!caseData || !draft) return
+    setSaved(saveCaseDraft(caseData, { ...draft, step }))
+  }, [draft, step, caseData])
+
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true })
+  }, [caseId, step])
+
+  const report = useMemo(() => (caseData && draft ? buildCaseReport(caseData, { ...draft, step }) : ''), [caseData, draft, step])
+
+  if (!caseData) return <CaseList />
+
+  const update = (patch) => setDraft((current) => ({ ...current, ...patch }))
+  const goStep = (next) => {
+    setStep(next)
+    update({ step: next })
+    history.replaceState(history.state, '', caseHref(caseData.id, next))
+  }
+  const setParam = (id, value) => update({ params: { ...draft.params, [id]: value } })
+
+  async function copyReport() {
+    try {
+      await navigator.clipboard.writeText(report)
+      setNotice('报告已复制，可以粘贴到作业或课堂展示中。')
+    } catch {
+      setNotice('浏览器没有允许复制，可以改用「下载 .md」。')
+    }
+  }
+
+  function downloadReport() {
+    const blob = new Blob([report], { type: 'text/markdown;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = caseData.id + '-课堂小报告.md'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  function clearDraft() {
+    clearCaseDraft(caseData)
+    setDraft(emptyDraft(caseData))
+    setStep(0)
+    setConfirmClear(false)
+    setNotice('本案草稿已清空。')
+    history.replaceState(history.state, '', caseHref(caseData.id, 0))
+  }
+
+  const stepInfo = CASE_STEPS[step]
+  const Chart = caseData.chart === 'purchase' ? PurchaseChart : TideChart
+  const Readings = caseData.chart === 'purchase' ? PurchaseReadings : TideReadings
+
+  return <section className="scw" aria-labelledby="scw-title">
+    <div className="scw-top">
+      <a className="btn btn-ghost" href="#/secondary/cases">← 全部课堂案例</a>
+      <span className="scw-save" role="status">{saved ? '草稿已暂存在本机' : '本机存储不可用，草稿只保留在当前页面'}</span>
+      {confirmClear ? <span className="scw-confirm">
+        清空后本案填写的内容都会删除。
+        <button type="button" className="btn btn-sm btn-ghost" onClick={clearDraft}>确认清空</button>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirmClear(false)}>取消</button>
+      </span> : <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmClear(true)}>清空本案草稿</button>}
+    </div>
+    <header className="scw-header">
+      <p className="scw-eyebrow">{levelLabel(caseData.level)} · 课堂案例</p>
+      <h2 id="scw-title">{caseData.title}</h2>
+      <p>{caseData.scenario}</p>
+      <p className="scw-source">{caseData.source}</p>
+    </header>
+    <nav className="scw-steps" aria-label="建模环节">
+      {CASE_STEPS.map((item, index) => <button key={item.id} type="button" aria-current={index === step ? 'step' : undefined}
+        className={index === step ? 'is-current' : ''} onClick={() => goStep(index)}>
+        <b>{index + 1}</b>{item.title}
+      </button>)}
+    </nav>
+    <div className="scw-body">
+      <div className="scw-main">
+        <h3 ref={heading} tabIndex={-1}>第 {step + 1} 步 · {stepInfo.title}</h3>
+        <p className="scw-hint">{stepInfo.hint}</p>
+
+        {step === 0 && <>
+          <dl className="scw-facts">
+            <dt>任务对象与成果</dt><dd>{caseData.deliverable}</dd>
+          </dl>
+          <label className="scw-field">我要回答的问题
+            <textarea rows={3} value={draft.problem} onChange={(e) => update({ problem: e.target.value })}
+              placeholder="用自己的话写出这个情境要回答的问题，并区分背景和目标。" />
+          </label>
+        </>}
+
+        {step === 1 && <>
+          <h4>案例给出的条件</h4>
+          <CheckList name="选用的已知条件" items={caseData.facts} selected={draft.known} onToggle={(id) => update({ known: toggle(draft.known, id) })} />
+          <h4>可能用到的量</h4>
+          <CheckList name="选用的量" items={caseData.variables} selected={draft.variables} onToggle={(id) => update({ variables: toggle(draft.variables, id) })} />
+          <label className="scw-field">我保留或忽略的因素，以及理由
+            <textarea rows={3} value={draft.variableNotes} onChange={(e) => update({ variableNotes: e.target.value })} />
+          </label>
+        </>}
+
+        {step === 2 && <>
+          <RelatedCards caseData={caseData} step={step} />
+          <label className="scw-field">我的模型
+            <textarea rows={3} value={draft.model} onChange={(e) => update({ model: e.target.value })}
+              placeholder={caseData.chart === 'tide' ? '例如写出 h(t) 与 t 的关系式，并说明每个参数的含义。' : '例如写出每家总价与采购量的关系。'} />
+          </label>
+          <label className="scw-field">为什么选用这个模型，参数或规则怎样确定
+            <textarea rows={3} value={draft.modelReason} onChange={(e) => update({ modelReason: e.target.value })} />
+          </label>
+        </>}
+
+        {step === 3 && <>
+          <div className="scw-controls">
+            {caseData.controls.map((control) => <label key={control.id}>
+              <span>{control.label}</span>
+              <input type="range" min={control.min} max={control.max} step={control.step} value={draft.params[control.id]}
+                aria-valuetext={fmt(draft.params[control.id]) + ' ' + control.unit}
+                onChange={(e) => setParam(control.id, +e.target.value)} />
+              <b>{fmt(draft.params[control.id])} {control.unit}</b>
+              <small>{control.min}–{control.max} {control.unit}</small>
+            </label>)}
+          </div>
+          <div className="scw-compare-actions">
+            <button type="button" className="btn btn-sm" onClick={() => { update({ baseline: { ...draft.params } }); setNotice('已把当前参数设为对照。') }}>设当前为对照</button>
+            {draft.baseline && <button type="button" className="btn btn-sm btn-ghost" onClick={() => update({ baseline: null })}>清除对照</button>}
+            {draft.baseline && <span className="scw-baseline-note">对照：{caseData.controls.map((c) => c.label + ' ' + fmt(draft.baseline[c.id]) + ' ' + c.unit).join('，')}</span>}
+          </div>
+          <Chart caseData={caseData} params={draft.params} baseline={draft.baseline} />
+          <Readings caseData={caseData} params={draft.params} baseline={draft.baseline} />
+        </>}
+
+        {step === 4 && <>
+          <h4>检验情境</h4>
+          <div className="scw-check-cases">
+            {caseData.checks.map((check) => <details key={check.id} open={draft.checksSeen.includes(check.id)}
+              onToggle={(e) => {
+                const open = e.currentTarget.open
+                if (open !== draft.checksSeen.includes(check.id)) update({ checksSeen: open ? [...draft.checksSeen, check.id] : draft.checksSeen.filter((id) => id !== check.id) })
+              }}>
+              <summary>{check.title}</summary>
+              <p>{check.note}</p>
+            </details>)}
+          </div>
+          <label className="scw-field">我的模型假设
+            <textarea rows={2} value={draft.assumptions} onChange={(e) => update({ assumptions: e.target.value })} />
+          </label>
+          <label className="scw-field">在什么范围成立 / 什么情况会失效
+            <textarea rows={2} value={draft.validity} onChange={(e) => update({ validity: e.target.value })} />
+          </label>
+          <label className="scw-field">检验依据
+            <textarea rows={2} value={draft.evidence} onChange={(e) => update({ evidence: e.target.value })} />
+          </label>
+          <label className="scw-field">我的结论
+            <textarea rows={3} value={draft.conclusion} onChange={(e) => update({ conclusion: e.target.value })}
+              placeholder="回答原问题，并说明适用条件和局限。" />
+          </label>
+          <section className="scw-report" aria-labelledby="scw-report-title">
+            <div className="scw-report-head">
+              <h4 id="scw-report-title">课堂小报告</h4>
+              <div>
+                <button type="button" className="btn btn-sm" onClick={copyReport}>复制 Markdown</button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={downloadReport}>下载 .md</button>
+              </div>
+            </div>
+            <pre className="scw-report-body" tabIndex={0}>{report}</pre>
+          </section>
+        </>}
+
+        {notice && <p className="scw-notice" role="status">{notice}</p>}
+        <div className="scw-nav">
+          <button type="button" className="btn btn-ghost" disabled={step === 0} onClick={() => goStep(step - 1)}>← 上一步</button>
+          <span>{step + 1} / {CASE_STEPS.length}</span>
+          <button type="button" className="btn" disabled={step === CASE_STEPS.length - 1} onClick={() => goStep(step + 1)}>下一步 →</button>
+        </div>
+      </div>
+      <aside className="scw-side">
+        <h4>案例条件</h4>
+        <ul>{caseData.facts.map((item) => <li key={item.id}><b>{item.label}</b> {item.value}</li>)}</ul>
+        <RelatedCards caseData={caseData} step={step} />
+      </aside>
+    </div>
+  </section>
+}

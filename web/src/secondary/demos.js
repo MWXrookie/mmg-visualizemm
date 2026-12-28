@@ -1,7 +1,7 @@
 // 中学互动示例登记表（纯数据，可供单元测试检查）。
 // 每个键对应 demos.jsx 里的一个互动组件；卡片通过 catalog.js 的 demo 字段引用这里的键。
 // 新增互动示例：先在这里登记键，再到 demos.jsx 的 DEMO_COMPONENTS 里挂上组件。
-export const DEMO_KEYS = ['comparison', 'purchase-graph', 'budget-constraints', 'tide-cycle']
+export const DEMO_KEYS = ['comparison', 'purchase-graph', 'budget-constraints', 'tide-cycle', 'tiered-pricing', 'growth-compare']
 
 // 周期卡的教学样本：每隔 2 小时一个观测点。
 export const PERIOD_SAMPLES = {
@@ -32,3 +32,16 @@ export function describeSecondMark(heights, secondMark, step = PERIOD_STEP_HOURS
   const after = before + step
   return '第二条标线落在第 ' + secondMark + ' 小时，位于第 ' + before + ' 小时和第 ' + after + ' 小时的两个观测点之间。'
 }
+
+// 分段计费卡：20 吨以内每吨 3 元，超出部分每吨 4.5 元。
+export const TIERED = { breakPoint: 20, firstPrice: 3, laterPrice: 4.5 }
+export function tieredCost(usage, tier = TIERED) {
+  const first = Math.min(usage, tier.breakPoint)
+  const later = Math.max(usage - tier.breakPoint, 0)
+  return { first, later, firstCost: first * tier.firstPrice, laterCost: later * tier.laterPrice, total: first * tier.firstPrice + later * tier.laterPrice }
+}
+
+// 线性增长与指数增长卡：都从 100 开始，线性每月加 25，指数每月乘 1.15。
+export const GROWTH = { start: 100, linearStep: 25, ratio: 1.15 }
+export function linearValue(month, g = GROWTH) { return g.start + g.linearStep * month }
+export function exponentialValue(month, g = GROWTH) { return g.start * g.ratio ** month }

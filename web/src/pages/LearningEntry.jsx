@@ -10,7 +10,7 @@ import {
 import SectionArt from '../components/SectionArt.jsx'
 import MathMark from '../components/MathMark.jsx'
 import MathLandscape from '../components/MathLandscape.jsx'
-import SecondaryCards from './SecondaryCards.jsx'
+import SecondarySection from '../secondary/SecondarySection.jsx'
 import './learning-entry.css'
 
 const KnowledgeLibrary = React.lazy(() =>
@@ -202,8 +202,7 @@ export default function LearningEntry({
 
         {view === 'secondary' && (
           <div className="learning-secondary-wrap">
-            <SecondaryCards />
-            <p className="learning-entry-description secondary-course-note">课堂案例工作台筹备中。</p>
+            <SecondarySection />
           </div>
         )}
       </section>

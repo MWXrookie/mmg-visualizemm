@@ -1,0 +1,189 @@
+// 课堂案例草稿：只存在本机 localStorage，存储不可用时安全退化（读取返回空草稿，写入返回 false）。
+import { CASE_STEPS, initialParams } from './cases.js'
+
+export const CASE_DRAFT_PREFIX = 'mmg_secondary_case_draft_v1:'
+export const CASE_DRAFT_VERSION = 1
+
+export function draftKey(caseId) {
+  return CASE_DRAFT_PREFIX + caseId
+}
+
+function resolveStorage(storage) {
+  if (storage !== undefined) return storage
+  try {
+    return globalThis.localStorage ?? null
+  } catch {
+    return null
+  }
+}
+
+export function emptyDraft(caseData) {
+  return {
+    version: CASE_DRAFT_VERSION,
+    step: 0,
+    problem: '',
+    known: [],
+    variables: [],
+    variableNotes: '',
+    model: '',
+    modelReason: '',
+    params: initialParams(caseData),
+    baseline: null,
+    checksSeen: [],
+    assumptions: '',
+    validity: '',
+    evidence: '',
+    conclusion: '',
+  }
+}
+
+const TEXT_FIELDS = ['problem', 'variableNotes', 'model', 'modelReason', 'assumptions', 'validity', 'evidence', 'conclusion']
+
+// 只接受结构正确的字段，其余回到默认值，避免损坏的记录让页面出错。
+export function normalizeDraft(caseData, raw) {
+  const draft = emptyDraft(caseData)
+  if (!raw || typeof raw !== 'object') return draft
+  for (const field of TEXT_FIELDS) if (typeof raw[field] === 'string') draft[field] = raw[field]
+  if (Number.isInteger(raw.step) && raw.step >= 0 && raw.step < CASE_STEPS.length) draft.step = raw.step
+  const knownIds = caseData.facts.map((item) => item.id)
+  const variableIds = caseData.variables.map((item) => item.id)
+  const checkIds = caseData.checks.map((item) => item.id)
+  if (Array.isArray(raw.known)) draft.known = raw.known.filter((id) => knownIds.includes(id))
+  if (Array.isArray(raw.variables)) draft.variables = raw.variables.filter((id) => variableIds.includes(id))
+  if (Array.isArray(raw.checksSeen)) draft.checksSeen = raw.checksSeen.filter((id) => checkIds.includes(id))
+  if (raw.params && typeof raw.params === 'object') {
+    for (const control of caseData.controls) {
+      const value = raw.params[control.id]
+      if (Number.isFinite(value) && value >= control.min && value <= control.max) draft.params[control.id] = value
+    }
+  }
+  if (raw.baseline && typeof raw.baseline === 'object') {
+    const baseline = {}
+    let valid = true
+    for (const control of caseData.controls) {
+      const value = raw.baseline[control.id]
+      if (!Number.isFinite(value)) valid = false
+      baseline[control.id] = value
+    }
+    if (valid) draft.baseline = { ...draft.params, ...baseline }
+  }
+  return draft
+}
+
+export function loadCaseDraft(caseData, storage) {
+  try {
+    const text = resolveStorage(storage)?.getItem(draftKey(caseData.id))
+    return normalizeDraft(caseData, text ? JSON.parse(text) : null)
+  } catch {
+    return emptyDraft(caseData)
+  }
+}
+
+export function saveCaseDraft(caseData, draft, storage) {
+  try {
+    const store = resolveStorage(storage)
+    if (!store) return false
+    store.setItem(draftKey(caseData.id), JSON.stringify({ ...draft, version: CASE_DRAFT_VERSION }))
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function clearCaseDraft(caseData, storage) {
+  try {
+    const store = resolveStorage(storage)
+    if (!store) return false
+    store.removeItem(draftKey(caseData.id))
+    return true
+  } catch {
+    return false
+  }
+}
+
+const LEVEL_TEXT = { junior: '初中', senior: '高中' }
+const fmt = (value) => (Number.isFinite(value) ? String(Math.round(value * 100) / 100) : '—')
+const orBlank = (text) => (text && text.trim() ? text.trim() : '（未填写）')
+
+function paramLines(caseData, params) {
+  return caseData.controls.map((control) => '- ' + control.label + '：' + fmt(params[control.id]) + ' ' + control.unit)
+}
+
+function readingLines(caseData, params) {
+  const result = caseData.compute(params)
+  if (caseData.chart === 'purchase') {
+    return result.plans.map((plan) => '- ' + plan.name + '：总价 ' + fmt(plan.cost) + ' 元' + (plan.overBudget ? '（高于预算上限 ' + fmt(params.budget) + ' 元）' : '（不高于预算上限 ' + fmt(params.budget) + ' 元）'))
+  }
+  const lines = result.rows.map((row) => '| ' + row.t + ' | ' + fmt(row.h) + ' | ' + fmt(row.predicted) + ' | ' + fmt(row.diff) + ' | ' + (row.holdout ? '留作检验' : '可用于调整参数') + ' |')
+  return [
+    '| 时刻（时） | 观测（米） | 预测（米） | 预测减观测（米） | 用途 |',
+    '| --- | --- | --- | --- | --- |',
+    ...lines,
+    '',
+    '活动时段 ' + fmt(params.windowStart) + '–' + fmt(params.windowEnd) + ' 时，每 0.5 小时取一个点，共 ' + result.windowCount + ' 个点，其中预测潮高低于 ' + fmt(params.threshold) + ' 米的有 ' + result.belowCount + ' 个。',
+  ]
+}
+
+// 课堂小报告：只汇总学生自己填写的内容和客观读数，不生成结论。
+export function buildCaseReport(caseData, draft) {
+  const known = caseData.facts.filter((item) => draft.known.includes(item.id))
+  const variables = caseData.variables.filter((item) => draft.variables.includes(item.id))
+  const checks = caseData.checks.filter((item) => draft.checksSeen.includes(item.id))
+  const lines = [
+    '# 课堂小报告 · ' + caseData.title,
+    '',
+    '- 学段：' + (LEVEL_TEXT[caseData.level] || caseData.level),
+    '- 数据来源：' + caseData.source,
+    '',
+    '## 1. 实际问题',
+    '',
+    '情境：' + caseData.scenario,
+    '',
+    '要交付的成果：' + caseData.deliverable,
+    '',
+    '我要回答的问题：' + orBlank(draft.problem),
+    '',
+    '## 2. 抽象成数学问题',
+    '',
+    '我选用的已知条件：' + (known.length ? known.map((item) => item.label + ' ' + item.value).join('；') : '（未勾选）'),
+    '',
+    '我选用的量：' + (variables.length ? variables.map((item) => item.label + '（' + item.unit + '）').join('；') : '（未勾选）'),
+    '',
+    '补充说明：' + orBlank(draft.variableNotes),
+    '',
+    '## 3. 建立模型',
+    '',
+    '我的模型：' + orBlank(draft.model),
+    '',
+    '选择理由：' + orBlank(draft.modelReason),
+    '',
+    '## 4. 模型求解',
+    '',
+    '当前试算参数：',
+    ...paramLines(caseData, draft.params),
+    '',
+    '当前读数：',
+    ...readingLines(caseData, draft.params),
+    '',
+  ]
+  if (draft.baseline) {
+    lines.push('对照参数：', ...paramLines(caseData, draft.baseline), '', '对照读数：', ...readingLines(caseData, draft.baseline), '')
+  } else {
+    lines.push('对照参数：（未设对照）', '')
+  }
+  lines.push(
+    '## 5. 回到实际',
+    '',
+    '我看过的检验情境：' + (checks.length ? checks.map((item) => item.title).join('；') : '（未查看）'),
+    '',
+    '我的模型假设：' + orBlank(draft.assumptions),
+    '',
+    '在什么范围成立 / 什么情况会失效：' + orBlank(draft.validity),
+    '',
+    '检验依据：' + orBlank(draft.evidence),
+    '',
+    '我的结论：' + orBlank(draft.conclusion),
+    '',
+  )
+  return lines.join('\n')
+}

@@ -1,7 +1,12 @@
 # 中学知识卡模块说明（给组员）
 
-中学板块目前是 6 张互动知识卡（初中 3 张、高中 3 张），入口为 `#/secondary`，单张卡地址为 `#/secondary/<卡片 id>`。
-v2 把原来写在一个页面文件里的数据、互动示例和本机状态拆开，方便多人分别维护。
+中学板块目前有 8 张互动知识卡（初中 4 张、高中 4 张）和 2 个课堂案例（初中「班级秋游水果采购」、高中「港口潮汐与赶海活动」）。
+
+- 知识卡目录：`#/secondary`；单张卡：`#/secondary/<卡片 id>`
+- 课堂案例列表：`#/secondary/cases`；单个案例：`#/secondary/cases/<案例 id>?step=<1–5>`
+- 从案例打开的知识卡：`#/secondary/<卡片 id>?from=case:<案例 id>&step=<n>`，阅读页会显示「返回课堂案例」
+
+v2 把原来写在一个页面文件里的数据、互动示例和本机状态拆开；v3 在这个基础上加入课堂案例工作台。
 
 ## 目录结构
 
@@ -10,6 +15,13 @@ v2 把原来写在一个页面文件里的数据、互动示例和本机状态�
 | `web/src/secondary/catalog.js` | 卡片数据：id、demo、学段、标题、正文、互动配置；以及引导问题、换情境练习（`lessons`）；学段显示文字 `LEVEL_LABELS` | 新增或修改卡片内容 |
 | `web/src/secondary/demos.js` | 互动示例登记表 `DEMO_KEYS`（纯数据，单元测试会读）；周期卡样本数据和不剧透的反馈函数 | 新增一种互动示例时登记键 |
 | `web/src/secondary/demos.jsx` | 互动示例组件与组件表 `DEMO_COMPONENTS`；通用外壳 `CardExample`（选项按钮、滑块、恢复初始状态） | 编写或修改互动示例 |
+| `web/src/secondary/routes.js` | 解析中学板块地址（目录、卡片、案例列表、案例环节、从案例跳来的卡片） | 新增一种中学地址时 |
+| `web/src/secondary/SecondarySection.jsx` | 中学板块入口，按地址在知识卡与课堂案例之间切换 | 一般不用改 |
+| `web/src/secondary/workbench/cases.js` | 课堂案例数据 `SECONDARY_CASES` 与五个环节 `CASE_STEPS`：情境、条件、变量、关联知识卡、参数滑块、计算函数、检验情境 | 新增或修改课堂案例 |
+| `web/src/secondary/workbench/CaseWorkbench.jsx` | 案例列表与案例页：五个环节、参数滑块、「设当前为对照」、关联知识卡、草稿清空、报告复制与下载 | 改案例页的通用交互 |
+| `web/src/secondary/workbench/charts.jsx` | 案例的 SVG 图与客观读数表（`purchase`、`tide` 两种图） | 新增一种案例图时 |
+| `web/src/secondary/workbench/draft.js` | 案例草稿的 localStorage 读写（键 `mmg_secondary_case_draft_v1:<案例 id>`）与课堂小报告 Markdown 生成 | 改草稿字段或报告格式 |
+| `web/src/secondary/workbench/workbench.css` | 案例工作台与案例入口的样式 | 改样式 |
 | `web/src/secondary/storage.js` | 收藏与「上次看到」的 localStorage 读写，存储不可用时安全退化 | 一般不用改 |
 | `web/src/pages/SecondaryCards.jsx` | 目录 + 阅读页外壳：学段切换、地址与后退、上一张 / 下一张、收藏、「上次看到」标示 | 改目录或阅读页的通用交互 |
 | `web/src/components/lesson.css` | 中学卡片样式（与大学阅读器共用一部分） | 改样式 |
@@ -37,6 +49,26 @@ v2 把原来写在一个页面文件里的数据、互动示例和本机状态�
 3. 在 `catalog.js` 中把卡片的 `demo` 设为这个键。
 4. 不需要改 `SecondaryCards.jsx`。登记表、组件表和卡片引用不一致时，`tests/secondary-catalog.test.js` 会失败。
 
+## 新增一个课堂案例
+
+1. 在 `workbench/cases.js` 的 `SECONDARY_CASES` 中加一项，字段：
+   - `id`：小写字母、数字和连字符，发布后不要再改（它就是地址 `#/secondary/cases/<id>`）；
+   - `level`：`junior`（初中）或 `senior`（高中）；
+   - `title`、`summary`、`scenario`、`deliverable`、`source`：都要非空，`source` 写明「教学模拟」；
+   - `facts`：案例给出的条件，`{ id, label, value }`，学生在第 2 步勾选；
+   - `variables`：可能用到的量，`{ id, label, unit, role }`，单位要写清；
+   - `relatedCards`：关联知识卡 id，必须存在于 `catalog.js`；这些卡片上会自动出现「在课堂案例里用一用」；
+   - `controls`：第 4 步的参数滑块，`{ id, label, unit, min, max, step, initial }`，界面会显示范围；
+   - `compute(params)`：只返回客观读数（数值、是否超出限制），不要返回「最佳方案」或评价；
+   - `checks`：第 5 步的检验情境，`{ id, title, note }`，用问题引导学生自己检验；
+   - `chart`：图的种类，目前有 `purchase` 和 `tide`。
+2. 如果需要新的图：在 `workbench/charts.jsx` 写图组件和读数表组件，在 `CaseWorkbench.jsx` 按 `chart` 选用，并在 `draft.js` 的 `readingLines` 中补上这种图的报告读数。沿用已有图时不用改。
+3. 草稿字段在 `draft.js` 的 `emptyDraft` 中定义；新增字段时同时在 `normalizeDraft` 里做校验。
+4. 不需要改 `SecondarySection.jsx` 或 `routes.js`。
+5. 运行 `node --test tests/secondary-workbench.test.js`，它会检查案例 id、学段、关联知识卡、措辞、草稿存储和报告生成。
+
+案例环节沿用《中学建模工作台首版设计》的五个环节：实际问题、抽象成数学问题、建立模型、模型求解、回到实际。
+
 ## 设计底线（摘自《MMG 知识卡片板块全局设计总纲》）
 
 - 总纲是最高设计权威，同时管辖大学与中学；与下位文档冲突时以总纲为准。
@@ -46,21 +78,23 @@ v2 把原来写在一个页面文件里的数据、互动示例和本机状态�
 - 不替学生做建模判断：反馈描述图上看到的事实，结论留给学生。
 - 参数要写清单位和范围；图中的线型、虚线等标记要有图例说明。
 - 卡片正文不写死某一道具体竞赛题。
-- 中学课堂案例工作台、教案专用卡等尚未定稿的范围，改动前先确认。
+- 课堂案例工作台按《中学建模工作台首版设计》实现；教案专用卡等尚未定稿的范围，改动前先确认。
+- 案例草稿只存在学生本机浏览器，不上传服务器。
 
 ## 运行检查
 
 ```bash
-# 单元契约测试 + 语法检查 + 构建（包含 tests/secondary-catalog.test.js）
+# 单元契约测试 + 语法检查 + 构建（包含 tests/secondary-catalog.test.js 与 tests/secondary-workbench.test.js）
 npm run check
 
 # 只跑中学契约测试
-node --test tests/secondary-catalog.test.js
+node --test tests/secondary-catalog.test.js tests/secondary-workbench.test.js
 
 # 中学浏览器测试（桌面端）
 npm run build
 MMG_BROWSER_CHANNEL=chrome npx playwright test --config playwright.config.js \
-  tests/browser/secondary-v1.smoke.js tests/browser/secondary-v2.smoke.js tests/browser/knowledge-cards.smoke.js
+  tests/browser/secondary-v1.smoke.js tests/browser/secondary-v2.smoke.js \
+  tests/browser/secondary-v3.smoke.js tests/browser/knowledge-cards.smoke.js
 ```
 
 `tests/secondary-catalog.test.js` 检查：id 唯一且格式合法、学段只能是 junior / senior、必填字段非空、互动配置完整、每张卡的 demo 已登记且没有无人使用的示例、组件表与登记表一致、不含「猜一猜」「猜测」、周期卡不等间隔反馈不替学生下结论、收藏与「上次看到」在存储抛错或不可用时安全退化。
