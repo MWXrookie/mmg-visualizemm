@@ -165,8 +165,8 @@ export default function LearningEntry({
 
         {isHome && (
           <nav className="learning-section-links" aria-label="学习分区">
+            <div className="learning-section-slot">
             <a className="card learning-section-link" href="#/university">
-              <SectionArt />
               <h2>大学生学习</h2>
               <p>统计方法、算法实验与自主建模</p>
               <span className="learning-card-cta">
@@ -174,8 +174,10 @@ export default function LearningEntry({
                 <IconChevronRight size={15} />
               </span>
             </a>
+            <SectionArt />
+            </div>
+            <div className="learning-section-slot">
             <a className="card learning-section-link" href="#/secondary">
-              <SectionArt school />
               <h2>中学生学习</h2>
               <p>从图解和生活情境理解数学</p>
               <span className="learning-card-cta">
@@ -183,6 +185,8 @@ export default function LearningEntry({
                 <IconChevronRight size={15} />
               </span>
             </a>
+            <SectionArt school />
+            </div>
           </nav>
         )}
 
