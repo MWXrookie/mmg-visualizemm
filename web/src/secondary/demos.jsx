@@ -1,0 +1,162 @@
+import React, { useState } from 'react'
+import { DEMO_KEYS, PERIOD_SAMPLES, PERIOD_STEP_HOURS, PERIOD_FIRST_MARK, observedPeaks, describeSecondMark } from './demos.js'
+
+// 中学互动示例组件。每个组件接收 { card, option, value, view, setView }：
+// - option：选项按钮当前选中的下标（卡片有 options 时）
+// - value：滑块当前值（卡片有 control 时）
+// - view / setView：示例自己的附加状态（如周期卡的曲线类型），「恢复初始状态」会把它清回 {}
+
+function Comparison({ result, referenceMax }) {
+  const { labels, values, unit, answer, threshold } = result
+  const max = Math.max(referenceMax, threshold ?? 0)
+  return <div className="secondary-comparison">
+    {labels.map((label, index) => (
+      <div key={label}>
+        <span>{label} <b>{values[index]} {unit}</b></span>
+        <div className="secondary-meter" aria-hidden="true">
+          <i style={{ width: values[index] / max * 100 + '%' }} />
+          {threshold && <em style={{ left: threshold / max * 100 + '%' }} />}
+        </div>
+      </div>
+    ))}
+    <p role="status">{answer}</p>
+    {threshold && <p className="secondary-legend"><i aria-hidden="true" />虚线：题设界线 {threshold} {unit}</p>}
+  </div>
+}
+
+function ComparisonDemo({ card, option }) {
+  const result = card.results?.[option]
+  if (!result) return null
+  const referenceMax = Math.max(1, ...card.results.filter((item) => item.unit === result.unit).flatMap((item) => item.values))
+  return <Comparison result={result} referenceMax={referenceMax} />
+}
+
+function PurchaseGraph({ quantity }) {
+  const x = (amount) => 42 + amount * 5.5
+  const y = (price) => 182 - price * 0.57
+  const quotes = [4 * quantity, 3 * quantity + 30]
+  return <>
+    <svg viewBox="0 0 360 222" className="demo-svg" role="img"
+      aria-label={'采购 ' + quantity + ' 斤，甲 ' + quotes[0] + ' 元，乙 ' + quotes[1] + ' 元'}>
+      <path d="M 42 32 V 182 H 332" className="kc-plot-axis" />
+      <text x="43" y="22" className="kc-plot-label">总价 / 元</text>
+      <text x="332" y="216" textAnchor="end" className="kc-plot-label">采购量 / 斤</text>
+      {[0, 10, 20, 30, 40, 50].map((amount) => <text key={amount} x={x(amount)} y="200" textAnchor="middle" className="kc-plot-label">{amount}</text>)}
+      {[0, 100, 200].map((price) => <text key={price} x="35" y={y(price) + 4} textAnchor="end" className="kc-plot-label">{price}</text>)}
+      <line x1={x(0)} y1={y(0)} x2={x(50)} y2={y(200)} className="kc-plot-goal" />
+      <line x1={x(0)} y1={y(30)} x2={x(50)} y2={y(180)} className="kc-plot-series" />
+      <line x1={x(quantity)} y1="42" x2={x(quantity)} y2="182" className="kc-plot-guide" />
+      <circle cx={x(quantity)} cy={y(quotes[0])} r="5" className="kc-plot-point" />
+      <rect x={x(quantity) - 4} y={y(quotes[1]) - 4} width="8" height="8" className="kc-plot-hollow" />
+      <text x="323" y={y(200) - 5} className="kc-plot-label">甲</text>
+      <text x="323" y={y(180) + 8} className="kc-plot-label">乙</text>
+    </svg>
+    <p className="demo-note" role="status">买 {quantity} 斤，甲 {quotes[0]} 元，乙 {quotes[1]} 元。{quotes[0] === quotes[1] ? '两家总价相同。' : quotes[0] < quotes[1] ? '甲总价更低。' : '乙总价更低。'}</p>
+    <ul className="secondary-legend secondary-line-legend" aria-label="线型图例">
+      <li><i className="secondary-line-solid" aria-hidden="true" />实线：甲的总价（圆点标记）</li>
+      <li><i className="secondary-line-dashed" aria-hidden="true" />虚线：乙的总价（方块标记）</li>
+    </ul>
+  </>
+}
+
+function BudgetComparison({ budget }) {
+  const plans = [
+    { name: '甲', quantity: 26, price: 95 },
+    { name: '乙', quantity: 30, price: 110 },
+    { name: '丙', quantity: 36, price: 135 },
+  ]
+  return <div className="secondary-comparison">
+    {plans.map(({ name, quantity, price }) => {
+      const conditions = [quantity >= 30, price <= budget]
+      return <div key={name}>
+        <span>{name} · {quantity} 份 · {price} 元 <b>{conditions.every(Boolean) ? '可行' : !conditions[0] ? '数量不足' : '超预算'}</b></span>
+        <div className="secondary-meter" aria-hidden="true"><i style={{ width: price / 160 * 100 + '%' }} /><em style={{ left: budget / 160 * 100 + '%' }} /></div>
+      </div>
+    })}
+    <p className="demo-note" role="status">预算 {budget} 元。数量至少为 30 的方案才可行。</p>
+    <p className="secondary-legend"><i aria-hidden="true" />虚线：当前预算上限 {budget} 元</p>
+  </div>
+}
+
+function PeriodGraph({ interval, regular, onRegularChange }) {
+  const heights = regular ? PERIOD_SAMPLES.regular : PERIOD_SAMPLES.irregular
+  const peaks = observedPeaks(heights)
+  const peakText = '峰值在第 ' + peaks.join('、').replace(/、(\d+)$/, ' 和第 $1') + ' 小时'
+  const x = (hour) => 36 + hour * 18
+  const y = (height) => 164 - (height - 1) * 73
+  const secondMark = PERIOD_FIRST_MARK + interval
+  return <>
+    <div className="demo-controls" role="group" aria-label="选择变化规律">
+      <button type="button" className={'btn btn-sm ' + (regular ? 'btn-primary' : 'btn-ghost')}
+        aria-pressed={regular} onClick={() => onRegularChange(true)}>规则重复</button>
+      <button type="button" className={'btn btn-sm ' + (!regular ? 'btn-primary' : 'btn-ghost')}
+        aria-pressed={!regular} onClick={() => onRegularChange(false)}>不等间隔起伏</button>
+    </div>
+    <svg viewBox="0 0 360 208" className="demo-svg" role="img"
+      aria-label={'模拟水位折线，' + peakText + '。标线相隔 ' + interval + ' 小时。'}>
+      <path d="M 36 24 V 164 H 330" className="kc-plot-axis" />
+      <text x="36" y="17" className="kc-plot-label">水位 / 米</text>
+      <text x="330" y="202" textAnchor="end" className="kc-plot-label">时间 / 小时</text>
+      {[1, 2, 3].map((height) => <text key={height} x="30" y={y(height) + 4} textAnchor="end" className="kc-plot-label">{height}</text>)}
+      <polyline points={heights.map((height, index) => x(index * PERIOD_STEP_HOURS) + ',' + y(height)).join(' ')} className="kc-plot-goal" />
+      {heights.map((height, index) => <g key={index}>
+        <circle cx={x(index * PERIOD_STEP_HOURS)} cy={y(height)} r="4" className="kc-plot-point" />
+        <text x={x(index * PERIOD_STEP_HOURS)} y="185" textAnchor="middle" className="kc-plot-label">{index * PERIOD_STEP_HOURS}</text>
+      </g>)}
+      {[PERIOD_FIRST_MARK, secondMark].map((time) => <line key={time} x1={x(time)} x2={x(time)} y1="24" y2="164" className="kc-plot-guide" />)}
+    </svg>
+    <p className="demo-note" role="status">标线相隔 {interval} 小时。{regular
+      ? interval === 8 ? '两条标线对齐相邻的两个观测峰。' : '第二条标线尚未对齐下一个观测峰。'
+      : describeSecondMark(heights, secondMark)}</p>
+  </>
+}
+
+function PeriodDemo({ value, view, setView }) {
+  const regular = view.regular ?? true
+  return <PeriodGraph interval={value} regular={regular} onRegularChange={(next) => setView({ ...view, regular: next })} />
+}
+
+// 互动示例登记表：键必须与 demos.js 的 DEMO_KEYS 一致。
+export const DEMO_COMPONENTS = {
+  comparison: ComparisonDemo,
+  'purchase-graph': ({ value }) => <PurchaseGraph quantity={value} />,
+  'budget-constraints': ({ value }) => <BudgetComparison budget={value} />,
+  'tide-cycle': PeriodDemo,
+}
+
+export function CardExample({ card }) {
+  const [option, setOption] = useState(0)
+  const [value, setValue] = useState(card.control?.initial)
+  const [view, setView] = useState({})
+  const { control } = card
+  const Demo = DEMO_COMPONENTS[card.demo]
+  const changed = option !== 0 || (control && value !== control.initial) || Object.keys(view).length > 0
+  function resetExample() {
+    setOption(0)
+    setValue(control?.initial)
+    setView({})
+  }
+  return <div className="demo secondary-demo" data-demo={card.demo}>
+    {card.options && <div className="demo-controls" role="group" aria-label={card.activity}>
+      {card.options.map((label, index) => (
+        <button key={label} type="button" aria-pressed={option === index}
+          className={'btn btn-sm ' + (option === index ? 'btn-primary' : 'btn-ghost')} onClick={() => setOption(index)}>{label}</button>
+      ))}
+    </div>}
+    {control && <div className="demo-controls">
+      <label>{control.label} <input type="range" min={control.min} max={control.max} value={value} aria-valuetext={value + ' ' + control.unit} onChange={(event) => setValue(+event.target.value)} /><b>{value} {control.unit}</b></label>
+    </div>}
+    {Demo ? <Demo card={card} option={option} value={value} view={view} setView={setView} />
+      : <p className="demo-note">这张卡片的互动示例暂不可用。</p>}
+    <div className="secondary-demo-footer">
+      <button type="button" className="btn btn-ghost btn-sm secondary-reset" onClick={resetExample} disabled={!changed}>恢复初始状态</button>
+    </div>
+  </div>
+}
+
+// 开发期自检：登记表与组件表不一致时在控制台提示。
+if (import.meta.env?.DEV) {
+  const missing = DEMO_KEYS.filter((key) => !DEMO_COMPONENTS[key])
+  const extra = Object.keys(DEMO_COMPONENTS).filter((key) => !DEMO_KEYS.includes(key))
+  if (missing.length || extra.length) console.warn('[secondary] 互动示例登记不一致', { missing, extra })
+}

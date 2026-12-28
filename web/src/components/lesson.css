@@ -115,3 +115,18 @@
   .secondary-pager-prev { grid-row: 2; }
   .secondary-pager-next { grid-row: 3; }
 }
+
+/* 中学知识卡 v2：采购图线型图例、目录「上次看到」标示 */
+.secondary-line-legend {
+  display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 0; padding: 0; list-style: none;
+}
+.secondary-line-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.secondary-line-legend i { display: inline-block; width: 26px; height: 0; }
+.secondary-line-legend .secondary-line-solid { border-top: 2.5px solid var(--primary-strong); }
+.secondary-line-legend .secondary-line-dashed { border-top: 2px dashed var(--fg); }
+.secondary-library .lesson-entry-text .secondary-last-viewed {
+  justify-self: start; margin-top: 2px; padding: 1px 8px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--primary) 40%, var(--border));
+  background: var(--lesson-paper); color: var(--primary-strong);
+  font-size: 12px; font-weight: 600; line-height: 1.6;
+}
