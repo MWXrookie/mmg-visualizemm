@@ -6,13 +6,14 @@ export const REVISION_TEXTS = [
   ['variableNotes', '保留或忽略的因素'],
   ['model', '模型'],
   ['modelReason', '选择模型的理由'],
+  ['manualCalculation', '手算与读图记录'],
   ['assumptions', '模型假设'],
   ['validity', '适用范围'],
   ['evidence', '检验依据'],
   ['conclusion', '结论'],
 ]
 
-const UPSTREAM_TEXTS = ['problem', 'variableNotes', 'model', 'modelReason', 'assumptions', 'validity']
+const UPSTREAM_TEXTS = ['problem', 'variableNotes', 'model', 'modelReason', 'manualCalculation', 'assumptions', 'validity']
 
 export function upstreamSnapshot(draft) {
   const result = {}
@@ -66,7 +67,10 @@ export function applyDraftPatch(current, patch) {
 
 export function contentSnapshot(source) {
   const result = {}
-  for (const [key] of REVISION_TEXTS) result[key] = typeof source?.[key] === 'string' ? source[key] : ''
+  for (const [key] of REVISION_TEXTS) {
+    if (key === 'manualCalculation' && typeof source?.[key] !== 'string') continue
+    result[key] = typeof source?.[key] === 'string' ? source[key] : ''
+  }
   result.known = Array.isArray(source?.known) ? [...source.known] : []
   result.variables = Array.isArray(source?.variables) ? [...source.variables] : []
   result.params = { ...(source?.params || {}) }

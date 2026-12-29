@@ -71,7 +71,16 @@ export function TideChart({ caseData, params, baseline }) {
   const width = 640, height = 340
   const left = 52, right = 612, top = 24, bottom = 290
   const x = (t) => left + (t / 24) * (right - left)
-  const y = (h) => bottom - ((h - 0.5) / 3) * (bottom - top)
+  // 默认保留原有刻度；当前曲线或对照曲线超出范围时扩展纵轴，避免曲线画出绘图区。
+  let minH = 0.5, maxH = 3.5
+  for (const p of baseline ? [params, baseline] : [params]) {
+    if (tideHeight(p, 0) === null) continue
+    minH = Math.min(minH, Math.floor((p.mean - Math.abs(p.amplitude)) * 2) / 2)
+    maxH = Math.max(maxH, Math.ceil((p.mean + Math.abs(p.amplitude)) * 2) / 2)
+  }
+  const y = (h) => bottom - ((h - minH) / (maxH - minH)) * (bottom - top)
+  const ticks = []
+  for (let v = minH === 0.5 ? 1 : minH; v <= maxH + 1e-9; v += 0.5) ticks.push(v)
   const curve = (p) => {
     const pts = []
     for (let t = 0; t <= 24; t += 0.25) {
@@ -86,7 +95,7 @@ export function TideChart({ caseData, params, baseline }) {
       <rect x={x(params.windowStart)} y={top} width={Math.max(0, x(params.windowEnd) - x(params.windowStart))} height={bottom - top} className="scw-window" />
       <line x1={left} y1={top} x2={left} y2={bottom} className="scw-axis" />
       <line x1={left} y1={bottom} x2={right} y2={bottom} className="scw-axis" />
-      {[1, 1.5, 2, 2.5, 3, 3.5].map((v) => <g key={v}>
+      {ticks.map((v) => <g key={v}>
         <line x1={left} x2={right} y1={y(v)} y2={y(v)} className="scw-grid" />
         <text x={left - 8} y={y(v) + 4} textAnchor="end" className="scw-tick">{v}</text>
       </g>)}

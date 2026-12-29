@@ -58,6 +58,7 @@ export function normalizeDraft(caseData, raw) {
       if (Number.isFinite(value) && value >= control.min && value <= control.max) draft.params[control.id] = value
     }
   }
+  if (typeof raw.manualCalculation === 'string') draft.manualCalculation = raw.manualCalculation
   if (raw.baseline && typeof raw.baseline === 'object') {
     const baseline = {}
     let valid = true
@@ -119,6 +120,18 @@ export function clearCaseDraft(caseData, storage) {
   } catch {
     return false
   }
+}
+
+// 案例列表只提示学生停留过或填写过的案例；仅打开首页不会显示为续学。
+export function caseDraftProgress(caseData, storage) {
+  const draft = loadCaseDraft(caseData, storage)
+  const initial = emptyDraft(caseData)
+  const written = [...TEXT_FIELDS, 'manualCalculation', 'revisionNote'].some((key) => draft[key]?.trim())
+  const changedParams = caseData.controls.some((control) => draft.params[control.id] !== initial.params[control.id])
+  const started = draft.step > 0 || written || changedParams || draft.known.length > 0 || draft.variables.length > 0
+    || draft.baseline || draft.revisions?.length > 0 || draft.checksSeen.length > 0
+  if (!started) return null
+  return { step: draft.step, revisions: draft.revisions?.length || 0, pendingReview: reviewChanges(caseData, draft).length > 0 }
 }
 
 const LEVEL_TEXT = { junior: '初中', senior: '高中' }
@@ -186,6 +199,9 @@ export function buildCaseReport(caseData, draft) {
     ...readingLines(caseData, draft.params),
     '',
   ]
+  if (draft.manualCalculation?.trim()) {
+    lines.push('我的手算与读图记录：' + draft.manualCalculation.trim(), '')
+  }
   if (draft.baseline) {
     lines.push('对照参数：', ...paramLines(caseData, draft.baseline), '', '对照读数：', ...readingLines(caseData, draft.baseline), '')
   } else {

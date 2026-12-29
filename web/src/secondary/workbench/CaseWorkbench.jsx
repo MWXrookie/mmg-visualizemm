@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { SECONDARY_CASES, CASE_STEPS, findSecondaryCase } from './cases.js'
-import { loadCaseDraft, saveCaseDraft, clearCaseDraft, emptyDraft, buildCaseReport } from './draft.js'
+import { caseDraftProgress, loadCaseDraft, saveCaseDraft, clearCaseDraft, emptyDraft, buildCaseReport } from './draft.js'
 import { PurchaseChart, PurchaseReadings, TideChart, TideReadings } from './charts.jsx'
 import { findSecondaryCard, levelLabel } from '../catalog.js'
 import RevisionHistory from './RevisionHistory.jsx'
 import CaseObservations from './CaseObservations.jsx'
 import { applyDraftPatch, reviewChanges, upstreamSnapshot } from './revisions.js'
+import { CASE_STEP_HINTS } from './stepHints.js'
 import './workbench.css'
 
 const fmt = (value) => (Number.isFinite(value) ? String(Math.round(value * 100) / 100) : '—')
@@ -29,6 +30,12 @@ function RelatedCards({ caseData, step }) {
 }
 
 export function CaseList() {
+  const [, setStorageVersion] = useState(0)
+  useEffect(() => {
+    const sync = () => setStorageVersion((value) => value + 1)
+    addEventListener('storage', sync)
+    return () => removeEventListener('storage', sync)
+  }, [])
   return <section className="scw-list" aria-labelledby="scw-list-title">
     <div className="scw-list-head">
       <div>
@@ -39,14 +46,35 @@ export function CaseList() {
       <a className="btn btn-ghost" href="#/secondary">← 返回知识卡目录</a>
     </div>
     <div className="scw-case-grid">
-      {SECONDARY_CASES.map((caseData) => <a key={caseData.id} className="scw-case-card" href={caseHref(caseData.id)}>
-        <small>{levelLabel(caseData.level)} · 课堂案例</small>
-        <strong>{caseData.title}</strong>
-        <span>{caseData.summary}</span>
-        <span className="scw-case-cta">进入案例 →</span>
-      </a>)}
+      {SECONDARY_CASES.map((caseData) => {
+        const progress = caseDraftProgress(caseData)
+        return <a key={caseData.id} className="scw-case-card" href={caseHref(caseData.id)}>
+          <small>{levelLabel(caseData.level)} · 课堂案例</small>
+          <strong>{caseData.title}</strong>
+          <span>{caseData.summary}</span>
+          {progress && <span className="scw-case-progress">
+            上次所在环节：第 {progress.step + 1} 步 · {CASE_STEPS[progress.step].title}
+            {progress.revisions > 0 && '；已保存 ' + progress.revisions + ' 条修订记录'}
+            {progress.pendingReview && '；有内容待复核'}
+          </span>}
+          <span className="scw-case-cta">{progress ? '继续这个案例 →' : '进入案例 →'}</span>
+        </a>
+      })}
     </div>
   </section>
+}
+
+function ManualCalculation({ value, onChange, tide }) {
+  const [open, setOpen] = useState(() => Boolean(value))
+  return <details className="scw-manual" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <summary>手算与读图记录（选填）</summary>
+    <label className="scw-field">
+      <span className="scw-manual-label">我的计算过程或读图说明</span>
+      <textarea rows={4} value={value || ''} onChange={(e) => onChange(e.target.value)}
+        placeholder={tide ? '写下代入的参数和时刻、计算过程，以及从图中读到的内容。' : '写下所用的采购数量、计算过程，以及计算结果与预算的比较。'} />
+    </label>
+    <p className="scw-source">这里记录你自己的计算过程，会保存在本机草稿和课堂小报告中。</p>
+  </details>
 }
 
 function InlineCards({ caseData, step }) {
@@ -199,6 +227,10 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
       <div className="scw-main">
         <h3 ref={heading} tabIndex={-1}>第 {step + 1} 步 · {stepInfo.title}</h3>
         <p className="scw-hint">{stepInfo.hint}</p>
+        {CASE_STEP_HINTS[caseData.id]?.[stepInfo.id] && <details className="scw-step-hints" key={caseData.id + ':' + step}>
+          <summary>查看本步提示</summary>
+          <ul>{CASE_STEP_HINTS[caseData.id][stepInfo.id].map((hint) => <li key={hint}>{hint}</li>)}</ul>
+        </details>}
 
         {pendingReview.length > 0 && <div className="scw-review" role="status">
           <p>写出检验依据或结论后，以下内容有变化：{pendingReview.join('、')}。原有的检验依据和结论仍保留，可以复核后再修改或保留。</p>
@@ -242,6 +274,7 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
         </>}
 
         {step === 3 && <>
+          <ManualCalculation value={draft.manualCalculation} onChange={(manualCalculation) => update({ manualCalculation })} tide={caseData.chart === 'tide'} />
           <div className="scw-controls">
             {caseData.controls.map((control) => <label key={control.id}>
               <span>{control.label}</span>
@@ -262,6 +295,16 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
         </>}
 
         {step === 4 && <>
+          <details className="scw-final-results">
+            <summary>查看当前模型结果（第 4 步）</summary>
+            <Chart caseData={caseData} params={draft.params} baseline={draft.baseline} />
+            <Readings caseData={caseData} params={draft.params} baseline={draft.baseline} />
+            {draft.manualCalculation?.trim() && <div className="scw-final-manual">
+              <strong>我的手算与读图记录</strong>
+              <p>{draft.manualCalculation}</p>
+            </div>}
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => goStep(3)}>返回第 4 步调整参数</button>
+          </details>
           <h4>检验情境</h4>
           <div className="scw-check-cases">
             {caseData.checks.map((check) => <details key={check.id} open={draft.checksSeen.includes(check.id)}

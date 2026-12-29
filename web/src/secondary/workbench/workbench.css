@@ -147,3 +147,13 @@
 .scw-inline-cards dt { font-weight: 600; margin-top: 8px; }
 .scw-inline-cards dd { margin: 2px 0 0; }
 .scw-inline-cards a { color: var(--primary-strong); }
+
+.scw-case-card .scw-case-progress { padding-top: 10px; border-top: 1px solid var(--border); color: var(--fg); font-size: 13px; }
+.scw-step-hints, .scw-manual, .scw-final-results { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13.5px; }
+.scw-step-hints > summary, .scw-manual > summary, .scw-final-results > summary { cursor: pointer; color: var(--primary-strong); font-weight: 600; }
+.scw-step-hints ul { margin: 8px 0 0; padding-left: 20px; line-height: 1.7; }
+.scw-manual .scw-field { margin-top: 10px; }
+.scw-manual > p { margin: 6px 0 0; }
+.scw-final-results[open] > .scw-chart { margin-top: 12px; }
+.scw-final-manual { margin: 10px 0; line-height: 1.6; }
+.scw-final-manual p { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
