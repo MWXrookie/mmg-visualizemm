@@ -130,3 +130,20 @@
 .scw-revision-full { margin-top: 10px; }
 .scw-revision-full dt { margin-top: 8px; font-weight: 600; }
 .scw-revision-full dd { margin: 2px 0 0; }
+
+.scw-observations { margin: 16px 0; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; }
+.scw-observations > summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.scw-observations .scw-source { margin: 10px 0; line-height: 1.6; }
+.scw-original-data { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; font-variant-numeric: tabular-nums; }
+.scw-original-data caption { text-align: left; color: var(--muted); margin-bottom: 8px; line-height: 1.5; }
+.scw-original-data th, .scw-original-data td { padding: 5px 3px; text-align: center; vertical-align: top; }
+.scw-original-data th { width: 76px; text-align: left; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.scw-original-data .scw-original-end > * { border-bottom: 1px solid var(--border); }
+.scw-original-data small { display: block; color: var(--muted); font-size: 11px; }
+.scw-inline-cards { margin-top: 18px; font-size: 13px; }
+.scw-inline-cards details { border-top: 1px solid var(--border); padding: 9px 0; }
+.scw-inline-cards summary { cursor: pointer; color: var(--primary-strong); font-weight: 600; }
+.scw-inline-cards dl { margin: 10px 0; line-height: 1.65; }
+.scw-inline-cards dt { font-weight: 600; margin-top: 8px; }
+.scw-inline-cards dd { margin: 2px 0 0; }
+.scw-inline-cards a { color: var(--primary-strong); }

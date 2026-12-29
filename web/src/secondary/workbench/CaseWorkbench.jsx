@@ -4,6 +4,7 @@ import { loadCaseDraft, saveCaseDraft, clearCaseDraft, emptyDraft, buildCaseRepo
 import { PurchaseChart, PurchaseReadings, TideChart, TideReadings } from './charts.jsx'
 import { findSecondaryCard, levelLabel } from '../catalog.js'
 import RevisionHistory from './RevisionHistory.jsx'
+import CaseObservations from './CaseObservations.jsx'
 import { applyDraftPatch, reviewChanges, upstreamSnapshot } from './revisions.js'
 import './workbench.css'
 
@@ -46,6 +47,25 @@ export function CaseList() {
       </a>)}
     </div>
   </section>
+}
+
+function InlineCards({ caseData, step }) {
+  return <div className="scw-inline-cards">
+    <h4>关联知识卡</h4>
+    {caseData.relatedCards.map((id) => {
+      const card = findSecondaryCard(id)
+      if (!card) return null
+      return <details key={id}>
+        <summary>{card.title}</summary>
+        <dl>
+          <dt>含义</dt><dd>{card.definition}</dd>
+          <dt>应用</dt><dd>{card.applications}</dd>
+          <dt>使用时注意</dt><dd>{card.boundary}</dd>
+        </dl>
+        <a href={cardFromCaseHref(id, caseData.id, step)}>打开完整知识卡 →</a>
+      </details>
+    })}
+  </div>
 }
 
 function CheckList({ items, selected, onToggle, name }) {
@@ -199,6 +219,7 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
         </>}
 
         {step === 1 && <>
+          <CaseObservations key="abstract" caseData={caseData} initialOpen />
           <h4>案例给出的条件</h4>
           <CheckList name="选用的已知条件" items={caseData.facts} selected={draft.known} onToggle={(id) => update({ known: toggle(draft.known, id) })} />
           <h4>可能用到的量</h4>
@@ -210,6 +231,7 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
 
         {step === 2 && <>
           <RelatedCards caseData={caseData} step={step} />
+          <CaseObservations key="model" caseData={caseData} initialOpen={false} />
           <label className="scw-field">我的模型
             <textarea rows={3} value={draft.model} onChange={(e) => update({ model: e.target.value })}
               placeholder={caseData.chart === 'tide' ? '例如写出 h(t) 与 t 的关系式，并说明每个参数的含义。' : '例如写出每家总价与采购量的关系。'} />
@@ -289,7 +311,7 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
       <aside className="scw-side">
         <h4>案例条件</h4>
         <ul>{caseData.facts.map((item) => <li key={item.id}><b>{item.label}</b> {item.value}</li>)}</ul>
-        <RelatedCards caseData={caseData} step={step} />
+        <InlineCards caseData={caseData} step={step} />
       </aside>
     </div>
   </section>

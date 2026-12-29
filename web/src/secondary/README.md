@@ -4,7 +4,9 @@
 
 - 知识卡目录：`#/secondary`；单张卡：`#/secondary/<卡片 id>`
 - 课堂案例列表：`#/secondary/cases`；单个案例：`#/secondary/cases/<案例 id>?step=<1–5>`
-- 从案例打开的知识卡：`#/secondary/<卡片 id>?from=case:<案例 id>&step=<n>`，阅读页会显示「返回课堂案例」
+- 案例右侧「关联知识卡」可直接展开阅读；仍可打开完整知识卡。高中潮汐案例在第 2 步直接展示原始观测，第 3 步可按需展开。
+
+从案例打开的知识卡：`#/secondary/<卡片 id>?from=case:<案例 id>&step=<n>`，阅读页会显示「返回课堂案例」
 
 v2 把原来写在一个页面文件里的数据、互动示例和本机状态拆开；v3 在这个基础上加入课堂案例工作台。
 
@@ -19,6 +21,7 @@ v2 把原来写在一个页面文件里的数据、互动示例和本机状态�
 | `web/src/secondary/SecondarySection.jsx` | 中学板块入口，按地址在知识卡与课堂案例之间切换 | 一般不用改 |
 | `web/src/secondary/workbench/cases.js` | 课堂案例数据 `SECONDARY_CASES` 与五个环节 `CASE_STEPS`：情境、条件、变量、关联知识卡、参数滑块、计算函数、检验情境 | 新增或修改课堂案例 |
 | `web/src/secondary/workbench/CaseWorkbench.jsx` | 案例列表与案例页：五个环节、参数滑块、「设当前为对照」、关联知识卡、草稿清空、报告复制与下载 | 改案例页的通用交互 |
+| `web/src/secondary/workbench/CaseObservations.jsx` | 在第 2、3 步展示潮汐案例的原始观测散点图与数据表，不显示模型预测 | 修改建模前展示的潮汐观测数据 |
 | `web/src/secondary/workbench/charts.jsx` | 案例的 SVG 图与客观读数表（`purchase`、`tide` 两种图） | 新增一种案例图时 |
 | `web/src/secondary/workbench/draft.js` | 案例草稿的 localStorage 读写（键 `mmg_secondary_case_draft_v1:<案例 id>`）与课堂小报告 Markdown 生成 | 改草稿字段或报告格式 |
 | `web/src/secondary/workbench/revisions.js`、`RevisionHistory.jsx` | 可选修订记录、与当前内容对照，以及修改前面内容后的复核提示 | 新增草稿字段时检查是否需要纳入修订记录 |
@@ -96,7 +99,7 @@ node --test tests/secondary-catalog.test.js tests/secondary-workbench.test.js
 npm run build
 MMG_BROWSER_CHANNEL=chrome npx playwright test --config playwright.config.js \
   tests/browser/secondary-v1.smoke.js tests/browser/secondary-v2.smoke.js \
-  tests/browser/secondary-v3.smoke.js tests/browser/secondary-revisions.smoke.js tests/browser/knowledge-cards.smoke.js
+  tests/browser/secondary-v3.smoke.js tests/browser/secondary-revisions.smoke.js tests/browser/secondary-case-data.smoke.js tests/browser/knowledge-cards.smoke.js
 ```
 
 `tests/secondary-catalog.test.js` 检查：id 唯一且格式合法、学段只能是 junior / senior、必填字段非空、互动配置完整、每张卡的 demo 已登记且没有无人使用的示例、组件表与登记表一致、不含「猜一猜」「猜测」、周期卡不等间隔反馈不替学生下结论、收藏与「上次看到」在存储抛错或不可用时安全退化。
