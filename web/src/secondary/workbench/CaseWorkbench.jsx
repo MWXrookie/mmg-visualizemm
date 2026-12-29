@@ -3,6 +3,8 @@ import { SECONDARY_CASES, CASE_STEPS, findSecondaryCase } from './cases.js'
 import { loadCaseDraft, saveCaseDraft, clearCaseDraft, emptyDraft, buildCaseReport } from './draft.js'
 import { PurchaseChart, PurchaseReadings, TideChart, TideReadings } from './charts.jsx'
 import { findSecondaryCard, levelLabel } from '../catalog.js'
+import RevisionHistory from './RevisionHistory.jsx'
+import { applyDraftPatch, reviewChanges, upstreamSnapshot } from './revisions.js'
 import './workbench.css'
 
 const fmt = (value) => (Number.isFinite(value) ? String(Math.round(value * 100) / 100) : '—')
@@ -108,13 +110,14 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
 
   if (!caseData) return <CaseList />
 
-  const update = (patch) => setDraft((current) => ({ ...current, ...patch }))
+  const update = (patch) => setDraft((current) => applyDraftPatch(current, patch))
   const goStep = (next) => {
     setStep(next)
     update({ step: next })
     history.replaceState(history.state, '', caseHref(caseData.id, next))
   }
-  const setParam = (id, value) => update({ params: { ...draft.params, [id]: value } })
+  const setParam = (id, value) => setDraft((current) => applyDraftPatch(current, { params: { ...current.params, [id]: value } }))
+  const pendingReview = reviewChanges(caseData, draft)
 
   async function copyReport() {
     try {
@@ -155,7 +158,7 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
       <a className="btn btn-ghost" href="#/secondary/cases">← 全部课堂案例</a>
       <span className="scw-save" role="status">{saved ? '草稿已暂存在本机' : '本机存储不可用，草稿只保留在当前页面'}</span>
       {confirmClear ? <span className="scw-confirm">
-        清空后本案填写的内容都会删除。
+        清空后本案填写的内容和修订记录都会删除。
         <button type="button" className="btn btn-sm btn-ghost" onClick={clearDraft}>确认清空</button>
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirmClear(false)}>取消</button>
       </span> : <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmClear(true)}>清空本案草稿</button>}
@@ -176,6 +179,14 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
       <div className="scw-main">
         <h3 ref={heading} tabIndex={-1}>第 {step + 1} 步 · {stepInfo.title}</h3>
         <p className="scw-hint">{stepInfo.hint}</p>
+
+        {pendingReview.length > 0 && <div className="scw-review" role="status">
+          <p>写出检验依据或结论后，以下内容有变化：{pendingReview.join('、')}。原有的检验依据和结论仍保留，可以复核后再修改或保留。</p>
+          <div className="scw-revision-actions">
+            {step !== 4 && <button type="button" className="btn btn-sm btn-ghost" onClick={() => goStep(4)}>查看检验依据与结论</button>}
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setDraft((current) => ({ ...current, reviewBasis: upstreamSnapshot(current) }))}>已复核当前内容</button>
+          </div>
+        </div>}
 
         {step === 0 && <>
           <dl className="scw-facts">
@@ -264,6 +275,9 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
             <pre className="scw-report-body" tabIndex={0}>{report}</pre>
           </section>
         </>}
+
+        {(step >= 2 || draft.revisions?.length > 0 || draft.revisionNote) &&
+          <RevisionHistory caseData={caseData} draft={draft} setDraft={setDraft} update={update} />}
 
         {notice && <p className="scw-notice" role="status">{notice}</p>}
         <div className="scw-nav">

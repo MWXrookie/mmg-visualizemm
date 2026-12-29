@@ -1,5 +1,6 @@
 // 课堂案例草稿：只存在本机 localStorage，存储不可用时安全退化（读取返回空草稿，写入返回 false）。
 import { CASE_STEPS, initialParams } from './cases.js'
+import { MAX_REVISIONS, contentSnapshot, reviewChanges, revisionEntries, upstreamSnapshot } from './revisions.js'
 
 export const CASE_DRAFT_PREFIX = 'mmg_secondary_case_draft_v1:'
 export const CASE_DRAFT_VERSION = 1
@@ -67,7 +68,26 @@ export function normalizeDraft(caseData, raw) {
     }
     if (valid) draft.baseline = { ...draft.params, ...baseline }
   }
+  if (Array.isArray(raw.revisions) || raw.reviewBasis || raw.revisionNote) normalizeRevisionFields(caseData, raw, draft)
   return draft
+}
+
+// 新增字段均为可选；旧草稿仍按原结构读取。
+function normalizeRevisionFields(caseData, raw, draft) {
+  if (Array.isArray(raw.revisions)) {
+    draft.revisions = raw.revisions
+      .filter((item) => item && typeof item === 'object' && item.content && typeof item.content === 'object' && !Array.isArray(item.content))
+      .slice(0, MAX_REVISIONS)
+      .map((item) => ({
+        content: contentSnapshot(normalizeDraft(caseData, { ...item.content, revisions: [], reviewBasis: null, revisionNote: '' })),
+        note: typeof item.note === 'string' ? item.note : '',
+      }))
+    if (!draft.revisions.length) delete draft.revisions
+  }
+  if (typeof raw.revisionNote === 'string' && raw.revisionNote) draft.revisionNote = raw.revisionNote
+  if (raw.reviewBasis && typeof raw.reviewBasis === 'object' && !Array.isArray(raw.reviewBasis)) {
+    draft.reviewBasis = upstreamSnapshot(normalizeDraft(caseData, { ...raw.reviewBasis, revisions: [], reviewBasis: null, revisionNote: '' }))
+  }
 }
 
 export function loadCaseDraft(caseData, storage) {
@@ -185,5 +205,20 @@ export function buildCaseReport(caseData, draft) {
     '我的结论：' + orBlank(draft.conclusion),
     '',
   )
+  const pendingReview = reviewChanges(caseData, draft)
+  if (pendingReview.length) {
+    lines.push('待复核：写出检验依据或结论后，以下内容有变化：' + pendingReview.join('、') + '。', '')
+  }
+  if (draft.revisions?.length) {
+    lines.push('## 修订记录', '')
+    draft.revisions.forEach((revision, index) => {
+      lines.push('### 记录 ' + (index + 1), '')
+      for (const row of revisionEntries(caseData, revision.content)) {
+        if (row.value.trim()) lines.push(row.label + '：' + row.value.trim(), '')
+      }
+      if (revision.note) lines.push('本次记录的说明：' + revision.note, '')
+      lines.push('当时的读数：', ...readingLines(caseData, revision.content.params), '')
+    })
+  }
   return lines.join('\n')
 }

@@ -115,3 +115,18 @@
 .secondary-case-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
 .secondary-case-links > span { color: var(--muted); font-size: 13px; }
 .secondary-return-case { margin-right: auto; }
+
+.scw-review { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--border-strong); border-left: 3px solid var(--primary); border-radius: 10px; background: var(--surface-2); font-size: 13.5px; line-height: 1.6; }
+.scw-review p { margin: 0; }
+.scw-revisions { margin-top: 18px; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; }
+.scw-revisions summary { cursor: pointer; font-weight: 600; }
+.scw-revisions-body { margin-top: 12px; }
+.scw-revision-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.scw-revision { margin-top: 10px; border-top: 1px solid var(--border); padding-top: 10px; }
+.scw-revision table { table-layout: fixed; }
+.scw-revision th, .scw-revision td { white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; }
+.scw-revision th:first-child { width: 24%; }
+.scw-revision-note, .scw-revision dd { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.scw-revision-full { margin-top: 10px; }
+.scw-revision-full dt { margin-top: 8px; font-weight: 600; }
+.scw-revision-full dd { margin: 2px 0 0; }
