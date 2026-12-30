@@ -1,8 +1,11 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { MAX_REVISIONS, addRevision, canAddRevision, compareRevision, revisionEntries } from './revisions.js'
 
-export default function RevisionHistory({ caseData, draft, setDraft, update }) {
+export default function RevisionHistory({ caseData, draft, setDraft, update, externalVersion = 0 }) {
   const [confirmDelete, setConfirmDelete] = useState(null)
+  useEffect(() => {
+    setConfirmDelete(null)
+  }, [externalVersion])
   const [open, setOpen] = useState(Boolean(draft.revisions?.length || draft.revisionNote))
   const revisions = draft.revisions || []
   const allowed = canAddRevision(caseData, draft)

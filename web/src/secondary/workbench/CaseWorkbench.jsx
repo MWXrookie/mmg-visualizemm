@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { SECONDARY_CASES, CASE_STEPS, findSecondaryCase } from './cases.js'
-import { caseDraftProgress, loadCaseDraft, saveCaseDraft, clearCaseDraft, emptyDraft, buildCaseReport } from './draft.js'
+import { caseDraftProgress, draftKey, loadCaseDraft, saveCaseDraft, clearCaseDraft, emptyDraft, buildCaseReport, readStoredCaseDraft, parseStoredCaseDraft, sameCaseContent } from './draft.js'
 import { PurchaseChart, PurchaseReadings, TideChart, TideReadings } from './charts.jsx'
 import { findSecondaryCard, levelLabel } from '../catalog.js'
 import RevisionHistory from './RevisionHistory.jsx'
@@ -115,8 +115,23 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
   const [saved, setSaved] = useState(true)
   const [notice, setNotice] = useState('')
   const [confirmClear, setConfirmClear] = useState(false)
+  const [conflict, setConflict] = useState(null)
+  const [confirmChoice, setConfirmChoice] = useState(null)
+  const [externalVersion, setExternalVersion] = useState(0)
   const loadedCase = useRef(caseId)
   const heading = useRef(null)
+  const sync = useRef(null)
+  if (!sync.current && caseData) {
+    const stored = readStoredCaseDraft(caseData)
+    sync.current = {
+      raw: stored.raw,
+      available: stored.available,
+      base: draft,
+      conflict: false,
+      skip: null,
+    }
+  }
+  const latest = useRef(null)
 
   useEffect(() => {
     if (!caseData) return
@@ -145,10 +160,107 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
     setStep(Number.isInteger(stepFromHash) ? stepFromHash : loadCaseDraft(caseData)?.step ?? 0)
   }, [caseId])
 
+  latest.current = { caseData, draft, step }
+
+  // 其他标签页修改了同一案例：本页内容未变时同步，两边都有修改时停止覆盖。
+  function reconcileStorage() {
+    const s = sync.current
+    const current = latest.current
+    if (!s || !current?.caseData || !current.draft) return 'ok'
+    if (s.conflict) return 'conflict'
+    const stored = readStoredCaseDraft(current.caseData)
+    if (!stored.available || !s.available) return 'ok'
+    if (stored.raw === s.raw) return 'ok'
+    const external = parseStoredCaseDraft(current.caseData, stored.raw)
+    // 另一页仅切换了环节，或两页内容相同，不构成内容冲突。
+    if (external && (sameCaseContent(current.caseData, external, current.draft)
+        || sameCaseContent(current.caseData, external, s.base))) {
+      s.raw = stored.raw
+      s.base = external
+      return 'ok'
+    }
+    if (external && sameCaseContent(current.caseData, current.draft, s.base)) {
+      s.raw = stored.raw
+      s.base = external
+      s.skip = { draft: external, step: current.step }
+      latest.current = { ...current, draft: external }
+      setDraft(external)
+      setConfirmClear(false)
+      setExternalVersion((value) => value + 1)
+      setNotice((previous) => stored.raw === null
+        ? '另一个页面已清空本案草稿，本页已同步。'
+        : previous || '已同步另一个页面保存的本案草稿。')
+      return 'adopted'
+    }
+    s.conflict = true
+    setConflict({ cleared: stored.raw === null })
+    setConfirmClear(false)
+    setConfirmChoice(null)
+    return 'conflict'
+  }
+
   useEffect(() => {
     if (!caseData || !draft) return
-    setSaved(saveCaseDraft(caseData, { ...draft, step }))
+    const s = sync.current
+    const skipped = s.skip && s.skip.draft === draft && s.skip.step === step
+    s.skip = null
+    if (s.conflict) return
+    const result = reconcileStorage()
+    if (result !== 'ok' || skipped) return
+    const ok = saveCaseDraft(caseData, { ...draft, step })
+    setSaved(ok)
+    if (ok) {
+      const stored = readStoredCaseDraft(caseData)
+      s.raw = stored.raw
+      s.available = stored.available
+      s.base = draft
+    }
   }, [draft, step, caseData])
+
+  const reconcileRef = useRef(null)
+  reconcileRef.current = reconcileStorage
+  useEffect(() => {
+    if (!caseData) return
+    const key = draftKey(caseData.id)
+    const onStorage = (event) => {
+      if (event.key !== null && event.key !== key) return
+      try {
+        if (event.storageArea && event.storageArea !== window.localStorage) return
+      } catch {
+        return
+      }
+      const result = reconcileRef.current()
+      if (result === 'conflict') {
+        const stored = readStoredCaseDraft(caseData)
+        setConflict({ cleared: stored.available && stored.raw === null })
+      }
+    }
+    const onVisible = () => {
+      const result = reconcileRef.current()
+      if (result === 'conflict') {
+        const stored = readStoredCaseDraft(caseData)
+        setConflict({ cleared: stored.available && stored.raw === null })
+      }
+    }
+    addEventListener('storage', onStorage)
+    addEventListener('focus', onVisible)
+    addEventListener('pageshow', onVisible)
+    return () => {
+      removeEventListener('storage', onStorage)
+      removeEventListener('focus', onVisible)
+      removeEventListener('pageshow', onVisible)
+    }
+  }, [caseData])
+
+  useEffect(() => {
+    if (!conflict) return
+    const warn = (event) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    addEventListener('beforeunload', warn)
+    return () => removeEventListener('beforeunload', warn)
+  }, [conflict])
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true })
@@ -188,8 +300,54 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
+  function resolveConflict(choice) {
+    const s = sync.current
+    const stored = readStoredCaseDraft(caseData)
+    if (!stored.available) {
+      setNotice('暂时无法读取本机存储，请先下载当前页面的报告。')
+      setConfirmChoice(null)
+      return
+    }
+    if (choice === 'load') {
+      const external = loadCaseDraft(caseData)
+      const nextStep = external.step
+      s.raw = stored.raw
+      s.base = external
+      s.conflict = false
+      s.skip = external === draft && nextStep === step ? null : { draft: external, step: nextStep }
+      setDraft(external)
+      setStep(nextStep)
+      setExternalVersion((value) => value + 1)
+      history.replaceState(history.state, '', caseHref(caseData.id, nextStep))
+      setSaved(true)
+      setNotice('已载入另一个页面保存的草稿。')
+    } else {
+      const ok = saveCaseDraft(caseData, { ...draft, step })
+      setSaved(ok)
+      if (!ok) {
+        setNotice('当前页面的内容未能保存，请先下载报告。')
+        setConfirmChoice(null)
+        return
+      }
+      const written = readStoredCaseDraft(caseData)
+      s.raw = written.raw
+      s.base = draft
+      s.conflict = false
+      setNotice('已用当前页面的内容保存本案草稿。')
+    }
+    setConflict(null)
+    setConfirmChoice(null)
+  }
+
   function clearDraft() {
+    if (reconcileStorage() !== 'ok') {
+      setConfirmClear(false)
+      setNotice('本案草稿已在另一个页面发生变化，请确认当前内容后再决定是否清空。')
+      return
+    }
     clearCaseDraft(caseData)
+    const stored = readStoredCaseDraft(caseData)
+    if (stored.available) sync.current.raw = stored.raw
     setDraft(emptyDraft(caseData))
     setStep(0)
     setConfirmClear(false)
@@ -204,13 +362,28 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
   return <section className="scw" aria-labelledby="scw-title">
     <div className="scw-top">
       <a className="btn btn-ghost" href="#/secondary/cases">← 全部课堂案例</a>
-      <span className="scw-save" role="status">{saved ? '草稿已暂存在本机' : '本机存储不可用，草稿只保留在当前页面'}</span>
+      <span className="scw-save" role="status">{conflict ? '草稿保存已暂停' : saved ? '草稿已暂存在本机' : '本机存储不可用，草稿只保留在当前页面'}</span>
       {confirmClear ? <span className="scw-confirm">
         清空后本案填写的内容和修订记录都会删除。
         <button type="button" className="btn btn-sm btn-ghost" onClick={clearDraft}>确认清空</button>
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirmClear(false)}>取消</button>
       </span> : <button type="button" className="btn btn-ghost btn-sm" onClick={() => setConfirmClear(true)}>清空本案草稿</button>}
     </div>
+    {conflict && <div className="scw-review" role="alert">
+      <p>{conflict.cleared ? '另一个页面已清空本案草稿。' : '另一个页面已修改本案草稿。'}本页已暂停保存，当前页面的内容仍保留在这里。为避免丢失，可以先下载当前页面的报告，再选择要保留的内容。</p>
+      {confirmChoice ? <>
+        <p style={{ marginTop: 8 }}>{confirmChoice === 'load' ? '载入后，当前页面尚未保存的内容将被替换。' : '保存后，另一个页面保存的草稿将被当前页面的内容覆盖。'}</p>
+        <div className="scw-revision-actions">
+          <button type="button" className="btn btn-sm" onClick={downloadReport}>下载当前页面的报告</button>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => resolveConflict(confirmChoice)}>{confirmChoice === 'load' ? '确认载入' : '确认覆盖'}</button>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirmChoice(null)}>取消</button>
+        </div>
+      </> : <div className="scw-revision-actions">
+        <button type="button" className="btn btn-sm" onClick={downloadReport}>下载当前页面的报告</button>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirmChoice('load')}>{conflict.cleared ? '使用已清空的草稿' : '载入另一个页面的草稿'}</button>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirmChoice('keep')}>保留当前页面的内容</button>
+      </div>}
+    </div>}
     <header className="scw-header">
       <p className="scw-eyebrow">{levelLabel(caseData.level)} · 课堂案例</p>
       <h2 id="scw-title">{caseData.title}</h2>
@@ -342,7 +515,7 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
         </>}
 
         {(step >= 2 || draft.revisions?.length > 0 || draft.revisionNote) &&
-          <RevisionHistory caseData={caseData} draft={draft} setDraft={setDraft} update={update} />}
+          <RevisionHistory externalVersion={externalVersion} caseData={caseData} draft={draft} setDraft={setDraft} update={update} />}
 
         {notice && <p className="scw-notice" role="status">{notice}</p>}
         <div className="scw-nav">

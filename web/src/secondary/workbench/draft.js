@@ -111,6 +111,39 @@ export function saveCaseDraft(caseData, draft, storage) {
   }
 }
 
+
+// 用于检测其他标签页对同一案例草稿的修改。环节不同不算内容冲突。
+export function readStoredCaseDraft(caseData) {
+  try {
+    const store = resolveStorage()
+    if (!store) return { available: false, raw: null }
+    return { available: true, raw: store.getItem(draftKey(caseData.id)) }
+  } catch {
+    return { available: false, raw: null }
+  }
+}
+
+export function parseStoredCaseDraft(caseData, raw) {
+  if (raw === null) return emptyDraft(caseData)
+  try {
+    const value = JSON.parse(raw)
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+    return normalizeDraft(caseData, value)
+  } catch {
+    return null
+  }
+}
+
+export function sameCaseContent(caseData, a, b) {
+  if (!a || !b) return false
+  const content = (draft) => {
+    const copy = normalizeDraft(caseData, draft)
+    delete copy.step
+    return JSON.stringify(copy)
+  }
+  return content(a) === content(b)
+}
+
 export function clearCaseDraft(caseData, storage) {
   try {
     const store = resolveStorage(storage)
