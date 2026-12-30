@@ -5,6 +5,7 @@ import { PurchaseChart, PurchaseReadings, TideChart, TideReadings } from './char
 import { findSecondaryCard, levelLabel } from '../catalog.js'
 import RevisionHistory from './RevisionHistory.jsx'
 import CaseObservations from './CaseObservations.jsx'
+import { InitialParameters, PreviousAnalysis } from './ModelPreparation.jsx'
 import { applyDraftPatch, reviewChanges, upstreamSnapshot } from './revisions.js'
 import { CASE_STEP_HINTS } from './stepHints.js'
 import './workbench.css'
@@ -432,15 +433,21 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
           <label className="scw-field">我保留或忽略的因素，以及理由
             <textarea rows={3} value={draft.variableNotes} onChange={(e) => update({ variableNotes: e.target.value })} />
           </label>
+          <label className="scw-field">我的模型假设
+            <textarea rows={3} value={draft.assumptions} onChange={(e) => update({ assumptions: e.target.value })}
+              placeholder="写出建立模型前采用的简化假设。建模和检验后仍可返回修改。" />
+          </label>
         </>}
 
         {step === 2 && <>
+          <PreviousAnalysis caseData={caseData} draft={draft} goStep={goStep} />
           <RelatedCards caseData={caseData} step={step} />
           <CaseObservations key="model" caseData={caseData} initialOpen={false} />
           <label className="scw-field">我的模型
             <textarea rows={3} value={draft.model} onChange={(e) => update({ model: e.target.value })}
               placeholder={caseData.chart === 'tide' ? '例如写出 h(t) 与 t 的关系式，并说明每个参数的含义。' : '例如写出每家总价与采购量的关系。'} />
           </label>
+          <InitialParameters key={externalVersion} caseData={caseData} params={draft.params} onChange={setParam} />
           <label className="scw-field">为什么选用这个模型，参数或规则怎样确定
             <textarea rows={3} value={draft.modelReason} onChange={(e) => update({ modelReason: e.target.value })} />
           </label>

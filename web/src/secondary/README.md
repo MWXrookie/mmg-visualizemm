@@ -21,6 +21,7 @@ v2 把原来写在一个页面文件里的数据、互动示例和本机状态�
 | `web/src/secondary/SecondarySection.jsx` | 中学板块入口，按地址在知识卡与课堂案例之间切换 | 一般不用改 |
 | `web/src/secondary/workbench/cases.js` | 课堂案例数据 `SECONDARY_CASES` 与五个环节 `CASE_STEPS`：情境、条件、变量、关联知识卡、参数滑块、计算函数、检验情境 | 新增或修改课堂案例 |
 | `web/src/secondary/workbench/CaseWorkbench.jsx` | 案例列表与案例页：五个环节、参数滑块、「设当前为对照」、关联知识卡、草稿清空、报告复制与下载 | 改案例页的通用交互 |
+| `web/src/secondary/workbench/ModelPreparation.jsx` | 第 3 步查看学生前面填写的分析，并录入与第 4 步共用的初始参数 | 修改建模前的信息展示或参数录入 |
 | `web/src/secondary/workbench/CaseObservations.jsx` | 在第 2、3 步展示潮汐案例的原始观测散点图与数据表，不显示模型预测 | 修改建模前展示的潮汐观测数据 |
 | `web/src/secondary/workbench/charts.jsx` | 案例的 SVG 图与客观读数表（`purchase`、`tide` 两种图） | 新增一种案例图时 |
 | `web/src/secondary/workbench/draft.js` | 案例草稿的 localStorage 读写（键 `mmg_secondary_case_draft_v1:<案例 id>`）与课堂小报告 Markdown 生成 | 改草稿字段或报告格式 |
@@ -73,6 +74,7 @@ v2 把原来写在一个页面文件里的数据、互动示例和本机状态�
    - 新案例还需在 `workbench/stepHints.js` 的 `CASE_STEP_HINTS` 中按案例 id 和五个环节 id 添加静态提示。提示只引导学生检查条件、单位、数据和依据，不替学生下结论。
    - 第 4 步可记录手算与读图说明，第 5 步可展开当前结果；案例列表显示本机草稿上次所在的环节。
    - 多个标签页打开同一案例时，没有未保存内容的页面会同步其他页面的修改。两个页面同时修改产生冲突时，本页暂停保存，学生可下载当前报告并选择保留哪一份。
+   - 第 2 步和第 5 步共用「我的模型假设」，学生可在建模前记录简化假设，第 3 步会显示前面填写的分析。
 4. 不需要改 `SecondarySection.jsx` 或 `routes.js`。
 5. 运行 `node --test tests/secondary-workbench.test.js`，它会检查案例 id、学段、关联知识卡、措辞、草稿存储和报告生成。
 
@@ -103,7 +105,7 @@ node --test tests/secondary-catalog.test.js tests/secondary-workbench.test.js
 npm run build
 MMG_BROWSER_CHANNEL=chrome npx playwright test --config playwright.config.js \
   tests/browser/secondary-v1.smoke.js tests/browser/secondary-v2.smoke.js \
-  tests/browser/secondary-v3.smoke.js tests/browser/secondary-revisions.smoke.js tests/browser/secondary-case-data.smoke.js tests/browser/secondary-hints.smoke.js tests/browser/secondary-tabs.smoke.js tests/browser/knowledge-cards.smoke.js
+  tests/browser/secondary-v3.smoke.js tests/browser/secondary-revisions.smoke.js tests/browser/secondary-case-data.smoke.js tests/browser/secondary-hints.smoke.js tests/browser/secondary-tabs.smoke.js tests/browser/secondary-preparation.smoke.js tests/browser/knowledge-cards.smoke.js
 ```
 
 `tests/secondary-catalog.test.js` 检查：id 唯一且格式合法、学段只能是 junior / senior、必填字段非空、互动配置完整、每张卡的 demo 已登记且没有无人使用的示例、组件表与登记表一致、不含「猜一猜」「猜测」、周期卡不等间隔反馈不替学生下结论、收藏与「上次看到」在存储抛错或不可用时安全退化。
