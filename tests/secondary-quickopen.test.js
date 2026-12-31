@@ -2,18 +2,26 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SECONDARY_CARDS, levelLabel } from '../web/src/secondary/catalog.js'
 import { SECONDARY_CASES } from '../web/src/secondary/workbench/cases.js'
+import { LAB_DEFINITIONS } from '../web/src/secondary/labs/labsMath.js'
 import { SECONDARY_SURFACES, buildSecondaryQuickOpenItems, filterQuickOpenItems } from '../web/src/components/secondaryQuickOpen.js'
 
-test('quick open: 动态索引 6 个中学功能页、12 张知识卡与 6 个课堂案例', () => {
-  assert.equal(SECONDARY_SURFACES.length, 7)
+test('quick open: 动态索引 8 个中学功能页、3 个原理微实验、12 张知识卡与 6 个课堂案例', () => {
+  assert.equal(SECONDARY_SURFACES.length, 8)
   assert.equal(SECONDARY_CARDS.length, 12)
   assert.equal(SECONDARY_CASES.length, 6)
   const items = buildSecondaryQuickOpenItems()
-  assert.equal(items.length, 25)
+  assert.equal(LAB_DEFINITIONS.length, 3)
+  assert.equal(items.length, 29)
   const ids = items.map((item) => item.id)
   assert.equal(new Set(ids).size, ids.length, '索引 id 不应重复')
-  for (const surface of ['secondary', 'secondary/cases', 'secondary/teacher', 'secondary/explorer', 'secondary/map', 'secondary/compare', 'secondary/portfolio']) {
+  for (const surface of ['secondary', 'secondary/cases', 'secondary/teacher', 'secondary/explorer', 'secondary/labs', 'secondary/map', 'secondary/compare', 'secondary/portfolio']) {
     assert.ok(ids.includes(surface), '缺少功能页 ' + surface)
+  }
+  for (const lab of LAB_DEFINITIONS) {
+    const item = items.find((entry) => entry.id === 'secondary/labs/' + lab.id)
+    assert.ok(item, '缺少原理微实验 ' + lab.id)
+    assert.equal(item.label, lab.title)
+    assert.equal(item.type, '中学原理微实验')
   }
   for (const card of SECONDARY_CARDS) {
     const item = items.find((entry) => entry.id === 'secondary/' + card.id)
@@ -40,7 +48,12 @@ test('quick open: 中文关键词检索能把目标排在首位', () => {
   assert.equal(first('备课'), 'secondary/teacher')
   assert.equal(first('探索工坊'), 'secondary/explorer')
   assert.equal(first('变量与单位'), 'secondary/purchase-variables')
-  assert.equal(filterQuickOpenItems(items, '  ').length, 25)
+  assert.equal(first('原理微实验室'), 'secondary/labs')
+  assert.equal(first('多目标权衡与帕累托前沿'), 'secondary/labs/pareto')
+  assert.equal(first('抽样偏差与辛普森悖论反转'), 'secondary/labs/simpson')
+  assert.equal(first('双波相位叠加与容量受限增长'), 'secondary/labs/wave-growth')
+  assert.equal(first('辛普森'), 'secondary/labs/simpson')
+  assert.equal(filterQuickOpenItems(items, '  ').length, 29)
   assert.equal(filterQuickOpenItems(items, '不存在的关键词xyz').length, 0)
 })
 

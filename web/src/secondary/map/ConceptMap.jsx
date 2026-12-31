@@ -450,6 +450,7 @@ export default function ConceptMap() {
               <div className="scm-actions">
                 <a className="scm-action-primary" href="#/secondary">浏览全部知识卡 →</a>
                 <a className="scm-action-secondary" href="#/secondary/cases">进入课堂案例列表</a>
+                <a className="scm-action-secondary scm-action-labs" href="#/secondary/labs">进入原理微实验室</a>
               </div>
             </>
           )}

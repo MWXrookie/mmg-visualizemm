@@ -2,12 +2,14 @@
 // 直接从中学板块的源目录（catalog.js / cases.js）动态生成，新增卡片或案例时无需手工维护。
 import { SECONDARY_CARDS, levelLabel } from '../secondary/catalog.js'
 import { SECONDARY_CASES } from '../secondary/workbench/cases.js'
+import { LAB_DEFINITIONS } from '../secondary/labs/labsMath.js'
 
 export const SECONDARY_SURFACES = [
   { id: 'secondary', label: '中学知识卡目录', keywords: '中学 知识卡 目录 卡片 初中 高中' },
   { id: 'secondary/cases', label: '课堂案例工作台', keywords: '中学 课堂 案例 工作台 建模 五步 环节' },
   { id: 'secondary/teacher', label: '教师备课与教案台', keywords: '中学 教师 备课 教案 45 分钟 讲台' },
   { id: 'secondary/explorer', label: '小数据探索工坊', keywords: '中学 小数据 探索 工坊 数据 拟合 残差' },
+  { id: 'secondary/labs', label: '原理微实验室', keywords: '中学 原理 实验 微实验 交互 实验室 labs 帕累托 辛普森 波动 增长' },
   { id: 'secondary/map', label: '知识图谱与学习进度', keywords: '中学 知识图谱 图谱 学习进度 进度 地图' },
   { id: 'secondary/compare', label: '课堂多组对比台', keywords: '中学 课堂 多组 对比 对比台 同屏 小组 讲评' },
   { id: 'secondary/portfolio', label: '学习档案与备份', keywords: '中学 学习档案 档案 便携备份 备份 导出 导入 学期' },
@@ -23,6 +25,13 @@ const CASE_ALIASES = {
   'junior-purchase': '秋游 采购 报价',
 }
 
+// 微实验的常用别称与关联概念，便于师生用日常说法检索。
+const LAB_ALIASES = {
+  pareto: '帕累托 帕累托前沿 多目标 权衡 支配 可行域 优化',
+  simpson: '辛普森 辛普森悖论 抽样 偏差 加权 反转 分组',
+  'wave-growth': '双波 相位 叠加 干涉 拍频 容量受限 Logistic 逻辑斯蒂 分叉 周期',
+}
+
 const text = (value) => (Array.isArray(value) ? value.map(text).join(' ') : value == null ? '' : typeof value === 'object' ? Object.values(value).map(text).join(' ') : String(value))
 
 export function buildSecondaryQuickOpenItems() {
@@ -32,6 +41,12 @@ export function buildSecondaryQuickOpenItems() {
       label: surface.label,
       id: surface.id,
       keywords: surface.keywords + ' 中学学习',
+    })),
+    ...LAB_DEFINITIONS.map((lab) => ({
+      type: '中学原理微实验',
+      label: lab.title,
+      id: 'secondary/labs/' + lab.id,
+      keywords: [lab.eyebrow, lab.summary, ...(lab.relatedCards || []).map((card) => card.title), LAB_ALIASES[lab.id] || ''].filter(Boolean).join(' ') + ' 中学 原理微实验室 原理实验 微实验',
     })),
     ...SECONDARY_CARDS.map((card) => ({
       type: '中学知识卡 · ' + levelLabel(card.level),

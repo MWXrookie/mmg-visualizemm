@@ -4,6 +4,7 @@ import { loadLastViewed, loadSecondaryFavorites } from '../storage.js'
 import { SECONDARY_CASES, CASE_STEPS } from '../workbench/cases.js'
 import { caseDraftProgress, loadCaseDraft } from '../workbench/draft.js'
 import { STORAGE_KEY as EXPLORER_STORAGE_KEY, MODEL_FAMILY_MAP } from '../explorer/explorerMath.js'
+import { LAB_DEFINITIONS } from '../labs/labsMath.js'
 
 export const EXPLORER_NODE_ID = 'explorer-sandbox'
 export const NODE_WIDTH = 186
@@ -52,6 +53,17 @@ const CONCEPT_LINKS = [
 ]
 
 export const EXPLORER_RELATED_CARDS = ['purchase-graph', 'tiered-pricing', 'growth-compare', 'water-check']
+
+// 知识卡 → 关联原理微实验（由微实验室自身声明的 relatedCards 反向生成，新增实验时无需手工维护）。
+export const CARD_LAB_LINKS = (() => {
+  const links = {}
+  for (const lab of LAB_DEFINITIONS) {
+    for (const card of lab.relatedCards || []) {
+      if (!links[card.id]) links[card.id] = { href: '#/secondary/labs/' + lab.id, label: '打开原理微实验：' + lab.title, labId: lab.id }
+    }
+  }
+  return links
+})()
 
 const LEVEL_TEXT = { junior: '初中', senior: '高中', both: '初高中通用' }
 
@@ -247,7 +259,8 @@ export function buildConceptGraph({ cards = SECONDARY_CARDS, cases = SECONDARY_C
       summary: card.definition,
       extraHint: card.applications,
       href: '#/secondary/' + card.id,
-      secondaryHref: null,
+      secondaryHref: CARD_LAB_LINKS[card.id]?.href || null,
+      secondaryLabel: CARD_LAB_LINKS[card.id]?.label || null,
       statusBadges,
       hasProgress: isFav || isLast,
       progressData: { isFavorite: isFav, isLastViewed: isLast },
