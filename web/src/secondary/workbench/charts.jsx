@@ -1,7 +1,7 @@
 import React from 'react'
-import { tideHeight, tieredWaterBill, linearGrowth, exponentialGrowth, WATER_TIERS, GROWTH_OBSERVED_END } from './cases.js'
+import { tideHeight, tieredWaterBill, linearGrowth, exponentialGrowth, WATER_TIERS, GROWTH_OBSERVED_END, COMMUTE_OPTIONS, commuteOptionTime, COOLING_ENV_TEMP, COOLING_OBSERVED_END, COOLING_COMFORT_BAND, newtonCooling, linearCooling } from './cases.js'
 
-const fmt = (value) => (Number.isFinite(value) ? String(Math.round(value * 100) / 100) : '—')
+const fmt = (value) => (Number.isFinite(value) ? String(Math.abs(value) > 0 && Math.abs(value) < 0.2 ? Math.round(value * 1000) / 1000 : Math.round(value * 100) / 100) : '—')
 
 // 初中采购：三家总价随采购量变化的折线。只画客观数值，不标出「最佳方案」。
 export function PurchaseChart({ caseData, params, baseline }) {
@@ -361,6 +361,229 @@ export function GrowthReadings({ caseData, params, baseline }) {
       发布后 {fmt(f.t)} 小时：线性模型 {fmt(f.linear)} 次，指数模型 {fmt(f.exponential)} 次
       {base ? '；对照参数下分别为 ' + fmt(base.forecast.linear) + ' 次、' + fmt(base.forecast.exponential) + ' 次' : ''}。
       {f.extrapolated && <strong className="scw-extrap-note"> 这个时刻在已有记录范围（0–{GROWTH_OBSERVED_END} 小时）之外，属于外推，实际阅读量可能明显偏离模型。</strong>}
+    </p>
+  </>
+}
+
+
+// 初中上学通勤：步行、骑行、公交三条总耗时随距离变化的直线，标出交点、当前距离与到校时限。
+export function CommuteChart({ caseData, params, baseline }) {
+  const width = 640, height = 340
+  const left = 56, right = 612, top = 24, bottom = 290
+  const dMin = 0, dMax = 8
+  const current = caseData.compute(params)
+  const base = baseline ? caseData.compute(baseline) : null
+  let yMax = Math.max(50, params.deadline + 10)
+  for (const p of baseline ? [params, baseline] : [params]) {
+    for (const opt of COMMUTE_OPTIONS) {
+      const atMax = commuteOptionTime(opt, dMax, p.busWait)
+      if (atMax) yMax = Math.max(yMax, Math.min(atMax.total, 100))
+    }
+  }
+  const stepY = yMax > 80 ? 20 : 10
+  yMax = Math.ceil(yMax / stepY) * stepY
+  const x = (d) => left + ((d - dMin) / (dMax - dMin)) * (right - left)
+  const y = (v) => bottom - (Math.max(0, Math.min(v, yMax)) / yMax) * (bottom - top)
+  const ticks = []
+  for (let v = 0; v <= yMax + 1e-9; v += stepY) ticks.push(v)
+  const ds = []
+  for (let d = 0; d <= dMax + 1e-9; d += 0.25) ds.push(d)
+  const series = COMMUTE_OPTIONS.map((opt, index) => ({
+    id: opt.id,
+    name: opt.name,
+    className: 'scw-line scw-line-' + index,
+    points: ds.map((d) => {
+      const t = commuteOptionTime(opt, d, params.busWait)
+      return t && t.total <= yMax ? x(d) + ',' + y(t.total) : null
+    }).filter(Boolean).join(' '),
+  }))
+  const deadlineText = (opt) => opt.overDeadline ? '超时 ' + fmt(opt.total - params.deadline) + ' 分钟' : '余量 ' + fmt(params.deadline - opt.total) + ' 分钟'
+  return <figure className="scw-chart scw-chart-commute">
+    <svg viewBox={'0 0 ' + width + ' ' + height} role="img"
+      aria-label={'三种通勤方式总耗时随距离变化的折线图。距离 ' + fmt(params.distance) + ' 公里、候车 ' + fmt(params.busWait) + ' 分钟时，' + current.options.map((o) => o.name + ' ' + fmt(o.total) + ' 分钟（' + deadlineText(o) + '）').join('，')}>
+      <line x1={left} y1={top} x2={left} y2={bottom} className="scw-axis" />
+      <line x1={left} y1={bottom} x2={right} y2={bottom} className="scw-axis" />
+      {ticks.map((v) => <g key={v}>
+        <line x1={left} x2={right} y1={y(v)} y2={y(v)} className="scw-grid" />
+        <text x={left - 8} y={y(v) + 4} textAnchor="end" className="scw-tick">{v}</text>
+      </g>)}
+      {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((d) => <text key={d} x={x(d)} y={bottom + 20} textAnchor="middle" className="scw-tick">{d}</text>)}
+      <text x={left} y={14} className="scw-axis-label">总耗时 / 分钟</text>
+      <text x={right} y={height - 8} textAnchor="end" className="scw-axis-label">家校距离 / 公里</text>
+      <line x1={left} x2={right} y1={y(params.deadline)} y2={y(params.deadline)} className="scw-threshold" />
+      <text x={right - 4} y={y(params.deadline) - 6} textAnchor="end" className="scw-tick">到校时限 {fmt(params.deadline)} 分钟</text>
+      {series.map((s) => <polyline key={s.id} points={s.points} className={s.className} />)}
+      {current.intersections.filter((pt) => pt.time <= yMax).map((pt) => <g key={pt.id}>
+        <circle cx={x(pt.distance)} cy={y(pt.time)} r="6" className="scw-intersect">
+          <title>{pt.label + '交点：' + fmt(pt.distance) + ' 公里，' + fmt(pt.time) + ' 分钟'}</title>
+        </circle>
+        <text x={x(pt.distance) + 8} y={y(pt.time) - 8} className="scw-tick">{fmt(pt.distance)} km</text>
+      </g>)}
+      {base && <line x1={x(baseline.distance)} x2={x(baseline.distance)} y1={top} y2={bottom} className="scw-baseline-guide" />}
+      <line x1={x(params.distance)} x2={x(params.distance)} y1={top} y2={bottom} className="scw-guide" />
+      {current.options.map((opt, index) => opt.total <= yMax && <circle key={opt.id} cx={x(params.distance)} cy={y(opt.total)} r="5" className={'scw-dot scw-dot-' + index} />)}
+    </svg>
+    <figcaption className="scw-legend">
+      {series.map((s) => <span key={s.id}><i className={s.className} aria-hidden="true" />{s.name}</span>)}
+      <span><i className="scw-intersect" aria-hidden="true" />折线交点</span>
+      <span><i className="scw-threshold" aria-hidden="true" />到校时限</span>
+      <span><i className="scw-guide" aria-hidden="true" />当前距离 {fmt(params.distance)} 公里</span>
+      {base && <span><i className="scw-baseline-guide" aria-hidden="true" />对照距离 {fmt(baseline.distance)} 公里</span>}
+    </figcaption>
+  </figure>
+}
+
+export function CommuteReadings({ caseData, params, baseline }) {
+  const current = caseData.compute(params)
+  const base = baseline ? caseData.compute(baseline) : null
+  const marginText = (opt) => opt.total === params.deadline
+    ? '正好等于到校时限'
+    : opt.overDeadline
+      ? '超出时限 ' + fmt(opt.total - params.deadline) + ' 分钟'
+      : '比时限少 ' + fmt(params.deadline - opt.total) + ' 分钟'
+  return <>
+    <table className="scw-table">
+      <caption>家校距离 {fmt(params.distance)} 公里、公交候车 {fmt(params.busWait)} 分钟时的耗时构成（单位：分钟）</caption>
+      <thead><tr>
+        <th>方式</th><th>步行 / 准备</th><th>候车</th><th>骑行 / 乘车</th><th>总耗时</th><th>与时限比较</th>
+        {base && <th>对照总耗时</th>}
+      </tr></thead>
+      <tbody>
+        {current.options.map((opt, index) => <tr key={opt.id}>
+          <td>{opt.name}</td>
+          <td>{fmt(opt.walk)}</td>
+          <td>{fmt(opt.wait)}</td>
+          <td>{fmt(opt.ride)}</td>
+          <td>{fmt(opt.total)} 分钟</td>
+          <td>{marginText(opt)}</td>
+          {base && <td>{fmt(base.options[index].total)} 分钟</td>}
+        </tr>)}
+      </tbody>
+    </table>
+    <p className="scw-reading" role="status">
+      当前候车 {fmt(params.busWait)} 分钟时，0–8 公里内的图像交点：
+      {current.intersections.length
+        ? current.intersections.map((pt) => pt.label + '（' + fmt(pt.distance) + ' 公里，' + fmt(pt.time) + ' 分钟）').join('；')
+        : '当前范围内无交点'}。
+    </p>
+    <table className="scw-table">
+      <caption>4 公里早高峰公交 6 次记录与模型预测对照（当前候车 {fmt(params.busWait)} 分钟下模型预测 {fmt(current.records[0]?.predicted)} 分钟）</caption>
+      <thead><tr><th>记录</th><th>当天候车</th><th>实测总耗时</th><th>模型预测</th><th>预测减实测</th><th>用途</th></tr></thead>
+      <tbody>
+        {current.records.map((row) => <tr key={row.t} className={row.holdout ? 'is-holdout' : ''}>
+          <td>第 {row.t} 次</td>
+          <td>{fmt(row.wait)} 分钟</td>
+          <td>{fmt(row.h)} 分钟</td>
+          <td>{fmt(row.predicted)} 分钟</td>
+          <td>{fmt(row.diff)} 分钟</td>
+          <td>{row.holdout ? '留作对照' : '可用于分析'}</td>
+        </tr>)}
+      </tbody>
+    </table>
+  </>
+}
+
+// 高中水温冷却：测温记录点、牛顿指数冷却曲线与线性降温曲线，标出适口饮水区间（45–55 °C）、室温线与 45 分钟外推区。
+export function CoolingChart({ caseData, params, baseline }) {
+  const width = 640, height = 340
+  const left = 56, right = 612, top = 24, bottom = 290
+  const tMax = 70
+  const x = (t) => left + (t / tMax) * (right - left)
+  const observations = caseData.observations
+  const tEnv = Number.isFinite(params.tEnv) ? params.tEnv : COOLING_ENV_TEMP
+  let yMin = 0, yMax = 100
+  const sets = baseline ? [params, baseline] : [params]
+  for (const p of sets) {
+    if (Number.isFinite(p.t0)) yMax = Math.max(yMax, Math.ceil(p.t0 / 10) * 10)
+    const endLin = linearCooling(p, tMax)
+    if (endLin !== null && endLin < 0) yMin = Math.min(yMin, Math.floor(endLin / 20) * 20)
+  }
+  const stepY = 20
+  const y = (v) => bottom - ((Math.max(yMin, Math.min(v, yMax)) - yMin) / (yMax - yMin)) * (bottom - top)
+  const ticks = []
+  for (let v = yMin; v <= yMax + 1e-9; v += stepY) ticks.push(v)
+  const curve = (fn, p) => {
+    const pts = []
+    for (let t = 0; t <= tMax; t += 1) {
+      const v = fn(p, t)
+      if (v !== null && v >= yMin && v <= yMax) pts.push(x(t) + ',' + y(v))
+    }
+    return pts.join(' ')
+  }
+  const result = caseData.compute(params)
+  return <figure className="scw-chart scw-chart-cooling">
+    <svg viewBox={'0 0 ' + width + ' ' + height} role="img"
+      aria-label={'保温杯水温测温记录与牛顿冷却、线性降温曲线。参数 T₀ ' + fmt(params.t0) + ' °C，k ' + fmt(params.k) + '，m ' + fmt(params.m) + ' °C/分钟。查看时刻 ' + fmt(params.forecastAt) + ' 分钟' + (result.forecast.extrapolated ? '，位于观测范围之外，属于外推。' : '。')}>
+      <rect x={left} y={y(COOLING_COMFORT_BAND.high)} width={right - left} height={Math.max(0, y(COOLING_COMFORT_BAND.low) - y(COOLING_COMFORT_BAND.high))} className="scw-comfort-band" />
+      <text x={left + 6} y={y(COOLING_COMFORT_BAND.high) + 12} className="scw-tick">适口饮水区间 {COOLING_COMFORT_BAND.low}–{COOLING_COMFORT_BAND.high} °C</text>
+      <rect x={x(COOLING_OBSERVED_END)} y={top} width={Math.max(0, right - x(COOLING_OBSERVED_END))} height={bottom - top} className="scw-extrap" />
+      <text x={x(COOLING_OBSERVED_END) + 6} y={top + 14} className="scw-tick">观测范围之外（外推）</text>
+      <line x1={left} y1={top} x2={left} y2={bottom} className="scw-axis" />
+      <line x1={left} y1={bottom} x2={right} y2={bottom} className="scw-axis" />
+      {ticks.map((v) => <g key={v}>
+        <line x1={left} x2={right} y1={y(v)} y2={y(v)} className="scw-grid" />
+        <text x={left - 8} y={y(v) + 4} textAnchor="end" className="scw-tick">{v}</text>
+      </g>)}
+      {[0, 10, 20, 30, 40, 50, 60, 70].map((t) => <text key={t} x={x(t)} y={bottom + 20} textAnchor="middle" className="scw-tick">{t}</text>)}
+      <text x={left} y={14} className="scw-axis-label">水温 / °C</text>
+      <text x={right} y={height - 8} textAnchor="end" className="scw-axis-label">经过时间 / 分钟</text>
+      <line x1={left} x2={right} y1={y(tEnv)} y2={y(tEnv)} className="scw-threshold" />
+      <text x={right - 4} y={y(tEnv) - 5} textAnchor="end" className="scw-tick">室温 {tEnv} °C</text>
+      {baseline && <>
+        <polyline points={curve(newtonCooling, baseline)} className="scw-line scw-line-base" />
+        <polyline points={curve(linearCooling, baseline)} className="scw-line scw-line-base" />
+      </>}
+      <polyline points={curve(newtonCooling, params)} className="scw-line scw-line-0" />
+      <polyline points={curve(linearCooling, params)} className="scw-line scw-line-1" />
+      {Number.isFinite(params.forecastAt) && <line x1={x(params.forecastAt)} x2={x(params.forecastAt)} y1={top} y2={bottom} className="scw-guide" />}
+      {observations.map((obs) => obs.holdout
+        ? <rect key={obs.t} x={x(obs.t) - 5} y={y(obs.h) - 5} width="10" height="10" className="scw-holdout"><title>{obs.t + ' 分钟：' + obs.h + ' °C（留作检验）'}</title></rect>
+        : <circle key={obs.t} cx={x(obs.t)} cy={y(obs.h)} r="4.5" className="scw-obs"><title>{obs.t + ' 分钟：' + obs.h + ' °C'}</title></circle>)}
+    </svg>
+    <figcaption className="scw-legend">
+      <span><i className="scw-obs" aria-hidden="true" />调参记录点</span>
+      <span><i className="scw-holdout" aria-hidden="true" />留作检验的记录</span>
+      <span><i className="scw-line scw-line-0" aria-hidden="true" />牛顿冷却模型</span>
+      <span><i className="scw-line scw-line-1" aria-hidden="true" />线性降温模型</span>
+      {baseline && <span><i className="scw-line scw-line-base" aria-hidden="true" />对照参数下的两条曲线</span>}
+      <span><i className="scw-comfort-band" aria-hidden="true" />适口饮水区间（45–55 °C）</span>
+      <span><i className="scw-threshold" aria-hidden="true" />室温 {tEnv} °C</span>
+      <span><i className="scw-guide" aria-hidden="true" />查看时刻</span>
+      <span><i className="scw-extrap" aria-hidden="true" />观测范围之外（外推）</span>
+    </figcaption>
+  </figure>
+}
+
+export function CoolingReadings({ caseData, params, baseline }) {
+  const current = caseData.compute(params)
+  const base = baseline ? caseData.compute(baseline) : null
+  const f = current.forecast
+  return <>
+    <table className="scw-table">
+      <caption>测温记录与两个模型的预测（预测减观测，单位：°C）</caption>
+      <thead><tr>
+        <th>时刻</th><th>观测水温</th><th>牛顿预测</th><th>牛顿：预测减观测</th><th>线性预测</th><th>线性：预测减观测</th>
+        {base && <th>对照牛顿</th>}{base && <th>对照线性</th>}<th>用途</th>
+      </tr></thead>
+      <tbody>
+        {current.rows.map((row, index) => <tr key={row.t} className={row.holdout ? 'is-holdout' : ''}>
+          <td>{row.t} 分钟</td>
+          <td>{fmt(row.h)}</td>
+          <td>{fmt(row.newton)}</td>
+          <td>{fmt(row.newtonDiff)}</td>
+          <td>{fmt(row.linear)}</td>
+          <td>{fmt(row.linearDiff)}</td>
+          {base && <td>{fmt(base.rows[index].newton)}</td>}
+          {base && <td>{fmt(base.rows[index].linear)}</td>}
+          <td>{row.holdout ? '留作检验' : '可用于调整参数'}</td>
+        </tr>)}
+      </tbody>
+    </table>
+    <p className="scw-reading" role="status">
+      经过 {fmt(f.t)} 分钟：牛顿冷却模型 {fmt(f.newton)} °C{f.newtonInComfort ? '（在 45–55 °C 适口区间内）' : ''}，线性降温模型 {fmt(f.linear)} °C{f.linearInComfort ? '（在 45–55 °C 适口区间内）' : ''}
+      {base ? '；对照参数下分别为 ' + fmt(base.forecast.newton) + ' °C、' + fmt(base.forecast.linear) + ' °C' : ''}。
+      {f.linearBelowEnv && ' 注意：当前线性模型预测已低于室温 ' + current.tEnv + ' °C，与敞口冷却的物理边界矛盾。'}
+      {f.extrapolated && <strong className="scw-extrap-note"> 这个时刻在已有测温范围（0–{COOLING_OBSERVED_END} 分钟）之外，属于外推，实际水温会受室温波动与杯盖开合影响。</strong>}
     </p>
   </>
 }

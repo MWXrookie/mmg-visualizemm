@@ -10,6 +10,11 @@ import {
   tieredWaterBill,
   linearGrowth,
   exponentialGrowth,
+  COMMUTE_OPTIONS,
+  commuteOptionTime,
+  commuteIntersections,
+  newtonCooling,
+  linearCooling,
 } from '../workbench/cases.js'
 
 export const TEACHER_CHECKLIST_STORAGE_KEY = 'mmg_secondary_teacher_checks_v1'
@@ -263,6 +268,112 @@ export const LESSON_PLANS = [
     ],
   },
   {
+    caseId: 'junior-commute',
+    totalMinutes: 45,
+    targetGrade: '初中（八、九年级）',
+    classroomGoal: '通过步行、骑行、公交三种上学方式的一次函数对比，理解常数项（固定准备/候车时间）与斜率（每公里耗时）如何共同决定图像交点与适用距离范围。',
+    prerequisites: ['一次函数表达式与斜率、截距含义', '速度与时间的单位换算（km/h 与分钟/公里）', '两条直线求交点'],
+    materials: ['投影设备与本机 MMG 案例页', '每组 1 份 A4 纸质任务单', '4 公里早高峰公交记录表'],
+    boardSummary: '步行 T = 12d；骑行 T = 4 + 4d；公交 T = 6 + w + 2.5d。当 w = 4 分钟时，骑行与公交恰好在 d = 4 公里、20 分钟相交；候车每增加 3 分钟，交点右移 2 公里。',
+    stages: [
+      {
+        id: 'intro',
+        stageIndex: 0,
+        title: '导入情境',
+        minutes: 5,
+        studentStep: CASE_STEPS[0].title,
+        teacherPrompts: [
+          '同班同学住得远近不同，为什么不能用一句话给所有人推荐同一种上学方式？',
+          '到校时限 25 分钟和 4 公里早高峰 6 次记录在问题里分别起什么作用？',
+        ],
+        commonStickingPoints: [
+          '只凭个人直觉说「骑车最快」或「公交省力」，忽略居住距离与候车波动。',
+          '忘记把第 5、6 次早高峰记录单独标出留作对照。',
+        ],
+        classroomPivots: [
+          '先投屏展开 6 次早高峰公交记录，请学生注意同一 4 公里路线耗时从 19 分钟到 26 分钟的波动。',
+          '明确交付物：按距离与候车时间给出三种方式的耗时对比说明，不替他人硬选唯一方案。',
+        ],
+      },
+      {
+        id: 'abstract',
+        stageIndex: 1,
+        title: '读题与抽象',
+        minutes: 8,
+        studentStep: CASE_STEPS[1].title,
+        teacherPrompts: [
+          '题目给出的速度单位是 km/h，而准备和候车时间单位是分钟，怎样统一单位？',
+          '为了先建立可算的基线模型，红绿灯、堵车和天气等因素先怎样写进简化假设？',
+        ],
+        commonStickingPoints: [
+          '直接把 15 km/h 当成每公里 15 分钟，忘记用 60 ÷ v 换算。',
+          '把公交「往返站点步行 6 分钟」漏掉，只算候车加乘车时间。',
+        ],
+        classroomPivots: [
+          '在黑板演示 60 ÷ 5 = 12、60 ÷ 15 = 4、60 ÷ 24 = 2.5（分钟/公里），请全班核对单位。',
+          '板书三段拆解：固定步行/准备时间 + 候车时间 + 骑行/乘车时间。',
+        ],
+      },
+      {
+        id: 'model',
+        stageIndex: 2,
+        title: '建立模型与定参',
+        minutes: 12,
+        studentStep: CASE_STEPS[2].title,
+        teacherPrompts: [
+          '分别写出步行、骑行、公交的总耗时表达式，指出各自的常数项和斜率。',
+          '早高峰候车时间 w 增大时，公交对应的直线在图上发生什么变化？',
+        ],
+        commonStickingPoints: [
+          '把候车时间 w 乘在了距离 d 上，误写成斜率项。',
+          '认为骑行有 4 分钟取车停放耗时，因此近距离也一定比步行快。',
+        ],
+        classroomPivots: [
+          '请两组学生对比「w = 4 分钟」与「w = 7 分钟」时公交直线的截距变化，确认斜率 2.5 不变。',
+          '引导学生先手解 4 + 4d = 6 + w + 2.5d，再回图验证交点坐标。',
+        ],
+      },
+      {
+        id: 'solve',
+        stageIndex: 3,
+        title: '求解与检验',
+        minutes: 12,
+        studentStep: CASE_STEPS[3].title,
+        teacherPrompts: [
+          '在 d = 4.5 公里、w = 4 分钟时，三种方式各自耗时多少？与 25 分钟到校时限相比余量分别是多少？',
+          '用 4 公里第 5 次记录（候车 10 分钟、总耗时 26 分钟）检验固定 w = 4 的模型，误差说明了什么？',
+        ],
+        commonStickingPoints: [
+          '只读交点横坐标，不检查交点纵坐标是否已经超过 25 分钟到校时限。',
+          '忽略第 5 次对照记录超时 1 分钟的风险，仍按平均候车下结论。',
+        ],
+        classroomPivots: [
+          '投屏拖动候车时间 w 从 4 分钟到 10 分钟，现场观察骑行与公交交点从 4 公里右移到 8 公里。',
+          '请学生在手算区写清三段耗时之和，并与右侧读数表逐项核对。',
+        ],
+      },
+      {
+        id: 'review',
+        stageIndex: 4,
+        title: '回到实际与讨论',
+        minutes: 8,
+        studentStep: CASE_STEPS[4].title,
+        teacherPrompts: [
+          '面对早高峰候车波动，给家长和同学的说明应该怎样同时交代「常规情况」和「候车偏长时的预留时间」？',
+          '除了耗时，还有哪些现实因素会影响选择，但不在本模型的计算里？',
+        ],
+        commonStickingPoints: [
+          '写成绝对化结论「超过 4 公里就必须坐公交」，未写清前提是候车不超过 4 分钟。',
+          '忘记说明 1–8 公里之外或雨雪天模型的局限。',
+        ],
+        classroomPivots: [
+          '请代表展示分距离区间的说明模板，强调「条件（距离与候车范围）+ 数据依据 + 风险提醒」。',
+          '总结一次函数对比模型的通用方法：统一单位 → 拆分截距与斜率 → 找交点并拿波动记录检验。',
+        ],
+      },
+    ],
+  },
+  {
     caseId: 'senior-tide',
     totalMinutes: 45,
     targetGrade: '高中（高一）',
@@ -474,6 +585,112 @@ export const LESSON_PLANS = [
       },
     ],
   },
+  {
+    caseId: 'senior-cooling',
+    totalMinutes: 45,
+    targetGrade: '高中（高一、高二）',
+    classroomGoal: '通过敞口保温杯热水冷却的 10 次测温数据，对比牛顿指数冷却与线性降温在留作检验三点及外推区间的表现，体会渐近线与物理边界对模型选择和外推的约束。',
+    prerequisites: ['指数函数与自然常数 e 的单调性与渐近线', '一次函数斜率与匀速变化假设', '留作检验集与残差分析'],
+    materials: ['投影设备与本机 MMG 案例页', '每组 1 份 A4 纸质任务单', '0–45 分钟水温测温表'],
+    boardSummary: '室温 T_env = 22 °C；牛顿冷却 T(t) = 22 + (T₀ - 22)e^(-kt) 趋近室温；线性降温 T(t) = T₀ - mt 速率恒定。默认 T₀ = 90、k = 0.025、m = 1.25 时，留作检验三点（30、38、45 分钟）牛顿残差在 ±0.1 °C 内，线性残差扩大到 -10.35 °C；60 分钟外推线性跌破室温至 15 °C。',
+    stages: [
+      {
+        id: 'intro',
+        stageIndex: 0,
+        title: '导入情境',
+        minutes: 5,
+        studentStep: CASE_STEPS[0].title,
+        teacherPrompts: [
+          '这组 0–45 分钟的水温记录中，为什么把第 30、38、45 分钟三点标为「留作检验」？',
+          '除了判断哪个模型更贴合前段数据，同学还关心哪两个实际问题？',
+        ],
+        commonStickingPoints: [
+          '把全部 10 个点混在一起看，没有区分调参区间（0–25 分钟）与检验区间（30–45 分钟）。',
+          '只关注单点温度，忽略 45–55 °C 适口饮水区间与 45 分钟后的外推边界。',
+        ],
+        classroomPivots: [
+          '先投屏展开原始测温散点图，请学生对比前 10 分钟降温 15 °C 与 15–25 分钟降温 10.3 °C 的差别。',
+          '明确课堂任务：用前 7 点建两个模型，用后 3 点检验，再审视外推合理性。',
+        ],
+      },
+      {
+        id: 'abstract',
+        stageIndex: 1,
+        title: '读题与抽象',
+        minutes: 8,
+        studentStep: CASE_STEPS[1].title,
+        teacherPrompts: [
+          '为什么室温 T_env = 22 °C 必须进入模型？如果时间足够长，水温最终会趋近什么值？',
+          '有哪些现实因素（杯盖开合、倒水、教室开关门）在本问中被先简化为恒定条件？',
+        ],
+        commonStickingPoints: [
+          '把指数冷却直接写成 T₀·e^(-kt)，忘记减去室温 T_env 导致最终趋近 0 °C。',
+          '未记录「室温恒定 22 °C、敞口静置」等前提假设。',
+        ],
+        classroomPivots: [
+          '板书温差 ΔT(t) = T(t) - T_env，说明「温差越大散热越快」对应的正是温差按指数衰减。',
+          '请学生在抽象环节写明 7 条调参记录与 3 条检验记录的分工。',
+        ],
+      },
+      {
+        id: 'model',
+        stageIndex: 2,
+        title: '建立模型与定参',
+        minutes: 12,
+        studentStep: CASE_STEPS[2].title,
+        teacherPrompts: [
+          '只利用 0–25 分钟的 7 条记录，分别怎样确定线性速率 m 和牛顿冷却系数 k？',
+          '两个模型在 0–25 分钟内看起来都很贴近数据，这是否说明它们在 30–45 分钟也会同样接近？',
+        ],
+        commonStickingPoints: [
+          '调参时偷看第 30、38、45 分钟的检验点反推 k 或 m。',
+          '混淆冷却系数 k（1/分钟）与线性速率 m（°C/分钟）的单位与含义。',
+        ],
+        classroomPivots: [
+          '示范用 t = 0 和 t = 25 算出 m ≈ (90 - 58.4) / 25 ≈ 1.26 °C/分钟，以及 k ≈ -ln((58.4 - 22)/68) / 25 ≈ 0.025。',
+          '提醒学生先记下参数组为基线，再进入求解检验。',
+        ],
+      },
+      {
+        id: 'solve',
+        stageIndex: 3,
+        title: '求解与检验',
+        minutes: 12,
+        studentStep: CASE_STEPS[3].title,
+        teacherPrompts: [
+          '在留作检验的第 30、38、45 分钟三点上，牛顿模型和线性模型的「预测减观测」分别是多少？',
+          '把查看时刻拖到 55 分钟和 60 分钟的外推区，线性模型给出了什么数值？为什么与物理常识矛盾？',
+        ],
+        commonStickingPoints: [
+          '把残差正负号算反（写成观测减预测），导致高估与低估方向说反。',
+          '只看 30 分钟单点误差较小，没有追踪 38、45 分钟误差迅速扩大的趋势。',
+        ],
+        classroomPivots: [
+          '投屏把查看时刻拉到 60 分钟，直观展示线性降温跌破室温 22 °C 线（到 15 °C），而牛顿曲线平滑贴近 22 °C。',
+          '引导学生在图上对照 45–55 °C 适口饮水区间带，读出两个模型给出的饮水时段差异。',
+        ],
+      },
+      {
+        id: 'review',
+        stageIndex: 4,
+        title: '回到实际与讨论',
+        minutes: 8,
+        studentStep: CASE_STEPS[4].title,
+        teacherPrompts: [
+          '结合检验三点残差与 60 分钟外推结果，你会怎样向同学说明两个模型的适用范围？',
+          '如果换成一个盖紧盖子的真空保温杯，或者教室开空调降温，牛顿模型的参数会怎样变化？',
+        ],
+        commonStickingPoints: [
+          '得出绝对化结论「牛顿模型永远完全精确」，忽略了蒸发散热与室温漂移。',
+          '结论中未引用留作检验三点的具体残差作为依据。',
+        ],
+        classroomPivots: [
+          '要求学生结论同时包含：检验点残差依据 + 适口饮水时段读数 + 外推前提与失效条件。',
+          '完成版本保存后整理课堂小报告，并收集匿名课后反馈问卷。',
+        ],
+      },
+    ],
+  },
 ]
 
 export function findLessonPlan(caseId) {
@@ -635,6 +852,88 @@ export function computeTeacherVerification(caseId) {
       columns: ['时刻 t', '性质', '观测阅读量', '线性预测', '线性残差', '指数预测', '指数残差'],
       rows: tableRows,
       raw: { defaults, baseResult, holdouts, forecast12, forecast14 },
+    }
+  }
+
+  if (caseId === 'junior-commute') {
+    const scenarios = [
+      { distance: 2, busWait: defaults.busWait, note: '近距离对照（2 公里，候车 4 分钟）' },
+      { distance: 4, busWait: defaults.busWait, note: '骑行与公交交点（4 公里，同为 20 分钟）' },
+      { distance: defaults.distance, busWait: defaults.busWait, note: '默认家校距离（4.5 公里，候车 4 分钟）' },
+      { distance: 4, busWait: 10, note: '高候车波动对照（4 公里，候车 10 分钟，对应第 5 次记录）' },
+    ]
+    const intersections = commuteIntersections(defaults.busWait, 8)
+    const rows = scenarios.map((item) => {
+      const walk = commuteOptionTime(COMMUTE_OPTIONS[0], item.distance, item.busWait)
+      const bike = commuteOptionTime(COMMUTE_OPTIONS[1], item.distance, item.busWait)
+      const bus = commuteOptionTime(COMMUTE_OPTIONS[2], item.distance, item.busWait)
+      return [
+        item.distance + ' 公里 / 候车 ' + item.busWait + ' 分',
+        item.note,
+        walk.total + ' 分钟',
+        bike.total + ' 分钟',
+        bus.total + ' 分钟',
+      ]
+    })
+    return {
+      caseId,
+      title: '三种通勤方式代表距离与候车时间核对表（到校时限 ' + defaults.deadline + ' 分钟）',
+      summary: '候车 ' + defaults.busWait + ' 分钟时，0–8 公里交点：' + intersections.map((pt) => pt.label + ' ' + pt.distance + ' 公里（' + pt.time + ' 分钟）').join('；') + '。',
+      columns: ['条件', '教学对照意义', '步行总耗时', '骑行总耗时', '公交总耗时'],
+      rows,
+      raw: { defaults, intersections },
+    }
+  }
+
+  if (caseId === 'senior-cooling') {
+    const baseResult = caseData.compute(defaults)
+    const holdouts = baseResult.rows.filter((r) => r.holdout)
+    const forecast55 = {
+      t: 55,
+      newton: round2(newtonCooling(defaults, 55)),
+      linear: round2(linearCooling(defaults, 55)),
+    }
+    const forecast60 = {
+      t: 60,
+      newton: round2(newtonCooling(defaults, 60)),
+      linear: round2(linearCooling(defaults, 60)),
+    }
+    const tableRows = [
+      ...baseResult.rows.map((r) => [
+        r.t + ' 分钟',
+        r.holdout ? '留作检验' : '调参参考',
+        r.h,
+        r.newton,
+        (r.newtonDiff >= 0 ? '+' : '') + r.newtonDiff,
+        r.linear,
+        (r.linearDiff >= 0 ? '+' : '') + r.linearDiff,
+      ]),
+      [
+        forecast55.t + ' 分钟',
+        '外推估计',
+        '—',
+        forecast55.newton,
+        '—',
+        forecast55.linear,
+        '—',
+      ],
+      [
+        forecast60.t + ' 分钟',
+        '外推（线性跌破室温）',
+        '—',
+        forecast60.newton,
+        '—',
+        forecast60.linear,
+        '—',
+      ],
+    ]
+    return {
+      caseId,
+      title: '牛顿冷却（k = ' + defaults.k + '）与线性降温（m = ' + defaults.m + '）检验残差及外推核对表',
+      summary: '留作检验三点（30、38、45 分钟）牛顿残差：' + holdouts.map((r) => (r.newtonDiff >= 0 ? '+' : '') + r.newtonDiff).join('、') + '；线性残差：' + holdouts.map((r) => (r.linearDiff >= 0 ? '+' : '') + r.linearDiff).join('、') + '。60 分钟外推：牛顿 ' + forecast60.newton + ' °C vs 线性 ' + forecast60.linear + ' °C（低于室温 ' + baseResult.tEnv + ' °C）。',
+      columns: ['时刻 t', '性质', '观测水温 (°C)', '牛顿预测', '牛顿残差', '线性预测', '线性残差'],
+      rows: tableRows,
+      raw: { defaults, baseResult, holdouts, forecast55, forecast60 },
     }
   }
 

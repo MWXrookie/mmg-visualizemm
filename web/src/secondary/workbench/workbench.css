@@ -289,3 +289,12 @@
 
 .scw.is-projection .scw-steps button { white-space: nowrap; }
 .scw-worksheet .scw-original-data td { white-space: nowrap; }
+
+/* v6 新案例：适口饮水区间带与通勤折线交点标记 */
+.scw-comfort-band { fill: color-mix(in srgb, #0f766e 12%, transparent); }
+.scw-intersect { fill: var(--surface); stroke: #0f766e; stroke-width: 2.4; }
+.scw-legend i.scw-comfort-band { width: 16px; height: 12px; border: 0; background: color-mix(in srgb, #0f766e 20%, transparent); }
+.scw-legend i.scw-intersect { width: 10px; height: 10px; border: 2px solid #0f766e; border-radius: 50%; background: var(--surface); }
+:root[data-theme='dark'] .scw-comfort-band { fill: color-mix(in srgb, #2dd4bf 14%, transparent); }
+:root[data-theme='dark'] .scw-intersect { stroke: #2dd4bf; }
+:root[data-theme='dark'] .scw-legend i.scw-intersect { border-color: #2dd4bf; }

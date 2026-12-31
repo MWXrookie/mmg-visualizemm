@@ -47,7 +47,7 @@ function collectErrors(page) {
 test('四个课堂案例都能打开，两个新案例展示原始数据、图表、提示、修订记录和双向知识卡链接', async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto(baseURL + '/#/secondary/cases')
-  await expect(page.locator('.scw-case-card')).toHaveCount(4)
+  await expect(page.locator('.scw-case-card')).toHaveCount(6)
   for (const title of ['班级秋游水果采购', '阶梯水费与家庭节水方案', '港口潮汐与赶海活动', '校园科普推文阅读量增长预测']) {
     await expect(page.locator('.scw-case-card').filter({ hasText: title })).toHaveCount(1)
   }

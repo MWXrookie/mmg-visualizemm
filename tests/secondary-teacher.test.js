@@ -43,8 +43,8 @@ function throwingStorage() {
   return { getItem: fail, setItem: fail, removeItem: fail }
 }
 
-test('全部 4 个课堂案例都有完整 45 分钟五阶段教案，且不含禁用引导词', () => {
-  assert.equal(LESSON_PLANS.length, 4)
+test('全部 6 个课堂案例都有完整 45 分钟五阶段教案，且不含禁用引导词', () => {
+  assert.equal(LESSON_PLANS.length, 6)
   for (const caseData of SECONDARY_CASES) {
     const plan = findLessonPlan(caseData.id)
     assert.ok(plan, '缺少教案：' + caseData.id)
@@ -72,7 +72,7 @@ test('全部 4 个课堂案例都有完整 45 分钟五阶段教案，且不含�
   }
 })
 
-test('教师数值核对算例与 4 个案例的实际计算函数完全一致', () => {
+test('教师数值核对算例与 6 个案例的实际计算函数完全一致', () => {
   // 1. junior-purchase
   const purchase = computeTeacherVerification('junior-purchase')
   const purchaseCase = findSecondaryCase('junior-purchase')

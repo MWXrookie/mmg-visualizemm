@@ -33,13 +33,13 @@ function SecondaryHubEntries() {
       <a className="secondary-hub-entry secondary-case-entry" href="#/secondary/cases">
         <small>学生 · 课堂</small>
         <strong>课堂案例工作台</strong>
-        <span>初中、高中各 2 个课堂案例，按五个环节完成一次建模并整理课堂小报告。</span>
+        <span>初中、高中各 3 个课堂案例，按五个环节完成一次建模并整理课堂小报告。</span>
         <b>进入课堂案例 →</b>
       </a>
       <a className="secondary-hub-entry secondary-teacher-entry" href="#/secondary/teacher">
         <small>教师 · 备课</small>
         <strong>教师备课与教案台</strong>
-        <span>4 个案例的 45 分钟课堂节奏、课前检查清单、数值核对算例与匿名课后问卷。</span>
+        <span>6 个案例的 45 分钟课堂节奏、课前检查清单、数值核对算例与匿名课后问卷。</span>
         <b>进入教师备课台 →</b>
       </a>
       <a className="secondary-hub-entry secondary-explorer-entry" href="#/secondary/explorer">

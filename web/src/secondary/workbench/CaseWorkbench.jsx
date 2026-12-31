@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { SECONDARY_CASES, CASE_STEPS, findSecondaryCase } from './cases.js'
 import { caseDraftProgress, draftKey, loadCaseDraft, saveCaseDraft, clearCaseDraft, emptyDraft, buildCaseReport, readStoredCaseDraft, parseStoredCaseDraft, sameCaseContent } from './draft.js'
-import { PurchaseChart, PurchaseReadings, TideChart, TideReadings, WaterChart, WaterReadings, GrowthChart, GrowthReadings } from './charts.jsx'
+import { PurchaseChart, PurchaseReadings, TideChart, TideReadings, WaterChart, WaterReadings, GrowthChart, GrowthReadings, CommuteChart, CommuteReadings, CoolingChart, CoolingReadings } from './charts.jsx'
 import { findSecondaryCard, levelLabel } from '../catalog.js'
 import RevisionHistory from './RevisionHistory.jsx'
 import CaseObservations from './CaseObservations.jsx'
@@ -19,9 +19,11 @@ export const CASE_CHARTS = {
   tide: { Chart: TideChart, Readings: TideReadings },
   water: { Chart: WaterChart, Readings: WaterReadings },
   growth: { Chart: GrowthChart, Readings: GrowthReadings },
+  commute: { Chart: CommuteChart, Readings: CommuteReadings },
+  cooling: { Chart: CoolingChart, Readings: CoolingReadings },
 }
 
-const fmt = (value) => (Number.isFinite(value) ? String(Math.round(value * 100) / 100) : '—')
+const fmt = (value) => (Number.isFinite(value) ? String(Math.abs(value) > 0 && Math.abs(value) < 0.2 ? Math.round(value * 1000) / 1000 : Math.round(value * 100) / 100) : '—')
 
 export function caseHref(caseId, step, version) {
   const params = new URLSearchParams()

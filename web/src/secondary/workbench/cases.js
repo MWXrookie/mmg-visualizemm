@@ -2,7 +2,7 @@
 // 案例与环节沿用《中学建模工作台首版设计》：初中采购情境、高中潮汐案例；五个环节为
 // 实际问题 → 抽象成数学问题 → 建立模型 → 模型求解 → 回到实际。
 // 所有数据都是教学模拟数据，不是实测记录。
-// v4 新增初中「阶梯水费与家庭节水方案」与高中「校园科普推文阅读量增长预测」，初中、高中各两个案例。
+// 初中、高中各三个课堂案例（共 6 个）：初中采购/阶梯水费/上学通勤，高中潮汐/增长预测/水温冷却。
 
 export const CASE_STEPS = [
   { id: 'problem', title: '实际问题', hint: '要回答谁的什么问题，最后要交付什么？' },
@@ -169,6 +169,164 @@ function growthCompute(params) {
   }
 }
 
+
+// ---------- 初中：上学通勤路线与候车时间权衡 ----------
+// 步行：5 km/h（12 分钟/公里），无固定准备时间。
+// 骑行：15 km/h（4 分钟/公里），取车与停放锁车固定 4 分钟。
+// 公交：24 km/h（2.5 分钟/公里），往返公交站两段步行合计 6 分钟，另加可调早高峰候车时间 w。
+export const COMMUTE_OPTIONS = [
+  { id: 'walk', name: '步行', rule: '固定 0 分钟，每公里 12 分钟（5 km/h）', fixedWalk: 0, minPerKm: 12, usesWait: false },
+  { id: 'bike', name: '骑行', rule: '取车停放 4 分钟，每公里 4 分钟（15 km/h）', fixedWalk: 4, minPerKm: 4, usesWait: false },
+  { id: 'bus', name: '公交', rule: '往返站点步行 6 分钟 + 候车 w 分钟，每公里 2.5 分钟（24 km/h）', fixedWalk: 6, minPerKm: 2.5, usesWait: true },
+]
+
+export const COMMUTE_RECORD_DISTANCE = 4
+
+// 教学模拟：4 公里家校距离下 6 个早高峰公交通勤记录（单位：分钟）。第 5、6 次留作对照。
+export const COMMUTE_OBSERVATIONS = [
+  { t: 1, h: 19, wait: 3 },
+  { t: 2, h: 21, wait: 5 },
+  { t: 3, h: 20, wait: 4 },
+  { t: 4, h: 23, wait: 7 },
+  { t: 5, h: 26, wait: 10, holdout: true },
+  { t: 6, h: 20, wait: 4, holdout: true },
+]
+
+export function commuteOptionTime(option, distance, busWait = 4) {
+  if (!Number.isFinite(distance) || distance < 0 || !Number.isFinite(busWait) || busWait < 0) return null
+  const walk = option.fixedWalk
+  const wait = option.usesWait ? busWait : 0
+  const ride = round2(option.minPerKm * distance)
+  const total = round2(walk + wait + ride)
+  return { id: option.id, name: option.name, rule: option.rule, walk: round2(walk), wait: round2(wait), ride, total }
+}
+
+export function commuteIntersections(busWait = 4, maxDistance = 8) {
+  if (!Number.isFinite(busWait) || busWait < 0) return []
+  const pairs = [
+    ['walk', 'bike'],
+    ['walk', 'bus'],
+    ['bike', 'bus'],
+  ]
+  const out = []
+  for (const [idA, idB] of pairs) {
+    const a = COMMUTE_OPTIONS.find((item) => item.id === idA)
+    const b = COMMUTE_OPTIONS.find((item) => item.id === idB)
+    const interceptA = a.fixedWalk + (a.usesWait ? busWait : 0)
+    const interceptB = b.fixedWalk + (b.usesWait ? busWait : 0)
+    const slopeDiff = a.minPerKm - b.minPerKm
+    if (Math.abs(slopeDiff) < 1e-9) continue
+    const d = (interceptB - interceptA) / slopeDiff
+    if (d > 0 && d <= maxDistance + 1e-9) {
+      const time = interceptA + a.minPerKm * d
+      out.push({
+        id: idA + '-' + idB,
+        pair: [a.name, b.name],
+        label: a.name + '与' + b.name,
+        distance: round2(d),
+        time: round2(time),
+      })
+    }
+  }
+  return out.sort((x, y) => x.distance - y.distance)
+}
+
+function commuteCompute(params) {
+  const options = COMMUTE_OPTIONS.map((option) => {
+    const detail = commuteOptionTime(option, params.distance, params.busWait)
+    return {
+      ...detail,
+      margin: detail ? round2(params.deadline - detail.total) : null,
+      overDeadline: detail ? detail.total > params.deadline : false,
+    }
+  })
+  const busAtRecord = commuteOptionTime(COMMUTE_OPTIONS[2], COMMUTE_RECORD_DISTANCE, params.busWait)
+  const records = COMMUTE_OBSERVATIONS.map((obs) => {
+    const predicted = busAtRecord ? busAtRecord.total : null
+    return {
+      ...obs,
+      predicted,
+      diff: predicted === null ? null : round2(predicted - obs.h),
+      overDeadline: obs.h > params.deadline,
+    }
+  })
+  return {
+    distance: params.distance,
+    busWait: params.busWait,
+    deadline: params.deadline,
+    options,
+    intersections: commuteIntersections(params.busWait, 8),
+    records,
+    recordDistance: COMMUTE_RECORD_DISTANCE,
+  }
+}
+
+// ---------- 高中：教室保温杯水温冷却规律检验 ----------
+// 教学模拟：敞口保温杯热水在 22 °C 教室内的 10 次测温记录（0–45 分钟）。第 30、38、45 分钟三点留作检验。
+export const COOLING_ENV_TEMP = 22
+export const COOLING_OBSERVED_END = 45
+export const COOLING_COMFORT_BAND = { low: 45, high: 55 }
+
+export const COOLING_OBSERVATIONS = [
+  { t: 0, h: 90.0 },
+  { t: 3, h: 85.1 },
+  { t: 6, h: 80.5 },
+  { t: 10, h: 75.0 },
+  { t: 15, h: 68.7 },
+  { t: 20, h: 63.3 },
+  { t: 25, h: 58.4 },
+  { t: 30, h: 54.2, holdout: true },
+  { t: 38, h: 48.3, holdout: true },
+  { t: 45, h: 44.1, holdout: true },
+]
+
+// 牛顿指数冷却：T(t) = T_env + (T0 - T_env) * e^(-k * t)
+export function newtonCooling(params, t) {
+  const tEnv = Number.isFinite(params.tEnv) ? params.tEnv : COOLING_ENV_TEMP
+  const { t0, k } = params
+  if (![tEnv, t0, k, t].every(Number.isFinite) || t < 0 || k < 0) return null
+  return tEnv + (t0 - tEnv) * Math.exp(-k * t)
+}
+
+// 线性降温：T(t) = T0 - m * t
+export function linearCooling(params, t) {
+  const { t0, m } = params
+  if (![t0, m, t].every(Number.isFinite) || t < 0) return null
+  return t0 - m * t
+}
+
+function coolingCompute(params) {
+  const tEnv = Number.isFinite(params.tEnv) ? params.tEnv : COOLING_ENV_TEMP
+  const rows = COOLING_OBSERVATIONS.map((obs) => {
+    const newton = newtonCooling(params, obs.t)
+    const linear = linearCooling(params, obs.t)
+    return {
+      ...obs,
+      newton: newton === null ? null : round2(newton),
+      newtonDiff: newton === null ? null : round2(newton - obs.h),
+      linear: linear === null ? null : round2(linear),
+      linearDiff: linear === null ? null : round2(linear - obs.h),
+    }
+  })
+  const fNewton = newtonCooling(params, params.forecastAt)
+  const fLinear = linearCooling(params, params.forecastAt)
+  const inComfort = (v) => v !== null && v >= COOLING_COMFORT_BAND.low && v <= COOLING_COMFORT_BAND.high
+  return {
+    tEnv,
+    comfortBand: COOLING_COMFORT_BAND,
+    rows,
+    forecast: {
+      t: params.forecastAt,
+      newton: fNewton === null ? null : round2(fNewton),
+      linear: fLinear === null ? null : round2(fLinear),
+      newtonInComfort: inComfort(fNewton),
+      linearInComfort: inComfort(fLinear),
+      linearBelowEnv: fLinear !== null && fLinear < tEnv,
+      extrapolated: params.forecastAt > COOLING_OBSERVED_END,
+    },
+  }
+}
+
 export const SECONDARY_CASES = [
   {
     id: 'junior-purchase',
@@ -267,6 +425,59 @@ export const SECONDARY_CASES = [
     chart: 'water',
     manualPlaceholder: '写下所用的用水量、各阶梯的用量和单价、计算过程，以及节水前后水费的比较。',
     modelPlaceholder: '例如按阶梯分别写出月水费与用水量的关系，并说明分界点在哪里。',
+  },
+  {
+    id: 'junior-commute',
+    version: '1',
+    level: 'junior',
+    title: '上学通勤路线与候车时间权衡',
+    summary: '比较步行、骑行、公交在不同家校距离和候车时间下的总耗时，结合早高峰记录整理通勤时间对比说明。',
+    scenario: '同学们每天早上从家到学校，常见有步行、骑行和坐公交三种方式。居住距离从 1 公里到 8 公里不等，早高峰公交候车时间也会波动。需要给家长和同学写一份通勤时间对比说明，写清不同距离和候车时间下的耗时构成与到校时限比较。',
+    deliverable: '一份给家长和同学的通勤时间对比说明，写清步行、骑行、公交的总耗时构成、图像交点含义、与到校时限的余量，以及 6 次早高峰记录的对照情况。',
+    source: '教学模拟数据，不是实测交通记录。',
+    relatedCards: ['ratio-scale', 'purchase-graph', 'water-check'],
+    facts: [
+      { id: 'walk', label: '步行规则', value: '速度 5 km/h（每公里 12 分钟），固定准备时间 0 分钟' },
+      { id: 'bike', label: '骑行规则', value: '速度 15 km/h（每公里 4 分钟），取车与停放固定 4 分钟' },
+      { id: 'bus', label: '公交规则', value: '速度 24 km/h（每公里 2.5 分钟），两段步行共 6 分钟，另加候车时间 w' },
+      { id: 'deadline', label: '到校时限', value: '参考 25 分钟（可在求解时调整）' },
+      { id: 'records', label: '早高峰记录', value: '4 公里处 6 次早高峰公交实测，第 5、6 次留作对照' },
+    ],
+    variables: [
+      { id: 'distance', label: '家校距离 d', unit: '公里', role: '自变量' },
+      { id: 'busWait', label: '早高峰公交候车时间 w', unit: '分钟', role: '可控参数' },
+      { id: 'totalTime', label: '总耗时 T', unit: '分钟', role: '目标量' },
+      { id: 'speed', label: '三种方式每公里耗时', unit: '分钟/公里', role: '已知量' },
+      { id: 'deadline', label: '到校时限', unit: '分钟', role: '判断条件' },
+    ],
+    controls: [
+      { id: 'distance', label: '家校距离 d', unit: '公里', min: 1, max: 8, step: 0.5, initial: 4.5 },
+      { id: 'busWait', label: '公交候车时间 w', unit: '分钟', min: 0, max: 15, step: 0.5, initial: 4 },
+      { id: 'deadline', label: '到校时限', unit: '分钟', min: 10, max: 45, step: 1, initial: 25 },
+    ],
+    observations: COMMUTE_OBSERVATIONS,
+    observationView: {
+      title: '4 公里早高峰公交实测记录',
+      xLabel: '记录序号 / 次', yLabel: '公交总耗时 / 分钟', xUnit: ' 次', yUnit: ' 分钟',
+      xName: '记录序号', yName: '总耗时',
+      note: '6 次记录均在同一位同学的 4 公里上学路线上测得，差异主要来自早高峰候车时间。',
+      caption: '原始记录：6 次早高峰公交总耗时（分钟）。标有「对照」的第 5、6 次留作检验。',
+      holdoutLabel: '留作对照的记录', fitLabel: '可用于分析的记录', holdoutTag: '对照',
+    },
+    compute: commuteCompute,
+    checks: [
+      {
+        id: 'intersection', title: '核对骑行与公交的交点距离',
+        note: '改变早高峰候车时间 w 时，骑行与公交两条折线的交点向哪一侧移动？在交点两侧，两种方式的耗时关系有什么变化？',
+      },
+      {
+        id: 'wait-fluctuation', title: '对照第 5、6 次早高峰公交记录',
+        note: '第 5 次候车达到 10 分钟、总耗时 26 分钟，超过 25 分钟时限。只用固定平均候车时间建立的模型，在哪些早晨容易低估总耗时？',
+      },
+    ],
+    chart: 'commute',
+    manualPlaceholder: '写下代入的距离 d、候车时间 w，以及步行、骑行、公交三段耗时的手算过程。',
+    modelPlaceholder: '例如分别写出步行、骑行、公交的总耗时与距离 d、候车时间 w 的关系式，并说明常数项和斜率的含义。',
   },
   {
     id: 'senior-tide',
@@ -369,6 +580,62 @@ export const SECONDARY_CASES = [
     chart: 'growth',
     manualPlaceholder: '写下代入的参数和时刻、两个模型的计算过程，以及「预测减观测」的计算。',
     modelPlaceholder: '例如分别写出线性模型和指数模型的关系式，并说明每个参数的含义。',
+  },
+  {
+    id: 'senior-cooling',
+    version: '1',
+    level: 'senior',
+    title: '教室保温杯水温冷却规律检验',
+    summary: '用牛顿指数冷却模型与线性降温模型对照 0–45 分钟水温记录，用留作检验的三点比较误差并分析外推局限。',
+    scenario: '课间在 22 °C 的教室中，向敞口保温杯倒入刚接好的热水。同学在 0–45 分钟内记录了 10 次水温，其中第 30、38、45 分钟的三次记录留作检验。请分别建立牛顿指数冷却模型和线性降温模型，比较两者在留作检验三点上的偏差，并分析水温落入 45–55 °C 适口饮水区间的时段以及超过 45 分钟外推的局限。',
+    deliverable: '一份给同学的水温冷却检验说明，写清两种模型的数学表达、参数含义、留作检验三点的「预测减观测」对比、查看时刻的温度估计与外推边界说明。',
+    source: '教学模拟数据，不是实测物理实验记录。',
+    relatedCards: ['growth-compare', 'water-check', 'tide-check'],
+    facts: [
+      { id: 'env', label: '教室室温 T_env', value: '恒定 22 °C，初始水温约 90 °C' },
+      { id: 'fit', label: '调参记录', value: '0–25 分钟共 7 次测温记录' },
+      { id: 'holdout', label: '留作检验的记录', value: '第 30、38、45 分钟共 3 次测温记录' },
+      { id: 'comfort', label: '适口饮水区间', value: '45–55 °C' },
+      { id: 'models', label: '对照模型', value: '牛顿指数冷却 T(t) = T_env + (T₀ - T_env)e^(-kt) 与线性降温 T(t) = T₀ - mt' },
+    ],
+    variables: [
+      { id: 'time', label: '经过时间 t', unit: '分钟', role: '自变量' },
+      { id: 'temp', label: '水温 T(t)', unit: '°C', role: '目标量' },
+      { id: 't0', label: '初始水温 T₀', unit: '°C', role: '模型参数' },
+      { id: 'k', label: '牛顿冷却系数 k', unit: '1/分钟', role: '模型参数' },
+      { id: 'm', label: '线性降温速率 m', unit: '°C/分钟', role: '模型参数' },
+      { id: 'tEnv', label: '教室室温 T_env', unit: '°C', role: '已知常量' },
+    ],
+    constants: { tEnv: COOLING_ENV_TEMP },
+    controls: [
+      { id: 't0', label: '初始水温 T₀', unit: '°C', min: 75, max: 100, step: 0.5, initial: 90 },
+      { id: 'k', label: '牛顿冷却系数 k', unit: '1/分钟', min: 0.005, max: 0.06, step: 0.001, initial: 0.025 },
+      { id: 'm', label: '线性降温速率 m', unit: '°C/分钟', min: 0.4, max: 2.5, step: 0.05, initial: 1.25 },
+      { id: 'forecastAt', label: '查看时刻', unit: '分钟', min: 0, max: 70, step: 1, initial: 55 },
+    ],
+    observations: COOLING_OBSERVATIONS,
+    observationView: {
+      title: '保温杯水温测温记录',
+      xLabel: '经过时间 / 分钟', yLabel: '水温 / °C', xUnit: ' 分钟', yUnit: ' °C',
+      xName: '经过时间', yName: '水温',
+      note: '教室室温约 22 °C，第 30、38、45 分钟的三次记录留作最后检验模型。',
+      caption: '原始记录：经过时间（分钟）与水温（°C）。标有「检验」的三点不用于调整参数。',
+      holdoutLabel: '留作检验的记录', fitLabel: '可用于调整参数的记录', holdoutTag: '检验',
+    },
+    compute: coolingCompute,
+    checks: [
+      {
+        id: 'holdout', title: '核对留作检验的三点残差',
+        note: '第 30、38、45 分钟没有参与调参。牛顿冷却模型与线性降温模型在这三点的「预测减观测」分别是多少？偏差随时间怎样变化？',
+      },
+      {
+        id: 'extrapolate', title: '检查超过 45 分钟的外推与物理边界',
+        note: '当查看时刻拉到 55–70 分钟时，两个模型给出的温度估计相差多少？哪一个模型可能跌破室温 22 °C，为什么实际水温不会低于室温？',
+      },
+    ],
+    chart: 'cooling',
+    manualPlaceholder: '写下代入的 T₀、k、m 与时刻 t，分别手算牛顿冷却和线性降温的预测值，以及「预测减观测」。',
+    modelPlaceholder: '例如分别写出牛顿指数冷却模型与线性降温模型的关系式，说明室温 T_env 与参数 k、m 的物理含义。',
   },
 ]
 

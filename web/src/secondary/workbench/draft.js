@@ -168,7 +168,7 @@ export function caseDraftProgress(caseData, storage) {
 }
 
 const LEVEL_TEXT = { junior: '初中', senior: '高中' }
-const fmt = (value) => (Number.isFinite(value) ? String(Math.round(value * 100) / 100) : '—')
+const fmt = (value) => (Number.isFinite(value) ? String(Math.abs(value) > 0 && Math.abs(value) < 0.2 ? Math.round(value * 1000) / 1000 : Math.round(value * 100) / 100) : '—')
 const orBlank = (text) => (text && text.trim() ? text.trim() : '（未填写）')
 
 function paramLines(caseData, params) {
@@ -189,6 +189,29 @@ function readingLines(caseData, params) {
       '- 月水费合计：' + fmt(bill?.total) + ' 元；平均每吨 ' + (bill && bill.average !== null ? fmt(bill.average) : '—') + ' 元',
       '- 每月节约 ' + fmt(params.saving) + ' 吨后：月用水量 ' + fmt(result.savedUsage) + ' 吨，月水费 ' + fmt(result.saved?.total) + ' 元',
       ...result.months.map((row) => '- ' + row.t + ' 月：用水量 ' + fmt(row.h) + ' 吨，月水费 ' + fmt(row.total) + ' 元' + (row.holdout ? '（留作对照）' : '')),
+    ]
+  }
+  if (caseData.chart === 'commute') {
+    const optLines = result.options.map((opt) => '- ' + opt.name + '：步行/准备 ' + fmt(opt.walk) + ' 分钟 + 候车 ' + fmt(opt.wait) + ' 分钟 + 骑/乘 ' + fmt(opt.ride) + ' 分钟 = 总耗时 ' + fmt(opt.total) + ' 分钟' + (opt.overDeadline ? '（超出时限 ' + fmt(opt.total - params.deadline) + ' 分钟）' : '（不高于时限 ' + fmt(params.deadline) + ' 分钟）'))
+    const interText = result.intersections.length
+      ? result.intersections.map((pt) => pt.label + ' ' + fmt(pt.distance) + ' 公里（' + fmt(pt.time) + ' 分钟）').join('；')
+      : '0–8 公里内无交点'
+    return [
+      '家校距离 ' + fmt(params.distance) + ' 公里，公交候车 ' + fmt(params.busWait) + ' 分钟，到校时限 ' + fmt(params.deadline) + ' 分钟：',
+      ...optLines,
+      '- 折线交点：' + interText,
+      ...result.records.map((row) => '- 4 公里第 ' + row.t + ' 次早高峰公交：候车 ' + fmt(row.wait) + ' 分钟，实测 ' + fmt(row.h) + ' 分钟，模型预测 ' + fmt(row.predicted) + ' 分钟，预测减实测 ' + fmt(row.diff) + ' 分钟' + (row.holdout ? '（留作对照）' : '')),
+    ]
+  }
+  if (caseData.chart === 'cooling') {
+    const lines = result.rows.map((row) => '| ' + row.t + ' | ' + fmt(row.h) + ' | ' + fmt(row.newton) + ' | ' + fmt(row.newtonDiff) + ' | ' + fmt(row.linear) + ' | ' + fmt(row.linearDiff) + ' | ' + (row.holdout ? '留作检验' : '可用于调整参数') + ' |')
+    const f = result.forecast
+    return [
+      '| 时刻（分钟） | 观测（°C） | 牛顿预测（°C） | 牛顿：预测减观测（°C） | 线性预测（°C） | 线性：预测减观测（°C） | 用途 |',
+      '| --- | --- | --- | --- | --- | --- | --- |',
+      ...lines,
+      '',
+      '经过 ' + fmt(f.t) + ' 分钟：牛顿冷却模型 ' + fmt(f.newton) + ' °C，线性降温模型 ' + fmt(f.linear) + ' °C。' + (f.linearBelowEnv ? '线性模型预测已低于室温 ' + result.tEnv + ' °C。' : '') + (f.extrapolated ? '这个时刻在已有测温范围之外，属于外推。' : ''),
     ]
   }
   if (caseData.chart === 'growth') {
