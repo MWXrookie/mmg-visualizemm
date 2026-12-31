@@ -143,6 +143,7 @@ export default function SecondaryCards() {
     <section className="secondary-library" aria-labelledby="secondary-library-title">
       <div className="secondary-library-heading">
         <h2 id="secondary-library-title">中学建模知识卡</h2>
+        <a className="secondary-map-shortcut" href="#/secondary/map">知识图谱与进度地图 →</a>
       </div>
       <div className="kl-scopes" role="group" aria-label="选择学段">
         {['初中', '高中', '收藏'].map((group) => (

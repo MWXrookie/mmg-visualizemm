@@ -3,6 +3,7 @@ import SecondaryCards from '../pages/SecondaryCards.jsx'
 import { CaseList, CaseWorkbench } from './workbench/CaseWorkbench.jsx'
 import TeacherGuide from './teacher/TeacherGuide.jsx'
 import DataExplorer from './explorer/DataExplorer.jsx'
+import ConceptMap from './map/ConceptMap.jsx'
 import { parseSecondaryHash } from './routes.js'
 import './hub.css'
 
@@ -13,6 +14,7 @@ const HUB_LINKS = [
   { id: 'cases', href: '#/secondary/cases', label: '课堂案例工作台' },
   { id: 'teacher', href: '#/secondary/teacher', label: '教师备课与教案台' },
   { id: 'explorer', href: '#/secondary/explorer', label: '小数据探索工坊' },
+  { id: 'map', href: '#/secondary/map', label: '知识图谱与进度' },
 ]
 
 function SecondaryHubBar({ current }) {
@@ -65,6 +67,14 @@ export default function SecondarySection() {
   }, [])
   if (route.kind === 'teacher') return <TeacherGuide key={route.caseId || 'default'} caseId={route.caseId} unknown={Boolean(route.unknown)} />
   if (route.kind === 'explorer') return <DataExplorer />
+  if (route.kind === 'map') {
+    return (
+      <>
+        <SecondaryHubBar current="map" />
+        <ConceptMap />
+      </>
+    )
+  }
   if (route.kind === 'case-list') {
     return (
       <>
