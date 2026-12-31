@@ -55,7 +55,7 @@
 
 .stg-case-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin-bottom: 20px;
 }
@@ -96,6 +96,7 @@
 .stg-case-tab strong {
   font-size: 15px;
   line-height: 1.4;
+  text-wrap: balance;
 }
 
 .stg-case-tab-badge {

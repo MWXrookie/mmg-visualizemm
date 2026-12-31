@@ -113,6 +113,7 @@ export default function App() {
 
   const viewRef = useRef(view)
   viewRef.current = view
+  const lastHashRef = useRef(typeof location !== 'undefined' ? location.hash : '')
   const settingsDirty = useRef(false)
   const wsRef = useRef(null)
   wsRef.current = ws
@@ -151,16 +152,20 @@ export default function App() {
 
   useEffect(() => {
     const onHash = () => {
+      const nextHash = location.hash
+      const hashChanged = nextHash !== lastHashRef.current
+      lastHashRef.current = nextHash
       const v = getView()
       if (viewRef.current === 'settings' && v !== 'settings' && settingsDirty.current) {
         if (!window.confirm(LEAVE_SETTINGS)) {
+          lastHashRef.current = '#/settings'
           history.replaceState(null, '', '#/settings')
           return
         }
         settingsDirty.current = false
       }
       setView(v)
-      setLookup(false)
+      if (hashChanged) setLookup(false)
       setMobileMenuOpen(false)
     }
     addEventListener('hashchange', onHash)
@@ -173,7 +178,9 @@ export default function App() {
       settingsDirty.current = false
     }
     closeMobileMenu()
-    location.hash = `#/${v}`
+    const nextHash = `#/${v}`
+    lastHashRef.current = nextHash
+    location.hash = nextHash
     setView(v)
     setLookup(false)
     trackUsage({ workspaceId: wsIdRef.current || '', page: v, action: 'view_enter' })

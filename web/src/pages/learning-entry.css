@@ -19,7 +19,7 @@
   top: 0;
   z-index: 10;
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--chrome) 92%, var(--surface));
+  background: var(--chrome);
   backdrop-filter: blur(6px);
 }
 

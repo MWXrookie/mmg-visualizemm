@@ -92,22 +92,14 @@
 .sp-btn-primary {
   border-color: var(--primary);
   background: var(--primary);
-  color: #ffffff;
+  color: var(--on-primary);
   font-weight: 600;
 }
 
 .sp-btn-primary:hover {
   background: var(--primary-strong);
   border-color: var(--primary-strong);
-  color: #ffffff;
-}
-
-:root[data-theme='dark'] .sp-btn-primary {
-  color: #07201e;
-}
-
-:root[data-theme='dark'] .sp-btn-primary:hover {
-  color: #07201e;
+  color: var(--on-primary);
 }
 
 .sp-btn-subtle {

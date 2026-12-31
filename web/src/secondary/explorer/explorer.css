@@ -411,8 +411,10 @@
 }
 
 .sde-model-chip.sde-line-linear.is-active { color: var(--sde-linear); }
-.sde-model-chip.sde-line-piecewise.is-active { color: var(--sde-piecewise); }
+.sde-model-chip.sde-line-piecewise.is-active { color: #9a3412; }
+:root[data-theme='dark'] .sde-model-chip.sde-line-piecewise.is-active { color: var(--sde-piecewise); }
 .sde-model-chip.sde-line-quadratic.is-active { color: var(--sde-quadratic); }
+:root[data-theme='dark'] .sde-model-chip.sde-line-quadratic.is-active { color: #a5b4fc; }
 .sde-model-chip.sde-line-exponential.is-active { color: var(--sde-exponential); }
 
 .sde-chip-swatch {
@@ -698,8 +700,10 @@
 }
 
 .sde-q-pred.sde-line-linear strong { color: var(--sde-linear); }
-.sde-q-pred.sde-line-piecewise strong { color: var(--sde-piecewise); }
+.sde-q-pred.sde-line-piecewise strong { color: #9a3412; }
+:root[data-theme='dark'] .sde-q-pred.sde-line-piecewise strong { color: var(--sde-piecewise); }
 .sde-q-pred.sde-line-quadratic strong { color: var(--sde-quadratic); }
+:root[data-theme='dark'] .sde-q-pred.sde-line-quadratic strong { color: #a5b4fc; }
 .sde-q-pred.sde-line-exponential strong { color: var(--sde-exponential); }
 
 /* 读数表徽章 */
@@ -708,8 +712,10 @@
   font-weight: 600;
 }
 .sde-model-tag.sde-line-linear { color: var(--sde-linear); }
-.sde-model-tag.sde-line-piecewise { color: var(--sde-piecewise); }
+.sde-model-tag.sde-line-piecewise { color: #9a3412; }
+:root[data-theme='dark'] .sde-model-tag.sde-line-piecewise { color: var(--sde-piecewise); }
 .sde-model-tag.sde-line-quadratic { color: var(--sde-quadratic); }
+:root[data-theme='dark'] .sde-model-tag.sde-line-quadratic { color: #a5b4fc; }
 .sde-model-tag.sde-line-exponential { color: var(--sde-exponential); }
 
 .sde-role-pill {

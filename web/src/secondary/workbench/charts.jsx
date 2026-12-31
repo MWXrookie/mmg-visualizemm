@@ -400,7 +400,7 @@ export function CommuteChart({ caseData, params, baseline }) {
   const deadlineText = (opt) => opt.overDeadline ? '超时 ' + fmt(opt.total - params.deadline) + ' 分钟' : '余量 ' + fmt(params.deadline - opt.total) + ' 分钟'
   return <figure className="scw-chart scw-chart-commute">
     <svg viewBox={'0 0 ' + width + ' ' + height} role="img"
-      aria-label={'三种通勤方式总耗时随距离变化的折线图。距离 ' + fmt(params.distance) + ' 公里、候车 ' + fmt(params.busWait) + ' 分钟时，' + current.options.map((o) => o.name + ' ' + fmt(o.total) + ' 分钟（' + deadlineText(o) + '）').join('，')}>
+      aria-label={'三种通勤方式总耗时随距离变化的直线图。距离 ' + fmt(params.distance) + ' 公里、候车 ' + fmt(params.busWait) + ' 分钟时，' + current.options.map((o) => o.name + ' ' + fmt(o.total) + ' 分钟（' + deadlineText(o) + '）').join('，')}>
       <line x1={left} y1={top} x2={left} y2={bottom} className="scw-axis" />
       <line x1={left} y1={bottom} x2={right} y2={bottom} className="scw-axis" />
       {ticks.map((v) => <g key={v}>
@@ -411,13 +411,13 @@ export function CommuteChart({ caseData, params, baseline }) {
       <text x={left} y={14} className="scw-axis-label">总耗时 / 分钟</text>
       <text x={right} y={height - 8} textAnchor="end" className="scw-axis-label">家校距离 / 公里</text>
       <line x1={left} x2={right} y1={y(params.deadline)} y2={y(params.deadline)} className="scw-threshold" />
-      <text x={right - 4} y={y(params.deadline) - 6} textAnchor="end" className="scw-tick">到校时限 {fmt(params.deadline)} 分钟</text>
+      <text x={right - 4} y={y(params.deadline) - 6} textAnchor="end" className="scw-tick" style={{ paintOrder: 'stroke', stroke: 'var(--surface, #fff)', strokeWidth: '3px', strokeLinejoin: 'round' }}>到校时限 {fmt(params.deadline)} 分钟</text>
       {series.map((s) => <polyline key={s.id} points={s.points} className={s.className} />)}
       {current.intersections.filter((pt) => pt.time <= yMax).map((pt) => <g key={pt.id}>
         <circle cx={x(pt.distance)} cy={y(pt.time)} r="6" className="scw-intersect">
           <title>{pt.label + '交点：' + fmt(pt.distance) + ' 公里，' + fmt(pt.time) + ' 分钟'}</title>
         </circle>
-        <text x={x(pt.distance) + 8} y={y(pt.time) - 8} className="scw-tick">{fmt(pt.distance)} km</text>
+        <text x={x(pt.distance) + 8} y={y(pt.time) - 8} className="scw-tick" style={{ paintOrder: 'stroke', stroke: 'var(--surface, #fff)', strokeWidth: '3px', strokeLinejoin: 'round' }}>{fmt(pt.distance)} km</text>
       </g>)}
       {base && <line x1={x(baseline.distance)} x2={x(baseline.distance)} y1={top} y2={bottom} className="scw-baseline-guide" />}
       <line x1={x(params.distance)} x2={x(params.distance)} y1={top} y2={bottom} className="scw-guide" />
@@ -425,7 +425,7 @@ export function CommuteChart({ caseData, params, baseline }) {
     </svg>
     <figcaption className="scw-legend">
       {series.map((s) => <span key={s.id}><i className={s.className} aria-hidden="true" />{s.name}</span>)}
-      <span><i className="scw-intersect" aria-hidden="true" />折线交点</span>
+      <span><i className="scw-intersect" aria-hidden="true" />直线交点</span>
       <span><i className="scw-threshold" aria-hidden="true" />到校时限</span>
       <span><i className="scw-guide" aria-hidden="true" />当前距离 {fmt(params.distance)} 公里</span>
       {base && <span><i className="scw-baseline-guide" aria-hidden="true" />对照距离 {fmt(baseline.distance)} 公里</span>}
@@ -468,7 +468,7 @@ export function CommuteReadings({ caseData, params, baseline }) {
     </p>
     <table className="scw-table">
       <caption>4 公里早高峰公交 6 次记录与模型预测对照（当前候车 {fmt(params.busWait)} 分钟下模型预测 {fmt(current.records[0]?.predicted)} 分钟）</caption>
-      <thead><tr><th>记录</th><th>当天候车</th><th>实测总耗时</th><th>模型预测</th><th>预测减实测</th><th>用途</th></tr></thead>
+      <thead><tr><th>记录</th><th>当天候车</th><th>记录总耗时</th><th>模型预测</th><th>预测减记录</th><th>用途</th></tr></thead>
       <tbody>
         {current.records.map((row) => <tr key={row.t} className={row.holdout ? 'is-holdout' : ''}>
           <td>第 {row.t} 次</td>
@@ -513,7 +513,7 @@ export function CoolingChart({ caseData, params, baseline }) {
   const result = caseData.compute(params)
   return <figure className="scw-chart scw-chart-cooling">
     <svg viewBox={'0 0 ' + width + ' ' + height} role="img"
-      aria-label={'保温杯水温测温记录与牛顿冷却、线性降温曲线。参数 T₀ ' + fmt(params.t0) + ' °C，k ' + fmt(params.k) + '，m ' + fmt(params.m) + ' °C/分钟。查看时刻 ' + fmt(params.forecastAt) + ' 分钟' + (result.forecast.extrapolated ? '，位于观测范围之外，属于外推。' : '。')}>
+      aria-label={'敞口杯水温测温记录与牛顿冷却、线性降温曲线。参数 T₀ ' + fmt(params.t0) + ' °C，k ' + fmt(params.k) + '，m ' + fmt(params.m) + ' °C/分钟。查看时刻 ' + fmt(params.forecastAt) + ' 分钟' + (result.forecast.extrapolated ? '，位于观测范围之外，属于外推。' : '。')}>
       <rect x={left} y={y(COOLING_COMFORT_BAND.high)} width={right - left} height={Math.max(0, y(COOLING_COMFORT_BAND.low) - y(COOLING_COMFORT_BAND.high))} className="scw-comfort-band" />
       <text x={left + 6} y={y(COOLING_COMFORT_BAND.high) + 12} className="scw-tick">适口饮水区间 {COOLING_COMFORT_BAND.low}–{COOLING_COMFORT_BAND.high} °C</text>
       <rect x={x(COOLING_OBSERVED_END)} y={top} width={Math.max(0, right - x(COOLING_OBSERVED_END))} height={bottom - top} className="scw-extrap" />

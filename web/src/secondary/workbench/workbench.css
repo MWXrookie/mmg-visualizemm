@@ -30,7 +30,7 @@
   background: var(--surface-2); font-size: 12px;
 }
 .scw-steps button.is-current { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); color: var(--primary-strong); font-weight: 600; }
-.scw-steps button.is-current b { background: var(--primary-strong); color: #fff; }
+.scw-steps button.is-current b { background: var(--primary-strong); color: var(--on-primary); }
 .scw-body { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 20px; align-items: start; }
 .scw-main { min-width: 0; padding: 20px 22px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
 .scw-main h3 { margin: 0 0 4px; outline: none; }
@@ -197,7 +197,7 @@
 .scw-ai-label { font-weight: 600; }
 .scw-ai-modes { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 999px; overflow: hidden; }
 .scw-ai-modes button { border: 0; background: var(--surface); color: var(--fg); font: inherit; font-size: 13px; padding: 5px 12px; cursor: pointer; }
-.scw-ai-modes button.is-on { background: var(--primary-strong); color: #fff; font-weight: 600; }
+.scw-ai-modes button.is-on { background: var(--primary-strong); color: var(--on-primary); font-weight: 600; }
 .scw-ai > p { margin: 6px 0 0; }
 .scw-ai-preview { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); }
 .scw-ai-preview h4 { margin: 0 0 4px; }
@@ -216,7 +216,7 @@
 
 .scw-projection-bar {
   position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 12px;
-  margin-bottom: 12px; padding: 10px 16px; border-radius: 10px; background: var(--primary-strong); color: #fff; font-weight: 600; font-size: 18px;
+  margin-bottom: 12px; padding: 10px 16px; border-radius: 10px; background: var(--primary-strong); color: var(--on-primary); font-weight: 600; font-size: 18px;
 }
 .scw-projection-bar .btn { background: #fff; color: #111; }
 :root[data-scw-projection='on'] .sidebar { display: none; }

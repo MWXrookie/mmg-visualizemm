@@ -240,3 +240,38 @@ test('loadExplorerState & saveExplorerState: persists safely and falls back grac
   const fallback = loadExplorerState(brokenStorage)
   assert.equal(fallback.datasetId, 'temperature')
 })
+
+test('安全边界：parseDelimitedData 限制错误条数与回显长度；loadExplorerState 防原型属性并限制字段长度', () => {
+  const longBad = 'x'.repeat(120)
+  const manyBadLines = Array.from({ length: 35 }, () => `${longBad},notnum`).join('\n')
+  const parsed = parseDelimitedData(manyBadLines)
+  assert.equal(parsed.errors.length, 21) // 20 条明细 + 1 条溢出提示
+  assert.ok(parsed.errors[0].length < 110)
+  assert.match(parsed.errors[20], /另有 14 行格式错误未展开/)
+
+  const mem = {}
+  const fakeStorage = {
+    getItem: (k) => (k in mem ? mem[k] : null),
+    setItem: (k, v) => { mem[k] = String(v) },
+  }
+  fakeStorage.setItem(
+    'mmg_secondary_explorer_v1',
+    JSON.stringify({
+      version: 1,
+      datasetId: 'd'.repeat(120),
+      datasetTitle: '标'.repeat(300),
+      xLabel: '横'.repeat(200),
+      yLabel: '纵'.repeat(200),
+      studentNote: '注'.repeat(3000),
+      rows: [{ x: 1, y: 2 }, { x: 2, y: 4 }],
+      activeModels: ['linear', 'constructor', 'toString', '__proto__'],
+    })
+  )
+  const restored = loadExplorerState(fakeStorage)
+  assert.deepEqual(restored.activeModels, ['linear'])
+  assert.equal(restored.datasetId.length, 64)
+  assert.equal(restored.datasetTitle.length, 120)
+  assert.equal(restored.xLabel.length, 80)
+  assert.equal(restored.yLabel.length, 80)
+  assert.equal(restored.studentNote.length, 2000)
+})

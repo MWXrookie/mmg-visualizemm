@@ -96,14 +96,14 @@ export default function TeacherGuide({ caseId, unknown = false }) {
           <a className="btn btn-ghost" href="#/secondary">← 返回中学知识卡</a>
           <a className="btn btn-ghost" href="#/secondary/cases">课堂案例工作台</a>
         </div>
-        <span className="stg-status-pill">教师备课与试课台 · 6 个课堂案例 · 45 分钟标准课时</span>
+        <span className="stg-status-pill">教师备课与试课台 · {LESSON_PLANS.length} 个课堂案例 · 45 分钟标准课时</span>
       </div>
 
       <header className="stg-hero">
         <p className="stg-eyebrow">中学建模教学支持</p>
         <h2 id="stg-title">教师备课与课堂教案台</h2>
         <p className="stg-hero-desc">
-          覆盖全部 6 个中学课堂案例的 45 分钟课堂节奏编排、课前离线准备检查清单、基于案例计算器实时算出的教师数值核对表，以及可打印 / 可复制的匿名课后反馈问卷。
+          覆盖全部 {LESSON_PLANS.length} 个中学课堂案例的 45 分钟课堂节奏编排、课前离线准备检查清单、基于案例计算器实时算出的教师数值核对表，以及可打印 / 可复制的匿名课后反馈问卷。
         </p>
         {unknown && (
           <p className="stg-panel-sub" role="status" style={{ marginTop: 8 }}>

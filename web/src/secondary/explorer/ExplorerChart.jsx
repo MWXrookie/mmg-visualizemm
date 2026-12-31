@@ -19,7 +19,8 @@ export function computeSharedXLayout(rows, queryInfo) {
     rawMaxX = Math.max(rawMaxX, queryInfo.x)
   }
   const xPad = Math.max((rawMaxX - rawMinX) * 0.08, 0.5)
-  const xTicksInfo = niceTicks(rawMinX - xPad, rawMaxX + xPad, 6)
+  const xLo = rawMinX >= 0 ? Math.max(0, rawMinX - xPad) : rawMinX - xPad
+  const xTicksInfo = niceTicks(xLo, rawMaxX + xPad, 6)
   const xDomain = xTicksInfo.domain
   const sx = (x) => CHART_PAD.left + ((x - xDomain[0]) / Math.max(xDomain[1] - xDomain[0], 1e-9)) * CHART_PLOT_W
   return {

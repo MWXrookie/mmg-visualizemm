@@ -200,7 +200,7 @@ function readingLines(caseData, params) {
       '家校距离 ' + fmt(params.distance) + ' 公里，公交候车 ' + fmt(params.busWait) + ' 分钟，到校时限 ' + fmt(params.deadline) + ' 分钟：',
       ...optLines,
       '- 折线交点：' + interText,
-      ...result.records.map((row) => '- 4 公里第 ' + row.t + ' 次早高峰公交：候车 ' + fmt(row.wait) + ' 分钟，实测 ' + fmt(row.h) + ' 分钟，模型预测 ' + fmt(row.predicted) + ' 分钟，预测减实测 ' + fmt(row.diff) + ' 分钟' + (row.holdout ? '（留作对照）' : '')),
+      ...result.records.map((row) => '- 4 公里第 ' + row.t + ' 次早高峰公交：候车 ' + fmt(row.wait) + ' 分钟，记录 ' + fmt(row.h) + ' 分钟，模型预测 ' + fmt(row.predicted) + ' 分钟，预测减记录 ' + fmt(row.diff) + ' 分钟' + (row.holdout ? '（留作对照）' : '')),
     ]
   }
   if (caseData.chart === 'cooling') {

@@ -217,18 +217,28 @@ export function parseDelimitedData(text, options = {}) {
   const errors = []
   const warnings = []
   let capped = false
+  let omittedErrors = 0
+  const MAX_PARSE_ERRORS = 20
+  const clipCell = (s) => {
+    const str = String(s ?? '')
+    return str.length > 40 ? str.slice(0, 40) + '…' : str
+  }
+  const pushError = (msg) => {
+    if (errors.length < MAX_PARSE_ERRORS) errors.push(msg)
+    else omittedErrors++
+  }
 
   for (let i = startIndex; i < nonEmpty.length; i++) {
     const { lineNumber, text: lineText } = nonEmpty[i]
     const parts = splitDelimitedLine(lineText)
     if (parts.length < 2) {
-      errors.push(`第 ${lineNumber} 行列数不足（需要至少 2 列：x 与 y）。`)
+      pushError(`第 ${lineNumber} 行列数不足（需要至少 2 列：x 与 y）。`)
       continue
     }
     const x = parseStrictFinite(parts[0])
     const y = parseStrictFinite(parts[1])
     if (!Number.isFinite(x) || !Number.isFinite(y)) {
-      errors.push(`第 ${lineNumber} 行包含非有效数值（"${parts[0]}", "${parts[1]}"）。`)
+      pushError(`第 ${lineNumber} 行包含非有效数值（"${clipCell(parts[0])}", "${clipCell(parts[1])}"）。`)
       continue
     }
     if (rows.length >= maxRows) {
@@ -243,6 +253,9 @@ export function parseDelimitedData(text, options = {}) {
     })
   }
 
+  if (omittedErrors > 0) {
+    errors.push(`另有 ${omittedErrors} 行格式错误未展开，请先修正前面几行后重试。`)
+  }
   if (capped) {
     warnings.push(`单次最多支持 ${maxRows} 行数据，已保留前 ${maxRows} 行有效记录。`)
   }
@@ -550,15 +563,15 @@ export function loadExplorerState(storage = typeof localStorage !== 'undefined' 
       }))
     if (cleanRows.length === 0) return fallback
     const activeModels = Array.isArray(parsed.activeModels)
-      ? parsed.activeModels.filter((id) => Boolean(MODEL_FAMILY_MAP[id]))
+      ? parsed.activeModels.filter((id) => typeof id === 'string' && Object.hasOwn(MODEL_FAMILY_MAP, id))
       : fallback.activeModels
     return {
       version: 1,
-      datasetId: typeof parsed.datasetId === 'string' ? parsed.datasetId : 'custom',
-      datasetTitle: typeof parsed.datasetTitle === 'string' ? parsed.datasetTitle : '自定义小数据',
+      datasetId: typeof parsed.datasetId === 'string' ? parsed.datasetId.slice(0, 64) : 'custom',
+      datasetTitle: typeof parsed.datasetTitle === 'string' ? parsed.datasetTitle.slice(0, 120) : '自定义小数据',
       isBuiltIn: Boolean(parsed.isBuiltIn),
-      xLabel: typeof parsed.xLabel === 'string' && parsed.xLabel.trim() ? parsed.xLabel : 'x',
-      yLabel: typeof parsed.yLabel === 'string' && parsed.yLabel.trim() ? parsed.yLabel : 'y',
+      xLabel: typeof parsed.xLabel === 'string' && parsed.xLabel.trim() ? parsed.xLabel.slice(0, 80) : 'x',
+      yLabel: typeof parsed.yLabel === 'string' && parsed.yLabel.trim() ? parsed.yLabel.slice(0, 80) : 'y',
       rows: cleanRows,
       activeModels,
       modelParams: {
@@ -566,7 +579,7 @@ export function loadExplorerState(storage = typeof localStorage !== 'undefined' 
         ...(parsed.modelParams && typeof parsed.modelParams === 'object' ? parsed.modelParams : {}),
       },
       queryX: Number.isFinite(Number(parsed.queryX)) ? Number(parsed.queryX) : fallback.queryX,
-      studentNote: typeof parsed.studentNote === 'string' ? parsed.studentNote : '',
+      studentNote: typeof parsed.studentNote === 'string' ? parsed.studentNote.slice(0, 2000) : '',
     }
   } catch {
     return fallback

@@ -214,7 +214,7 @@ const EXTRA_SAMPLE_GROUPS = {
     {
       groupName: '示例五组 · 偏慢冷却系数',
       params: { t0: 90, k: 0.02, m: 1.1, forecastAt: 45, tEnv: 22 },
-      assumptions: '保温杯盖好杯盖，认为散热较慢，取较小的冷却系数。',
+      assumptions: '杯口半掩散热较慢，认为冷却系数偏小。',
       modelDesc: '牛顿 22 + (90 − 22)e^(−0.02t)；线性 90 − 1.1t',
       evidence: '比较牛顿与线性模型在检验点上的偏差。',
       conclusion: '冷却系数偏小时水温下降更慢，进入适口区的时刻会被估计得偏晚。',
@@ -351,7 +351,8 @@ export function buildClassMatrix(caseId, groups) {
 }
 
 function csvCell(value) {
-  const text = value === null || value === undefined ? '' : String(value)
+  let text = value === null || value === undefined ? '' : String(value)
+  if (/^[=+\-@\t\r]/.test(text)) text = "'" + text
   return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text
 }
 

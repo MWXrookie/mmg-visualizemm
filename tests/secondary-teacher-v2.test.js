@@ -256,3 +256,18 @@ test('教师备课台 2.0 新增源码不含禁用引导词与评分排名措辞
   assert.ok(guide.includes('打印 45 分钟讲台教案卡'))
   assert.ok(guide.includes('data-print-target={printTarget}'))
 })
+
+test('安全边界：formatClassCsv 对 = + - @ 等公式前缀自动加单引号转义', () => {
+  const parsed = parseClassFiles(buildSampleClass('senior-cooling').slice(0, 2), 'senior-cooling')
+  const sample = parsed.accepted
+  sample[0].groupName = '=CMD|" /C calc"!A0'
+  sample[0].assumptions = '+SUM(A1:A2)'
+  sample[0].evidence = '-1+1'
+  sample[0].conclusion = '@HYPERLINK("http://evil")'
+  const rows = buildClassMatrix('senior-cooling', sample)
+  const csv = formatClassCsv('senior-cooling', rows)
+  assert.ok(csv.includes("'=CMD|"))
+  assert.ok(csv.includes("'+SUM(A1:A2)"))
+  assert.ok(csv.includes("'-1+1"))
+  assert.ok(csv.includes("'@HYPERLINK("))
+})

@@ -157,6 +157,14 @@ export function validateGroupPackage(rawInput, expectedCaseId = null) {
         (caseData.id === 'junior-water' && (control.id === 'usage' || control.id === 'saving') && raw < 0)) {
       return { ok: false, error: `参数「${control.label}」不能为负数。` }
     }
+    const min = typeof control.min === 'number' && Number.isFinite(control.min) ? control.min : -Infinity
+    const max = typeof control.max === 'number' && Number.isFinite(control.max) ? control.max : Infinity
+    if (raw < min || raw > max) {
+      return {
+        ok: false,
+        error: `参数「${control.label}（${control.id}）」超出允许范围 [${min}, ${max}]。`,
+      }
+    }
     params[control.id] = raw
   }
 
@@ -164,6 +172,11 @@ export function validateGroupPackage(rawInput, expectedCaseId = null) {
   for (const [k, v] of Object.entries(caseData.constants || {})) {
     const raw = obj.params[k]
     params[k] = typeof raw === 'number' && Number.isFinite(raw) ? raw : v
+  }
+
+  // 额外检查节水案例：节水量不应超过原月用水量
+  if (caseData.id === 'junior-water' && params.saving > params.usage) {
+    params.saving = params.usage
   }
 
   // 额外检查潮汐时段顺序
@@ -177,7 +190,7 @@ export function validateGroupPackage(rawInput, expectedCaseId = null) {
       schema: GROUP_SCHEMA,
       groupName,
       caseId: caseData.id,
-      caseVersion: typeof obj.caseVersion === 'string' ? obj.caseVersion : (caseData.version || '1'),
+      caseVersion: typeof obj.caseVersion === 'string' ? obj.caseVersion.trim().slice(0, 32) || (caseData.version || '1') : (caseData.version || '1'),
       params,
       assumptions: cleanText(obj.assumptions),
       modelDesc: cleanText(obj.modelDesc),

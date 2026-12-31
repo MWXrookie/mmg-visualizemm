@@ -274,6 +274,9 @@
   color: var(--fg);
   font-size: 14px;
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sgc-name-input:hover,
@@ -596,7 +599,7 @@
 
 .sgc-btn-primary {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
   border: 1px solid var(--primary);
 }
 

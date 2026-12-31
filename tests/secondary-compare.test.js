@@ -122,3 +122,33 @@ test('compareData: 多组确定性计算与客观 Markdown 讲评汇总（无打
     }
   }
 })
+
+test('安全边界：导入参数超滑块范围应被拒绝、caseVersion 截断且 tideCompute 具备硬循环上限', () => {
+  const tideCase = SECONDARY_CASES.find((c) => c.id === 'senior-tide')
+  const oomPkg = {
+    schema: GROUP_SCHEMA,
+    groupName: '极端测试组',
+    caseId: 'senior-tide',
+    caseVersion: 'v'.repeat(80),
+    params: { mean: 2.2, amplitude: 0.8, period: 12.4, peak: 4, windowStart: -1e6, windowEnd: 1e6, threshold: 2 },
+  }
+  const rejected = validateGroupPackage(oomPkg, 'senior-tide')
+  assert.equal(rejected.ok, false)
+  assert.match(rejected.error, /超出允许范围/)
+
+  // 即使直接调用 tideCompute 传入极端窗口，也被硬上限截断至 200 步以内，避免 OOM
+  const direct = tideCase.compute({ mean: 2.2, amplitude: 0.8, period: 12.4, peak: 4, windowStart: -1e6, windowEnd: 1e6, threshold: 2 })
+  assert.ok(direct.window.length <= 200)
+
+  // caseVersion 长度被截断至 32 字符
+  const okPkg = {
+    schema: GROUP_SCHEMA,
+    groupName: '正常测试组',
+    caseId: 'senior-tide',
+    caseVersion: 'v'.repeat(80),
+    params: { mean: 2.2, amplitude: 0.8, period: 12.4, peak: 4, windowStart: 19, windowEnd: 23, threshold: 2 },
+  }
+  const accepted = validateGroupPackage(okPkg, 'senior-tide')
+  assert.equal(accepted.ok, true)
+  assert.equal(accepted.group.caseVersion.length, 32)
+})

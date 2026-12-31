@@ -51,7 +51,7 @@ test('案例列表展示 6 个课堂案例（初中 3 + 高中 3）且入口文�
 
   await page.goto(baseURL + '/#/secondary/cases')
   await expect(page.locator('.scw-case-card')).toHaveCount(6)
-  for (const title of ['上学通勤路线与候车时间权衡', '教室保温杯水温冷却规律检验']) {
+  for (const title of ['上学通勤路线与候车时间权衡', '教室敞口杯热水冷却规律检验']) {
     await expect(page.locator('.scw-case-card').filter({ hasText: title })).toHaveCount(1)
   }
   expect(errors).toEqual([])
@@ -85,7 +85,7 @@ test('初中新案例 junior-commute：原始记录、交互图交点、滑块�
   expect(copied).toContain('骑行与公交')
 
   // 关联知识卡双向联动
-  await page.goto(baseURL + '/#/secondary/ratio-scale')
+  await page.goto(baseURL + '/#/secondary/purchase-variables')
   await expect(page.locator('.secondary-case-links')).toContainText('上学通勤路线与候车时间权衡')
   expect(errors).toEqual([])
 })
@@ -114,18 +114,18 @@ test('高中新案例 senior-cooling：原始测温、适口区间带、留作�
   await page.goto(baseURL + '/#/secondary/cases/senior-cooling?step=5')
   await page.getByRole('button', { name: '复制 Markdown' }).click()
   const copied = await page.evaluate(() => navigator.clipboard.readText())
-  expect(copied).toContain('教室保温杯水温冷却规律检验')
+  expect(copied).toContain('教室敞口杯热水冷却规律检验')
   expect(copied).toContain('牛顿冷却模型')
 
   // 关联知识卡双向联动
   await page.goto(baseURL + '/#/secondary/growth-compare')
-  await expect(page.locator('.secondary-case-links')).toContainText('教室保温杯水温冷却规律检验')
+  await expect(page.locator('.secondary-case-links')).toContainText('教室敞口杯热水冷却规律检验')
   expect(errors).toEqual([])
 })
 
 test('教师备课台包含两个新案例的 45 分钟教案与核对表，深浅色及 1280px 无横向溢出', async ({ page }) => {
   const errors = collectErrors(page)
-  for (const [id, keyword] of [['junior-commute', '上学通勤路线与候车时间权衡'], ['senior-cooling', '教室保温杯水温冷却规律检验']]) {
+  for (const [id, keyword] of [['junior-commute', '上学通勤路线与候车时间权衡'], ['senior-cooling', '教室敞口杯热水冷却规律检验']]) {
     await page.goto(baseURL + '/#/secondary/teacher/' + id)
     await expect(page.locator('.stg')).toContainText(keyword)
     await expect(page.locator('.stg')).toContainText('45 分钟')

@@ -109,7 +109,7 @@ export const SECONDARY_CARDS = [
       { labels: ['预测', '观测'], values: [2.4, 2.2], unit: '米', threshold: 2, answer: '两者均达到题设的 2 米。' },
       { labels: ['预测', '观测'], values: [2.1, 1.9], unit: '米', threshold: 2, answer: '预测达标，实测未达标。' },
     ],
-    context: '以水位为例，界线设为 2 米。两次预测都比实测高 0.2 米。',
+    context: '以水位为例，本例以不低于 2 米为界线（注意：潮汐案例的活动条件是低于 2 米，方向相反）。两次预测都比实测高 0.2 米。',
   },
   {
     id: 'growth-compare', demo: 'growth-compare', level: 'senior', title: '线性增长与指数增长', topic: '比较增长方式',

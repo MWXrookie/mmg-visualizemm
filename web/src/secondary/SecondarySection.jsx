@@ -75,8 +75,22 @@ export default function SecondarySection() {
       removeEventListener('popstate', sync)
     }
   }, [])
-  if (route.kind === 'teacher') return <TeacherGuide key={route.caseId || 'default'} caseId={route.caseId} unknown={Boolean(route.unknown)} />
-  if (route.kind === 'explorer') return <DataExplorer />
+  if (route.kind === 'teacher') {
+    return (
+      <>
+        <SecondaryHubBar current="teacher" />
+        <TeacherGuide key={route.caseId || 'default'} caseId={route.caseId} unknown={Boolean(route.unknown)} />
+      </>
+    )
+  }
+  if (route.kind === 'explorer') {
+    return (
+      <>
+        <SecondaryHubBar current="explorer" />
+        <DataExplorer />
+      </>
+    )
+  }
   if (route.kind === 'map') {
     return (
       <>

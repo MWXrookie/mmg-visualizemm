@@ -53,7 +53,7 @@ const CASES = [
   { id: 'junior-commute', title: '上学通勤路线与候车时间权衡' },
   { id: 'senior-tide', title: '港口潮汐与赶海活动' },
   { id: 'senior-growth', title: '校园科普推文阅读量增长预测' },
-  { id: 'senior-cooling', title: '教室保温杯水温冷却规律检验' },
+  { id: 'senior-cooling', title: '教室敞口杯热水冷却规律检验' },
 ]
 
 test('课堂计时器：开始、暂停、下一环节、点击环节跳转、重置与大屏计时条', async ({ page }) => {
@@ -136,7 +136,7 @@ test('整班矩阵：加载示例整班 5 组、客观列、勾选 2–4 组送�
 
   await matrix.locator('[data-matrix-action="md"]').click()
   const md = await page.evaluate(() => navigator.clipboard.readText())
-  expect(md).toContain('# 整班建模方案客观汇总：教室保温杯水温冷却规律检验')
+  expect(md).toContain('# 整班建模方案客观汇总：教室敞口杯热水冷却规律检验')
   expect(md).toContain('不作评分或排序')
 
   // 勾选 3 组送入对比台

@@ -5,14 +5,14 @@ import { SECONDARY_CASES } from '../web/src/secondary/workbench/cases.js'
 import { SECONDARY_SURFACES, buildSecondaryQuickOpenItems, filterQuickOpenItems } from '../web/src/components/secondaryQuickOpen.js'
 
 test('quick open: 动态索引 6 个中学功能页、12 张知识卡与 6 个课堂案例', () => {
-  assert.equal(SECONDARY_SURFACES.length, 6)
+  assert.equal(SECONDARY_SURFACES.length, 7)
   assert.equal(SECONDARY_CARDS.length, 12)
   assert.equal(SECONDARY_CASES.length, 6)
   const items = buildSecondaryQuickOpenItems()
-  assert.equal(items.length, 24)
+  assert.equal(items.length, 25)
   const ids = items.map((item) => item.id)
   assert.equal(new Set(ids).size, ids.length, '索引 id 不应重复')
-  for (const surface of ['secondary', 'secondary/cases', 'secondary/teacher', 'secondary/explorer', 'secondary/map', 'secondary/compare']) {
+  for (const surface of ['secondary', 'secondary/cases', 'secondary/teacher', 'secondary/explorer', 'secondary/map', 'secondary/compare', 'secondary/portfolio']) {
     assert.ok(ids.includes(surface), '缺少功能页 ' + surface)
   }
   for (const card of SECONDARY_CARDS) {
@@ -40,7 +40,7 @@ test('quick open: 中文关键词检索能把目标排在首位', () => {
   assert.equal(first('备课'), 'secondary/teacher')
   assert.equal(first('探索工坊'), 'secondary/explorer')
   assert.equal(first('变量与单位'), 'secondary/purchase-variables')
-  assert.equal(filterQuickOpenItems(items, '  ').length, 24)
+  assert.equal(filterQuickOpenItems(items, '  ').length, 25)
   assert.equal(filterQuickOpenItems(items, '不存在的关键词xyz').length, 0)
 })
 

@@ -36,7 +36,7 @@ function purchaseCompute(params) {
 }
 
 // ---------- 高中：港口潮汐与赶海活动 ----------
-// 教学模拟观测：每 2 小时一次，单位米。第 18、22 小时两点留作检验，不作为调整参数的依据。
+// 教学模拟观测：每 2 小时一次，单位米。第 16、18 小时两点留作检验，不作为调整参数的依据。
 const TIDE_OBSERVATIONS = [
   { t: 0, h: 1.85 }, { t: 2, h: 2.62 }, { t: 4, h: 3.0 }, { t: 6, h: 2.62 },
   { t: 8, h: 1.85 }, { t: 10, h: 1.4 }, { t: 12, h: 1.71 }, { t: 14, h: 2.48 },
@@ -56,7 +56,9 @@ function tideCompute(params) {
     return { ...obs, predicted: predicted === null ? null : round2(predicted), diff: predicted === null ? null : round2(predicted - obs.h) }
   })
   const window = []
-  for (let t = params.windowStart; t <= params.windowEnd + 1e-9; t += 0.5) {
+  const MAX_TIDE_STEPS = 200
+  let steps = 0
+  for (let t = params.windowStart; t <= params.windowEnd + 1e-9 && steps < MAX_TIDE_STEPS; t += 0.5, steps++) {
     const predicted = tideHeight(params, t)
     window.push({ t: round2(t), predicted: predicted === null ? null : round2(predicted) })
   }
@@ -173,11 +175,11 @@ function growthCompute(params) {
 // ---------- 初中：上学通勤路线与候车时间权衡 ----------
 // 步行：5 km/h（12 分钟/公里），无固定准备时间。
 // 骑行：15 km/h（4 分钟/公里），取车与停放锁车固定 4 分钟。
-// 公交：24 km/h（2.5 分钟/公里），往返公交站两段步行合计 6 分钟，另加可调早高峰候车时间 w。
+// 公交：24 km/h（2.5 分钟/公里），到公交站和从公交站到学校两段步行合计 6 分钟，另加可调早高峰候车时间 w。
 export const COMMUTE_OPTIONS = [
   { id: 'walk', name: '步行', rule: '固定 0 分钟，每公里 12 分钟（5 km/h）', fixedWalk: 0, minPerKm: 12, usesWait: false },
   { id: 'bike', name: '骑行', rule: '取车停放 4 分钟，每公里 4 分钟（15 km/h）', fixedWalk: 4, minPerKm: 4, usesWait: false },
-  { id: 'bus', name: '公交', rule: '往返站点步行 6 分钟 + 候车 w 分钟，每公里 2.5 分钟（24 km/h）', fixedWalk: 6, minPerKm: 2.5, usesWait: true },
+  { id: 'bus', name: '公交', rule: '到公交站和从公交站到学校两段步行合计 6 分钟 + 候车 w 分钟，每公里 2.5 分钟（24 km/h）', fixedWalk: 6, minPerKm: 2.5, usesWait: true },
 ]
 
 export const COMMUTE_RECORD_DISTANCE = 4
@@ -261,8 +263,8 @@ function commuteCompute(params) {
   }
 }
 
-// ---------- 高中：教室保温杯水温冷却规律检验 ----------
-// 教学模拟：敞口保温杯热水在 22 °C 教室内的 10 次测温记录（0–45 分钟）。第 30、38、45 分钟三点留作检验。
+// ---------- 高中：教室敞口杯热水冷却规律检验 ----------
+// 教学模拟：敞口杯热水在 22 °C 教室内的 10 次测温记录（0–45 分钟）。第 30、38、45 分钟三点留作检验。
 export const COOLING_ENV_TEMP = 22
 export const COOLING_OBSERVED_END = 45
 export const COOLING_COMFORT_BAND = { low: 45, high: 55 }
@@ -435,17 +437,17 @@ export const SECONDARY_CASES = [
     scenario: '同学们每天早上从家到学校，常见有步行、骑行和坐公交三种方式。居住距离从 1 公里到 8 公里不等，早高峰公交候车时间也会波动。需要给家长和同学写一份通勤时间对比说明，写清不同距离和候车时间下的耗时构成与到校时限比较。',
     deliverable: '一份给家长和同学的通勤时间对比说明，写清步行、骑行、公交的总耗时构成、图像交点含义、与到校时限的余量，以及 6 次早高峰记录的对照情况。',
     source: '教学模拟数据，不是实测交通记录。',
-    relatedCards: ['ratio-scale', 'purchase-graph', 'water-check'],
+    relatedCards: ['purchase-variables', 'purchase-graph', 'water-check'],
     facts: [
       { id: 'walk', label: '步行规则', value: '速度 5 km/h（每公里 12 分钟），固定准备时间 0 分钟' },
       { id: 'bike', label: '骑行规则', value: '速度 15 km/h（每公里 4 分钟），取车与停放固定 4 分钟' },
-      { id: 'bus', label: '公交规则', value: '速度 24 km/h（每公里 2.5 分钟），两段步行共 6 分钟，另加候车时间 w' },
+      { id: 'bus', label: '公交规则', value: '速度 24 km/h（含停站平均速度，每公里 2.5 分钟），到公交站和从公交站到学校两段步行合计 6 分钟，另加候车时间 w' },
       { id: 'deadline', label: '到校时限', value: '参考 25 分钟（可在求解时调整）' },
-      { id: 'records', label: '早高峰记录', value: '4 公里处 6 次早高峰公交实测，第 5、6 次留作对照' },
+      { id: 'records', label: '早高峰记录', value: '4 公里处 6 次早高峰公交记录（教学模拟），第 5、6 次留作对照' },
     ],
     variables: [
       { id: 'distance', label: '家校距离 d', unit: '公里', role: '自变量' },
-      { id: 'busWait', label: '早高峰公交候车时间 w', unit: '分钟', role: '可控参数' },
+      { id: 'busWait', label: '早高峰公交候车时间 w', unit: '分钟', role: '情境参数' },
       { id: 'totalTime', label: '总耗时 T', unit: '分钟', role: '目标量' },
       { id: 'speed', label: '三种方式每公里耗时', unit: '分钟/公里', role: '已知量' },
       { id: 'deadline', label: '到校时限', unit: '分钟', role: '判断条件' },
@@ -457,10 +459,10 @@ export const SECONDARY_CASES = [
     ],
     observations: COMMUTE_OBSERVATIONS,
     observationView: {
-      title: '4 公里早高峰公交实测记录',
+      title: '4 公里早高峰公交记录',
       xLabel: '记录序号 / 次', yLabel: '公交总耗时 / 分钟', xUnit: ' 次', yUnit: ' 分钟',
       xName: '记录序号', yName: '总耗时',
-      note: '6 次记录均在同一位同学的 4 公里上学路线上测得，差异主要来自早高峰候车时间。',
+      note: '6 次记录均在同一位同学的 4 公里上学路线上记录，差异主要来自早高峰候车时间。',
       caption: '原始记录：6 次早高峰公交总耗时（分钟）。标有「对照」的第 5、6 次留作检验。',
       holdoutLabel: '留作对照的记录', fitLabel: '可用于分析的记录', holdoutTag: '对照',
     },
@@ -468,7 +470,7 @@ export const SECONDARY_CASES = [
     checks: [
       {
         id: 'intersection', title: '核对骑行与公交的交点距离',
-        note: '改变早高峰候车时间 w 时，骑行与公交两条折线的交点向哪一侧移动？在交点两侧，两种方式的耗时关系有什么变化？',
+        note: '改变早高峰候车时间 w 时，骑行与公交两条直线的交点向哪一侧移动？在交点两侧，两种方式的耗时关系有什么变化？',
       },
       {
         id: 'wait-fluctuation', title: '对照第 5、6 次早高峰公交记录',
@@ -585,9 +587,9 @@ export const SECONDARY_CASES = [
     id: 'senior-cooling',
     version: '1',
     level: 'senior',
-    title: '教室保温杯水温冷却规律检验',
+    title: '教室敞口杯热水冷却规律检验',
     summary: '用牛顿指数冷却模型与线性降温模型对照 0–45 分钟水温记录，用留作检验的三点比较误差并分析外推局限。',
-    scenario: '课间在 22 °C 的教室中，向敞口保温杯倒入刚接好的热水。同学在 0–45 分钟内记录了 10 次水温，其中第 30、38、45 分钟的三次记录留作检验。请分别建立牛顿指数冷却模型和线性降温模型，比较两者在留作检验三点上的偏差，并分析水温落入 45–55 °C 适口饮水区间的时段以及超过 45 分钟外推的局限。',
+    scenario: '课间在 22 °C 的教室中，向敞口杯倒入刚接好的热水。同学在 0–45 分钟内记录了 10 次水温，其中第 30、38、45 分钟的三次记录留作检验。请分别建立牛顿指数冷却模型和线性降温模型，比较两者在留作检验三点上的偏差，并分析水温落入 45–55 °C 适口饮水区间的时段以及超过 45 分钟外推的局限。',
     deliverable: '一份给同学的水温冷却检验说明，写清两种模型的数学表达、参数含义、留作检验三点的「预测减观测」对比、查看时刻的温度估计与外推边界说明。',
     source: '教学模拟数据，不是实测物理实验记录。',
     relatedCards: ['growth-compare', 'water-check', 'tide-check'],
@@ -596,7 +598,7 @@ export const SECONDARY_CASES = [
       { id: 'fit', label: '调参记录', value: '0–25 分钟共 7 次测温记录' },
       { id: 'holdout', label: '留作检验的记录', value: '第 30、38、45 分钟共 3 次测温记录' },
       { id: 'comfort', label: '适口饮水区间', value: '45–55 °C' },
-      { id: 'models', label: '对照模型', value: '牛顿指数冷却 T(t) = T_env + (T₀ - T_env)e^(-kt) 与线性降温 T(t) = T₀ - mt' },
+      { id: 'models', label: '对照模型', value: '牛顿指数冷却 T(t) = T_env + (T_0 − T_env)e^(−kt) 与线性降温 T(t) = T_0 − mt' },
     ],
     variables: [
       { id: 'time', label: '经过时间 t', unit: '分钟', role: '自变量' },
@@ -615,7 +617,7 @@ export const SECONDARY_CASES = [
     ],
     observations: COOLING_OBSERVATIONS,
     observationView: {
-      title: '保温杯水温测温记录',
+      title: '敞口杯水温测温记录',
       xLabel: '经过时间 / 分钟', yLabel: '水温 / °C', xUnit: ' 分钟', yUnit: ' °C',
       xName: '经过时间', yName: '水温',
       note: '教室室温约 22 °C，第 30、38、45 分钟的三次记录留作最后检验模型。',

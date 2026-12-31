@@ -10,6 +10,7 @@ export const SECONDARY_SURFACES = [
   { id: 'secondary/explorer', label: '小数据探索工坊', keywords: '中学 小数据 探索 工坊 数据 拟合 残差' },
   { id: 'secondary/map', label: '知识图谱与学习进度', keywords: '中学 知识图谱 图谱 学习进度 进度 地图' },
   { id: 'secondary/compare', label: '课堂多组对比台', keywords: '中学 课堂 多组 对比 对比台 同屏 小组 讲评' },
+  { id: 'secondary/portfolio', label: '学习档案与备份', keywords: '中学 学习档案 档案 便携备份 备份 导出 导入 学期' },
 ]
 
 // 常用别称：标题或正文里没有连续出现、但师生习惯这样称呼的说法。

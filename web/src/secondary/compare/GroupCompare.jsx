@@ -140,7 +140,13 @@ function MultiGroupOverlayChart({ caseData, compared, growthMode }) {
                 r={o.holdout ? 5.2 : 4}
               />
               {o.holdout && (
-                <text className="sgc-axis-text" x={xScale(o.t)} y={yScale(o.h) - 10} textAnchor="middle">
+                <text
+                  className="sgc-axis-text sgc-holdout-label"
+                  x={xScale(o.t)}
+                  y={yScale(o.h) - 10}
+                  textAnchor="middle"
+                  style={{ paintOrder: 'stroke', stroke: 'var(--surface, #fff)', strokeWidth: '3px', strokeLinejoin: 'round' }}
+                >
                   检验({o.t}h)
                 </text>
               )}
@@ -467,7 +473,7 @@ function MultiGroupOverlayChart({ caseData, compared, growthMode }) {
     const bandBottom = yScale(COOLING_COMFORT_BAND.low)
     return (
       <div className="sgc-svg-wrap">
-        <svg className="sgc-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="保温杯水温冷却案例多组模型同屏叠加图">
+        <svg className="sgc-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="敞口杯热水冷却案例多组模型同屏叠加图">
           <rect x={xScale(COOLING_OBSERVED_END)} y={M.top} width={xScale(70) - xScale(COOLING_OBSERVED_END)} height={innerH} fill="var(--sgc-extrap-fill)" />
           <line x1={xScale(COOLING_OBSERVED_END)} x2={xScale(COOLING_OBSERVED_END)} y1={M.top} y2={M.top + innerH} stroke="var(--sgc-extrap-stroke)" strokeWidth="1.2" strokeDasharray="4 4" />
           <text className="sgc-axis-text" x={xScale(57.5)} y={M.top + 16} textAnchor="middle">外推区间（t &gt; 45 分钟）</text>
@@ -630,6 +636,37 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
 
   const caseData = findSecondaryCase(selectedCaseId) || SECONDARY_CASES[0]
   const groups = groupsByCase[caseData.id] || []
+
+  // 检查教师备课台「送入多组同屏对比台」离线交接数据：匹配当前案例时自动载入并清除交接键
+  useEffect(() => {
+    try {
+      const HANDOFF_KEY = 'mmg_secondary_teacher_compare_handoff_v1'
+      const raw = window.localStorage.getItem(HANDOFF_KEY)
+      if (!raw) return
+      const payload = JSON.parse(raw)
+      if (!payload || payload.caseId !== caseData.id || !Array.isArray(payload.groups)) return
+      const loaded = []
+      for (const item of payload.groups.slice(0, MAX_GROUPS)) {
+        const res = validateGroupPackage(item, caseData.id)
+        if (res.ok) {
+          loaded.push({
+            ...res.group,
+            id: `handoff-${Date.now()}-${loaded.length}`,
+            styleIndex: loaded.length % 4,
+            visible: true,
+            isDemo: false,
+          })
+        }
+      }
+      if (loaded.length >= 2) {
+        setGroupsByCase((prev) => ({ ...prev, [caseData.id]: loaded }))
+        setNotice(`已从教师备课台自动载入 ${loaded.length} 个小组方案`)
+        window.localStorage.removeItem(HANDOFF_KEY)
+      }
+    } catch {
+      // 忽略损坏的本地交接数据
+    }
+  }, [caseData.id])
   const visibleGroups = useMemo(() => groups.filter((g) => g.visible !== false), [groups])
   const compared = useMemo(() => computeGroupComparison(caseData, visibleGroups), [caseData, visibleGroups])
   const allCompared = useMemo(() => computeGroupComparison(caseData, groups), [caseData, groups])
@@ -902,6 +939,7 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
                   <input
                     className="sgc-name-input"
                     type="text"
+                    title={g.groupName}
                     aria-label={`重命名小组 ${g.groupName}`}
                     value={g.groupName}
                     onChange={(e) => renameGroup(g.id, e.target.value)}

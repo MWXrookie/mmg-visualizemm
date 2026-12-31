@@ -234,6 +234,14 @@ export default function DataExplorer() {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
+    if (file.size > 1024 * 1024) {
+      setUploadFeedback({
+        ok: false,
+        errors: ['文件大小超过 1 MB 上限，请精简后再上传（小数据探索工坊最多支持 50 行记录）。'],
+        warnings: [],
+      })
+      return
+    }
     try {
       const text = await file.text()
       const parsed = parseDelimitedData(text, { maxRows: MAX_ROWS })
