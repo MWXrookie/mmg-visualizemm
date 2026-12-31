@@ -22,14 +22,18 @@ async function getCryptoKey() {
   if (cryptoKey) return cryptoKey
   const raw = localStorage.getItem(KEY_ENC)
   if (raw) {
-    const buf = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0))
-    cryptoKey = await crypto.subtle.importKey('raw', buf, 'AES-GCM', false, ['encrypt', 'decrypt'])
-  } else {
-    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt'])
-    const exported = await crypto.subtle.exportKey('raw', key)
-    localStorage.setItem(KEY_ENC, btoa(String.fromCharCode(...new Uint8Array(exported))))
-    cryptoKey = key
+    try {
+      const buf = Uint8Array.from(atob(raw), (c) => c.charCodeAt(0))
+      cryptoKey = await crypto.subtle.importKey('raw', buf, 'AES-GCM', false, ['encrypt', 'decrypt'])
+      return cryptoKey
+    } catch {
+      try { localStorage.removeItem(KEY_ENC) } catch { /* ignore */ }
+    }
   }
+  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt'])
+  const exported = await crypto.subtle.exportKey('raw', key)
+  localStorage.setItem(KEY_ENC, btoa(String.fromCharCode(...new Uint8Array(exported))))
+  cryptoKey = key
   return cryptoKey
 }
 
@@ -69,9 +73,13 @@ export async function loadSettings() {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
-      Object.assign(base, parsed)
-      if (base.apiKey && cryptoAvailable()) {
-        base.apiKey = await decryptText(base.apiKey)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        Object.assign(base, parsed)
+        if (typeof base.apiKey === 'string' && base.apiKey && cryptoAvailable()) {
+          base.apiKey = await decryptText(base.apiKey)
+        } else if (typeof base.apiKey !== 'string') {
+          base.apiKey = ''
+        }
       }
     }
   } catch { /* ignore */ }
@@ -112,14 +120,18 @@ export function saveSession(s) {
 export function loadSession() {
   try {
     const raw = localStorage.getItem(SESSION_KEY)
-    return raw ? JSON.parse(raw) : null
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null
   } catch {
     return null
   }
 }
 
 export function clearSession() {
-  localStorage.removeItem(SESSION_KEY)
+  try {
+    localStorage.removeItem(SESSION_KEY)
+  } catch { /* ignore */ }
 }
 
 /* ---------- 会话列表（新建/继续/删除） ---------- */
@@ -128,7 +140,8 @@ const MAX_SESSIONS = 20
 
 export function loadSessionList() {
   try {
-    return JSON.parse(localStorage.getItem(SESSIONS_KEY)) || []
+    const parsed = JSON.parse(localStorage.getItem(SESSIONS_KEY))
+    return Array.isArray(parsed) ? parsed : []
   } catch {
     return []
   }
@@ -148,7 +161,16 @@ const FAV_KEY = 'mmg_favs_v1'
 export function loadFavorites(scope = 'university') {
   try {
     const value = JSON.parse(localStorage.getItem(scope === 'secondary' ? 'mmg_secondary_favs_v1' : FAV_KEY))
-    return Array.isArray(value) ? value : []
+    if (!Array.isArray(value)) return []
+    const seen = new Set()
+    const clean = []
+    for (const item of value) {
+      if (typeof item === 'string' && item && !seen.has(item)) {
+        seen.add(item)
+        clean.push(item)
+      }
+    }
+    return clean
   } catch {
     return []
   }

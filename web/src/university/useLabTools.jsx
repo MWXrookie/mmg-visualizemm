@@ -27,27 +27,30 @@ export function useLabTools(card, initial, onRun) {
     onRun?.(previous, true)
     return true
   }
+  const executeRef = useRef(null)
+  executeRef.current = function execute(event) {
+    const command = event.detail
+    if (command?.card !== card) return
+    if (command.action === 'read') {
+      command.result = (previous ? '操作前 · ' + labReading(card,previous) + '\n' : '') + '当前 · ' + labReading(card,state)
+    } else if (command.action === 'undo') {
+      if (!undo()) return
+      command.result = '已撤销。' + labReading(card,previous)
+    } else {
+      const patch = command.action === 'adjust' ? relativePatch(card,state,command.key,command.delta) : command.patch
+      const next = patch && run(patch)
+      if (!next) return
+      command.result = labReading(card,next)
+    }
+    event.preventDefault()
+  }
   useLayoutEffect(() => {
     const el = control.current
-    function execute(event) {
-      const command = event.detail
-      if (command?.card !== card) return
-      if (command.action === 'read') {
-        command.result = (previous ? '操作前 · ' + labReading(card,previous) + '\n' : '') + '当前 · ' + labReading(card,state)
-      } else if (command.action === 'undo') {
-        if (!undo()) return
-        command.result = '已撤销。' + labReading(card,previous)
-      } else {
-        const patch = command.action === 'adjust' ? relativePatch(card,state,command.key,command.delta) : command.patch
-        const next = patch && run(patch)
-        if (!next) return
-        command.result = labReading(card,next)
-      }
-      event.preventDefault()
-    }
-    el.addEventListener('mmg:experiment', execute)
-    return () => el.removeEventListener('mmg:experiment',execute)
-  })
+    if (!el) return
+    const listener = (event) => executeRef.current?.(event)
+    el.addEventListener('mmg:experiment', listener)
+    return () => el.removeEventListener('mmg:experiment', listener)
+  }, [card])
   const receipt = <div ref={control} data-mo-experiment={card} className="u-row mo-lab-receipt">
     {previous && <>
       <span role="status">小墨 · {labReading(card,state)}</span>

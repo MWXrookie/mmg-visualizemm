@@ -48,7 +48,8 @@ app.get('/api/knowledge/stats', (_req, res) => {
 // 检索：POST /api/knowledge/search { query, baseUrl, apiKey, embedModel, topK }
 app.post('/api/knowledge/search', async (req, res) => {
   try {
-    const { query, baseUrl, apiKey, embedModel, proxyUrl, topK } = req.body || {}
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {}
+    const { query, baseUrl, apiKey, embedModel, proxyUrl, topK } = body
     if (typeof query !== 'string' || !query.trim()) return res.status(400).json({ ok: false, message: '缺少检索词 query' })
     const provider = { baseUrl: String(baseUrl || ''), apiKey: String(apiKey || ''), embedModel: String(embedModel || ''), proxyUrl: String(proxyUrl || '') }
     const hits = await searchKnowledge(query.trim(), provider, Math.max(1, Math.min(Math.trunc(Number(topK)) || 4, 8)))
@@ -81,10 +82,13 @@ if (fs.existsSync(distDir)) {
   })
 }
 
-/* ---------- 错误处理（413 超大请求体返回 JSON 而非默认 HTML） ---------- */
+/* ---------- 错误处理（400 非法 JSON 与 413 超大请求体返回 JSON 而非默认 HTML） ---------- */
 app.use((err, _req, res, next) => {
   if (err && (err.type === 'entity.too.large' || err.status === 413)) {
     return res.status(413).json({ ok: false, code: 'TOO_LARGE', message: '文件过大：单次上传请控制在 70MB 以内（可将大表拆分为多个附件）' })
+  }
+  if (err && (err.type === 'entity.parse.failed' || (err instanceof SyntaxError && err.status === 400))) {
+    return res.status(400).json({ ok: false, code: 'INVALID_JSON', message: '请求体 JSON 格式不正确' })
   }
   next(err)
 })

@@ -1,8 +1,9 @@
-import React, { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 import { IconStar, IconPlus, IconRefresh } from '../components/Icons.jsx'
+import { InlineErrorBoundary } from '../components/ErrorBoundary.jsx'
 import { loadFavorites, saveFavorites } from '../store.js'
 import { chapters, sources } from '../university/guide.js'
 import { cards, CARD_STARTER_IDS, EXPERIMENT_DEPTHS, CARD_BY_ID, archivedTitles, companion } from '../university/catalog.js'
@@ -20,6 +21,14 @@ export {
   findConcept,
 } from '../university/catalog.js'
 export const ALL_CARD_IDS = cards.map((c) => c.id)
+const CARD_SEARCH_HAYSTACK = new Map(
+  cards.map((c) => [
+    c.id,
+    [c.title, c.question, c.tag, ...c.terms, c.definition, c.when, c.cautions, EXPERIMENT_DEPTHS[c.learning?.depth], c.learning?.approach]
+      .join(' ')
+      .toLowerCase(),
+  ]),
+)
 export const KNOWLEDGE_CARD_DRAG_TYPE = 'application/x-mmg-knowledge-card'
 
 const subscribe = (callback) => {
@@ -30,9 +39,19 @@ const subscribe = (callback) => {
     window.removeEventListener('storage', callback)
   }
 }
-const starSnapshot = () => JSON.stringify(loadFavorites())
+let cachedStarRaw = null
+let cachedStars = []
+const starSnapshot = () => {
+  const list = loadFavorites()
+  const raw = JSON.stringify(list)
+  if (raw !== cachedStarRaw) {
+    cachedStarRaw = raw
+    cachedStars = list
+  }
+  return cachedStars
+}
 function useStars() {
-  return JSON.parse(useSyncExternalStore(subscribe, starSnapshot))
+  return useSyncExternalStore(subscribe, starSnapshot)
 }
 function Star({ id }) {
   const saved = useStars().includes(id)
@@ -66,9 +85,11 @@ function Drawing({ id }) {
     'genetic-algorithm': ['M13 16H54L68 54H107M13 54H54L68 16H107', 'M15 16h15M72 54h14M40 54h10M96 16h10'],
     sensitivity: ['M10 59L110 10', 'M10 23L110 46'],
   }
+  const paths = curves[id]
+  if (!paths) return null
   return (
     <svg viewBox="0 0 120 72" fill="none" aria-hidden="true" strokeLinecap="round">
-      {curves[id].map((d, i) => (
+      {paths.map((d, i) => (
         <path
           key={i}
           d={d}
@@ -88,6 +109,10 @@ function Experiment({ card, scope, onUseConclusion }) {
     [reset, restart] = useState(0)
   const e = card.exp,
     Lab = labs[card.id]
+  const formulaHtml = useMemo(
+    () => katex.renderToString(e.formula, { displayMode: true, throwOnError: false }),
+    [e.formula],
+  )
   const explanation = (
     <section key="explanation" className="u-exposition">
       {e.predict && <>
@@ -111,7 +136,7 @@ function Experiment({ card, scope, onUseConclusion }) {
       <p>{card.definition}</p>
       <div
         className="u-equation"
-        dangerouslySetInnerHTML={{ __html: katex.renderToString(e.formula, { displayMode: true }) }}
+        dangerouslySetInnerHTML={{ __html: formulaHtml }}
       />
       <p className="u-symbols">{e.symbols}</p>
     </section>
@@ -126,7 +151,9 @@ function Experiment({ card, scope, onUseConclusion }) {
         </button>
       </div>
       <p>{e.lab}</p>
-      <Lab key={reset} onUseConclusion={onUseConclusion} />
+      <InlineErrorBoundary resetKey={`${card.id}:${reset}`} title="交互实验渲染出错" onReset={() => restart((n) => n + 1)}>
+        {Lab ? <Lab key={reset} onUseConclusion={onUseConclusion} /> : <p className="u-empty">该卡片暂无可用的交互实验。</p>}
+      </InlineErrorBoundary>
     </section>
   )
   return (
@@ -152,7 +179,8 @@ function ExploreLesson({card, onClose, scope, active, onUseConclusion}) {
   const frame = useRef(null)
   const [extended, setExtended] = useState(false)
   useLayoutEffect(() => {
-    const article = frame.current.closest('article')
+    const article = frame.current?.closest('article')
+    if (!article) return
     const showLesson = event => { if (event.defaultPrevented) setExtended(true) }
     article.addEventListener('mmg:experiment', showLesson)
     return () => article.removeEventListener('mmg:experiment', showLesson)
@@ -246,7 +274,7 @@ function ReadingMenu({card, visit}) {
         关联查阅 ▾
       </button>
       <div hidden={!open} id={menuId} className="u-reading-links">
-        {relatedIds(card).map(other => (
+        {relatedIds(card).filter(other => CARD_BY_ID.has(other)).map(other => (
           <button key={other} onClick={() => {
             setOpen(false)
             visit(other, trigger.current)
@@ -271,18 +299,20 @@ export function Reader({ initial, initialAction, scope, onClose, returnLabel = '
   const opening = useRef(initialAction)
   useLayoutEffect(() => {
     const el = dialog.current
-    el.showModal()
+    if (!el) return
+    if (!el.open) el.showModal()
     if (opening.current) {
       dispatchExperiment(el, opening.current)
       opening.current = null
     }
-    return () => el.close()
+    return () => { if (el.open) el.close() }
   }, [])
   useLayoutEffect(() => {
+    if (!scroll.current) return
     const saved = positions.current.get(id)
     scroll.current.scrollTop = saved?.top ?? 0
     const focus = saved?.trigger?.isConnected ? saved.trigger : heading.current
-    focus.focus({ preventScroll: true })
+    focus?.focus({ preventScroll: true })
     positions.current.delete(id)
   }, [id])
   function visit(other, trigger) {
@@ -293,7 +323,8 @@ export function Reader({ initial, initialAction, scope, onClose, returnLabel = '
     setTrail(index < 0 ? [...trail, other] : trail.slice(0, index + 1))
   }
   function jump(section) {
-    const article = scroll.current.querySelector('article:not([hidden])')
+    const article = scroll.current?.querySelector('article:not([hidden])')
+    if (!article) return
     const frame = article.querySelector('iframe:not([hidden])')
     const inside = {theory:'#definition', lab:'#g1, #experiment', practice:'#practice'}
     const local = {theory:'.u-principle, .u-brief h3', lab:'.u-bench', example:'.u-example',
@@ -306,8 +337,37 @@ export function Reader({ initial, initialAction, scope, onClose, returnLabel = '
     target.scrollIntoView({block: 'start'})
   }
   function add() {
+    if (!card) return
     onClose()
     onAddToBreakdown({ ...card, studentNote: note.trim() })
+  }
+  if (!card) {
+    return createPortal(
+      <dialog
+        ref={dialog}
+        className="u-studio u-dialog"
+        aria-labelledby={label}
+        onKeyDown={(ev) => ev.stopPropagation()}
+        onCancel={(ev) => {
+          ev.preventDefault()
+          onClose()
+        }}
+      >
+        <div className="u-window">
+          <div className="u-toolbar">
+            <button onClick={onClose}>← {returnLabel}</button>
+            <span className="u-space" id={label}>卡片未找到</span>
+          </div>
+          <div ref={scroll} className="u-scroll">
+            <div className="u-empty" role="alert">
+              <p>未找到编号为「{String(id)}」的知识卡片，可能已归档或更名。</p>
+              <button type="button" onClick={onClose}>{returnLabel}</button>
+            </div>
+          </div>
+        </div>
+      </dialog>,
+      document.body,
+    )
   }
   return createPortal(
     <dialog
@@ -336,10 +396,12 @@ export function Reader({ initial, initialAction, scope, onClose, returnLabel = '
           <div className="u-assistant-slot" />
         </div>
         <div ref={scroll} className="u-scroll">
-          {trail.map(item => (
-            <ReaderArticle key={item} card={CARD_BY_ID.get(item)} active={item === id}
-              {...{scope, label, heading, onClose, onAddToBreakdown, onPlaceMethod, visit}}
-              note={notes[item] || ''} editNote={value => setNotes(old => ({...old, [item]: value}))} />
+          {trail.filter(item => CARD_BY_ID.has(item)).map(item => (
+            <InlineErrorBoundary key={item} resetKey={item} title="知识卡片内容加载出错">
+              <ReaderArticle card={CARD_BY_ID.get(item)} active={item === id}
+                {...{scope, label, heading, onClose, onAddToBreakdown, onPlaceMethod, visit}}
+                note={notes[item] || ''} editNote={value => setNotes(old => ({...old, [item]: value}))} />
+            </InlineErrorBoundary>
           ))}
         </div>
         {(onPlaceMethod || onAddToBreakdown) && (
@@ -466,7 +528,7 @@ function ReaderArticle({ card, active, label, heading, scope, onClose, onAddToBr
       </section>}
       <h3 className="u-related">相关方法</h3>
       <div className="u-row">
-        {related.map((other) => (
+        {related.filter((other) => CARD_BY_ID.has(other)).map((other) => (
           <button key={other} onClick={(event) => visit(other, event.currentTarget)}>
             {CARD_BY_ID.get(other).title} ↗
           </button>
@@ -505,24 +567,28 @@ export function KnowledgeLibrary({
   const term = query.trim().toLowerCase()
   const experimentsOnly = scope === 'experiment' || (tab === '实验' && !term)
   const inCollection = tab === '我的收藏'
-  const list = experimentsOnly ? CARD_STARTER_IDS.map((id) => CARD_BY_ID.get(id)) : cards
-  const visible = list.filter(
-    (c) =>
-      (!inCollection || stars.includes(c.id)) &&
-      (tab !== '全部方法' || !chapter || String(c.chapter) === chapter) &&
-      (!experimentsOnly || !depth || c.learning?.depth === depth) &&
-      (!term ||
-        [c.title, c.question, c.tag, ...c.terms, c.definition, c.when, c.cautions, EXPERIMENT_DEPTHS[c.learning?.depth], c.learning?.approach]
-          .join(' ')
-          .toLowerCase()
-          .includes(term)),
-  )
-  if (term) visible.sort((a, b) => Number(b.title.toLowerCase() === term) - Number(a.title.toLowerCase() === term))
-  const old = stars.filter(
-    (id) =>
-      !CARD_BY_ID.has(id) &&
-      typeof archivedTitles[id] === 'string' &&
-      archivedTitles[id].toLowerCase().includes(term),
+  const starSet = useMemo(() => new Set(stars), [stars])
+  const visible = useMemo(() => {
+    const list = experimentsOnly ? CARD_STARTER_IDS.map((id) => CARD_BY_ID.get(id)).filter(Boolean) : cards
+    const filtered = list.filter(
+      (c) =>
+        (!inCollection || starSet.has(c.id)) &&
+        (tab !== '全部方法' || !chapter || String(c.chapter) === chapter) &&
+        (!experimentsOnly || !depth || c.learning?.depth === depth) &&
+        (!term || CARD_SEARCH_HAYSTACK.get(c.id)?.includes(term)),
+    )
+    if (term) filtered.sort((a, b) => Number(b.title.toLowerCase() === term) - Number(a.title.toLowerCase() === term))
+    return filtered
+  }, [experimentsOnly, inCollection, starSet, tab, chapter, depth, term])
+  const old = useMemo(
+    () =>
+      stars.filter(
+        (id) =>
+          !CARD_BY_ID.has(id) &&
+          typeof archivedTitles[id] === 'string' &&
+          archivedTitles[id].toLowerCase().includes(term),
+      ),
+    [stars, term],
   )
   const draggable = !!(onAddToBreakdown || onPlaceMethod)
   return (

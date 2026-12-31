@@ -11,6 +11,7 @@ import SectionArt from '../components/SectionArt.jsx'
 import MathMark from '../components/MathMark.jsx'
 import MathLandscape from '../components/MathLandscape.jsx'
 import SecondaryCards from './SecondaryCards.jsx'
+import { InlineErrorBoundary } from '../components/ErrorBoundary.jsx'
 import './learning-entry.css'
 
 const KnowledgeLibrary = React.lazy(() =>
@@ -50,10 +51,12 @@ function PersonalSpace({ experiments, studyTarget }) {
           onChange={(ev) => setQueries({ ...queries, [mode]: ev.target.value })}
         />
       </nav>
-      <React.Suspense fallback={<p>正在打开目录…</p>}>
-        <KnowledgeLibrary scope={mode} query={queries[mode] || ''} studyTarget={studyTarget}
-          onSearchMethods={() => setQueries(current => ({...current, study:current.experiment || ''}))}/>
-      </React.Suspense>
+      <InlineErrorBoundary resetKey={mode} title="知识卡片目录加载失败">
+        <React.Suspense fallback={<p>正在打开目录…</p>}>
+          <KnowledgeLibrary scope={mode} query={queries[mode] || ''} studyTarget={studyTarget}
+            onSearchMethods={() => setQueries(current => ({...current, study:current.experiment || ''}))}/>
+        </React.Suspense>
+      </InlineErrorBoundary>
     </div>
   )
 }

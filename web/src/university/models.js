@@ -16,8 +16,9 @@ export const correlationShapes = curves.map(curve => curve.name)
 export const formatCoefficient = value => Number.isFinite(value) ? value.toFixed(3) : '未定义'
 
 export function correlation(shape) {
+  const curve = curves[shape] || curves[0]
   const x = Array.from({ length: 17 }, (_, i) => (i - 8) / 2)
-  const y = x.map(curves[shape].y)
+  const y = x.map(curve.y)
   return { x, y, r: pearsonCorrelation(x, y), rho: spearmanCorrelation(x, y) }
 }
 export function regression(a, b, extreme) {
@@ -36,7 +37,9 @@ export function regression(a, b, extreme) {
 export const density = (x) => Math.exp((-x * x) / 2) / Math.sqrt(2 * Math.PI)
 // Abramowitz–Stegun 26.2.17, positive half only.
 export function ztest(n, mean) {
-  const z = ((mean - 100) * Math.sqrt(n)) / 10
+  const safeN = Math.max(1, Number.isFinite(Number(n)) ? Number(n) : 1)
+  const safeMean = Number.isFinite(Number(mean)) ? Number(mean) : 100
+  const z = ((safeMean - 100) * Math.sqrt(safeN)) / 10
   const t = 1 / (1 + 0.2316419 * Math.abs(z))
   const p = Math.min(
     1,
@@ -74,7 +77,9 @@ export const bestPack = Math.max(
     .map((p) => p.value),
 )
 export function evolve(generations, rate, seed) {
-  let state = seed
+  const safeGens = Math.max(0, Math.min(500, Math.trunc(Number(generations)) || 0))
+  const safeRate = Math.max(0, Math.min(100, Number.isFinite(Number(rate)) ? Number(rate) : 0))
+  let state = Number.isFinite(Number(seed)) ? Math.trunc(Number(seed)) : 0
   const random = () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296
   const index = (n) => Math.floor(random() * n)
   function repair(bits) {
@@ -87,7 +92,7 @@ export function evolve(generations, rate, seed) {
   const order = (a, b) => b.value - a.value
   let population = Array.from({ length: 8 }, () => repair(Array.from({ length: 6 }, () => index(2)))).sort(order)
   const history = [population[0].value]
-  for (let g = 0; g < generations; g++) {
+  for (let g = 0; g < safeGens; g++) {
     const next = [population[0]]
     while (next.length < 8) {
       const a = population[index(4)],
@@ -96,7 +101,7 @@ export function evolve(generations, rate, seed) {
       const child = a.bits
         .slice(0, cut)
         .concat(b.bits.slice(cut))
-        .map((v) => (random() < rate / 100 ? 1 - v : v))
+        .map((v) => (random() < safeRate / 100 ? 1 - v : v))
       next.push(repair(child))
     }
     population = next.sort(order)

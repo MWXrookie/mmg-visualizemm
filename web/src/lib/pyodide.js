@@ -39,16 +39,31 @@ export function isPyodideReady() {
   return pyState === 'ready'
 }
 
-function loadScript(src) {
+const PYODIDE_SCRIPT_TIMEOUT_MS = 20_000
+
+function loadScript(src, timeoutMs = PYODIDE_SCRIPT_TIMEOUT_MS) {
   return new Promise((resolve, reject) => {
     if (typeof window.loadPyodide === 'function') return resolve()
     const s = document.createElement('script')
     s.src = src
+    let settled = false
+    const timer = setTimeout(() => {
+      if (settled) return
+      settled = true
+      s.remove()
+      reject(new Error('Pyodide 加载超时：请检查网络或稍后重试'))
+    }, timeoutMs)
+    const done = (fn, arg) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      fn(arg)
+    }
     const fail = () => {
       s.remove()
-      reject(new Error('Pyodide 加载失败：请检查网络和本机 Python 资源，恢复后可再次运行'))
+      done(reject, new Error('Pyodide 加载失败：请检查网络和本机 Python 资源，恢复后可再次运行'))
     }
-    s.onload = () => typeof window.loadPyodide === 'function' ? resolve() : fail()
+    s.onload = () => (typeof window.loadPyodide === 'function' ? done(resolve) : fail())
     s.onerror = fail
     document.head.appendChild(s)
   })
@@ -95,13 +110,14 @@ function bytesToBase64(bytes) {
 /** 常用包预加载（Pyodide 需显式 loadPackage 才能 import；scikit-learn 的导入名是 sklearn） */
 const IMPORT_PACKAGES = PYTHON_PACKAGES
 
-async function ensurePackages(py, code, onFailure = () => {}) {
+async function ensurePackages(py, code, onFailure = () => {}, isCurrent = () => true) {
   const imports = [...code.matchAll(/^\s*(?:import|from)\s+([a-zA-Z_]\w*)/gm)].map((m) => m[1])
   const need = new Set([...new Set(imports)].map((m) => IMPORT_PACKAGES[m]).filter(Boolean))
   // pandas 的秩相关计算会在函数内部导入 scipy；用户代码不一定显式 import scipy。
   if (imports.includes('pandas') && /\bmethod\s*=\s*(['"])(?:spearman|kendall)\1/.test(code)) need.add('scipy')
   const loaded = new Set()
   for (const m of need) {
+    if (!isCurrent()) return loaded
     try {
       await py.loadPackage(m)
       loaded.add(m)
@@ -139,8 +155,16 @@ export async function runPython(code, { isCurrent = () => true } = {}) {
   const pushBatch = (s) => out.push(String(s).endsWith('\n') ? String(s) : `${s}\n`)
   py.setStdout({ batched: pushBatch })
   py.setStderr({ batched: pushBatch })
-  const packages = await ensurePackages(py, code, pushBatch)
-  if (packages.has('matplotlib')) await configureChinesePlotFont(py)
+  const packages = await ensurePackages(py, code, pushBatch, isCurrent)
+  if (!isCurrent()) return null
+  if (packages.has('matplotlib')) {
+    try {
+      await configureChinesePlotFont(py)
+    } catch (fontErr) {
+      console.warn('[pyodide] 中文字体加载失败，回退默认字体：', fontErr)
+      pushBatch('[提示] 中文字体暂不可用，图表将使用默认字体渲染')
+    }
+  }
   if (!isCurrent()) return null
   try { py.FS.unlink('/plot.png') } catch { /* no previous plot */ }
 

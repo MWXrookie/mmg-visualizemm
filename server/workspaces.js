@@ -231,8 +231,25 @@ export function createWorkspaceRouter(db) {
   router.post('/api/workspaces', (req, res) => {
     let writing = false
     try {
+      if (req.body !== undefined && !isPlainObject(req.body)) {
+        return res.status(400).json({ ok: false, code: 'INVALID_BODY', message: '请求体必须是 JSON 对象' })
+      }
       const b = req.body || {}
-      const id = typeof b.id === 'string' && b.id ? b.id : newWorkspaceId()
+      let id
+      if (b.id === undefined || b.id === '') {
+        id = newWorkspaceId()
+      } else if (typeof b.id !== 'string' || !b.id.trim() || b.id.length > 128 || /[\x00-\x1f\x7f/\\]/.test(b.id)) {
+        return res.status(400).json({ ok: false, code: 'INVALID_WORKSPACE_ID', message: '工作区 ID 无效' })
+      } else {
+        id = b.id
+      }
+      if (typeof b.breakdown === 'string') {
+        let parsedBreakdown
+        try { parsedBreakdown = JSON.parse(b.breakdown) } catch { parsedBreakdown = null }
+        if (!Array.isArray(parsedBreakdown)) {
+          return res.status(400).json({ ok: false, code: 'INVALID_BREAKDOWN', message: 'breakdown JSON 字符串必须是数组' })
+        }
+      }
       const expected = b.expectedUpdatedAt
       // 旧客户端可省略版本。null 代表只允许首次创建，数值代表读取时的版本。
       if (expected != null && (!Number.isSafeInteger(expected) || expected < 0)) {
@@ -243,6 +260,7 @@ export function createWorkspaceRouter(db) {
       const existing = db.prepare('SELECT * FROM workspaces WHERE id = ?').get(id)
       if (expected !== undefined && (expected === null ? existing : existing?.updated_at !== expected)) {
         db.exec('ROLLBACK')
+        writing = false
         return conflict(res)
       }
       const now = Math.max(Date.now(), (existing?.updated_at ?? 0) + 1)
@@ -277,7 +295,9 @@ export function createWorkspaceRouter(db) {
       writing = false
       res.json(expected === undefined ? { ok: true, id } : { ok: true, id, updatedAt: now })
     } catch (e) {
-      if (writing) db.exec('ROLLBACK')
+      if (writing) {
+        try { db.exec('ROLLBACK') } catch { /* ignore */ }
+      }
       respondWithWorkspaceError(res, e, `保存失败：${e.message}`)
     }
   })
@@ -366,14 +386,16 @@ export function createWorkspaceRouter(db) {
   // GET /api/workspaces/:id/attachments/:idx/data.csv —— 附件表数据转 CSV（编程台注入用）
   router.get('/api/workspaces/:id/attachments/:idx/data.csv', (req, res) => {
     try {
+      if (!/^\d+$/.test(req.params.idx)) return res.status(400).json({ ok: false, message: '附件索引无效' })
+      const idx = Number(req.params.idx)
       const row = db.prepare('SELECT attachments FROM workspaces WHERE id = ?').get(req.params.id)
       if (!row) return res.status(404).json({ ok: false, message: '工作区不存在' })
       const attachments = parseJsonField(row.attachments)
-      const att = attachments[Number(req.params.idx)]
+      const att = attachments[idx]
       if (!att || att.type !== 'table') return res.status(404).json({ ok: false, message: '附件不存在或非表格' })
       const csv = rowsToCsv(att.headers || [], att.rows || [])
       res.setHeader('Content-Type', 'text/csv; charset=utf-8')
-      res.setHeader('Content-Disposition', `attachment; filename="data-${req.params.idx}.csv"`)
+      res.setHeader('Content-Disposition', `attachment; filename="data-${idx}.csv"`)
       res.send('\uFEFF' + csv) // BOM 兼容 Excel
     } catch (e) {
       res.status(500).json({ ok: false, message: `导出失败：${e.message}` })
@@ -383,10 +405,12 @@ export function createWorkspaceRouter(db) {
   // GET /api/workspaces/:id/attachments/:idx/data.json —— 结构化 JSON（前端/Pyodide 直用）
   router.get('/api/workspaces/:id/attachments/:idx/data.json', (req, res) => {
     try {
+      if (!/^\d+$/.test(req.params.idx)) return res.status(400).json({ ok: false, message: '附件索引无效' })
+      const idx = Number(req.params.idx)
       const row = db.prepare('SELECT attachments FROM workspaces WHERE id = ?').get(req.params.id)
       if (!row) return res.status(404).json({ ok: false, message: '工作区不存在' })
       const attachments = parseJsonField(row.attachments)
-      const att = attachments[Number(req.params.idx)]
+      const att = attachments[idx]
       if (!att || att.type !== 'table') return res.status(404).json({ ok: false, message: '附件不存在或非表格' })
       res.json({ ok: true, name: att.name, headers: att.headers || [], rows: att.rows || [] })
     } catch (e) {

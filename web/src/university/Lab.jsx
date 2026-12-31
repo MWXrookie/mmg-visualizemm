@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react'
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useLabTools } from './useLabTools.jsx'
 import MoLabLesson from './MoLabLesson.jsx'
 import MoGeneticLesson, { useMoGeneticLesson } from './MoGeneticLesson.jsx'
@@ -64,7 +64,9 @@ function Plot({ label, range, xt, yt, children, onPlot, onCommit }) {
   const clip = useId()
   function adjust(ev) {
     const svg = ev.currentTarget
-    const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse())
+    const ctm = svg.getScreenCTM()
+    if (!ctm) return
+    const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(ctm.inverse())
     const [x0, x1, y0, y1] = range
     const clamp = (t) => Math.max(0, Math.min(1, t))
     onPlot(x0 + clamp((p.x - 42) / 342) * (x1 - x0), y0 + clamp((208 - p.y) / 180) * (y1 - y0))
@@ -130,16 +132,39 @@ const Line = ({ a, b, color = teal, dashed = false, width = 2.6 }) => (
 function Python({ code }) {
   const [output, setOutput] = useState(''),
     [busy, setBusy] = useState(false)
+  const mounted = useRef(true)
+  const runId = useRef(0)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      runId.current += 1
+    }
+  }, [])
+
+  useEffect(() => {
+    runId.current += 1
+    setOutput('')
+    setBusy(false)
+  }, [code])
+
   async function run() {
+    const id = ++runId.current
+    const isCurrent = () => mounted.current && runId.current === id
     setBusy(true)
     try {
       const { runPython } = await import('../lib/pyodide.js')
-      const result = await runPython('exec(' + JSON.stringify(code) + ', {})')
+      if (!isCurrent()) return
+      const result = await runPython('exec(' + JSON.stringify(code) + ', {})', { isCurrent })
+      if (!isCurrent() || !result) return
       setOutput(result.error || result.output)
-    } catch {
-      setOutput('Python 环境未就绪，可重新运行。')
+    } catch (err) {
+      if (!isCurrent()) return
+      const detail = typeof err?.message === 'string' && err.message.trim() ? err.message.trim() : ''
+      setOutput(detail ? `Python 环境暂不可用（${detail}），请检查网络后重试。` : 'Python 环境未就绪，可重新运行。')
     } finally {
-      setBusy(false)
+      if (isCurrent()) setBusy(false)
     }
   }
   return (
@@ -187,7 +212,7 @@ function Lab({ chart, stats, condition, parameter, explain, children, code, less
       {chart}
       <div className="u-controls">{children}</div>
       {typeof explain === 'function' ? explain(baseline) : <p className="u-observe">{explain}</p>}
-      <Python key={code} code={code} />
+      <Python code={code} />
     </div>
   )
 }
@@ -354,7 +379,7 @@ function CorrelationReading({ before, shape, reading }) {
 function Correlation({ onUseConclusion }) {
   const names = correlationShapes
   const tool = useLabTools('correlation',{ shape:names[0] })
-  const shape = names.indexOf(tool.state.shape)
+  const shape = Math.max(0, names.indexOf(tool.state.shape))
   const reading = correlation(shape)
   const { x, y, r, rho } = reading
   return (
@@ -519,13 +544,16 @@ print("最优直线", linear_regression(x, y))`}
     </Lab>
   )
 }
+const NORMAL_XS = Array.from({ length: 161 }, (_, i) => (i - 80) / 20)
+const NORMAL_CURVE = NORMAL_XS.map((v) => [v, density(v)])
+
 function Significance() {
   const tool = useLabTools('significance',{ n:25,mean:102,alpha:0.05 })
   const {n,mean,alpha} = tool.state
   const strict = Number(alpha === 0.01)
   const { z, p } = ztest(n, mean),
     critical = strict ? 2.57583 : 1.95996
-  const xs = Array.from({ length: 161 }, (_, i) => (i - 80) / 20)
+  const xs = NORMAL_XS
   return (
     <Lab
       stats={[
@@ -564,7 +592,7 @@ function Significance() {
                 fill="none"
                 stroke={teal}
                 strokeWidth="3"
-                points={xs.map((v) => point([v, density(v)])).join(' ')}
+                points={NORMAL_CURVE.map(point).join(' ')}
               />
               <Dot x={X(z)} y={Y(density(z))} />
             </>
@@ -652,7 +680,7 @@ function Genetic({ onUseConclusion }) {
     tool.manual(next)
     lesson.record(next)
   }
-  const { population, history } = evolve(gen, rate, seed)
+  const { population, history } = useMemo(() => evolve(gen, rate, seed), [gen, rate, seed])
   return (
     <>
     <MoGeneticLesson lesson={lesson} onUseConclusion={onUseConclusion} />

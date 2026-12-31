@@ -231,11 +231,15 @@ function loadCache() {
 }
 
 function saveCache(data) {
+  const tmpFile = `${CACHE_FILE}.${process.pid}.${Date.now()}.tmp`
   try {
     const dir = path.dirname(CACHE_FILE)
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
-    fs.writeFileSync(CACHE_FILE, JSON.stringify(data))
-  } catch { /* ignore */ }
+    fs.writeFileSync(tmpFile, JSON.stringify(data))
+    fs.renameSync(tmpFile, CACHE_FILE)
+  } catch {
+    try { if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile) } catch { /* ignore */ }
+  }
 }
 
 // 一个索引只能使用同一模型。部分失败时丢弃半成品，整批切到下一个来源。
@@ -330,9 +334,15 @@ function passagesFor(chunk) {
   return passages
 }
 
+const MAX_QUERY_CHARS = 500
+
 export async function searchKnowledge(query, provider, topK = 4) {
-  const intent = searchIntent(query)
-  const topic = query.toLowerCase()
+  if (typeof query !== 'string') return []
+  const trimmed = query.trim().slice(0, MAX_QUERY_CHARS)
+  if (!trimmed) return []
+  const safeTopK = Math.max(1, Math.min(Math.trunc(Number(topK)) || 4, 8))
+  const intent = searchIntent(trimmed)
+  const topic = trimmed.toLowerCase()
     .replace(/20\d{2}\s*[-年]?\s*[a-f]题?|\b[a-f]\d{3}\b|优秀论文|论文|获奖/g, ' ')
     .replace(/是什么意思|是什么|为什么|什么|(?:怎么|如何)选(?:择)?|怎么|如何|是否|请问|建模方法|分析方法|方法/g, ' ')
   const terms = queryTerms(topic)
@@ -340,15 +350,15 @@ export async function searchKnowledge(query, provider, topK = 4) {
   const k = await ensureKnowledgeBase(provider)
   if (k.chunks.length === 0) return []
   const candidate = embeddingProviders(provider).find(c => modelKey(c) === k.model)
-  const remote = candidate && await remoteVector(query, candidate)
-  const vector = remote || localEmbed(query)
+  const remote = candidate && await remoteVector(trimmed, candidate)
+  const vector = remote || localEmbed(trimmed)
   // 单次查询降级不替换可复用的 API 索引。
   const vecs = k.source === 'api' && !remote
     ? (k.localVecs ??= k.chunks.map(c => localEmbed(c.text))) : k.vecs
 
   const scored = []
   const n = Math.max(1, terms.length)
-  const cleanQuery = compact(query)
+  const cleanQuery = compact(trimmed)
   for (const [i, c] of k.chunks.entries()) {
     if (intent.contest && !c.file.startsWith(intent.contest)) continue
     if (intent.entry && !c.file.endsWith('-' + intent.entry + '.md')) continue
@@ -369,8 +379,10 @@ export async function searchKnowledge(query, provider, topK = 4) {
       + (inTitle && intent.type === c.type ? 0.08 : 0)
     scored.push({...c, text, score})
   }
+  if (!scored.length) return []
   scored.sort((a, b) => b.score - a.score)
-  return scored.filter(c => c.score >= scored[0].score * 0.5).slice(0, topK).map((c) => ({
+  const cutoff = Math.max(0, scored[0].score * 0.5)
+  return scored.filter(c => c.score >= cutoff).slice(0, safeTopK).map((c) => ({
     file: c.file.replace(/\.md$/, ''),
     type: c.type,
     section: c.section,

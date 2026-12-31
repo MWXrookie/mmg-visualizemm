@@ -42,3 +42,38 @@ export default class ErrorBoundary extends React.Component {
     )
   }
 }
+
+export class InlineErrorBoundary extends React.Component {
+  state = { errorSummary: null }
+
+  static getDerivedStateFromError(error) {
+    const message = typeof error === 'string' ? error : error?.message
+    return { errorSummary: typeof message === 'string' && message.trim() ? message : '组件渲染出错' }
+  }
+
+  componentDidUpdate(prevProps) {
+    if (this.state.errorSummary !== null && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ errorSummary: null })
+    }
+  }
+
+  render() {
+    const { errorSummary } = this.state
+    if (errorSummary === null) return this.props.children
+    const title = this.props.title || '该区域加载出错'
+    return (
+      <section className="u-empty" role="alert">
+        <p><strong>{title}</strong>：{errorSummary}</p>
+        <button
+          type="button"
+          onClick={() => {
+            this.setState({ errorSummary: null })
+            this.props.onReset?.()
+          }}
+        >
+          重试加载
+        </button>
+      </section>
+    )
+  }
+}
