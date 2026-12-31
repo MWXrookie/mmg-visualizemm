@@ -12,6 +12,7 @@ import { applyDraftPatch, reviewChanges, upstreamSnapshot } from './revisions.js
 import { CASE_STEP_HINTS } from './stepHints.js'
 import AiFollowUp from './AiFollowUp.jsx'
 import PrintWorksheet from './PrintWorksheet.jsx'
+import ReportPresenter from './ReportPresenter.jsx'
 import { absoluteTaskLink, caseVersion, taskLinkVersionStatus } from './taskLink.js'
 import './workbench.css'
 
@@ -141,6 +142,7 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, pr
   useEffect(() => { if (projectionFromHash) setProjection(true) }, [projectionFromHash])
   const [linkNotice, setLinkNotice] = useState('')
   const [printPreview, setPrintPreview] = useState(false)
+  const [presenterMode, setPresenterMode] = useState(null)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const shortcutsButton = useRef(null)
   const shortcutsPanel = useRef(null)
@@ -313,14 +315,14 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, pr
     else root.removeAttribute('data-scw-projection')
     if (!projection) return undefined
     const onKey = (event) => {
-      if (event.key === 'Escape') setProjection(false)
+      if (event.key === 'Escape' && !presenterMode) setProjection(false)
     }
     addEventListener('keydown', onKey)
     return () => {
       removeEventListener('keydown', onKey)
       root.removeAttribute('data-scw-projection')
     }
-  }, [projection])
+  }, [projection, presenterMode])
 
   // 键盘快捷操作：Alt+←/→ 切换建模环节，? 打开/关闭快捷键说明，Esc 关闭说明。
   // 焦点在输入框、文本域、下拉框或可编辑区域时一律不拦截，保证正常输入（包括输入 ? 与 Alt+方向键）。
@@ -333,7 +335,7 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, pr
       return tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'submit', 'reset'].includes(target.type))
     }
     const onKey = (event) => {
-      if (event.defaultPrevented || event.isComposing) return
+      if (event.defaultPrevented || event.isComposing || presenterMode) return
       if (event.key === 'Escape' && shortcutsOpen) {
         event.preventDefault()
         event.stopPropagation()
@@ -363,7 +365,7 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, pr
     }
     addEventListener('keydown', onKey, true)
     return () => removeEventListener('keydown', onKey, true)
-  }, [caseData, shortcutsOpen, versionFromHash])
+  }, [caseData, shortcutsOpen, versionFromHash, presenterMode])
 
   useEffect(() => {
     if (!shortcutsOpen) return undefined
@@ -682,8 +684,10 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, pr
           <section className="scw-report" aria-labelledby="scw-report-title">
             <div className="scw-report-head">
               <h4 id="scw-report-title">课堂小报告</h4>
-              <div>
-                <button type="button" className="btn btn-sm" onClick={copyReport}>复制 Markdown</button>
+              <div className="scw-report-actions">
+                <button type="button" className="btn btn-sm btn-primary" onClick={() => setPresenterMode('slides')}>课堂 5 页汇报幻灯片</button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPresenterMode('report')}>学术小报告排版预览 / 打印</button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={copyReport}>复制 Markdown</button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={downloadReport}>下载 .md</button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={exportGroupJson}>导出小组 JSON</button>
               </div>
@@ -710,5 +714,6 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, pr
     </div>
   </section>
   {printPreview && <PrintWorksheet caseData={caseData} Chart={Chart} />}
+  {presenterMode && <ReportPresenter mode={presenterMode} onModeChange={setPresenterMode} onClose={() => setPresenterMode(null)} caseData={caseData} draft={draft} Chart={Chart} />}
   </>
 }
