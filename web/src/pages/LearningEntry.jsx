@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import {
   IconArrowLeft,
   IconSearch,
@@ -18,6 +18,11 @@ const KnowledgeLibrary = React.lazy(() =>
 )
 
 const samples = './MMG-Explore.html'
+
+function isSecondarySubpageHash(hash) {
+  const clean = String(hash || '').replace(/^#\/?/, '').split('?')[0].replace(/\/+$/, '')
+  return clean.startsWith('secondary/') && clean.length > 'secondary/'.length
+}
 
 function SampleLink() {
   return (
@@ -69,17 +74,40 @@ export default function LearningEntry({
   studyTarget,
 }) {
   const heading = useRef(null)
+  const [currentHash, setCurrentHash] = useState(() => (typeof location !== 'undefined' ? location.hash : ''))
+
+  useEffect(() => {
+    const syncHash = () => setCurrentHash(typeof location !== 'undefined' ? location.hash : '')
+    syncHash()
+    window.addEventListener('hashchange', syncHash)
+    return () => window.removeEventListener('hashchange', syncHash)
+  }, [view])
 
   useEffect(() => {
     heading.current?.closest('.learning-entry')?.scrollTo(0, 0)
     heading.current?.focus({ preventScroll: true })
   }, [view])
 
+  const onSlotPointerMove = useCallback((ev) => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const rect = ev.currentTarget.getBoundingClientRect()
+    const x = ((ev.clientX - rect.left) / rect.width) * 100
+    const y = ((ev.clientY - rect.top) / rect.height) * 100
+    ev.currentTarget.style.setProperty('--mx', x.toFixed(1) + '%')
+    ev.currentTarget.style.setProperty('--my', y.toFixed(1) + '%')
+  }, [])
+
+  const onSlotPointerLeave = useCallback((ev) => {
+    ev.currentTarget.style.removeProperty('--mx')
+    ev.currentTarget.style.removeProperty('--my')
+  }, [])
+
   const isHome = view === 'home'
   const experiments = view === 'university/experiments'
   const isUniversity = view === 'university' || experiments
+  const isCompactSecondary = view === 'secondary' && isSecondarySubpageHash(currentHash)
   const title = isHome ? '数学建模工作台' : experiments ? '建模实验室' : isUniversity ? '建模方法库' : '中学生学习'
-  const eyebrow = isHome ? 'MMG   /   LEARNING STUDIO' : '初中与高中'
+  const eyebrow = isHome ? 'MMG · 建模学习工作台' : '初中与高中'
   const subtitle = isHome
     ? '从一个问题开始，或打开上次的工作区。'
     : isUniversity
@@ -89,7 +117,11 @@ export default function LearningEntry({
       : '选一个问题，先说说你的猜想，再用图表检验。'
 
   return (
-    <div className="learning-entry" data-section={view}>
+    <div
+      className="learning-entry"
+      data-section={view}
+      data-subpage={isCompactSecondary ? 'true' : undefined}
+    >
       <div className="learning-entry-topbar">
         <header className="learning-entry-header">
           {isHome ? (
@@ -130,12 +162,17 @@ export default function LearningEntry({
       </div>
 
       <section className="learning-entry-body" aria-labelledby="learning-entry-title">
-        <div className="learning-hero">
-          {!isHome && <MathLandscape key={view} mode={view} />}
-          {!isUniversity && <div className="learning-eyebrow">
-            <span className="learning-eyebrow-rule" aria-hidden="true" />
-            <span>{eyebrow}</span>
-          </div>}
+        <div
+          className={'learning-hero' + (isCompactSecondary ? ' is-compact' : '')}
+          data-compact-hero={isCompactSecondary ? 'true' : undefined}
+        >
+          {!isHome && !isCompactSecondary && <MathLandscape key={view} mode={view} />}
+          {!isUniversity && (
+            <div className="learning-eyebrow">
+              <span className="learning-eyebrow-rule" aria-hidden="true" />
+              <span>{eyebrow}</span>
+            </div>
+          )}
           <h1 id="learning-entry-title" ref={heading} tabIndex={-1}>
             {title}
           </h1>
@@ -165,27 +202,37 @@ export default function LearningEntry({
 
         {isHome && (
           <nav className="learning-section-links" aria-label="学习分区">
-            <div className="learning-section-slot">
-            <a className="card learning-section-link" href="#/university">
-              <h2>大学生学习</h2>
-              <p>统计方法、算法实验与自主建模</p>
-              <span className="learning-card-cta">
-                <span>进入个人学习区</span>
-                <IconChevronRight size={15} />
-              </span>
-            </a>
-            <SectionArt />
+            <div
+              className="learning-section-slot"
+              onPointerMove={onSlotPointerMove}
+              onPointerLeave={onSlotPointerLeave}
+            >
+              <a className="card learning-section-link" href="#/university">
+                <span className="learning-card-kicker" aria-hidden="true">01 · 大学与竞赛</span>
+                <h2>大学生学习</h2>
+                <p>统计方法、算法实验与自主建模</p>
+                <span className="learning-card-cta">
+                  <span>进入个人学习区</span>
+                  <IconChevronRight size={15} />
+                </span>
+              </a>
+              <SectionArt />
             </div>
-            <div className="learning-section-slot">
-            <a className="card learning-section-link" href="#/secondary">
-              <h2>中学生学习</h2>
-              <p>从图解和生活情境理解数学</p>
-              <span className="learning-card-cta">
-                <span>浏览知识卡</span>
-                <IconChevronRight size={15} />
-              </span>
-            </a>
-            <SectionArt school />
+            <div
+              className="learning-section-slot"
+              onPointerMove={onSlotPointerMove}
+              onPointerLeave={onSlotPointerLeave}
+            >
+              <a className="card learning-section-link" href="#/secondary">
+                <span className="learning-card-kicker" aria-hidden="true">02 · 初中与高中</span>
+                <h2>中学生学习</h2>
+                <p>从图解和生活情境理解数学</p>
+                <span className="learning-card-cta">
+                  <span>浏览知识卡</span>
+                  <IconChevronRight size={15} />
+                </span>
+              </a>
+              <SectionArt school />
             </div>
           </nav>
         )}

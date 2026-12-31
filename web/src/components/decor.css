@@ -161,3 +161,102 @@
 :root[data-theme='dark'] .decor-ornament:focus-visible, :root[data-theme='dark'] .math-landscape-hit:focus-visible {
   outline-color: color-mix(in srgb, var(--primary) 85%, white);
 }
+
+
+/* ---------- Wave 4: Studio 3D Depth Lighting, Reticle, Status Pill & Card Spotlight ---------- */
+.decor-reticle {
+  opacity: 0;
+  transition: opacity .26s ease;
+  pointer-events: none;
+}
+.decor-ornament:hover .decor-reticle,
+.decor-ornament:focus-visible .decor-reticle,
+.decor-ornament.is-dragging .decor-reticle,
+.math-landscape-hit:hover .decor-reticle,
+.math-landscape-hit:focus-visible .decor-reticle,
+.math-landscape-hit.is-dragging .decor-reticle {
+  opacity: .72;
+}
+
+.decor-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  letter-spacing: .01em;
+  padding: 4px 8px;
+  border-radius: 999px;
+  color: var(--fg);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 26%, var(--border));
+  box-shadow: 0 4px 12px -6px rgb(0 0 0 / 28%);
+  backdrop-filter: blur(8px);
+}
+.decor-ornament.is-dragging .decor-status-pill,
+.math-landscape-hit.is-dragging .decor-status-pill {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.decor-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex: none;
+  background: var(--primary);
+}
+.decor-solid .decor-status-dot { background: var(--modeling); }
+.decor-status-dot[data-mode="glow"] { background: var(--signal); }
+.decor-status-dot[data-mode="wire"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.4px var(--modeling);
+}
+
+.landscape-readout {
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* Pointer-tracking editorial spotlight on Lobby entry cards */
+[data-section="home"] .learning-section-slot .learning-section-link {
+  background:
+    radial-gradient(240px circle at var(--mx, 88%) var(--my, 18%), color-mix(in srgb, var(--primary) 11%, transparent), transparent 62%),
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--primary) 6%, transparent), transparent 55%),
+    var(--paper);
+}
+[data-section="home"] .learning-section-slot + .learning-section-slot .learning-section-link {
+  background:
+    radial-gradient(240px circle at var(--mx, 88%) var(--my, 18%), color-mix(in srgb, var(--modeling) 12%, transparent), transparent 62%),
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--modeling) 7%, transparent), transparent 55%),
+    var(--paper);
+}
+:root[data-theme='dark'] [data-section="home"] .learning-section-slot .learning-section-link {
+  background:
+    radial-gradient(260px circle at var(--mx, 88%) var(--my, 18%), color-mix(in srgb, var(--primary) 16%, transparent), transparent 64%),
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--primary) 8%, transparent), transparent 58%),
+    var(--paper);
+}
+:root[data-theme='dark'] [data-section="home"] .learning-section-slot + .learning-section-slot .learning-section-link {
+  background:
+    radial-gradient(260px circle at var(--mx, 88%) var(--my, 18%), color-mix(in srgb, var(--modeling) 18%, transparent), transparent 64%),
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--modeling) 9%, transparent), transparent 58%),
+    var(--paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .decor-reticle,
+  .decor-status-pill { transition: none; }
+}
+
+.decor-ornament .decor-status-pill {
+  left: auto;
+  right: 0;
+  bottom: -14px;
+  transform: translateY(4px);
+}
+.decor-ornament:hover .decor-status-pill,
+.decor-ornament:focus-visible .decor-status-pill,
+.decor-ornament.is-dragging .decor-status-pill {
+  transform: translateY(0);
+}

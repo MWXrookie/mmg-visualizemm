@@ -156,3 +156,77 @@ test('深色主题下装饰正常渲染', async ({ page }) => {
   await expect(page.locator('[data-decor="solid"]')).toHaveAttribute('data-mode', 'wire')
   expect(errors).toEqual([])
 })
+
+test('Wave 4：大厅 3D 光影定义、状态胶囊、宋体标题与中文眉标生效', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(baseURL + '/#/home')
+
+  // 中文眉标替换英文 LEARNING STUDIO
+  const eyebrow = page.locator('.learning-eyebrow')
+  await expect(eyebrow).toContainText('MMG · 建模学习工作台')
+  await expect(eyebrow).not.toContainText('LEARNING STUDIO')
+
+  // 入口页 h1 使用编辑部宋体 var(--display)
+  const h1Font = await page.locator('#learning-entry-title').evaluate((el) => getComputedStyle(el).fontFamily)
+  const displayVar = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--display').trim())
+  const firstDisplayFamily = displayVar.split(',')[0].replace(/['"]/g, '').trim()
+  expect(h1Font).toContain(firstDisplayFamily)
+
+  // 3D 多面体与环带具备光影 defs、准星与实时状态胶囊
+  const solid = page.locator('[data-decor="solid"]')
+  const ribbon = page.locator('[data-decor="ribbon"]')
+  await expect(solid.locator('defs #decor-solid-sheen')).toHaveCount(1)
+  await expect(solid.locator('defs #decor-solid-core')).toHaveCount(1)
+  await expect(solid.locator('.decor-reticle')).toHaveCount(1)
+  await expect(solid.locator('.decor-status-pill')).toContainText('正四面体')
+  await expect(ribbon.locator('defs #decor-ribbon-sheen')).toHaveCount(1)
+  await expect(ribbon.locator('.decor-status-pill')).toContainText('测地环带')
+
+  // 1440px 与 1280px 浅/深色零横向溢出
+  for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(vp)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    expect(overflow).toBeLessThanOrEqual(1)
+  }
+  expect(errors).toEqual([])
+})
+
+test('Wave 4：中学目录页保留完整 Hero，子页自动切换紧凑单行 Hero（< 95px）', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+
+  // 主目录页 #/secondary：完整 Hero + 3D 曲面波浪
+  await page.goto(baseURL + '/#/secondary')
+  const fullHero = page.locator('.learning-hero')
+  await expect(fullHero).toBeVisible()
+  await expect(fullHero).not.toHaveAttribute('data-compact-hero', 'true')
+  await expect(page.locator('[data-decor="landscape"]')).toBeVisible()
+  const fullBox = await fullHero.boundingBox()
+  expect(fullBox.height).toBeGreaterThan(100)
+
+  // 子页 #/secondary/map：紧凑单行 Hero（< 95px），无 3D 曲面，图谱首屏直出
+  await page.goto(baseURL + '/#/secondary/map')
+  const compactHero = page.locator('.learning-hero')
+  await expect(compactHero).toHaveAttribute('data-compact-hero', 'true')
+  await expect(page.locator('[data-decor="landscape"]')).toHaveCount(0)
+  const compactBox = await compactHero.boundingBox()
+  expect(compactBox.height).toBeLessThan(95)
+
+  // 1280px 深色模式同样紧凑且零横向溢出
+  await page.evaluate(() => {
+    localStorage.setItem('mmg_theme_v1', 'dark')
+    document.documentElement.dataset.theme = 'dark'
+  })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const compactDarkBox = await compactHero.boundingBox()
+  expect(compactDarkBox.height).toBeLessThan(95)
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(1)
+
+  // 切回 #/secondary 自动恢复完整 Hero
+  await page.goto(baseURL + '/#/secondary')
+  await expect(fullHero).not.toHaveAttribute('data-compact-hero', 'true')
+  await expect(page.locator('[data-decor="landscape"]')).toBeVisible()
+  expect(errors).toEqual([])
+})

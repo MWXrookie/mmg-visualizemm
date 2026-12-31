@@ -29,6 +29,7 @@ function trace(mode, fixed, view, cross = false) {
 }
 
 const REST = { yaw: 0, lift: 1, tilt: 0, phase: 0 }
+const STYLE_LABELS = ['等高线', '渐变面', '采样点']
 
 function Landscape({ mode }) {
   const root = useRef(null)
@@ -96,9 +97,6 @@ function Landscape({ mode }) {
       const nx = ((ev.clientX - r.left) / r.width) * 2 - 1
       const ny = ((ev.clientY - r.top) / r.height) * 2 - 1
       v.hoverX = nx
-      if (!v.dragging && v.vyaw === 0 && Math.abs(v.targetYaw) < 0.001 && Math.abs(v.yaw) < 0.05) {
-        // gentle parallax only around the resting pose
-      }
       v.hoverTilt = ny
       if (!reduced.current && !v.dragging) {
         v.targetTilt = Math.max(-1, Math.min(1, ny)) * 0.6
@@ -152,7 +150,10 @@ function Landscape({ mode }) {
   const sections = Array.from({ length: 21 }, (_, i) => trace(mode, i / 5 - 2, v))
   const markerIndex = v.hoverX === null ? 42 : Math.max(4, Math.min(60, Math.round(32 + v.hoverX * 28)))
   const marker = sections[10][markerIndex]
+  const sampleX = (((markerIndex / 32) - 1) * 3)
+  const sampleZ = (heightAt(sampleX + v.phase, 0, mode) * v.lift / 42)
   const style = styleStep
+  const gradKey = mode.replace(/\W/g, '-')
 
   return (
     <span
@@ -173,45 +174,69 @@ function Landscape({ mode }) {
     >
       <svg className="math-landscape" viewBox="0 0 490 238" aria-hidden="true" fill="none">
         <defs>
-          <linearGradient id={`landscape-fill-${mode.replace(/\W/g, '-')}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="currentColor" stopOpacity=".16" />
+          <radialGradient id={`landscape-glow-${gradKey}`} cx="56%" cy="40%" r="48%">
+            <stop offset="0%" stopColor="currentColor" stopOpacity=".18" />
+            <stop offset="58%" stopColor="currentColor" stopOpacity=".05" />
+            <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
+          </radialGradient>
+          <linearGradient id={`landscape-fill-${gradKey}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="currentColor" stopOpacity=".22" />
+            <stop offset="65%" stopColor="currentColor" stopOpacity=".06" />
             <stop offset="100%" stopColor="currentColor" stopOpacity="0" />
           </linearGradient>
         </defs>
+        <ellipse cx="265" cy="112" rx="210" ry="96" fill={`url(#landscape-glow-${gradKey})`} className="decor-halo" />
         {style === 1 && sections.map((points, i) => (
-          <polygon key={'f' + i} points={points.join(' ') + ` ${points[points.length - 1][0]},238 ${points[0][0]},238`} fill={`url(#landscape-fill-${mode.replace(/\W/g, '-')})`} opacity=".55" />
+          <polygon key={'f' + i} points={points.join(' ') + ` ${points[points.length - 1][0]},238 ${points[0][0]},238`} fill={`url(#landscape-fill-${gradKey})`} opacity=".55" />
         ))}
-        <g stroke="currentColor" strokeWidth=".95" strokeLinejoin="round">
+        <g stroke="currentColor" strokeLinejoin="round">
           {sections.map((points, i) => (
-            <polyline key={i} opacity={0.28 + 0.032 * i} points={points.join(' ')} />
+            <polyline key={i} strokeWidth={0.78 + i * 0.016} opacity={0.2 + 0.032 * i} points={points.join(' ')} />
           ))}
           {Array.from({ length: 31 }, (_, i) => (
-            <polyline key={i} opacity=".38" points={trace(mode, i / 5 - 3, v, true).join(' ')} />
+            <polyline key={i} strokeWidth=".85" opacity=".32" points={trace(mode, i / 5 - 3, v, true).join(' ')} />
           ))}
         </g>
-        <path d={`M${marker} V211`} stroke="currentColor" strokeDasharray="3 5" />
+        <g className="decor-reticle" stroke="currentColor">
+          <line x1="54" y1="211" x2="436" y2="211" strokeWidth=".75" opacity=".38" />
+          {[90, 170, 250, 330, 410].map((tx) => (
+            <line key={tx} x1={tx} y1="208" x2={tx} y2="214" strokeWidth=".85" opacity=".52" />
+          ))}
+        </g>
+        <path d={`M${marker} V211`} stroke="currentColor" strokeDasharray="3 5" opacity=".78" />
         <polyline
           className="plot-trace"
           pathLength="1"
           stroke="var(--signal)"
-          strokeWidth={style === 2 ? 3.6 : 2.8}
+          strokeWidth={style === 2 ? 3.5 : 2.7}
           points={sections[10].join(' ')}
         />
         {style === 2 && sections[10].filter((_, i) => i % 8 === 0).map((p, i) => (
-          <circle key={i} cx={p[0]} cy={p[1]} r="2.6" fill="var(--surface)" stroke="var(--signal)" strokeWidth="1.4" />
+          <circle key={i} cx={p[0]} cy={p[1]} r="2.8" fill="var(--surface)" stroke="var(--signal)" strokeWidth="1.45" />
         ))}
         {v.pulse > 0 && <circle cx={marker[0]} cy={marker[1]} r={13 + (1 - v.pulse) * 26} stroke="var(--signal)" strokeWidth="1.5" opacity={v.pulse * 0.7} />}
-        <circle cx={marker[0]} cy={marker[1]} r="13" fill="var(--signal)" opacity=".2" />
+        <circle cx={marker[0]} cy={marker[1]} r="14" fill="var(--signal)" opacity=".18" />
         <circle
           cx={marker[0]}
           cy={marker[1]}
-          r="6.5"
+          r="6.2"
           fill="var(--signal)"
           stroke="var(--surface)"
           strokeWidth="2"
         />
+        {v.hoverX !== null && (
+          <g className="landscape-readout" transform={`translate(${Math.min(395, Math.max(70, marker[0]))}, ${Math.max(22, marker[1] - 18)})`}>
+            <rect x="-42" y="-12" width="84" height="18" rx="9" fill="var(--surface)" stroke="var(--border)" strokeWidth="1" opacity=".94" />
+            <text x="0" y="0.5" textAnchor="middle" fill="var(--fg)" fontSize="9.5" fontFamily="var(--mono)">
+              {sampleX.toFixed(1)}, {sampleZ.toFixed(2)}
+            </text>
+          </g>
+        )}
       </svg>
-      <span className="decor-hint" aria-hidden="true">拖动旋转 · 点击起波</span>
+      <span className="decor-hint decor-status-pill" aria-hidden="true">
+        <i className="decor-status-dot" />
+        <span>三维曲面 · {STYLE_LABELS[style]} · 拖动旋转</span>
+      </span>
     </span>
   )
 }

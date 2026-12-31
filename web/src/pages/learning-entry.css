@@ -624,3 +624,80 @@
   .learning-entry[data-section^="university"] .learning-subtitle { max-width:100%; margin-top:16px }
   .section-art {max-height:96px}
 }
+
+
+/* ---------- Wave 4: Editorial Serif Display Typography & Compact Subpage Hero ---------- */
+.learning-entry-body h1 {
+  font-family: var(--display);
+  letter-spacing: -0.015em;
+}
+[data-section="home"] .learning-hero h1 {
+  font: 700 clamp(30px, 3.3vw, 42px)/1.22 var(--display);
+  letter-spacing: -0.015em;
+  max-width: none;
+}
+.learning-entry[data-section^="university"] h1 {
+  font: 700 clamp(28px, 2.7vw, 36px)/1.26 var(--display);
+  letter-spacing: -0.01em;
+}
+[data-section="home"] .learning-section-link h2 {
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 21px;
+  line-height: 1.32;
+  letter-spacing: -0.01em;
+  margin-bottom: 6px;
+}
+.learning-card-kicker {
+  display: inline-block;
+  margin-bottom: 6px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  color: var(--primary);
+  opacity: .88;
+}
+.learning-section-slot + .learning-section-slot .learning-card-kicker {
+  color: var(--modeling);
+}
+
+/* Compact single-line subpage header on #/secondary/* so Map / Compare / Teacher / Cases sit above the fold */
+.learning-entry[data-subpage="true"] .learning-entry-body {
+  padding-top: 12px;
+}
+.learning-hero.is-compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  padding: 8px 0 11px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.learning-hero.is-compact .learning-eyebrow {
+  margin-bottom: 0;
+  font-size: 10.5px;
+  letter-spacing: .09em;
+}
+.learning-hero.is-compact .learning-eyebrow-rule {
+  width: 14px;
+}
+.learning-hero.is-compact h1 {
+  margin: 0;
+  max-width: none;
+  font: 700 20px/1.25 var(--display);
+  letter-spacing: -0.01em;
+}
+.learning-hero.is-compact .learning-subtitle {
+  margin: 0;
+  max-width: none;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  .learning-hero.is-compact .learning-subtitle {
+    display: none;
+  }
+}
