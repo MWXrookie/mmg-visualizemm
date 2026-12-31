@@ -5,6 +5,7 @@ import TeacherGuide from './teacher/TeacherGuide.jsx'
 import DataExplorer from './explorer/DataExplorer.jsx'
 import ConceptMap from './map/ConceptMap.jsx'
 import GroupCompare from './compare/GroupCompare.jsx'
+import LearningPortfolio from './portfolio/LearningPortfolio.jsx'
 import { parseSecondaryHash } from './routes.js'
 import './hub.css'
 
@@ -17,6 +18,7 @@ const HUB_LINKS = [
   { id: 'explorer', href: '#/secondary/explorer', label: '小数据探索工坊' },
   { id: 'map', href: '#/secondary/map', label: '知识图谱与进度' },
   { id: 'compare', href: '#/secondary/compare', label: '课堂多组对比台' },
+  { id: 'portfolio', href: '#/secondary/portfolio', label: '学习档案与备份' },
 ]
 
 function SecondaryHubBar({ current }) {
@@ -80,6 +82,14 @@ export default function SecondarySection() {
       <>
         <SecondaryHubBar current="map" />
         <ConceptMap />
+      </>
+    )
+  }
+  if (route.kind === 'portfolio') {
+    return (
+      <>
+        <SecondaryHubBar current="portfolio" />
+        <LearningPortfolio />
       </>
     )
   }

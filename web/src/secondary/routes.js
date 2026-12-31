@@ -10,6 +10,7 @@
 //   #/secondary/map                     知识图谱与学习进度地图
 //   #/secondary/compare                 课堂多组模型同屏对比台
 //   #/secondary/compare/<案例 id>       打开指定案例的多组模型同屏对比台
+//   #/secondary/portfolio               离线学习档案与便携备份中心
 import { SECONDARY_CARD_IDS } from './catalog.js'
 import { SECONDARY_CASES } from './workbench/cases.js'
 
@@ -33,6 +34,9 @@ export function parseSecondaryHash(hash = location.hash) {
   }
   if (parts[1] === 'map') {
     return { kind: 'map', ...(parts.length > 2 ? { unknown: true } : {}) }
+  }
+  if (parts[1] === 'portfolio') {
+    return { kind: 'portfolio', ...(parts.length > 2 ? { unknown: true } : {}) }
   }
   if (parts[1] === 'compare') {
     if (parts.length === 2) return { kind: 'compare', caseId: null }
