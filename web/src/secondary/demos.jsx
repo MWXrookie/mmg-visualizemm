@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { RatioScaleDemo, SampleBiasDemo, OptimizationTradeoffDemo, PeriodicPhaseDemo } from './demos-v5.jsx'
 import { DEMO_KEYS, PERIOD_SAMPLES, PERIOD_STEP_HOURS, PERIOD_FIRST_MARK, observedPeaks, describeSecondMark, TIERED, tieredCost, GROWTH, linearValue, exponentialValue } from './demos.js'
 
 // 中学互动示例组件。每个组件接收 { card, option, value, view, setView }：
@@ -178,7 +179,53 @@ export const DEMO_COMPONENTS = {
   'tide-cycle': PeriodDemo,
   'tiered-pricing': TieredPricingDemo,
   'growth-compare': GrowthCompareDemo,
+  'ratio-scale': RatioScaleDemo,
+  'sample-bias': SampleBiasDemo,
+  'optimization-tradeoff': OptimizationTradeoffDemo,
+  'periodic-phase': PeriodicPhaseDemo,
 }
+
+
+// v5 新卡的局部样式。颜色只用主题变量，随深浅色主题切换。
+const V5_STYLE = `
+.secondary-v5-svg .secondary-v5-gridline { stroke: var(--border-strong); stroke-width: 1; fill: none; }
+.secondary-v5-svg .secondary-v5-small { fill: var(--muted); font-size: 11.5px; }
+.secondary-v5-scaled { stroke: var(--primary-strong); stroke-width: 2.5; fill-opacity: 1; }
+.secondary-v5-original { fill: color-mix(in srgb, var(--signal) 14%, transparent); stroke: var(--signal); stroke-width: 2; stroke-dasharray: 6 4; }
+.secondary-v5-door { stroke: var(--surface); stroke-width: 4; }
+.secondary-v5-bar-length { fill: var(--primary-strong); }
+.secondary-v5-bar-area { fill: var(--signal); }
+.secondary-v5-swatch { border-top: 2.5px solid var(--primary-strong) !important; }
+.secondary-v5-walk { fill: color-mix(in srgb, var(--primary) 22%, var(--surface)); stroke: var(--primary); stroke-width: 1; }
+.secondary-v5-walk-dot { fill: var(--primary-strong); }
+.secondary-v5-other { fill: var(--surface-2); stroke: var(--border-strong); stroke-width: 1; }
+.secondary-v5-picked { fill: none; stroke: var(--signal); stroke-width: 2.5; }
+.secondary-v5-key { width: 14px !important; height: 14px !important; border-radius: 4px; border: 1px solid var(--border-strong); }
+.secondary-v5-key-walk { background: color-mix(in srgb, var(--primary) 35%, var(--surface)); }
+.secondary-v5-key-other { background: var(--surface-2); }
+.secondary-v5-key-picked { background: transparent; border: 2.5px solid var(--signal) !important; }
+.secondary-v5-key-feasible { background: color-mix(in srgb, var(--primary) 18%, var(--surface)); }
+.secondary-v5-key-objective { border-top: 2.5px solid var(--signal) !important; height: 0 !important; border-radius: 0; width: 26px !important; }
+.secondary-v5-key-overlay { border-top: 2.5px dotted var(--fg) !important; height: 0 !important; border-radius: 0; width: 26px !important; }
+.secondary-v5-feasible { fill: color-mix(in srgb, var(--primary) 14%, var(--surface)); stroke: none; }
+.secondary-v5-hatch { stroke: color-mix(in srgb, var(--primary) 35%, transparent); stroke-width: 1.2; }
+.secondary-v5-constraint-a { stroke: var(--muted); stroke-width: 1.6; }
+.secondary-v5-constraint-b { stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 6 4; }
+.secondary-v5-pareto { fill: none; stroke: var(--primary-strong); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.secondary-v5-objective { stroke: var(--signal); stroke-width: 2.5; }
+.secondary-v5-best { fill: var(--signal); stroke: var(--surface); stroke-width: 2; }
+.secondary-v5-infeasible { stroke: var(--err); stroke-width: 2.5; fill: none; }
+.secondary-v5-overlay { fill: none; stroke: var(--fg); stroke-width: 2; stroke-dasharray: 2 4; }
+.secondary-v5-key-refpeak { border-left: 2px dashed var(--muted) !important; border-top: 0 !important; width: 0 !important; border-radius: 0; }
+.secondary-v5-key-curpeak { border-left: 2px dashed var(--signal) !important; border-top: 0 !important; width: 0 !important; border-radius: 0; }
+.secondary-v5-peak-guide { stroke: var(--signal); stroke-width: 1.6; stroke-dasharray: 4 4; }
+.secondary-v5-table-wrap { margin-top: 10px; overflow-x: auto; }
+.secondary-v5-table { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; }
+.secondary-v5-table caption { text-align: left; color: var(--muted); font-size: 12.5px; margin-bottom: 4px; }
+.secondary-v5-table th, .secondary-v5-table td { border-bottom: 1px solid var(--border); padding: 5px 8px; text-align: left; font-weight: 500; }
+.secondary-v5-table thead th { color: var(--muted); font-weight: 600; }
+.secondary-v5-controls b { min-width: 44px; }
+`
 
 export function CardExample({ card }) {
   const [option, setOption] = useState(0)
@@ -193,6 +240,7 @@ export function CardExample({ card }) {
     setView({})
   }
   return <div className="demo secondary-demo" data-demo={card.demo}>
+    {V5_STYLE && card.demo && ['ratio-scale', 'sample-bias', 'optimization-tradeoff', 'periodic-phase'].includes(card.demo) && <style>{V5_STYLE}</style>}
     {card.options && <div className="demo-controls" role="group" aria-label={card.activity}>
       {card.options.map((label, index) => (
         <button key={label} type="button" aria-pressed={option === index}
@@ -200,7 +248,7 @@ export function CardExample({ card }) {
       ))}
     </div>}
     {control && <div className="demo-controls">
-      <label>{control.label} <input type="range" min={control.min} max={control.max} value={value} aria-valuetext={value + ' ' + control.unit} onChange={(event) => setValue(+event.target.value)} /><b>{value} {control.unit}</b></label>
+      <label>{control.label} <input type="range" min={control.min} max={control.max} step={control.step ?? 1} value={value} aria-valuetext={value + ' ' + control.unit} onChange={(event) => setValue(+event.target.value)} /><b>{value} {control.unit}</b></label>
     </div>}
     {Demo ? <Demo card={card} option={option} value={value} view={view} setView={setView} />
       : <p className="demo-note">这张卡片的互动示例暂不可用。</p>}

@@ -1,7 +1,7 @@
 // 中学互动示例登记表（纯数据，可供单元测试检查）。
 // 每个键对应 demos.jsx 里的一个互动组件；卡片通过 catalog.js 的 demo 字段引用这里的键。
 // 新增互动示例：先在这里登记键，再到 demos.jsx 的 DEMO_COMPONENTS 里挂上组件。
-export const DEMO_KEYS = ['comparison', 'purchase-graph', 'budget-constraints', 'tide-cycle', 'tiered-pricing', 'growth-compare']
+export const DEMO_KEYS = ['comparison', 'purchase-graph', 'budget-constraints', 'tide-cycle', 'tiered-pricing', 'growth-compare', 'ratio-scale', 'sample-bias', 'optimization-tradeoff', 'periodic-phase']
 
 // 周期卡的教学样本：每隔 2 小时一个观测点。
 export const PERIOD_SAMPLES = {
@@ -45,3 +45,6 @@ export function tieredCost(usage, tier = TIERED) {
 export const GROWTH = { start: 100, linearStep: 25, ratio: 1.15 }
 export function linearValue(month, g = GROWTH) { return g.start + g.linearStep * month }
 export function exponentialValue(month, g = GROWTH) { return g.start * g.ratio ** month }
+
+// v5 新增 4 张卡片的数据与计算，集中放在 demos-v5.js。
+export * from './demos-v5.js'

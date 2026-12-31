@@ -56,7 +56,7 @@ test('从中学目录进入课堂案例工作台，可切换初中与高中案�
   await page.getByRole('link', { name: /全部课堂案例/ }).click()
   await page.getByRole('link', { name: /返回知识卡目录/ }).click()
   await expect(page).toHaveURL(/#\/secondary$/)
-  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(4)
+  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(6)
 })
 
 test('采购案例：调参数、设对照，表格给出客观读数', async ({ page }) => {
@@ -205,8 +205,8 @@ test('新卡「分段计费与转折点」：互动读数、恢复初始、翻�
   await page.getByRole('button', { name: '恢复初始状态' }).click()
   await expect(slider).toHaveValue('15')
   const pager = page.getByRole('navigation', { name: '相邻卡片' })
-  await expect(pager).toContainText('初中 4 / 4')
-  await expect(pager.locator('.secondary-pager-next')).toHaveCount(0)
+  await expect(pager).toContainText('初中 4 / 6')
+  await expect(pager.getByRole('button', { name: /下一张：比例缩放与地图尺/ })).toBeVisible()
   await expect(page.locator('.secondary-library')).not.toContainText('猜测')
 })
 
@@ -222,10 +222,10 @@ test('新卡「线性增长与指数增长」：互动读数、恢复初始、�
   await page.getByRole('button', { name: '恢复初始状态' }).click()
   await expect(slider).toHaveValue('6')
   const pager = page.getByRole('navigation', { name: '相邻卡片' })
-  await expect(pager).toContainText('高中 4 / 4')
+  await expect(pager).toContainText('高中 4 / 6')
   await pager.getByRole('button', { name: /上一张：误差与阈值判断/ }).click()
   await expect(page.locator('.secondary-reader h3')).toHaveText('误差与阈值判断')
-  await expect(pager).toContainText('高中 3 / 4')
+  await expect(pager).toContainText('高中 3 / 6')
 })
 
 test('未知案例地址回到案例列表，桌面宽度下无横向溢出', async ({ page }) => {
