@@ -6,6 +6,7 @@ import DataExplorer from './explorer/DataExplorer.jsx'
 import ConceptMap from './map/ConceptMap.jsx'
 import GroupCompare from './compare/GroupCompare.jsx'
 import LearningPortfolio from './portfolio/LearningPortfolio.jsx'
+import MicroLabs from './labs/MicroLabs.jsx'
 import { parseSecondaryHash } from './routes.js'
 import './hub.css'
 
@@ -16,6 +17,7 @@ const HUB_LINKS = [
   { id: 'cases', href: '#/secondary/cases', label: '课堂案例工作台' },
   { id: 'teacher', href: '#/secondary/teacher', label: '教师备课与教案台' },
   { id: 'explorer', href: '#/secondary/explorer', label: '小数据探索工坊' },
+  { id: 'labs', href: '#/secondary/labs', label: '原理微实验室' },
   { id: 'map', href: '#/secondary/map', label: '知识图谱与进度' },
   { id: 'compare', href: '#/secondary/compare', label: '课堂多组对比台' },
   { id: 'portfolio', href: '#/secondary/portfolio', label: '学习档案与备份' },
@@ -80,6 +82,14 @@ export default function SecondarySection() {
       <>
         <SecondaryHubBar current="teacher" />
         <TeacherGuide key={route.caseId || 'default'} caseId={route.caseId} unknown={Boolean(route.unknown)} />
+      </>
+    )
+  }
+  if (route.kind === 'labs') {
+    return (
+      <>
+        <SecondaryHubBar current="labs" />
+        <MicroLabs key={route.labId || 'default'} labId={route.labId} />
       </>
     )
   }

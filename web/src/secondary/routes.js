@@ -7,12 +7,15 @@
 //   #/secondary/teacher                 教师备课与试课台
 //   #/secondary/teacher/<案例 id>       打开指定案例的 45 分钟教案与核对算例
 //   #/secondary/explorer                小数据探索与模型对照工坊
+//   #/secondary/labs                    交互式数学原理微实验室
+//   #/secondary/labs/<实验 id>          打开指定原理微实验（pareto / simpson / wave-growth）
 //   #/secondary/map                     知识图谱与学习进度地图
 //   #/secondary/compare                 课堂多组模型同屏对比台
 //   #/secondary/compare/<案例 id>       打开指定案例的多组模型同屏对比台
 //   #/secondary/portfolio               离线学习档案与便携备份中心
 import { SECONDARY_CARD_IDS } from './catalog.js'
 import { SECONDARY_CASES } from './workbench/cases.js'
+import { LAB_IDS } from './labs/labsMath.js'
 
 export function parseSecondaryHash(hash = location.hash) {
   const raw = String(hash || '').replace(/^#\/?/, '')
@@ -31,6 +34,14 @@ export function parseSecondaryHash(hash = location.hash) {
   }
   if (parts[1] === 'explorer') {
     return { kind: 'explorer', ...(parts.length > 2 ? { unknown: true } : {}) }
+  }
+  if (parts[1] === 'labs') {
+    if (parts.length === 2) return { kind: 'labs', labId: null }
+    const labId = parts[2]
+    if (parts.length === 3 && LAB_IDS.includes(labId)) {
+      return { kind: 'labs', labId }
+    }
+    return { kind: 'labs', labId: null, unknown: true }
   }
   if (parts[1] === 'map') {
     return { kind: 'map', ...(parts.length > 2 ? { unknown: true } : {}) }

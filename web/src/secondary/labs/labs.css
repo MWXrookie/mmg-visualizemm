@@ -1,0 +1,648 @@
+/* 中学原理微实验室 · Explorable Explanations 编辑部风格 */
+
+.sml-page {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 18px 0 56px;
+  box-sizing: border-box;
+  color: var(--fg);
+}
+
+/* ---------- 顶部标题区 ---------- */
+.sml-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 20px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sml-eyebrow {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--primary-strong);
+}
+
+.sml-header h1 {
+  margin: 0 0 8px;
+  font-family: var(--display, var(--font));
+  font-size: 30px;
+  line-height: 1.22;
+  letter-spacing: -0.015em;
+  color: var(--fg);
+}
+
+.sml-lead {
+  margin: 0;
+  max-width: 720px;
+  font-size: 14.5px;
+  line-height: 1.66;
+  color: var(--muted);
+}
+
+.sml-header-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sml-header-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+/* ---------- 三个微实验切换卡（带迷你 SVG 缩略图） ---------- */
+.sml-switcher {
+  margin-top: 18px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sml-switch-card {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  cursor: pointer;
+  box-shadow: var(--sec-card-shadow);
+  transition: border-color 0.16s ease, transform 0.16s ease, box-shadow 0.18s ease, background-color 0.16s ease;
+}
+
+.sml-switch-card:hover {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border-strong));
+  transform: translateY(-1px);
+  box-shadow: var(--sec-card-shadow-hover);
+}
+
+.sml-switch-card.is-active {
+  border-color: var(--primary);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--primary) 7%, transparent) 0%, transparent 60%),
+    var(--surface);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 35%, transparent), var(--sec-card-shadow-hover);
+}
+
+.sml-switch-thumb {
+  flex-shrink: 0;
+  width: 68px;
+  height: 54px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.sml-switch-card.is-active .sml-switch-thumb {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface-2));
+}
+
+.sml-switch-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sml-switch-eyebrow {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--primary-strong);
+  letter-spacing: 0.03em;
+}
+
+.sml-switch-title {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--fg);
+}
+
+.sml-switch-meta {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+/* ---------- 双栏主实验台 ---------- */
+.sml-workspace {
+  margin-top: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(320px, 0.95fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.sml-stage-card,
+.sml-deck-card {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--sec-card-shadow);
+  overflow: hidden;
+}
+
+.sml-stage-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sml-stage-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.sml-stage-sub {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* 顶部模式切换胶囊（双波 / Logistic） */
+.sml-submode-tabs {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  gap: 3px;
+}
+
+.sml-submode-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sml-submode-btn.is-active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* 顶部实时数值条 */
+.sml-callout-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 20px;
+  background: var(--sec-surface-tint);
+  border-bottom: 1px solid var(--border);
+}
+
+.sml-callout {
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.sml-callout-label {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+
+.sml-callout-val {
+  display: block;
+  font-size: 16.5px;
+  font-weight: 700;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.sml-callout-sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sml-callout.is-highlight {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+}
+
+.sml-callout.is-highlight .sml-callout-val {
+  color: var(--primary-strong);
+}
+
+.sml-callout.is-alert {
+  border-color: #c2410c;
+  background: color-mix(in srgb, #c2410c 8%, var(--surface));
+}
+
+.sml-callout.is-alert .sml-callout-val {
+  color: #9a3412;
+}
+
+:root[data-theme='dark'] .sml-callout.is-alert {
+  border-color: #fb923c;
+  background: color-mix(in srgb, #fb923c 13%, var(--surface));
+}
+
+:root[data-theme='dark'] .sml-callout.is-alert .sml-callout-val {
+  color: #fdba74;
+}
+
+/* SVG 画布容器（编辑部点阵底纹 + 深色微光） */
+.sml-canvas-wrap {
+  position: relative;
+  padding: 16px 20px 14px;
+  background:
+    radial-gradient(color-mix(in srgb, var(--border-strong) 45%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.sml-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  user-select: none;
+}
+
+.sml-axis-label {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--muted);
+}
+
+.sml-tick-label {
+  font-size: 11px;
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sml-point-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  fill: var(--fg);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+  font-variant-numeric: tabular-nums;
+}
+
+.sml-legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 20px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sml-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sml-swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.sml-swatch-line {
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+.sml-swatch-dashed {
+  width: 16px;
+  height: 0;
+  border-top: 2px dashed var(--muted);
+  display: inline-block;
+}
+
+/* ---------- 辛普森悖论反转横幅 ---------- */
+.sml-paradox-banner {
+  margin: 0 20px 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.sml-paradox-banner.is-paradox {
+  border-color: #c2410c;
+  background: color-mix(in srgb, #c2410c 9%, var(--surface));
+  color: var(--fg);
+}
+
+:root[data-theme='dark'] .sml-paradox-banner.is-paradox {
+  border-color: #fb923c;
+  background: color-mix(in srgb, #fb923c 14%, var(--surface));
+}
+
+.sml-paradox-tag {
+  flex-shrink: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.sml-paradox-banner.is-paradox .sml-paradox-tag {
+  background: #c2410c;
+  color: #ffffff;
+}
+
+:root[data-theme='dark'] .sml-paradox-banner.is-paradox .sml-paradox-tag {
+  background: #fb923c;
+  color: #121518;
+}
+
+/* ---------- 右侧参数操控与观察台 ---------- */
+.sml-deck-section {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sml-deck-section:last-child {
+  border-bottom: 0;
+}
+
+.sml-deck-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.sml-deck-head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--fg);
+}
+
+.sml-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sml-preset-btn {
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--fg);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.sml-preset-btn:hover {
+  border-color: var(--primary);
+  background: var(--sec-surface-tint);
+}
+
+/* 滑块控制行 */
+.sml-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sml-slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.sml-slider-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--fg);
+}
+
+.sml-slider-val {
+  font-weight: 700;
+  color: var(--primary-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.sml-slider-input {
+  width: 100%;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+/* 操作按钮行 */
+.sml-actions-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.sml-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.14s ease;
+}
+
+.sml-btn:hover {
+  border-color: var(--primary);
+  background: var(--sec-surface-tint);
+}
+
+.sml-btn-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.sml-btn-primary:hover {
+  background: var(--primary-strong);
+  border-color: var(--primary-strong);
+  color: var(--on-primary);
+}
+
+.sml-snapshot-note {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px dashed var(--border-strong);
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+/* 观察提示与知识卡链接 */
+.sml-prompt-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.8px;
+  line-height: 1.58;
+  color: var(--fg);
+}
+
+.sml-card-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sml-card-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--fg);
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 600;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.14s ease;
+}
+
+.sml-card-link:hover {
+  border-color: var(--primary);
+  background: var(--sec-surface-tint);
+  transform: translateX(2px);
+}
+
+.sml-card-link small {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--primary-strong);
+}
+
+/* ---------- 细节辅图区（如 Logistic 分叉条、辛普森样本构成条） ---------- */
+.sml-subpanel {
+  margin: 0 20px 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.sml-subpanel-title {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--fg);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sml-subpanel-title span {
+  font-weight: 500;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 深色模式细节微调 */
+:root[data-theme='dark'] .sml-switch-card,
+:root[data-theme='dark'] .sml-stage-card,
+:root[data-theme='dark'] .sml-deck-card {
+  border-color: rgb(255 255 255 / 10%);
+}
+
+:root[data-theme='dark'] .sml-canvas-wrap {
+  background:
+    radial-gradient(rgb(123 218 200 / 11%) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* 1280px 紧凑适配 */
+@media (max-width: 1320px) {
+  .sml-workspace {
+    grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.95fr);
+    gap: 14px;
+  }
+  .sml-callout-strip {
+    gap: 8px;
+    padding: 10px 16px;
+  }
+  .sml-callout-val {
+    font-size: 15px;
+  }
+}
