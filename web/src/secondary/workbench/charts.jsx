@@ -1,4 +1,5 @@
 import React from 'react'
+import { axisTicks } from './axisTicks.js'
 import { tideHeight, tieredWaterBill, linearGrowth, exponentialGrowth, WATER_TIERS, GROWTH_OBSERVED_END, COMMUTE_OPTIONS, commuteOptionTime, COOLING_ENV_TEMP, COOLING_OBSERVED_END, COOLING_COMFORT_BAND, newtonCooling, linearCooling } from './cases.js'
 
 const fmt = (value) => (Number.isFinite(value) ? String(Math.abs(value) > 0 && Math.abs(value) < 0.2 ? Math.round(value * 1000) / 1000 : Math.round(value * 100) / 100) : '—')
@@ -79,8 +80,7 @@ export function TideChart({ caseData, params, baseline }) {
     maxH = Math.max(maxH, Math.ceil((p.mean + Math.abs(p.amplitude)) * 2) / 2)
   }
   const y = (h) => bottom - ((h - minH) / (maxH - minH)) * (bottom - top)
-  const ticks = []
-  for (let v = minH === 0.5 ? 1 : minH; v <= maxH + 1e-9; v += 0.5) ticks.push(v)
+  const ticks = axisTicks(minH === 0.5 ? 1 : minH, maxH, 0.5)
   const curve = (p) => {
     const pts = []
     for (let t = 0; t <= 24; t += 0.25) {
@@ -164,8 +164,7 @@ export function WaterChart({ caseData, params, baseline }) {
   const y = (v) => bottom - (Math.min(Math.max(v, 0), yMax) / yMax) * (bottom - top)
   const points = []
   for (let q = 0; q <= qMax; q += 0.5) points.push(x(q) + ',' + y(tieredWaterBill(q).total))
-  const ticks = []
-  for (let v = 0; v <= yMax + 1e-9; v += 30) ticks.push(v)
+  const ticks = axisTicks(0, yMax, 30)
   const savedUsage = current.savedUsage
   return <figure className="scw-chart scw-chart-water">
     <svg viewBox={'0 0 ' + width + ' ' + height} role="img"
@@ -284,8 +283,7 @@ export function GrowthChart({ caseData, params, baseline }) {
   const stepY = yMax > 2400 ? 500 : yMax > 1200 ? 250 : 200
   yMax = Math.max(stepY, Math.ceil(yMax / stepY) * stepY)
   const y = (v) => bottom - (Math.max(0, Math.min(v, yMax)) / yMax) * (bottom - top)
-  const ticks = []
-  for (let v = 0; v <= yMax + 1e-9; v += stepY) ticks.push(v)
+  const ticks = axisTicks(0, yMax, stepY)
   const curve = (fn, p) => {
     const pts = []
     for (let t = 0; t <= tMax; t += 0.25) {
@@ -384,8 +382,7 @@ export function CommuteChart({ caseData, params, baseline }) {
   yMax = Math.ceil(yMax / stepY) * stepY
   const x = (d) => left + ((d - dMin) / (dMax - dMin)) * (right - left)
   const y = (v) => bottom - (Math.max(0, Math.min(v, yMax)) / yMax) * (bottom - top)
-  const ticks = []
-  for (let v = 0; v <= yMax + 1e-9; v += stepY) ticks.push(v)
+  const ticks = axisTicks(0, yMax, stepY)
   const ds = []
   for (let d = 0; d <= dMax + 1e-9; d += 0.25) ds.push(d)
   const series = COMMUTE_OPTIONS.map((opt, index) => ({
@@ -500,8 +497,7 @@ export function CoolingChart({ caseData, params, baseline }) {
   }
   const stepY = 20
   const y = (v) => bottom - ((Math.max(yMin, Math.min(v, yMax)) - yMin) / (yMax - yMin)) * (bottom - top)
-  const ticks = []
-  for (let v = yMin; v <= yMax + 1e-9; v += stepY) ticks.push(v)
+  const ticks = axisTicks(yMin, yMax, stepY)
   const curve = (fn, p) => {
     const pts = []
     for (let t = 0; t <= tMax; t += 1) {

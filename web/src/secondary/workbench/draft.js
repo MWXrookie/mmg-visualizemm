@@ -64,7 +64,7 @@ export function normalizeDraft(caseData, raw) {
     let valid = true
     for (const control of caseData.controls) {
       const value = raw.baseline[control.id]
-      if (!Number.isFinite(value)) valid = false
+      if (!Number.isFinite(value) || value < control.min || value > control.max) valid = false
       baseline[control.id] = value
     }
     if (valid) draft.baseline = { ...draft.params, ...baseline }
