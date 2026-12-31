@@ -12,7 +12,10 @@ import {
   summarizePortfolio,
   validatePortfolioPayload,
 } from './portfolioData.js'
+import CompetencyPanel from './CompetencyRadar.jsx'
+import { GrowthArchivePreview, GrowthArchiveSheet } from './GrowthArchive.jsx'
 import './portfolio.css'
+import './portfolioRadar.css'
 
 function downloadTextFile(filename, content, mimeType) {
   const blob = new Blob([content], { type: mimeType })
@@ -48,6 +51,7 @@ export default function LearningPortfolio() {
   const [demoActive, setDemoActive] = useState(false)
   const [backupBeforeDemo, setBackupBeforeDemo] = useState(null)
   const [confirmClear, setConfirmClear] = useState(false)
+  const [a4PreviewOpen, setA4PreviewOpen] = useState(false)
 
   useEffect(() => {
     const sync = () => {
@@ -88,6 +92,11 @@ export default function LearningPortfolio() {
 
   const handlePrint = () => {
     window.print()
+  }
+
+  const handleLoadSamplePreview = () => {
+    handleLoadSample()
+    setA4PreviewOpen(true)
   }
 
   const handleLoadSample = () => {
@@ -293,6 +302,14 @@ export default function LearningPortfolio() {
             </span>
           </article>
         </section>
+
+        {/* 1b. 6 维建模能力雷达与 A4 成长档案 */}
+        <CompetencyPanel
+          snapshot={snapshot}
+          demoActive={demoActive}
+          onLoadSamplePreview={handleLoadSamplePreview}
+          onOpenPrintPreview={() => setA4PreviewOpen(true)}
+        />
 
         {/* 2. 6 个课堂案例进展矩阵 */}
         <section className="sp-section" aria-labelledby="sp-cases-heading">
@@ -562,113 +579,22 @@ export default function LearningPortfolio() {
         </section>
       </div>
 
-      {/* ===== A4 打印版学期建模档案（@media print 显现） ===== */}
-      <article className="sp-print-sheet" aria-label="A4 学期建模档案打印稿">
-        <header className="sp-print-header">
-          <h1>中学数学建模 · 学期学习档案</h1>
-          <div className="sp-print-meta">
-            <span>姓名：{meta.studentName || '________________'}</span>
-            <span>班级：{meta.className || '________________'}</span>
-            <span>学期：{meta.semester || '________________'}</span>
-            <span>打印日期：{new Date().toLocaleDateString('zh-CN')}</span>
-          </div>
-        </header>
-
-        <section className="sp-print-summary">
-          <div className="sp-print-summary-box">
-            <small>知识卡足迹</small>
-            <strong>
-              {summary.cardsViewedCount} / {summary.totalCards} 张
-            </strong>
-          </div>
-          <div className="sp-print-summary-box">
-            <small>课堂案例进展</small>
-            <strong>
-              {summary.casesWithProgressCount} / {summary.totalCases} 个
-            </strong>
-          </div>
-          <div className="sp-print-summary-box">
-            <small>修订记录数</small>
-            <strong>{summary.totalRevisionsCount} 条</strong>
-          </div>
-          <div className="sp-print-summary-box">
-            <small>探索工坊数据</small>
-            <strong>{summary.explorerStatus.started ? summary.explorerStatus.rowCount + ' 行' : '未开始'}</strong>
-          </div>
-        </section>
-
-        <h2 className="sp-print-section-title">一、收藏与近期阅读知识卡</h2>
-        <p>
-          {summary.cardItems.length > 0
-            ? summary.cardItems.map((c) => `[${c.levelLabel}] ${c.title}`).join('；')
-            : '（本学期尚未记录收藏或阅读的知识卡）'}
-        </p>
-
-        <h2 className="sp-print-section-title">二、课堂案例建模摘要</h2>
-        {startedCaseRows.length === 0 ? (
-          <p>（尚未保存课堂案例建模记录）</p>
-        ) : (
-          startedCaseRows.map((row) => {
-            const d = row.draft
-            const paramsStr = row.controls
-              .map((c) => `${c.label}：${fmtParamValue(d.params?.[c.id])}${c.unit ? ' ' + c.unit : ''}`)
-              .join(' ｜ ')
-            return (
-              <section key={row.id} className="sp-print-case">
-                <h3>
-                  {row.levelLabel} · {row.title}（已填 {row.stepsFilled} / 5 步，修订 {row.revisionCount} 次）
-                </h3>
-                <p>
-                  <strong>当前参数：</strong>
-                  {paramsStr}
-                </p>
-                {d.problem?.trim() && (
-                  <p>
-                    <strong>要回答的问题：</strong>
-                    {d.problem.trim()}
-                  </p>
-                )}
-                <p>
-                  <strong>模型假设：</strong>
-                  {d.assumptions?.trim() || '（未填写）'}
-                </p>
-                {d.validity?.trim() && (
-                  <p>
-                    <strong>适用范围：</strong>
-                    {d.validity.trim()}
-                  </p>
-                )}
-                {d.evidence?.trim() && (
-                  <p>
-                    <strong>检验依据：</strong>
-                    {d.evidence.trim()}
-                  </p>
-                )}
-                <p>
-                  <strong>结论与反思：</strong>
-                  {d.conclusion?.trim() || '（未填写）'}
-                </p>
-              </section>
-            )
-          })
-        )}
-
-        <h2 className="sp-print-section-title">三、小数据探索工坊记录</h2>
-        {summary.explorerStatus.started ? (
-          <section className="sp-print-case">
-            <h3>
-              数据表：{summary.explorerStatus.datasetTitle}（共 {summary.explorerStatus.rowCount} 行，其中{' '}
-              {summary.explorerStatus.holdoutCount} 行留作检验）
-            </h3>
-            <p>
-              <strong>观察与判断记录：</strong>
-              {summary.explorerStatus.studentNote?.trim() || '（尚未填写）'}
-            </p>
-          </section>
-        ) : (
-          <p>（尚未保存小数据探索工坊记录）</p>
-        )}
+      {/* ===== A4 打印版成长档案（@media print 显现，与屏幕预览共用同一排版） ===== */}
+      <article className="sp-print-sheet" aria-label="A4 学期建模成长档案打印稿">
+        <GrowthArchiveSheet summary={summary} meta={meta} snapshot={snapshot} demoActive={demoActive} idPrefix="spr-print" />
       </article>
+
+      {a4PreviewOpen && (
+        <GrowthArchivePreview
+          summary={summary}
+          meta={meta}
+          snapshot={snapshot}
+          demoActive={demoActive}
+          onClose={() => setA4PreviewOpen(false)}
+          onPrint={handlePrint}
+        />
+      )}
+
     </main>
   )
 }

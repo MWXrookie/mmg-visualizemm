@@ -7,6 +7,7 @@ import {
   filterGraphNodes,
   readSecondaryProgress,
 } from './mapData.js'
+import { recommendNextPath } from './nextPath.js'
 import './map.css'
 
 function truncateTitle(text, maxChars = 12) {
@@ -36,6 +37,7 @@ export default function ConceptMap() {
   const [filterId, setFilterId] = useState('all')
   const [selectedId, setSelectedId] = useState(null)
   const [hoveredId, setHoveredId] = useState(null)
+  const [nextPathOn, setNextPathOn] = useState(false)
 
   const refreshProgress = useCallback(() => {
     setProgress(readSecondaryProgress())
@@ -120,6 +122,13 @@ export default function ConceptMap() {
     refreshProgress()
   }
 
+  const nextPath = useMemo(() => recommendNextPath(graph), [graph])
+  const nextVisibleIds = useMemo(
+    () => new Set(nextPath.recommendedIds.filter((id) => visibleNodeIds.has(id))),
+    [nextPath, visibleNodeIds]
+  )
+  const nextRank = useMemo(() => new Map(nextPath.recommendations.map((c) => [c.id, c.rank])), [nextPath])
+
   const { summary } = graph
 
   return (
@@ -203,7 +212,51 @@ export default function ConceptMap() {
           <span className="scm-legend-item"><i className="scm-legend-dot is-case" />课堂案例</span>
           <span className="scm-legend-item"><i className="scm-legend-dot is-explorer" />小数据探索工坊</span>
         </div>
+
+        <button
+          type="button"
+          className={'scm-next-toggle' + (nextPathOn ? ' is-on' : '')}
+          data-testid="scm-next-toggle"
+          aria-pressed={nextPathOn}
+          onClick={() => setNextPathOn((v) => !v)}
+        >
+          <span className="scm-next-toggle-dot" aria-hidden="true" />
+          高亮推荐下一步路径
+        </button>
       </div>
+
+      {nextPathOn && (
+        <div className="scm-next-strip" role="region" aria-label="建议接下来探索" data-testid="scm-next-strip">
+          <div className="scm-next-strip-head">
+            <strong>{nextPath.allDone ? '图谱中的节点都已有学习记录' : '建议接下来探索：'}</strong>
+            <small>
+              依据本机记录：已完成 {nextPath.completedCount} / {nextPath.totalCount} 个节点
+              {nextPath.inProgressCount > 0 ? '，进行中 ' + nextPath.inProgressCount + ' 个' : ''}
+              {nextPath.isFreshStart ? '。尚无记录，从基础起点开始' : ''}
+            </small>
+          </div>
+          {nextPath.recommendations.length > 0 ? (
+            <ol className="scm-next-list">
+              {nextPath.recommendations.map((rec) => (
+                <li key={rec.id} className="scm-next-item" data-next-id={rec.id} data-next-rank={rec.rank}>
+                  <span className="scm-next-rank" aria-hidden="true">{rec.rank}</span>
+                  <div className="scm-next-copy">
+                    <button type="button" className="scm-next-title" onClick={() => handleSelectNode(rec.id)}>
+                      {rec.title}
+                    </button>
+                    <small>{rec.reasons.join('；')}</small>
+                  </div>
+                  <a className="scm-next-go" href={rec.href} data-testid={'scm-next-go-' + rec.id}>
+                    {rec.state === 'in-progress' ? '继续 →' : '前往 →'}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="scm-next-empty">可以回到已完成的案例补充修订记录，或在探索工坊继续对照模型。</p>
+          )}
+        </div>
+      )}
 
       {filterId === 'progress' && visibleNodes.length === 0 && (
         <div className="scm-empty-banner" role="status">
@@ -244,17 +297,34 @@ export default function ConceptMap() {
               ))}
             </g>
 
+            <defs>
+              <marker id="scm-next-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" className="scm-next-arrow-head" />
+              </marker>
+            </defs>
+
             {/* 贝塞尔曲线连接 */}
             <g className="scm-edges">
               {visibleEdges.map((edge) => {
                 const isConnected = activeId ? edge.from === activeId || edge.to === activeId : false
-                const isDimmed = Boolean(activeId) && !isConnected
+                const isNextEdge =
+                  nextPathOn && nextPath.pathEdgeIds.has(edge.id) && visibleNodeIds.has(edge.from) && visibleNodeIds.has(edge.to)
+                const isDimmed = (Boolean(activeId) && !isConnected) || (nextPathOn && !activeId && !isNextEdge)
                 const cls =
                   'scm-edge is-' +
                   edge.kind +
                   (isConnected ? ' is-highlighted' : '') +
-                  (isDimmed ? ' is-dimmed' : '')
-                return <path key={edge.id} className={cls} d={edge.path} data-edge-kind={edge.kind} />
+                  (isDimmed ? ' is-dimmed' : '') +
+                  (isNextEdge ? ' is-next-path' : '')
+                return (
+                  <path
+                    key={edge.id}
+                    className={cls}
+                    d={edge.path}
+                    data-edge-kind={edge.kind}
+                    markerEnd={isNextEdge ? 'url(#scm-next-arrow)' : undefined}
+                  />
+                )
               })}
             </g>
 
@@ -263,7 +333,10 @@ export default function ConceptMap() {
               {visibleNodes.map((node) => {
                 const isSelected = selectedId === node.id
                 const isNeighbor = Boolean(neighborSet && neighborSet.has(node.id) && node.id !== activeId)
-                const isDimmed = Boolean(neighborSet && !neighborSet.has(node.id))
+                const isNext = nextPathOn && nextVisibleIds.has(node.id)
+                const isNextSource = nextPathOn && !isNext && nextPath.sourceIds.includes(node.id)
+                const isDimmed =
+                  Boolean(neighborSet && !neighborSet.has(node.id)) || (nextPathOn && !activeId && !isNext && !isNextSource)
                 const statusLine = nodePrimaryStatus(node)
                 const kindClass = node.kind === 'card' ? 'is-' + node.level : 'is-' + node.kind
                 const cls =
@@ -272,7 +345,9 @@ export default function ConceptMap() {
                   (node.hasProgress ? ' has-progress' : '') +
                   (isSelected ? ' is-selected' : '') +
                   (isNeighbor ? ' is-neighbor' : '') +
-                  (isDimmed ? ' is-dimmed' : '')
+                  (isDimmed ? ' is-dimmed' : '') +
+                  (isNext ? ' is-next' : '') +
+                  (isNextSource ? ' is-next-source' : '')
 
                 return (
                   <g
@@ -296,7 +371,24 @@ export default function ConceptMap() {
                     onKeyDown={(event) => handleNodeKeyDown(event, node.id)}
                   >
                     <title>{node.title + ' — ' + node.summary}</title>
+                    {isNext && (
+                      <rect
+                        className="scm-node-next-halo"
+                        x={-6}
+                        y={-6}
+                        width={node.width + 12}
+                        height={node.height + 12}
+                        rx={15}
+                        aria-hidden="true"
+                      />
+                    )}
                     <rect className="scm-node-rect" x={0} y={0} width={node.width} height={node.height} rx={11} />
+                    {isNext && (
+                      <g className="scm-node-next-badge" aria-hidden="true">
+                        <circle cx={node.width - 2} cy={-2} r={11} />
+                        <text x={node.width - 2} y={2} textAnchor="middle">{nextRank.get(node.id)}</text>
+                      </g>
+                    )}
                     <rect className="scm-node-accent" x={0} y={10} width={4} height={node.height - 20} rx={2} />
                     <text className="scm-node-meta" x={14} y={22}>
                       {nodeKindTag(node)}

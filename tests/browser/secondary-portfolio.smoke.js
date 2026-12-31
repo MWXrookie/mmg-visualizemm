@@ -136,3 +136,81 @@ test('桌面端 1440px 与 1280px 浅色/深色主题均无横向溢出且导航
 
   expect(errors).toEqual([])
 })
+
+test('学习档案 2.0：6 维雷达、维度明细、示例档案预览与 A4 成长档案在浅色/深色与 1440/1280 下正常', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.goto(baseURL + '/#/secondary/portfolio')
+  await expect(page.getByTestId('spr-panel')).toBeVisible()
+  await expect(page.getByTestId('spr-svg')).toBeVisible()
+  await expect(page.locator('[data-testid="spr-svg"] .spr-axis-label')).toHaveCount(6)
+
+  // 空档案：所有维度为 0%
+  for (const axis of ['abstraction', 'relation', 'verification', 'bias', 'tradeoff', 'report']) {
+    await expect(page.getByTestId('spr-axis-' + axis)).toContainText('0%')
+  }
+
+  // 载入示例档案预览：直接打开 A4 预览，雷达随之更新
+  await page.getByTestId('spr-load-sample-preview').click()
+  await expect(page.getByTestId('spr-a4-preview')).toBeVisible()
+  await expect(page.getByTestId('sp-demo-banner')).toBeVisible()
+  await expect(page.getByTestId('spr-preview-sheet')).toContainText('学期建模成长档案')
+  await expect(page.getByTestId('spr-preview-sheet')).toContainText('四、修订记录')
+  await expect(page.locator('[data-testid="spr-preview-radar-svg"]')).toBeVisible()
+  const paperBg = await page.locator('.spr-a4-paper').evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(paperBg).toBe('rgb(255, 255, 255)')
+  await page.getByTestId('spr-a4-close').click()
+  await expect(page.getByTestId('spr-a4-preview')).toHaveCount(0)
+
+  // 点击维度查看明细
+  await page.getByTestId('spr-axis-relation').click()
+  await expect(page.getByTestId('spr-breakdown')).toContainText('关系建模')
+  await expect(page.getByTestId('spr-breakdown')).toContainText('计算方式')
+  await expect(page.getByTestId('spr-breakdown').locator('li[data-done="true"]').first()).toBeVisible()
+  await page.locator('[data-testid="spr-svg"] .spr-axis-label[data-axis="report"]').click()
+  await expect(page.getByTestId('spr-breakdown')).toContainText('报告表达')
+  await expect(page.getByTestId('spr-breakdown')).toContainText('修订')
+
+  const relationScore = await page.getByTestId('spr-axis-relation').locator('.spr-axis-row-score').innerText()
+  expect(relationScore).not.toBe('0%')
+
+  // 打印 / 导出 A4 成长档案按钮打开预览；Esc 关闭
+  await page.getByTestId('spr-open-a4').click()
+  await expect(page.getByTestId('spr-a4-preview')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('spr-a4-preview')).toHaveCount(0)
+
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 800 })
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
+      await page.waitForTimeout(120)
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+      expect(overflow, 'width=' + width + ' theme=' + theme).toBeLessThanOrEqual(1)
+      await page.getByTestId('spr-open-a4').click()
+      const overlayBg = await page.locator('.spr-a4-overlay').evaluate((el) => getComputedStyle(el).backgroundColor)
+      expect(overlayBg).toBe('rgb(230, 233, 228)')
+      const previewOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+      expect(previewOverflow).toBeLessThanOrEqual(1)
+      await page.getByTestId('spr-a4-close').click()
+    }
+  }
+
+  // 打印媒体：深色主题下打印稿仍为白底深字，且包含雷达
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('.sp-print-sheet')).toHaveCSS('visibility', 'visible')
+  await expect(page.locator('[data-testid="spr-print-radar-svg"]')).toHaveCSS('visibility', 'visible')
+  const sheetBox = await page.locator('.sp-print-sheet').boundingBox()
+  expect(sheetBox.y).toBeLessThan(40)
+  const printColors = await page.evaluate(() => ({
+    body: getComputedStyle(document.body).backgroundColor,
+    sheet: getComputedStyle(document.querySelector('.sp-print-sheet')).color,
+  }))
+  expect(printColors.body).toBe('rgb(255, 255, 255)')
+  expect(printColors.sheet).toBe('rgb(17, 24, 39)')
+  await page.emulateMedia({ media: 'screen' })
+
+  const text = await page.locator('.sp-page').innerText()
+  expect(text).not.toContain('猜一猜')
+  expect(errors).toEqual([])
+})

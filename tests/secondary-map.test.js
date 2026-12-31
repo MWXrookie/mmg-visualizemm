@@ -215,3 +215,65 @@ describe('graph filtering logic', () => {
     assert.equal(onlyProgress.visibleEdges.length, 1)
   })
 })
+
+describe('secondary concept map next-step recommendation', () => {
+  const allCards = SECONDARY_CARDS.map((c) => c.id)
+
+  it('recommends 3 starter nodes on an empty record, deterministically', async () => {
+    const { recommendNextPath } = await import('../web/src/secondary/map/nextPath.js')
+    const graph = buildConceptGraph({ progress: readSecondaryProgress(makeMemoryStorage()) })
+    assert.equal(graph.nodes.length, 19)
+    const a = recommendNextPath(graph)
+    const b = recommendNextPath(graph)
+    assert.deepEqual(a.recommendedIds, b.recommendedIds)
+    assert.equal(a.recommendations.length, 3)
+    assert.equal(a.isFreshStart, true)
+    assert.equal(a.recommendations[0].id, 'purchase-variables')
+    for (const rec of a.recommendations) {
+      assert.equal(rec.state, 'todo')
+      assert.ok(rec.reasons.length > 0)
+      assert.ok(rec.href.startsWith('#/secondary/'))
+    }
+  })
+
+  it('unlocks successors once prerequisites have records, and draws directional edges', async () => {
+    const { recommendNextPath } = await import('../web/src/secondary/map/nextPath.js')
+    const storage = makeMemoryStorage({ [SECONDARY_FAVORITES_KEY]: JSON.stringify(['purchase-variables']) })
+    const graph = buildConceptGraph({ progress: readSecondaryProgress(storage) })
+    const result = recommendNextPath(graph)
+    assert.ok(result.recommendedIds.includes('purchase-graph'))
+    assert.ok(!result.recommendedIds.includes('purchase-variables'), '已有记录的节点不再推荐')
+    assert.ok(!result.recommendedIds.includes('optimization-tradeoff'), '前置未满足的节点不推荐')
+    assert.ok(result.pathEdges.some((e) => e.from === 'purchase-variables' && e.to === 'purchase-graph'))
+    for (const rec of result.recommendations) assert.ok(rec.rank >= 1 && rec.rank <= 3)
+  })
+
+  it('prioritizes in-progress cases and returns nothing when every node has records', async () => {
+    const { recommendNextPath } = await import('../web/src/secondary/map/nextPath.js')
+    const { buildSamplePortfolio, applyPortfolioImport } = await import('../web/src/secondary/portfolio/portfolioData.js')
+    const storage = makeMemoryStorage()
+    applyPortfolioImport(buildSamplePortfolio(), 'replace', storage)
+    const partial = recommendNextPath(buildConceptGraph({ progress: readSecondaryProgress(storage) }))
+    assert.ok(partial.recommendations.length >= 2 && partial.recommendations.length <= 3)
+    assert.equal(partial.recommendations[0].id, 'case:senior-growth')
+    assert.equal(partial.recommendations[0].state, 'in-progress')
+
+    const fullStorage = makeMemoryStorage({ [SECONDARY_FAVORITES_KEY]: JSON.stringify(allCards) })
+    const full = recommendNextPath(buildConceptGraph({ progress: readSecondaryProgress(fullStorage) }))
+    assert.ok(full.recommendations.every((rec) => rec.kind !== 'card'), '全部知识卡已有记录后只推荐案例或工坊')
+
+    // 构造全部 19 个节点均已完成的进度对象
+    const base = readSecondaryProgress(fullStorage)
+    const cases = {}
+    for (const c of SECONDARY_CASES) cases[c.id] = { ...base.cases[c.id], started: true, step: 4, stepNumber: 5, hasConclusion: true }
+    const doneProgress = {
+      ...base,
+      cases,
+      explorer: { ...base.explorer, started: true, hasNote: true, rowCount: 6 },
+    }
+    const allDone = recommendNextPath(buildConceptGraph({ progress: doneProgress }))
+    assert.equal(allDone.allDone, true)
+    assert.equal(allDone.completedCount, 19)
+    assert.deepEqual(allDone.recommendations, [])
+  })
+})

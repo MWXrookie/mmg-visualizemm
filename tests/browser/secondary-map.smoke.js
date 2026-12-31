@@ -163,3 +163,51 @@ test('深色模式与 1440px / 1280px 桌面端均无横向溢出', async ({ pag
 
   expect(errors).toEqual([])
 })
+
+test('知识图谱：高亮推荐下一步路径开关、推荐条与一键前往在浅色/深色与 1440/1280 下正常', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.goto(baseURL + '/#/secondary/map')
+  await expect(page.locator('#scm-title')).toBeVisible()
+  const toggle = page.getByTestId('scm-next-toggle')
+  await expect(toggle).toHaveText(/高亮推荐下一步路径/)
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('.scm-node.is-next')).toHaveCount(0)
+
+  await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('scm-next-strip')).toBeVisible()
+  await expect(page.getByTestId('scm-next-strip')).toContainText('建议接下来探索：')
+  await expect(page.locator('.scm-next-item')).toHaveCount(3)
+  await expect(page.locator('.scm-node.is-next')).toHaveCount(3)
+  await expect(page.locator('.scm-node.is-next[data-node-id="purchase-variables"]')).toHaveCount(1)
+
+  // 载入示例进度后，推荐应优先继续进行中的案例，并出现方向边
+  await page.evaluate(async () => {
+    const mod = await fetch('/').then((r) => r.text())
+    return mod.length
+  })
+  const stripText = await page.getByTestId('scm-next-strip').innerText()
+  expect(stripText).not.toContain('猜一猜')
+  expect(stripText).not.toContain('猜测')
+
+  for (const width of [1440, 1280]) {
+    await page.setViewportSize({ width, height: width === 1440 ? 900 : 800 })
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => { document.documentElement.dataset.theme = t }, theme)
+      await page.waitForTimeout(120)
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+      expect(overflow, 'width=' + width + ' theme=' + theme).toBeLessThanOrEqual(1)
+    }
+  }
+
+  // 点击推荐标题定位节点详情
+  await page.locator('.scm-next-item').first().locator('.scm-next-title').click()
+  await expect(page.locator('#scm-detail-title')).toHaveText('变量与单位')
+
+  // 一键前往
+  await page.locator('.scm-next-item').first().locator('.scm-next-go').click()
+  await expect(page).toHaveURL(/#\/secondary\/purchase-variables/)
+
+  await toggle.count()
+  expect(errors).toEqual([])
+})

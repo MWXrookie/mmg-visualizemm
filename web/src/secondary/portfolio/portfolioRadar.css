@@ -1,0 +1,272 @@
+
+/* ===== 学习档案 2.0 · 6 维建模能力雷达 ===== */
+.spr-num { font-variant-numeric: tabular-nums; font-feature-settings: 'tnum' 1; }
+
+.spr-panel { position: relative; overflow: hidden; }
+.spr-head { align-items: flex-start; gap: 16px; }
+.spr-head-actions { display: flex; flex-wrap: wrap; gap: 10px; flex-shrink: 0; }
+
+.spr-body {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  gap: 18px;
+  margin-top: 14px;
+}
+
+.spr-chart-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--primary) 7%, transparent) 0%, transparent 60%),
+    var(--paper);
+}
+
+.spr-svg { width: 100%; max-width: 400px; height: auto; display: block; overflow: visible; }
+.spr-ring { fill: none; stroke: var(--border-strong); stroke-width: 1; opacity: 0.75; }
+.spr-ring.is-outer { stroke-width: 1.4; opacity: 1; }
+.spr-spoke { stroke: var(--border-strong); stroke-width: 1; opacity: 0.7; transition: stroke 160ms ease, stroke-width 160ms ease; }
+.spr-spoke.is-active { stroke: var(--primary); stroke-width: 2; opacity: 1; }
+.spr-ring-label { font-size: 9px; fill: var(--muted); font-variant-numeric: tabular-nums; opacity: 0.8; }
+
+.spr-data {
+  stroke: var(--primary);
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  transition: all 260ms ease;
+}
+.spr-vertex { fill: var(--surface); stroke: var(--primary); stroke-width: 2; transition: r 160ms ease; }
+.spr-vertex.is-active { fill: var(--primary); }
+
+.spr-axis-label { cursor: pointer; outline: none; }
+.spr-axis-hit { fill: transparent; }
+.spr-axis-name { font-size: 13px; font-weight: 600; fill: var(--fg); }
+.spr-axis-pill { fill: color-mix(in srgb, var(--primary) 10%, var(--surface)); stroke: color-mix(in srgb, var(--primary) 35%, transparent); stroke-width: 1; }
+.spr-axis-score { font-size: 11px; font-weight: 700; fill: var(--primary-strong); font-variant-numeric: tabular-nums; }
+.spr-axis-label.is-active .spr-axis-name { fill: var(--primary-strong); }
+.spr-axis-label.is-active .spr-axis-pill { fill: var(--primary); stroke: var(--primary); }
+.spr-axis-label.is-active .spr-axis-score { fill: var(--on-primary); }
+.spr-axis-label:focus-visible .spr-axis-pill { stroke: var(--primary); stroke-width: 2.5; }
+
+.spr-chart-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 16px;
+  width: 100%;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.spr-chart-foot strong { color: var(--fg); }
+.spr-chart-foot b { color: var(--primary-strong); }
+.spr-demo-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px dashed var(--border-strong);
+  font-size: 11.5px;
+}
+
+.spr-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.spr-axis-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.spr-axis-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.spr-axis-row:hover { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); }
+.spr-axis-row.is-active { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 7%, var(--surface)); }
+.spr-axis-row-name { font-weight: 600; white-space: nowrap; }
+.spr-axis-row-bar { position: relative; height: 6px; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.spr-axis-row-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 70%, transparent), var(--primary)); }
+.spr-axis-row-score { text-align: right; font-weight: 700; color: var(--primary-strong); }
+
+.spr-breakdown {
+  flex: 1;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  min-height: 180px;
+}
+.spr-breakdown-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.spr-breakdown h3 { margin: 0; font-size: 16px; color: var(--fg); }
+.spr-breakdown-score { font-size: 22px; font-weight: 700; color: var(--primary-strong); }
+.spr-breakdown-formula { margin: 6px 0 2px; font-size: 13px; color: var(--fg); }
+.spr-breakdown-basis { margin: 0 0 8px; font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+.spr-breakdown-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 260px; overflow: auto; }
+.spr-breakdown-list li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.spr-breakdown-list li.is-done { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+.spr-breakdown-list li.is-todo { color: var(--muted); }
+.spr-breakdown-list a { color: inherit; text-decoration: none; }
+.spr-breakdown-list a:hover { text-decoration: underline; }
+.spr-item-mark { font-weight: 700; color: var(--primary); text-align: center; }
+.spr-item-weight { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.spr-breakdown-list li.is-done .spr-item-weight { color: var(--primary-strong); font-weight: 600; }
+.spr-breakdown-empty p { margin: 8px 0 0; font-size: 13px; color: var(--muted); line-height: 1.65; }
+.spr-breakdown-note { font-size: 12.5px !important; }
+
+:root[data-theme='dark'] .spr-chart-card {
+  background:
+    radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--primary) 12%, transparent) 0%, transparent 62%),
+    #0f1a1d;
+}
+:root[data-theme='dark'] .spr-data { filter: drop-shadow(0 0 6px color-mix(in srgb, var(--primary) 55%, transparent)); }
+:root[data-theme='dark'] .spr-vertex { fill: #0f1a1d; }
+:root[data-theme='dark'] .spr-vertex.is-active { fill: var(--primary); }
+
+/* ===== A4 成长档案预览（屏幕上的隔离纸张预览） ===== */
+.spr-a4-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  flex-direction: column;
+  background: #e6e9e4;
+  color: #182f30;
+}
+.spr-a4-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 22px;
+  background: #ffffff;
+  border-bottom: 1px solid #d5ddd8;
+  box-shadow: 0 1px 3px rgb(17 18 20 / 6%);
+}
+.spr-a4-toolbar h2 { margin: 0; font-size: 16px; color: #0f172a; }
+.spr-a4-toolbar p { margin: 2px 0 0; font-size: 12.5px; color: #52696a; }
+.spr-a4-toolbar-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.spr-a4-btn {
+  padding: 7px 14px;
+  border-radius: 9px;
+  border: 1px solid #cbd5d1;
+  background: #ffffff;
+  color: #153d39;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.spr-a4-btn.is-primary { background: #07695f; border-color: #07695f; color: #ffffff; }
+.spr-a4-scroll { flex: 1; overflow: auto; padding: 26px 16px 40px; }
+.spr-a4-paper {
+  width: 794px;
+  max-width: 100%;
+  min-height: 1123px;
+  margin: 0 auto;
+  padding: 52px 56px;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #111827;
+  border-radius: 3px;
+  box-shadow: 0 2px 6px rgb(17 18 20 / 8%), 0 18px 48px rgb(17 18 20 / 14%);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.spr-a4-paper h1 { margin: 0 0 6px; font-family: var(--display); font-size: 26px; color: #0f172a; letter-spacing: 0.01em; }
+.spr-a4-kicker { font-size: 12px; letter-spacing: 0.08em; color: #0f766e; font-weight: 600; }
+.spr-a4-header { border-bottom: 2px solid #0f766e; padding-bottom: 12px; margin-bottom: 16px; }
+.spr-a4-meta { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 12.5px; color: #374151; }
+.spr-a4-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.spr-a4-stat { border: 1px solid #d6dee3; border-radius: 6px; padding: 8px 10px; }
+.spr-a4-stat small { display: block; font-size: 11px; color: #475569; }
+.spr-a4-stat strong { font-size: 17px; color: #0f172a; font-variant-numeric: tabular-nums; }
+.spr-a4-title { font-size: 15px; margin: 16px 0 8px; padding-bottom: 4px; border-bottom: 1px solid #d6dee3; color: #0f172a; }
+.spr-a4-radar-row { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: center; }
+.spr-a4-radar-row .spr-svg { max-width: 300px; }
+.spr-a4-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.spr-a4-table th, .spr-a4-table td { border-bottom: 1px solid #e2e8f0; padding: 5px 6px; text-align: left; vertical-align: top; }
+.spr-a4-table th { color: #475569; font-weight: 600; background: #f6f8f7; }
+.spr-a4-table td.num, .spr-a4-table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.spr-a4-case { border: 1px solid #d6dee3; border-radius: 6px; padding: 8px 12px; margin-bottom: 8px; break-inside: avoid; }
+.spr-a4-case h3 { margin: 0 0 4px; font-size: 13.5px; color: #0f172a; }
+.spr-a4-case p { margin: 2px 0; font-size: 12px; }
+.spr-a4-note { margin-top: 14px; font-size: 11.5px; color: #52696a; }
+
+/* 打印版雷达固定使用纸面配色，避免深色主题变量渗入打印稿 */
+.spr-svg.is-print .spr-ring, .spr-svg.is-print .spr-spoke { stroke: #94a3b8; }
+.spr-svg.is-print .spr-ring-label { fill: #64748b; }
+.spr-svg.is-print .spr-data { stroke: #0f766e; }
+.spr-svg.is-print .spr-vertex { fill: #ffffff; stroke: #0f766e; }
+.spr-svg.is-print .spr-axis-name { fill: #0f172a; }
+.spr-svg.is-print .spr-axis-pill { fill: #e6f4f1; stroke: #99c9c1; }
+.spr-svg.is-print .spr-axis-score { fill: #074d47; }
+.spr-svg.is-print .spr-axis-label { cursor: default; }
+
+.sp-print-radar { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 14px; align-items: center; break-inside: avoid; }
+.sp-print-radar .spr-svg { max-width: 280px; }
+.sp-print-radar-table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+.sp-print-radar-table th, .sp-print-radar-table td { border-bottom: 1px solid #e2e8f0; padding: 4px 6px; text-align: left; }
+.sp-print-radar-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+@media print {
+  .spr-a4-overlay { display: none !important; }
+  :root[data-theme='dark'] body,
+  :root[data-theme='dark'] .sp-page,
+  :root[data-theme='dark'] .sp-print-sheet {
+    background: #ffffff !important;
+    color: #111827 !important;
+  }
+  .sp-print-sheet, .sp-print-sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+@media (max-width: 1080px) {
+  .spr-body { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 案例工作台的全局打印样式会把 body * 设为 visibility: hidden；这里恢复学习档案 A4 打印稿的可见性并置于页面顶部 */
+@media print {
+  .sp-page .sp-print-sheet,
+  .sp-page .sp-print-sheet * {
+    visibility: visible !important;
+  }
+  .sp-page .sp-print-sheet {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: auto !important;
+    background: #ffffff !important;
+  }
+  body:has(.sp-page) .app-shell { display: block !important; }
+  body:has(.sp-page) .sidebar { display: none !important; }
+  body:has(.sp-page) .content,
+  body:has(.sp-page) .learning-entry,
+  body:has(.sp-page) .learning-entry-body,
+  body:has(.sp-page) .learning-secondary-wrap {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  .sp-print-sheet .spr-a4-case,
+  .sp-print-sheet .spr-a4-radar-row,
+  .sp-print-sheet tr { break-inside: avoid; }
+}
