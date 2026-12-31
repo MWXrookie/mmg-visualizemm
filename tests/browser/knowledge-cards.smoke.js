@@ -82,7 +82,7 @@ test('桌面工作台快速打开、学段切换与五篇探索实验', async ({
   await expect(page.getByRole('heading', { name: '中学生学习' })).toBeVisible()
   await button(page, '大学').click()
   await page.getByRole('navigation', { name: '个人学习区' }).getByRole('link', { name: '实验', exact: true }).click()
-  await expect(page.getByRole('navigation', {name:'知识卡片目录'}).getByRole('button')).toHaveCount(10)
+  await expect(page.getByRole('navigation', {name:'知识卡片目录'}).getByRole('button')).toHaveCount(8)
   await button(page, '收起工作区侧栏').click()
   await button(page, '首页').click()
   await expect(button(page, '展开工作区侧栏')).toBeVisible()
@@ -103,7 +103,7 @@ test('个人学习区无需建题即可查阅、收藏、切换实验与返回',
   await button(page, '收藏方法').click()
   await page.keyboard.press('Escape')
   await page.getByRole('link', { name: '实验', exact: true }).click()
-  await expect(nav.getByRole('button')).toHaveCount(10)
+  await expect(nav.getByRole('button')).toHaveCount(8)
   await snap(page, 'labs')
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('searchbox').fill('分层抽样')
@@ -129,7 +129,7 @@ test('个人学习区无需建题即可查阅、收藏、切换实验与返回',
   await expect(nav.getByRole('button')).toHaveCount(1)
   await page.goto(baseURL + '/#/university/experiments')
   await page.reload()
-  await expect(nav.getByRole('button')).toHaveCount(10)
+  await expect(nav.getByRole('button')).toHaveCount(8)
   await snap(page, 'labs-mobile')
   expect(await page.locator('.personal-space').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
   expect(writes).toEqual([])
@@ -143,20 +143,19 @@ test('大学实验按深度与关键词筛选，交叉前后可追溯且不改�
   await page.goto(baseURL + '/#/university/experiments')
   const entries = page.getByRole('navigation', { name: '知识卡片目录' }).getByRole('button')
   const depth = page.getByLabel('按学习深度筛选实验')
-  for (const [value, count] of [['brief', 2], ['foundation', 3], ['deep', 5]]) {
+  for (const [value, count] of [['foundation', 3], ['deep', 5]]) {
     await depth.selectOption(value)
     await expect(entries).toHaveCount(count)
   }
+  await expect(depth.locator('option[value="brief"]')).toHaveCount(0)
   await page.getByRole('searchbox').fill('中位数')
   await expect(entries).toHaveCount(0)
-  await depth.selectOption('brief')
-  await expect(entries).toHaveCount(1)
-  await expect(entries).toContainText('轻量概念 · 直观对照')
   await depth.selectOption('')
-  await expect(entries).toHaveCount(2)
+  await expect(entries).toHaveCount(1)
   await expect(entries.filter({ hasText: '方差与标准差' })).toHaveCount(1)
+  await expect(entries.filter({ hasText: /^中位数/ })).toHaveCount(0)
   await page.getByRole('searchbox').fill('')
-  await expect(entries).toHaveCount(10)
+  await expect(entries).toHaveCount(8)
   await snap(page, 'depth')
   await entries.filter({ hasText: '遗传算法' }).click()
   const guide = page.frameLocator('.u-explore')
@@ -304,7 +303,10 @@ test('大学分层：遗传算法查定义、回实验、从关联速查返回�
   await snap(page, 'ga-menu')
   await button(dialog.locator('.u-reading-links'), /整数/).click()
   await expect(dialog.locator('h2')).toContainText('整数')
-  await expect(dialog.locator('.u-brief .u-example')).toContainText('至少需要 3 辆')
+  const relatedExample = dialog.locator('.u-brief .u-example, .u-rich-case.u-example').first()
+  await expect(relatedExample).toBeVisible()
+  const relatedExampleText = await relatedExample.innerText()
+  expect(relatedExampleText.includes('至少需要 3 辆') || relatedExampleText.includes('四舍五入')).toBe(true)
   await snap(page, 'integer')
   await button(dialog, '上一张').click()
   await expect(frame.locator('#ev')).toContainText('第 1 代')
@@ -435,13 +437,13 @@ test('大学查阅：保留关键词跨库查找，例子与练习可键盘定�
   await page.keyboard.press('Escape')
   await search.fill('中位数')
   await page.locator('.u-entry').first().click()
-  const practice=page.frameLocator('.u-explore').locator('#practice')
+  const practice=dialog.locator('#rich-practice, .u-case, .u-rich-practice').first()
   await expect(practice).not.toBeEmpty()
   await button(dialog,'看练习').click()
   await expect(practice).toBeInViewport()
 })
 
-test('大学速查：66 条均可从学习目录打开并独立查阅概念、例子和推演', async ({ page }) => {
+test('大学速查：68 条均可从学习目录打开并独立查阅概念、例子和推演', async ({ page }) => {
   test.setTimeout(120_000)
   const writes = []
   page.on('request', r => {
@@ -449,19 +451,24 @@ test('大学速查：66 条均可从学习目录打开并独立查阅概念、�
   })
   await page.goto(baseURL + '/#/university')
   const list = page.locator('.u-entry:not(.is-lab)')
-  await expect(list).toHaveCount(66)
+  await expect(list).toHaveCount(68)
   const dialog = page.getByRole('dialog')
   for (const item of await list.all()) {
     const title = await item.locator('b').innerText()
     await item.click()
     await expect(dialog.locator('h2')).toHaveText(title)
-    await expect(dialog.locator('.u-brief > p:first-of-type')).not.toBeEmpty()
-    await expect(dialog.locator('.u-example')).toHaveText(/^例子.+/)
-    await expect(dialog.getByRole('heading', {name:'适用边界'})).toBeVisible()
-    const solution = dialog.locator('.u-case details')
+    const concept = dialog.locator('.u-brief > p:first-of-type, .u-rich-lead').first()
+    await expect(concept).not.toBeEmpty()
+    const example = dialog.locator('.u-example').first()
+    await expect(example).not.toBeEmpty()
+    if (await dialog.locator('.u-brief').count()) {
+      await expect(example).toHaveText(/^例子.+/)
+    }
+    await expect(dialog.getByRole('heading', { name: /^(适用边界|选型边界)$/ })).toBeVisible()
+    const solution = dialog.locator('.u-case details').first()
     await expect(solution).not.toHaveAttribute('open', '')
     await solution.locator('summary').click()
-    await expect(solution.locator('p')).not.toBeEmpty()
+    await expect(solution.locator('p').first()).not.toBeEmpty()
     await page.keyboard.press('Escape')
     await expect(item).toBeFocused()
   }
@@ -601,7 +608,7 @@ test('大学实验：七个模型、键盘操作、公式和计算反馈', async
   page.on('pageerror', (e) => errors.push(e.message))
   const nav = await start(page)
   const dialog = page.locator('dialog.u-dialog')
-  await expect(nav.getByRole('button')).toHaveCount(10)
+  await expect(nav.getByRole('button')).toHaveCount(8)
   await snap(page, 'library')
   for (const [name, control, value, expected] of [
     ['方差与标准差', '两端各偏离均值', 'End', '3.85'],
@@ -692,7 +699,7 @@ test('大学实验真实 Python 复算七组数据', async ({ page }) => {
 test('五篇探索可在工作台内连续阅读、跳转和交互', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(baseURL + '/#/university/experiments')
-  for (const title of ['遗传算法', '中位数', '线性回归', '相关性分析', '模拟退火']) {
+  for (const title of ['遗传算法', '线性回归', '相关性分析', '模拟退火']) {
     await page.locator('.u-entry').filter({ hasText: title }).first().click()
     const frame = page.frameLocator('.u-explore')
     await expect(frame.locator('#tabs')).toBeHidden()
@@ -742,8 +749,8 @@ test('大学速查：章节、搜索、旧收藏、关联阅读和窄屏深色�
   await page.getByPlaceholder('搜索知识卡片…').fill('卡方')
   await button(nav, /卡方独立性/).click()
   await expect(dialog).toContainText('期望频数')
-  await dialog.locator('.u-case summary').click()
-  await expect(dialog.locator('.u-case details p')).toBeVisible()
+  await dialog.locator('.u-case summary').first().click()
+  await expect(dialog.locator('.u-case details p').first()).toBeVisible()
   await snap(page, 'quick')
   await button(dialog, /返回卡片/).click()
   await page.reload()
@@ -763,9 +770,9 @@ test('窄屏从大学实验回题不写入，补充到已有卡片保留原判�
   await page.setViewportSize({ width:390, height:844 })
   await page.addInitScript(value => localStorage.setItem('mmg_current_ws_v1', value), id)
   const open = async () => {
-    await page.goto(baseURL + '/#/university/experiments')
+    await page.goto(baseURL + '/#/university')
     await page.getByRole('searchbox').fill('残差')
-    await page.locator('.u-entry').filter({hasText:'残差'}).first().click()
+    await page.locator('.u-entry').filter({ has: page.locator('b', { hasText: /^残差$/ }) }).click()
     await expect(page.locator('.u-target')).toHaveText(title)
   }
   await open()
@@ -1030,4 +1037,24 @@ test('大学 v3：按问题特征筛方法、Ctrl+K 全量检索、AI 面板鼠�
       expect(overflow, `horizontal overflow at ${vp.width}x${vp.height} on ${hash}`).toBe(false)
     }
   }
+})
+
+test('中位数与残差迁回知识卡：旧实验室深链平滑重定向、原生微交互与旧收藏零断链', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('mmg_favs_v1', JSON.stringify(['median', 'residual-basics', 'linear-regression']))
+  })
+  await page.goto(baseURL + '/#/university/experiments?cardId=median')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('h2')).toHaveText('中位数')
+  await expect(dialog.locator('.u-migrated-notice')).toContainText('已迁回知识卡片')
+  await expect(dialog.locator('iframe')).toHaveCount(0)
+  await expect(dialog.locator('.u-median')).toBeVisible()
+  await button(dialog, '小赵涨到 10 万').click()
+  await expect(dialog.locator('.u-median .u-metrics')).toContainText('5,000 元')
+  await expect(dialog.locator('.u-median .u-metrics')).toContainText('23,600 元')
+  await button(dialog, /返回卡片/).click()
+  await button(page, '我的收藏').click()
+  const favEntries = page.getByRole('navigation', { name: '知识卡片目录' }).getByRole('button')
+  await expect(favEntries).toHaveCount(3)
+  await expect(page.getByText('已归档收藏')).toHaveCount(0)
 })

@@ -6,20 +6,77 @@ import { IconStar, IconPlus, IconRefresh } from '../components/Icons.jsx'
 import { InlineErrorBoundary } from '../components/ErrorBoundary.jsx'
 import { loadFavorites, saveFavorites } from '../store.js'
 import { chapters, sources } from '../university/guide.js'
-import { cards, CARD_STARTER_IDS, EXPERIMENT_DEPTHS, CARD_BY_ID, PROBLEM_TRAITS, matchesProblemTrait, archivedTitles, companion } from '../university/catalog.js'
+import { cards, CARD_STARTER_IDS, LAB_CATALOG_IDS, INLINE_INTERACTIVE_IDS, CARD_ID_ALIASES, resolveCardId, EXPERIMENT_DEPTHS, CARD_BY_ID, PROBLEM_TRAITS, matchesProblemTrait, archivedTitles, companion } from '../university/catalog.js'
 import { labs } from '../university/Lab.jsx'
 import { dispatchExperiment } from '../lib/moExperiment.js'
 import '../university/studio.css'
+import { getRichCard } from '../university/cards-rich/index.js'
+import { RichCardBody } from '../university/RichCardBody.jsx'
+import { EXTRA_UNIVERSITY_LABS, EXTRA_LAB_BY_ID, ExtraUniversityLabView } from '../university/ExtraUniversityLabs.jsx'
+import { BATCH2_UNIVERSITY_LABS, BATCH2_LAB_BY_ID, Batch2UniversityLabView } from '../university/Batch2UniversityLabs.jsx'
+import { BATCH3_UNIVERSITY_LABS, BATCH3_LAB_BY_ID, Batch3UniversityLabView } from '../university/Batch3UniversityLabs.jsx'
+import { BATCH4_UNIVERSITY_LABS, BATCH4_LAB_BY_ID, Batch4UniversityLabView } from '../university/Batch4UniversityLabs.jsx'
+import '../university/batch2-labs.css'
+import '../university/batch3-labs.css'
+import '../university/batch4-labs.css'
+
+export const ALL_NEW_UNIVERSITY_LABS = [
+  ...EXTRA_UNIVERSITY_LABS,
+  ...BATCH2_UNIVERSITY_LABS,
+  ...BATCH3_UNIVERSITY_LABS,
+  ...BATCH4_UNIVERSITY_LABS,
+]
+export const NEW_LAB_BY_ID = new Map(ALL_NEW_UNIVERSITY_LABS.map((lab) => [lab.cardId, lab]))
+
+/** 与 catalog.INLINE_INTERACTIVE_IDS 保持一致；迁回知识卡的轻量概念不进双视图/实验室目录 */
+export const INLINE_CONCEPT_CARD_IDS = new Set(INLINE_INTERACTIVE_IDS)
+
+export function hasLegacyLabAndRich(cardObj) {
+  return Boolean(
+    cardObj &&
+    !INLINE_CONCEPT_CARD_IDS.has(cardObj.id) &&
+    (cardObj.exp || cardObj.lesson) &&
+    getRichCard(cardObj.id),
+  )
+}
+
+function defaultViewFor(cardId) {
+  return hasLegacyLabAndRich(CARD_BY_ID.get(cardId)) ? 'lab' : 'card'
+}
+
+function renderNewUniversityLabView({ cardId, onReturnToCard, onUseConclusion }) {
+  if (EXTRA_LAB_BY_ID.has(cardId)) {
+    return <ExtraUniversityLabView cardId={cardId} onReturnToCard={onReturnToCard} onUseConclusion={onUseConclusion} />
+  }
+  if (BATCH2_LAB_BY_ID.has(cardId)) {
+    return <Batch2UniversityLabView cardId={cardId} onReturnToCard={onReturnToCard} onUseConclusion={onUseConclusion} />
+  }
+  if (BATCH3_LAB_BY_ID.has(cardId)) {
+    return <Batch3UniversityLabView cardId={cardId} onReturnToCard={onReturnToCard} onUseConclusion={onUseConclusion} />
+  }
+  if (BATCH4_LAB_BY_ID.has(cardId)) {
+    return <Batch4UniversityLabView cardId={cardId} onReturnToCard={onReturnToCard} onUseConclusion={onUseConclusion} />
+  }
+  return null
+}
 
 export {
   CARD_BY_ID,
   CARD_STARTER_IDS,
+  LAB_CATALOG_IDS,
+  INLINE_INTERACTIVE_IDS,
+  CARD_ID_ALIASES,
+  resolveCardId,
   getCardWorkflow,
   methodThinkingPrompt,
   findConceptMatches,
   findConcepts,
   findConcept,
 } from '../university/catalog.js'
+const LAB_DEPTH_ENTRIES = Object.entries(EXPERIMENT_DEPTHS).filter(([value]) =>
+  LAB_CATALOG_IDS.some((id) => CARD_BY_ID.get(id)?.learning?.depth === value),
+)
+
 export const ALL_CARD_IDS = cards.map((c) => c.id)
 const CARD_SEARCH_HAYSTACK = new Map(
   cards.map((c) => [
@@ -54,7 +111,8 @@ function useStars() {
   return useSyncExternalStore(subscribe, starSnapshot)
 }
 function Star({ id }) {
-  const saved = useStars().includes(id)
+  const resolvedId = resolveCardId(id)
+  const saved = useStars().includes(resolvedId)
   return (
     <button
       type="button"
@@ -62,7 +120,7 @@ function Star({ id }) {
       aria-pressed={saved}
       onClick={() => {
         const old = loadFavorites()
-        saveFavorites(saved ? old.filter((x) => x !== id) : [...new Set([...old, id])])
+        saveFavorites(saved ? old.filter((x) => resolveCardId(x) !== resolvedId) : [...new Set([...old.map(resolveCardId), resolvedId])])
         window.dispatchEvent(new Event('mmg-stars'))
       }}
     >
@@ -103,11 +161,11 @@ function Drawing({ id }) {
   )
 }
 
-function Experiment({ card, scope, onUseConclusion }) {
+function Experiment({ card, scope, onUseConclusion, inline = false }) {
   const [labFirst, setLabFirst] = useState(scope === 'experiment')
   const [choice, choose] = useState(null),
     [reset, restart] = useState(0)
-  const e = card.exp,
+  const e = card.exp || card.inlineExp,
     Lab = labs[card.id]
   const formulaHtml = useMemo(
     () => katex.renderToString(e.formula, { displayMode: true, throwOnError: false }),
@@ -142,9 +200,9 @@ function Experiment({ card, scope, onUseConclusion }) {
     </section>
   )
   const bench = (
-    <section key="bench" className="u-bench">
+    <section key="bench" id={inline ? 'inline-lab' : undefined} className="u-bench">
       <div className="u-bench-top">
-        <h3>交互实验</h3>
+        <h3>{inline ? '卡片微交互' : '交互实验'}</h3>
         <button onClick={() => restart(reset + 1)}>
           <IconRefresh size={14} />
           重置
@@ -249,7 +307,7 @@ function ExploreLesson({card, onClose, scope, active, onUseConclusion}) {
 }
 
 function relatedIds(card) {
-  return card.exp?.related || cards
+  return card.exp?.related || card.inlineExp?.related || cards
     .filter(c => c.chapter === card.chapter && c.id !== card.id)
     .sort((a, b) => Number(!!b.exp) - Number(!!a.exp))
     .slice(0, 3)
@@ -285,14 +343,22 @@ function ReadingMenu({card, visit}) {
   )
 }
 
-export function Reader({ initial, initialAction, scope, onClose, returnLabel = '返回卡片', studyTarget, onAddToBreakdown = studyTarget?.preview, onPlaceMethod, deposited }) {
+export function Reader({ initial, initialAction, initialView, scope, migratedNotice = false, onClose, returnLabel = '返回卡片', studyTarget, onAddToBreakdown = studyTarget?.preview, onPlaceMethod, deposited }) {
   const dialog = useRef(null),
     scroll = useRef(null),
     heading = useRef(null),
     label = useId()
-  const [trail, setTrail] = useState([initial]),
-    [notes, setNotes] = useState({})
+  const resolvedInitial = resolveCardId(initial)
+  const [trail, setTrail] = useState([resolvedInitial]),
+    [notes, setNotes] = useState({}),
+    [labModes, setLabModes] = useState(() => {
+      if (initialView === 'lab' && NEW_LAB_BY_ID.has(resolvedInitial)) return { [resolvedInitial]: 'lab' }
+      if (initialView === 'card' && hasLegacyLabAndRich(CARD_BY_ID.get(resolvedInitial))) return { [resolvedInitial]: 'card' }
+      return {}
+    }),
+    [returnedFromLab, setReturnedFromLab] = useState({})
   const positions = useRef(new Map())
+  const labScrollPositions = useRef(new Map())
   const id = trail.at(-1),
     card = CARD_BY_ID.get(id)
   const note = notes[id] || ''
@@ -305,12 +371,19 @@ export function Reader({ initial, initialAction, scope, onClose, returnLabel = '
       dispatchExperiment(el, opening.current)
       opening.current = null
     }
+    if (migratedNotice || (scope === 'experiment' && CARD_BY_ID.get(resolvedInitial)?.inlineInteractive)) {
+      const inlineTarget = el.querySelector('#inline-lab')
+      inlineTarget?.scrollIntoView({ block: 'start' })
+    }
     return () => { if (el.open) el.close() }
   }, [])
   useLayoutEffect(() => {
     if (!scroll.current) return
     const saved = positions.current.get(id)
-    scroll.current.scrollTop = saved?.top ?? 0
+    const scrollToInline = !saved && id === resolvedInitial &&
+      (migratedNotice || (scope === 'experiment' && CARD_BY_ID.get(id)?.inlineInteractive))
+    // 旧深链迁回时，上一个 layout effect 已把视图滚到 #inline-lab；这里不能再无条件归零。
+    if (!scrollToInline) scroll.current.scrollTop = saved?.top ?? 0
     const focus = saved?.trigger?.isConnected ? saved.trigger : heading.current
     focus?.focus({ preventScroll: true })
     positions.current.delete(id)
@@ -323,6 +396,12 @@ export function Reader({ initial, initialAction, scope, onClose, returnLabel = '
     setTrail(index < 0 ? [...trail, other] : trail.slice(0, index + 1))
   }
   function jump(section) {
+    // 新实验室视图下，「看概念 / 查定义 / 看练习」先切回知识卡（保留实验进度返回条），再定位到对应区块。
+    if (currentExtraLab && currentViewMode === 'lab' && (section === 'theory' || section === 'practice' || section === 'example')) {
+      const anchor = section === 'practice' ? '#rich-practice, .u-case' : section === 'example' ? '#rich-case, .u-example' : '#rich-formula, .u-principle'
+      switchView(id, 'card', { anchor })
+      return
+    }
     const article = scroll.current?.querySelector('article:not([hidden])')
     if (!article) return
     const frame = article.querySelector('iframe:not([hidden])')
@@ -336,6 +415,47 @@ export function Reader({ initial, initialAction, scope, onClose, returnLabel = '
     target.focus({preventScroll: true})
     target.scrollIntoView({block: 'start'})
   }
+  function switchView(cardId, mode, options = {}) {
+    const prevMode = labModes[cardId] || defaultViewFor(cardId)
+    if (prevMode === 'lab' && mode === 'card' && scroll.current) {
+      labScrollPositions.current.set(cardId, scroll.current.scrollTop)
+      setReturnedFromLab((prev) => ({ ...prev, [cardId]: { anchor: options.anchor || '#rich-formula' } }))
+    } else if (mode === 'lab') {
+      setReturnedFromLab((prev) => {
+        if (!prev[cardId]) return prev
+        const next = { ...prev }
+        delete next[cardId]
+        return next
+      })
+    }
+    setLabModes((prev) => ({ ...prev, [cardId]: mode }))
+    requestAnimationFrame(() => {
+      if (!scroll.current) return
+      const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      if (mode === 'card') {
+        const preferred = options.anchor
+          ? options.anchor.split(',').map((part) => part.trim()).filter(Boolean)
+              .map((part) => scroll.current.querySelector(part)).find(Boolean)
+          : null
+        const target = preferred || scroll.current.querySelector('#rich-formula, .u-principle, .u-brief h3')
+        if (target) {
+          target.tabIndex = -1
+          target.scrollIntoView({ block: 'start', behavior: reducedMotion ? 'auto' : 'smooth' })
+          target.focus({ preventScroll: true })
+          target.classList.add('is-anchor-hit')
+          setTimeout(() => target.classList.remove('is-anchor-hit'), reducedMotion ? 1200 : 900)
+        } else {
+          scroll.current.scrollTop = 0
+        }
+      } else {
+        const savedTop = labScrollPositions.current.get(cardId)
+        scroll.current.scrollTop = typeof savedTop === 'number' ? savedTop : 0
+      }
+    })
+  }
+  const currentExtraLab = NEW_LAB_BY_ID.get(id)
+  const currentLegacyDual = hasLegacyLabAndRich(card)
+  const currentViewMode = currentExtraLab || currentLegacyDual ? (labModes[id] || defaultViewFor(id)) : 'card'
   function add() {
     if (!card) return
     onClose()
@@ -387,8 +507,19 @@ export function Reader({ initial, initialAction, scope, onClose, returnLabel = '
           <span className="u-space" aria-hidden="true">{card.title}</span>
           <div className="u-row u-jumps" role="group" aria-label="阅读定位">
             <button onClick={() => jump('theory')}>{card.learning ? '查定义' : '看概念'}</button>
-            {card.learning ? <button onClick={() => jump('lab')}>做实验</button>
-              : <button onClick={() => jump('example')}>看例子</button>}
+            {currentLegacyDual ? (
+              <>
+                <button onClick={() => (currentViewMode === 'lab' ? jump('lab') : switchView(id, 'lab'))}>做实验</button>
+                <button onClick={() => switchView(id, currentViewMode === 'lab' ? 'card' : 'lab')}>
+                  {currentViewMode === 'lab' ? '完整知识卡片' : '建模实验室'}
+                </button>
+              </>
+            ) : card.learning ? <button onClick={() => jump('lab')}>做实验</button>
+              : currentExtraLab ? (
+                <button onClick={() => switchView(id, currentViewMode === 'lab' ? 'card' : 'lab')}>
+                  {currentViewMode === 'lab' ? '看卡片公式' : '做实验'}
+                </button>
+              ) : <button onClick={() => jump('example')}>看例子</button>}
             <button onClick={() => jump('practice')}>看练习</button>
             <ReadingMenu card={card} visit={visit} />
           </div>
@@ -399,7 +530,10 @@ export function Reader({ initial, initialAction, scope, onClose, returnLabel = '
           {trail.filter(item => CARD_BY_ID.has(item)).map(item => (
             <InlineErrorBoundary key={item} resetKey={item} title="知识卡片内容加载出错">
               <ReaderArticle card={CARD_BY_ID.get(item)} active={item === id}
-                {...{scope, label, heading, onClose, onAddToBreakdown, onPlaceMethod, visit}}
+                {...{scope, migratedNotice: migratedNotice && item === trail[0], label, heading, onClose, onAddToBreakdown, onPlaceMethod, visit}}
+                viewMode={NEW_LAB_BY_ID.has(item) || hasLegacyLabAndRich(CARD_BY_ID.get(item)) ? (labModes[item] || defaultViewFor(item)) : 'card'}
+                hasSavedLabProgress={Boolean(returnedFromLab[item])}
+                onSwitchView={(mode, options) => switchView(item, mode, options)}
                 note={notes[item] || ''} editNote={value => setNotes(old => ({...old, [item]: value}))} />
             </InlineErrorBoundary>
           ))}
@@ -439,7 +573,8 @@ export function Reader({ initial, initialAction, scope, onClose, returnLabel = '
   )
 }
 
-function ReaderArticle({ card, active, label, heading, scope, onClose, onAddToBreakdown, onPlaceMethod, visit, note, editNote }) {
+function ReaderArticle({ card, active, label, heading, scope, migratedNotice = false, onClose, onAddToBreakdown, onPlaceMethod, visit, note, editNote, viewMode = 'card', hasSavedLabProgress = false, onSwitchView }) {
+  const [briefPracticeSkipped, setBriefPracticeSkipped] = useState(false)
   const onUseConclusion = onAddToBreakdown && ((conclusion, button) => {
     const entry = '实验观察（示例） · ' + conclusion.trim()
     if (!note.split('\n').includes(entry)) editNote(note ? note + '\n' + entry : entry)
@@ -447,39 +582,168 @@ function ReaderArticle({ card, active, label, heading, scope, onClose, onAddToBr
     field?.focus({ preventScroll:true })
     field?.scrollIntoView({ block:'center' })
   })
-  const {exp: e} = card
+  const e = card.exp || card.inlineExp
   const chapter = chapters[card.chapter]
   const related = relatedIds(card)
+  const rich = getRichCard(card.id)
+  const extraLab = NEW_LAB_BY_ID.get(card.id)
+  const legacyDual = hasLegacyLabAndRich(card)
+  const isInlineConceptCard = Boolean((card.inlineInteractive || INLINE_CONCEPT_CARD_IDS.has(card.id)) && (rich || e))
+  const inExtraLab = Boolean(extraLab && viewMode === 'lab')
+  const inLegacyCard = Boolean(legacyDual && viewMode === 'card')
   return (
     <article hidden={!active} data-mo-card={card.id}>
       <div className="u-byline">
-        {card.learning ? EXPERIMENT_DEPTHS[card.learning.depth] + '　/　' + card.learning.approach
+        {isInlineConceptCard
+          ? '知识卡 · 内嵌微交互　/　' + chapter.title + '　·　' + { A: '基础', B: '常用', C: '专题' }[card.level]
+          : card.learning ? EXPERIMENT_DEPTHS[card.learning.depth] + '　/　' + card.learning.approach
           : '速查　/　' + chapter.title + '　·　' + { A: '基础', B: '常用', C: '专题' }[card.level]}
       </div>
       {active && <h2 id={label} ref={heading} tabIndex={-1}>
         {card.title}
       </h2>}
-      {!card.lesson && <p className="u-question">{card.question}</p>}
-      {card.lesson ? (
+      {(migratedNotice || (scope === 'experiment' && isInlineConceptCard)) && (
+        <p className="u-migrated-notice" role="status">
+          该概念已迁回知识卡片，下方微交互可直接使用。
+        </p>
+      )}
+      {(!card.lesson || inLegacyCard || isInlineConceptCard) && <p className="u-question">{card.question}</p>}
+      {legacyDual && (
+        <div className="u-dual-view-bar" role="region" aria-label="知识卡片与建模实验室双视图切换" data-dual-view={card.id}>
+          <span className="u-dual-view-hint">本条目同时提供交互实验与完整富内容知识卡，可随时一键切换。</span>
+          <div className="u-dual-view-tabs" role="group" aria-label="视图切换">
+            <button
+              type="button"
+              className={'u-dual-view-btn' + (viewMode === 'lab' ? ' is-active' : '')}
+              aria-pressed={viewMode === 'lab'}
+              onClick={() => onSwitchView?.('lab')}
+            >
+              建模实验室
+            </button>
+            <button
+              type="button"
+              className={'u-dual-view-btn' + (viewMode === 'card' ? ' is-active' : '')}
+              aria-pressed={viewMode === 'card'}
+              onClick={() => onSwitchView?.('card')}
+            >
+              完整知识卡片
+            </button>
+          </div>
+        </div>
+      )}
+      {!inExtraLab && (extraLab || inLegacyCard) && hasSavedLabProgress && (
+        <div className="u-lab-return-banner" role="status" aria-live="polite">
+          <div className="u-lab-return-copy">
+            <span className="u-rich-pill">已保留实验进度</span>
+            <span>查阅公式或选型边界后，可一键回到刚才的实验位置与参数状态。</span>
+          </div>
+          <button
+            type="button"
+            className="u-primary u-lab-return-btn"
+            onClick={() => onSwitchView?.('lab')}
+          >
+            回到刚才的实验位置 →
+          </button>
+        </div>
+      )}
+      {inExtraLab ? (
+        renderNewUniversityLabView({
+          cardId: card.id,
+          onReturnToCard: (anchor) => onSwitchView?.('card', { anchor: typeof anchor === 'string' ? anchor : '#rich-formula' }),
+          onUseConclusion,
+        })
+      ) : inLegacyCard ? (
+        <RichCardBody
+          card={card}
+          rich={rich}
+          visit={visit}
+          hasLab={true}
+          labTitle={card.title + ' · 建模实验室'}
+          practice={card.practice}
+          onEnterLab={() => onSwitchView?.('lab')}
+        />
+      ) : isInlineConceptCard ? (
+        <>
+          {rich ? (
+            <RichCardBody
+              card={card}
+              rich={rich}
+              visit={visit}
+              hasLab={false}
+              practice={card.practice}
+            />
+          ) : null}
+          {e && (
+            <section className="u-inline-micro-exp" aria-label="卡内轻量微交互">
+              <Experiment card={card} scope={scope} onUseConclusion={onUseConclusion} inline={true}/>
+            </section>
+          )}
+        </>
+      ) : card.lesson ? (
         <ExploreLesson card={card} scope={scope} onClose={onClose} active={active} onUseConclusion={onUseConclusion}/>
       ) : e ? (
         <Experiment card={card} scope={scope} onUseConclusion={onUseConclusion}/>
+      ) : rich ? (
+        <RichCardBody
+          card={card}
+          rich={rich}
+          visit={visit}
+          hasLab={Boolean(extraLab)}
+          labTitle={extraLab?.title}
+          practice={card.practice}
+          onEnterLab={extraLab ? () => onSwitchView?.('lab') : undefined}
+        />
       ) : (
         <section className="u-brief">
-          <h3>概念</h3>
+          <h3 id="rich-formula" tabIndex={-1}>概念</h3>
           <p>{card.definition}</p>
           <p className="u-example"><strong>例子</strong>{card.example}</p>
-          <div className="u-pair">
+          <div className="u-pair" id="rich-boundaries" tabIndex={-1}>
             <div><h3>适用条件</h3><p>{card.when}</p></div>
             <div><h3>适用边界</h3><p>{card.cautions}</p></div>
           </div>
-          <div className="u-case">
-            <small>应用练习</small>
-            <h3>{card.practice[0]}</h3>
-            <details>
-              <summary>查看推理过程</summary>
-              <p>{card.practice[1]}</p>
-            </details>
+          {extraLab && (
+            <div className="u-rich-lab-cta" aria-label="进入建模实验室">
+              <div className="u-rich-lab-cta-copy">
+                <span className="u-rich-pill">{extraLab.badge}</span>
+                <h3>{extraLab.title}</h3>
+                <p>{extraLab.summary}</p>
+              </div>
+              <button
+                type="button"
+                className="u-primary u-rich-lab-btn"
+                onClick={() => onSwitchView?.('lab')}
+              >
+                进入建模实验室 →
+              </button>
+            </div>
+          )}
+          <div className={'u-case' + (briefPracticeSkipped ? ' is-skipped' : '')}>
+            <div className="u-case-head">
+              <div className="u-rich-practice-meta">
+                <small>应用练习</small>
+                <span className="u-rich-pill subtle">可跳过 · 不强制打分</span>
+              </div>
+              <button
+                type="button"
+                className="u-rich-skip-btn"
+                aria-expanded={!briefPracticeSkipped}
+                onClick={() => setBriefPracticeSkipped((v) => !v)}
+              >
+                {briefPracticeSkipped ? '展开练习' : '跳过此练习'}
+              </button>
+            </div>
+            {briefPracticeSkipped ? (
+              <p className="u-rich-skip-note">已跳过本节应用练习，可随时展开或继续实验。</p>
+            ) : (
+              <>
+                <h3>{card.practice[0]}</h3>
+                <details>
+                  <summary>查看推理过程（默认折叠）</summary>
+                  <p>{card.practice[1]}</p>
+                </details>
+              </>
+            )}
           </div>
           <details>
             <summary>延伸阅读 · 本章案例</summary>
@@ -489,7 +753,7 @@ function ReaderArticle({ card, active, label, heading, scope, onClose, onAddToBr
           </details>
         </section>
       )}
-      {e && !card.lesson && (
+      {e && !card.lesson && !isInlineConceptCard && (
         <section className="u-pair">
           <div>
             <h3>什么时候用</h3>
@@ -501,7 +765,7 @@ function ReaderArticle({ card, active, label, heading, scope, onClose, onAddToBr
           </div>
         </section>
       )}
-      {e && !card.lesson && (
+      {e && !card.lesson && !isInlineConceptCard && (
         <section className="u-case">
           <small>应用练习</small>
           <h3>{e.transfer}</h3>
@@ -575,18 +839,23 @@ export function KnowledgeLibrary({
     [chapter, setChapter] = useState(''),
     [trait, setTrait] = useState(''),
     [depth, setDepth] = useState(''),
-    [active, open] = useState(null),
+    [active, setActive] = useState(null),
+    [activeView, setActiveView] = useState(undefined),
     [starterOpen, setStarterOpen] = useState(true)
+  const open = (cardId, view) => {
+    setActiveView(view)
+    setActive(cardId)
+  }
   const stars = useStars()
   const term = query.trim().toLowerCase()
   const experimentsOnly = scope === 'experiment' || (tab === '实验' && !term)
   const inCollection = tab === '我的收藏'
   const starSet = useMemo(() => new Set(stars), [stars])
   const visible = useMemo(() => {
-    const list = experimentsOnly ? CARD_STARTER_IDS.map((id) => CARD_BY_ID.get(id)).filter(Boolean) : cards
+    const list = experimentsOnly ? LAB_CATALOG_IDS.map((id) => CARD_BY_ID.get(id)).filter(Boolean) : cards
     const filtered = list.filter(
       (c) =>
-        (!inCollection || starSet.has(c.id)) &&
+        (!inCollection || starSet.has(c.id) || [...starSet].some((id) => resolveCardId(id) === c.id)) &&
         (tab !== '全部方法' || !chapter || String(c.chapter) === chapter) &&
         (tab !== '全部方法' || !trait || matchesProblemTrait(c, trait)) &&
         (!experimentsOnly || !depth || c.learning?.depth === depth) &&
@@ -619,7 +888,7 @@ export function KnowledgeLibrary({
     () =>
       stars.filter(
         (id) =>
-          !CARD_BY_ID.has(id) &&
+          !CARD_BY_ID.has(resolveCardId(id)) &&
           typeof archivedTitles[id] === 'string' &&
           archivedTitles[id].toLowerCase().includes(term),
       ),
@@ -647,7 +916,7 @@ export function KnowledgeLibrary({
         {experimentsOnly ? (
           <select aria-label="按学习深度筛选实验" value={depth} onChange={(ev) => setDepth(ev.target.value)}>
             <option value="">全部深度</option>
-            {Object.entries(EXPERIMENT_DEPTHS).map(([value, label]) => (
+            {LAB_DEPTH_ENTRIES.map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
@@ -744,12 +1013,46 @@ export function KnowledgeLibrary({
           )}
         </section>
       )}
+      {experimentsOnly && (() => {
+        const matchingExtra = ALL_NEW_UNIVERSITY_LABS.filter((lab) => {
+          const cardObj = CARD_BY_ID.get(lab.cardId)
+          if (!cardObj) return false
+          if (depth && lab.depth !== depth) return false
+          if (!term) return true
+          const hay = (lab.title + ' ' + lab.summary + ' ' + (CARD_SEARCH_HAYSTACK.get(lab.cardId) || '')).toLowerCase()
+          return hay.includes(term)
+        })
+        if (!matchingExtra.length) return null
+        return (
+          <section className="u-extra-labs-shelf" aria-label="新增总纲建模实验室">
+            <div className="u-extra-labs-head">
+              <h2>专题建模实验室（卡片 ⇄ 实验原位往返）</h2>
+              <span>{matchingExtra.length} 项深度交互 · 支持返回卡片查公式并保留进度</span>
+            </div>
+            <div className="u-extra-labs-grid">
+              {matchingExtra.map((lab) => (
+                <button
+                  key={lab.id}
+                  type="button"
+                  className="u-extra-lab-card"
+                  onClick={() => open(lab.cardId, 'lab')}
+                >
+                  <span className="u-extra-lab-badge">{lab.badge} · {lab.approach}</span>
+                  <strong>{lab.title}</strong>
+                  <p>{lab.summary}</p>
+                  <span className="u-extra-lab-go" aria-hidden="true">进入实验室 →</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )
+      })()}
       <nav aria-label="知识卡片目录">
         {visible.map((c) => (
           <button
             key={c.id}
             type="button"
-            className={'kl-entry u-entry' + (c.exp || c.lesson ? ' is-lab' : '')}
+            className={'kl-entry u-entry' + ((c.exp || c.lesson) && !c.inlineInteractive ? ' is-lab' : '') + (c.inlineInteractive ? ' is-inline' : '')}
             onClick={() => open(c.id)}
             draggable={draggable}
             onDragStart={(ev) => {
@@ -758,16 +1061,18 @@ export function KnowledgeLibrary({
               ev.dataTransfer.effectAllowed = 'copy'
             }}
           >
-            {(c.exp || c.lesson) && (
+            {(c.exp || c.lesson || c.inlineInteractive) && (
               <span className="u-figure">
                 <Drawing id={c.id} />
               </span>
             )}
             <span className="u-entry-body">
               <span className="u-kicker">
-                {c.learning
-                  ? `实验 · ${EXPERIMENT_DEPTHS[c.learning.depth]} · ${c.learning.approach}`
-                  : '速查 · ' + c.tag}
+                {c.inlineInteractive
+                  ? '知识卡 · 内嵌微交互 · ' + c.tag
+                  : c.learning
+                    ? `实验 · ${EXPERIMENT_DEPTHS[c.learning.depth]} · ${c.learning.approach}`
+                    : '速查 · ' + c.tag}
               </span>
               <b>{c.title}</b>
               <span>{c.question}</span>
@@ -806,6 +1111,7 @@ export function KnowledgeLibrary({
         <Reader
           scope={scope}
           initial={active}
+          initialView={activeView}
           onClose={() => open(null)}
           {...{ onAddToBreakdown, onPlaceMethod, deposited, studyTarget }}
         />

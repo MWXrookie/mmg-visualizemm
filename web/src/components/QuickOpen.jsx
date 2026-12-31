@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
-import { cards, getCardTrait } from '../university/catalog.js'
+import { cards, LAB_CATALOG_IDS, getCardTrait } from '../university/catalog.js'
 import { chapters } from '../university/guide.js'
 import { IconSearch, IconClose } from './Icons.jsx'
 
@@ -23,7 +23,7 @@ export default function QuickOpen({ pages, workspaces, select, close }) {
       const chapterTitle = chapters[c.chapter]?.title || c.tag || ''
       const traitLabel = getCardTrait(c)?.label || ''
       return {
-        type: c.learning ? '探索实验' : '大学方法',
+        type: LAB_CATALOG_IDS.includes(c.id) ? '探索实验' : '大学方法',
         label: c.title,
         meta: [chapterTitle, c.question].filter(Boolean).join(' · '),
         keywords: [chapterTitle, traitLabel, c.question, ...(c.terms || [])].filter(Boolean).join(' '),

@@ -184,6 +184,33 @@ const experimentLearning = {
   'residual-basics': ['brief', '直观解释'],
 }
 export const CARD_STARTER_IDS = [...new Set([...Object.keys(explorations), ...Object.keys(experiments)])]
+export const INLINE_INTERACTIVE_IDS = Object.freeze(['median', 'residual-basics'])
+const INLINE_INTERACTIVE_SET = new Set(INLINE_INTERACTIVE_IDS)
+export const LAB_CATALOG_IDS = Object.freeze(
+  CARD_STARTER_IDS.filter((id) => !INLINE_INTERACTIVE_SET.has(id)),
+)
+export const CARD_ID_ALIASES = Object.freeze({})
+
+export function resolveCardId(rawId) {
+  if (typeof rawId !== 'string') return ''
+  const key = rawId.trim()
+  if (!key) return ''
+  return CARD_ID_ALIASES[key] || key
+}
+
+export function isInlineInteractiveCard(id) {
+  return INLINE_INTERACTIVE_SET.has(resolveCardId(id))
+}
+
+const inlineMeta = {
+  median: {
+    related: ['quantile', 'variance', 'outliers'],
+    lab: '五人的平均工资和中位数都是 5,000 元。把小赵涨到 10 万元，或增加第六位月薪 8,000 元的成员，对照排序后的中间位置与平均数。',
+    formula: String.raw`\tilde{x} = \begin{cases} x_{((n+1)/2)}, & n\text{ 为奇数} \\ \dfrac{x_{(n/2)} + x_{(n/2+1)}}{2}, & n\text{ 为偶数} \end{cases}`,
+    symbols: '这里 x_(1) ≤ … ≤ x_(n) 是从小到大排序后的观测值，n 为样本量。中位数与原数据保持相同单位（如元、分钟）。',
+    apply: '核对你的数据是否存在明显极值：需要代表典型水平，还是必须还原总量？',
+  },
+}
 
 const additions = [
   ['median','A','中位数','','希望描述排序后的中间水平，且少受极端数值大小影响时使用。','中位数不能还原总量，也不反映尾部的等待时间。',['中位数','median']],
@@ -229,6 +256,8 @@ export const cards = rows.map(([chapter, id, level, title, question, when, cauti
     sourceBrief: '大学生统计学与数学建模方法手册 · ' + group.title,
     src: group.refs.map((n) => sources[n - 1][0]).join('、'),
     exp,
+    inlineInteractive: INLINE_INTERACTIVE_SET.has(id),
+    inlineExp: inlineMeta[id],
   }
 })
 export const PROBLEM_TRAITS = [
@@ -243,7 +272,7 @@ const TRAIT_BY_CHAPTER = new Map(
   PROBLEM_TRAITS.flatMap((trait) => trait.chapters.map((chapterIndex) => [chapterIndex, trait])),
 )
 export function getCardTrait(card) {
-  const c = typeof card === 'string' ? CARD_BY_ID.get(card) : card
+  const c = typeof card === 'string' ? CARD_BY_ID.get(resolveCardId(card)) : card
   return c ? TRAIT_BY_CHAPTER.get(c.chapter) || null : null
 }
 export function matchesProblemTrait(card, traitId) {
@@ -265,7 +294,7 @@ export const companion = {
   'hill-climbing-a-star': 'routing',
 }
 export function getCardWorkflow(card) {
-  const c = typeof card === 'string' ? CARD_BY_ID.get(card) : card
+  const c = typeof card === 'string' ? CARD_BY_ID.get(resolveCardId(card)) : card
   if (!c) return null
   return {
     signal: c.when,
@@ -275,10 +304,11 @@ export function getCardWorkflow(card) {
   }
 }
 export function methodThinkingPrompt(id) {
-  const card = CARD_BY_ID.get(id)
+  const resolved = resolveCardId(id)
+  const card = CARD_BY_ID.get(resolved)
   return card
     ? card.cautions + ' 在这道题里，你准备用什么证据检验这个方法？'
-    : legacy[id]
+    : legacy[resolved]
       ? '已归档 · ' + legacy[id] + '。保留原方案，请核对使用条件。'
       : ''
 }
@@ -300,3 +330,21 @@ export function findConceptMatches(text = '', threshold = 2) {
 }
 export const findConcepts = (text, threshold) => findConceptMatches(text, threshold).map((c) => c.id)
 export const findConcept = (text) => findConcepts(text)[0] || null
+
+export function parseCardDeepLink(hash = '') {
+  const raw = String(hash || '').replace(/^#\//, '')
+  const [viewPart, queryPart = ''] = raw.split('?')
+  if (!queryPart) return null
+  const params = new URLSearchParams(queryPart)
+  const rawCardId = params.get('cardId') || params.get('card')
+  if (!rawCardId) return null
+  const cardId = resolveCardId(rawCardId)
+  if (!CARD_BY_ID.has(cardId)) return null
+  const fromLab = viewPart === 'university/experiments'
+  const redirectedFromLab = fromLab && INLINE_INTERACTIVE_SET.has(cardId)
+  return {
+    view: redirectedFromLab ? 'university' : viewPart || 'university',
+    cardId,
+    redirectedFromLab,
+  }
+}

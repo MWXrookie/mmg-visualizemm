@@ -6,6 +6,8 @@ import { briefs } from '../web/src/university/briefs.js'
 import {
   cards,
   CARD_STARTER_IDS,
+  LAB_CATALOG_IDS,
+  INLINE_INTERACTIVE_IDS,
   experiments,
   EXPERIMENT_DEPTHS,
   CARD_BY_ID,
@@ -94,6 +96,10 @@ test('实验目录按理解体量分层，沿用五篇探索的学习方式与�
   }
   assert.equal(cards.filter((card) => !card.learning).length, 66)
   assert.deepEqual(byDepth, { brief: 2, foundation: 3, deep: 5 })
+  assert.deepEqual(INLINE_INTERACTIVE_IDS, ['median', 'residual-basics'])
+  assert.equal(LAB_CATALOG_IDS.includes('median'), false)
+  assert.equal(LAB_CATALOG_IDS.includes('residual-basics'), false)
+  assert.equal(LAB_CATALOG_IDS.length, 8)
 })
 test('检索器保留正文分隔线之间的全部大学条目', () => {
   const chunks = loadAllChunks().filter((c) => c.file === '知识卡片库-概念速查.md')

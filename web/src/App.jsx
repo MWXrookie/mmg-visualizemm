@@ -1,3 +1,4 @@
+import { parseCardDeepLink } from './university/catalog.js'
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import MathMark from './components/MathMark.jsx'
 import { persist, workspacePayload } from './lib/workspacePersistence.js'
@@ -32,7 +33,8 @@ const LEAVE_SETTINGS = '模型设置有未保存的修改，确定离开吗？�
 const ENTRY_VIEWS = ['home', ...UNIVERSITY_VIEWS, 'secondary']
 
 function getView() {
-  const hashView = location.hash.replace(/^#\//, '')
+  const deepLink = parseCardDeepLink(location.hash)
+  const hashView = deepLink ? deepLink.view : location.hash.replace(/^#\//, '').split('?')[0]
   if (hashView === 'examples') return 'university'
   if (ENTRY_VIEWS.includes(hashView) || hashView === 'settings' || VIEWS.some(({ id }) => id === hashView)) return hashView
   return 'home'
@@ -48,7 +50,16 @@ export default function App() {
   const [collapsed, setWsCollapsed] = useState(() => !ENTRY_VIEWS.includes(getView()))
   const wsCollapsed = view !== 'settings' && collapsed
   const [lookup, setLookup] = useState(false)
-  const [method, setMethod] = useState(null)
+  // 旧实验室深链会被 replaceState 改写成 #/university?cardId=…，改写后 hash 里已没有迁移标记。
+  // 记住这次迁移提示对应的卡片，只在离开该卡片或该视图时才丢弃，避免紧随其后的 [view] effect 立刻清掉提示。
+  const migratedNoticeCard = useRef((() => {
+    const deep = parseCardDeepLink(location.hash)
+    return deep?.redirectedFromLab ? deep.cardId : null
+  })())
+  const [method, setMethod] = useState(() => {
+    const deep = parseCardDeepLink(location.hash)
+    return deep ? { card: deep.cardId, migratedNotice: deep.redirectedFromLab } : null
+  })
   const [moReturn, setMoReturn] = useState(null)
   const mo = useRef(null)
   const [evidenceFocus, setEvidenceFocus] = useState(null)
@@ -63,7 +74,14 @@ export default function App() {
     window.addEventListener('keydown',hotkey)
     return ()=>window.removeEventListener('keydown',hotkey)
   },[])
-  useEffect(()=>{ setLookup(false); setMethod(null) },[view])
+  useEffect(() => {
+    setLookup(false)
+    const deep = parseCardDeepLink(location.hash)
+    if (deep?.redirectedFromLab) migratedNoticeCard.current = deep.cardId
+    const keepNotice = Boolean(deep && migratedNoticeCard.current && deep.cardId === migratedNoticeCard.current)
+    if (!keepNotice) migratedNoticeCard.current = null
+    setMethod(deep ? { card: deep.cardId, migratedNotice: Boolean(deep.redirectedFromLab) || keepNotice } : null)
+  }, [view])
   const [wsId, setWsId] = useState(getCurrentWsId)
   const [ws, setWs] = useState(null) // 三台共享的工作区数据（题目/附件/拆解/代码）
   const [showAllWs, setShowAllWs] = useState(false)
@@ -157,9 +175,20 @@ export default function App() {
         }
         settingsDirty.current = false
       }
+      const deep = parseCardDeepLink(location.hash)
+      if (deep?.redirectedFromLab) {
+        migratedNoticeCard.current = deep.cardId
+        history.replaceState(null, '', '#/university?cardId=' + encodeURIComponent(deep.cardId))
+      } else if (!deep || deep.cardId !== migratedNoticeCard.current) {
+        migratedNoticeCard.current = null
+      }
       setView(v)
       setLookup(false)
       setMobileMenuOpen(false)
+      setMethod(deep ? {
+        card: deep.cardId,
+        migratedNotice: Boolean(deep.redirectedFromLab) || migratedNoticeCard.current === deep.cardId,
+      } : null)
     }
     addEventListener('hashchange', onHash)
     return () => removeEventListener('hashchange', onHash)
@@ -723,7 +752,8 @@ export default function App() {
             else go(item.id)
           }}/>}
         {method && <Method initial={method.card || method} initialAction={method.action ? method : null}
-          scope={method.action ? 'experiment' : 'study'} studyTarget={studyTarget} onClose={()=>setMethod(null)} />}
+          migratedNotice={Boolean(method.migratedNotice)}
+          scope={method.action ? 'experiment' : 'study'} studyTarget={studyTarget} onClose={()=>{ migratedNoticeCard.current = null; setMethod(null) }} />}
       </Suspense>
       <main className="content" inert={workspaceCreating || backupBusy ? '' : undefined} aria-busy={workspaceCreating || backupBusy} style={{ minWidth: 0, overflow: 'hidden' }}>
         <Suspense fallback={pageLoading}>

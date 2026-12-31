@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { marked } from 'marked'
 import { streamChat, chat, attachSummary, retrieveKnowledge, formatKnowledgeContext, trackUsage } from '../api.js'
-import { KnowledgeLibrary, KnowledgeCard, MethodReferences, findConceptMatches, CARD_BY_ID, getCardWorkflow, methodThinkingPrompt } from './Cards.jsx'
+import { KnowledgeLibrary, KnowledgeCard, MethodReferences, findConceptMatches, CARD_BY_ID, resolveCardId, getCardWorkflow, methodThinkingPrompt } from './Cards.jsx'
 import MD, { sanitize } from '../components/MD.jsx'
 import AttachmentList from '../components/AttachmentList.jsx'
 import { IconMenu, IconDownload, IconArrowLeft, IconFile, IconTable, IconSparkles, IconLayers, IconSearch, IconEdit, IconChevronRight, IconChevronDown, IconLink, IconClose, IconSend, IconPlus, IconTrash, IconLightbulb } from '../components/Icons.jsx'
@@ -50,7 +50,7 @@ function buildCardContext(matchesByMessage, currentText = '') {
   }
   const selectedIds = ids.length > 8 ? [...ids.slice(0, 4), ...ids.slice(-4)] : ids
   const cards = selectedIds.map((id, index) => {
-    const card = CARD_BY_ID.get(id)
+    const card = CARD_BY_ID.get(resolveCardId(id))
     if (!card) return ''
     const demoContext = [card.demoGuide, card.aiContext].filter(Boolean).join('；')
     return `【界面知识卡片 ${index + 1}】\n标题：${card.title}\n标签：${card.tag}\n一句话定义：${clipContext(card.definition || card.concept, 420) || '（无）'}\n概念解释：${clipContext(card.note, 420) || '（无）'}\n什么时候用：${clipContext(card.when, 420) || '（无）'}\n注意事项：${clipContext(card.cautions, 420) || '（无）'}\n互动示例：${clipContext(demoContext, 520) || '（卡片没有额外演示说明）'}\n来源摘要：${clipContext(card.sourceBrief, 260) || '（无）'}\n完整来源：${clipContext(card.src, 360) || '（无）'}`
@@ -438,7 +438,7 @@ export default function Modeling({ settings, ws, patchWs, patchWsAt, onExpandSid
   }
 
   function addMethodFromCard(cardOrId, { dropFocus = true, position } = {}) {
-    const card = CARD_BY_ID.get(typeof cardOrId === 'string' ? cardOrId : cardOrId?.id)
+    const card = CARD_BY_ID.get(resolveCardId(typeof cardOrId === 'string' ? cardOrId : cardOrId?.id))
     if (!card) return
     addBlock('approach', { methodCard: card, parentId: activeQuestion?.id || null, position })
     if (dropFocus) setFloating(false)

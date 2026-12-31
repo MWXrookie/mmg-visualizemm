@@ -802,7 +802,151 @@ print(90*w + 60*(1-w), 70*w + 80*(1-w))`}
     </Lab>
   )
 }
+const MEDIAN_WORKERS = ['小王', '小李', '小张', '小陈', '小赵', '小林']
+const fmtMoney = (v) => v.toLocaleString('zh-CN', { maximumFractionDigits: 1 })
+
+function Median({ onUseConclusion }) {
+  const [wages, setWages] = useState([3000, 4000, 5000, 6000, 7000])
+  const [person, setPerson] = useState(4)
+  const [baseline, setBaseline] = useState(null)
+
+  const order = wages.map((_, i) => i).sort((a, b) => wages[a] - wages[b])
+  const n = wages.length
+  const lo = Math.floor((n - 1) / 2)
+  const hi = Math.floor(n / 2)
+  const medianVal = (wages[order[lo]] + wages[order[hi]]) / 2
+  const meanVal = wages.reduce((a, b) => a + b, 0) / n
+  const rankNow = order.indexOf(person) + 1
+
+  const updateWage = (idx, val) => {
+    setWages((prev) => prev.map((w, i) => (i === idx ? val : w)))
+  }
+
+  const toggleSixth = () => {
+    if (wages.length === 5) {
+      setWages([...wages, 8000])
+    } else {
+      setWages(wages.slice(0, 5))
+      setPerson((p) => Math.min(p, 4))
+    }
+  }
+
+  const resetFive = () => {
+    setWages([3000, 4000, 5000, 6000, 7000])
+    setPerson(4)
+    setBaseline(null)
+  }
+
+  const diffNote = baseline
+    ? medianVal === baseline.median
+      ? `中位数保持 ${fmtMoney(medianVal)} 元未变，平均数从 ${fmtMoney(baseline.mean)} 元变为 ${fmtMoney(meanVal)} 元。`
+      : `中位数从 ${fmtMoney(baseline.median)} 元变为 ${fmtMoney(medianVal)} 元，平均数从 ${fmtMoney(baseline.mean)} 元变为 ${fmtMoney(meanVal)} 元。`
+    : lo === hi
+      ? `当前共 ${n} 人，${MEDIAN_WORKERS[person]}排在第 ${rankNow} 位；中位数由正中间第 ${lo + 1} 位（${MEDIAN_WORKERS[order[lo]]}）决定。`
+      : `当前共 ${n} 人（偶数），${MEDIAN_WORKERS[person]}排在第 ${rankNow} 位；中位数取中间第 ${lo + 1}、${hi + 1} 位（${MEDIAN_WORKERS[order[lo]]}与${MEDIAN_WORKERS[order[hi]]}）的平均。`
+
+  const conclusion = `示例 ${n} 人月薪中，将${MEDIAN_WORKERS[person]}设为 ${fmtMoney(wages[person])} 元后，中位数为 ${fmtMoney(medianVal)} 元，平均数为 ${fmtMoney(meanVal)} 元；中位数对单个极值稳健，但不反映总量。`
+
+  return (
+    <div className="u-median">
+      <div className="u-row">
+        <button type="button" onClick={() => { setPerson(4); updateWage(4, 100000) }}>
+          小赵涨到 10 万
+        </button>
+        <button type="button" onClick={toggleSixth}>
+          {n === 5 ? '再来一位（8,000 元）' : '回到五人'}
+        </button>
+        <button type="button" onClick={resetFive}>
+          恢复五人
+        </button>
+      </div>
+      <div className="u-controls">
+        <div className="u-row" role="group" aria-label="选择调整对象">
+          {wages.map((_, i) => (
+            <button
+              key={MEDIAN_WORKERS[i]}
+              type="button"
+              aria-pressed={i === person}
+              onClick={() => setPerson(i)}
+            >
+              {MEDIAN_WORKERS[i]}
+            </button>
+          ))}
+        </div>
+        <Slider
+          label={`${MEDIAN_WORKERS[person]}月收入`}
+          value={wages[person]}
+          onChange={(v) => updateWage(person, v)}
+          min={1000}
+          max={100000}
+          step={500}
+          unit=" 元"
+        />
+        <div className="u-reference">
+          <button
+            type="button"
+            onClick={() => setBaseline({ median: medianVal, mean: meanVal })}
+          >
+            {baseline ? '更新对照' : '设为对照'}
+          </button>
+          {baseline && (
+            <button type="button" onClick={() => setBaseline(null)}>
+              清除对照
+            </button>
+          )}
+        </div>
+      </div>
+      <div className="u-median-queue" role="list" aria-label="按收入从小到大排序">
+        {order.map((idx, rank) => {
+          const isCenter = rank >= lo && rank <= hi
+          const isWatch = idx === person
+          return (
+            <div
+              key={MEDIAN_WORKERS[idx]}
+              role="listitem"
+              className={
+                'u-median-item' +
+                (isCenter ? ' is-center' : '') +
+                (isWatch ? ' is-watch' : '')
+              }
+            >
+              <small>第 {rank + 1} 位</small>
+              <strong>{MEDIAN_WORKERS[idx]}</strong>
+              <span>{fmtMoney(wages[idx])} 元</span>
+            </div>
+          )
+        })}
+      </div>
+      <div className="u-metrics">
+        <div>
+          <small>中位数</small>
+          <strong>{fmtMoney(medianVal)} 元</strong>
+        </div>
+        <div>
+          <small>平均数</small>
+          <strong>{fmtMoney(meanVal)} 元</strong>
+        </div>
+        <div>
+          <small>中间位置</small>
+          <strong>{lo === hi ? `第 ${lo + 1} 位` : `第 ${lo + 1}、${hi + 1} 位平均`}</strong>
+        </div>
+      </div>
+      <p className="u-observe" role="status">
+        {diffNote}
+      </p>
+      {onUseConclusion && (
+        <div className="u-row">
+          <button type="button" onClick={(ev) => onUseConclusion(conclusion, ev.currentTarget)}>
+            引用此观察到依据
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export const labs = {
+  median: Median,
   'residual-basics': Residual,
   variance: Variance,
   correlation: Correlation,

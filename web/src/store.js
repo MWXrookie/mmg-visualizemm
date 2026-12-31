@@ -1,3 +1,4 @@
+import { resolveCardId } from './university/catalog.js'
 /** 本地设置存取（BYOK：Key 用 WebCrypto AES-GCM 加密后存 localStorage，密钥随机生成仅存本地） */
 const KEY = 'mmg_visualizemm_settings_v1'
 const KEY_ENC = 'mmg_visualizemm_enc_key_v1'
@@ -165,9 +166,10 @@ export function loadFavorites(scope = 'university') {
     const seen = new Set()
     const clean = []
     for (const item of value) {
-      if (typeof item === 'string' && item && !seen.has(item)) {
-        seen.add(item)
-        clean.push(item)
+      const normalized = scope === 'university' ? resolveCardId(item) : (typeof item === 'string' ? item : '')
+      if (normalized && !seen.has(normalized)) {
+        seen.add(normalized)
+        clean.push(normalized)
       }
     }
     return clean
