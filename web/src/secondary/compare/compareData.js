@@ -8,18 +8,36 @@ import {
   initialParams,
 } from '../workbench/cases.js'
 
+export {
+  CLASSROOM_DEMO_NOTICE,
+  CLASSROOM_DEMO_PACKS_BY_CASE,
+  getClassroomDemoPack,
+} from './compareDemoPacks.js'
+
 export const GROUP_SCHEMA = 'mmg_secondary_group_v1'
-export const MAX_GROUPS = 4
+export const MAX_GROUPS = 6
 export const MAX_JSON_BYTES = 32768
 export const MAX_NAME_LEN = 40
 export const MAX_TEXT_LEN = 600
 
-// 4 组区分度高的颜色与虚实线型（浅色/深色通过 CSS 变量 --sgc-g0..g3 控制）
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+function hasDangerousOwnKey(obj) {
+  if (!obj || typeof obj !== 'object') return false
+  for (const key of Object.keys(obj)) {
+    if (DANGEROUS_KEYS.has(key)) return true
+  }
+  return false
+}
+
+// 6 组区分度高的颜色与虚实线型（浅色/深色通过 CSS 变量 --sgc-g0..g5 控制）
 export const GROUP_STYLES = [
   { id: 'g0', cssVar: 'var(--sgc-g0)', dash: '', dashLabel: '实线' },
   { id: 'g1', cssVar: 'var(--sgc-g1)', dash: '8 4', dashLabel: '长虚线' },
   { id: 'g2', cssVar: 'var(--sgc-g2)', dash: '3 3', dashLabel: '短虚线' },
   { id: 'g3', cssVar: 'var(--sgc-g3)', dash: '10 4 2 4', dashLabel: '点划线' },
+  { id: 'g4', cssVar: 'var(--sgc-g4)', dash: '12 3 2 3 2 3', dashLabel: '双点线' },
+  { id: 'g5', cssVar: 'var(--sgc-g5)', dash: '5 2', dashLabel: '密虚线' },
 ]
 
 const round2 = (v) => Math.round(v * 100) / 100
@@ -105,6 +123,9 @@ export function validateGroupPackage(rawInput, expectedCaseId = null) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
     return { ok: false, error: '方案 JSON 根节点必须是对象（花括号包裹）。' }
   }
+  if (hasDangerousOwnKey(obj)) {
+    return { ok: false, error: '方案 JSON 包含不被允许的保留属性名，已拦截导入。' }
+  }
 
   if (obj.schema !== GROUP_SCHEMA) {
     return {
@@ -135,11 +156,14 @@ export function validateGroupPackage(rawInput, expectedCaseId = null) {
   if (!obj.params || typeof obj.params !== 'object' || Array.isArray(obj.params)) {
     return { ok: false, error: '方案缺少有效的参数对象（params）。' }
   }
+  if (hasDangerousOwnKey(obj.params)) {
+    return { ok: false, error: '方案参数对象包含不被允许的保留属性名，已拦截导入。' }
+  }
 
   const base = initialParams(caseData)
   const params = {}
   for (const control of caseData.controls) {
-    const raw = obj.params[control.id]
+    const raw = Object.prototype.hasOwnProperty.call(obj.params, control.id) ? obj.params[control.id] : undefined
     if (typeof raw !== 'number' || !Number.isFinite(raw)) {
       return {
         ok: false,
@@ -170,7 +194,7 @@ export function validateGroupPackage(rawInput, expectedCaseId = null) {
 
   // 合并常量参数（如 threshold）
   for (const [k, v] of Object.entries(caseData.constants || {})) {
-    const raw = obj.params[k]
+    const raw = Object.prototype.hasOwnProperty.call(obj.params, k) ? obj.params[k] : undefined
     params[k] = typeof raw === 'number' && Number.isFinite(raw) ? raw : v
   }
 
@@ -196,6 +220,7 @@ export function validateGroupPackage(rawInput, expectedCaseId = null) {
       modelDesc: cleanText(obj.modelDesc),
       conclusion: cleanText(obj.conclusion),
       evidence: cleanText(obj.evidence),
+      revisionNote: cleanText(obj.revisionNote),
       isDemo: Boolean(obj.isDemo),
     },
   }
@@ -693,4 +718,220 @@ export function formatComparisonMarkdown(caseData, groups) {
   }
 
   return lines.join('\n')
+}
+
+function computeQuantile(sorted, q) {
+  if (!sorted.length) return null
+  if (sorted.length === 1) return sorted[0]
+  const pos = (sorted.length - 1) * q
+  const baseIdx = Math.floor(pos)
+  const rest = pos - baseIdx
+  const next = sorted[baseIdx + 1]
+  return next !== undefined ? sorted[baseIdx] + rest * (next - sorted[baseIdx]) : sorted[baseIdx]
+}
+
+function getPrimaryMetricConfig(caseData, options = {}) {
+  if (!caseData) return null
+  if (caseData.id === 'senior-tide') {
+    return {
+      label: '检验点平均绝对残差（MAE）',
+      unit: 'm',
+      note: '16h 与 18h 留出检验点 |预测 − 观测| 均值，仅作客观离散对照',
+      extract: (item) => item.holdoutStats?.meanAbs,
+    }
+  }
+  if (caseData.id === 'senior-growth') {
+    const useLin = options.growthMode === 'lin'
+    return {
+      label: useLin ? '线性检验点平均绝对残差（MAE）' : '指数检验点平均绝对残差（MAE）',
+      unit: '次',
+      note: '8h 与 10h 留出检验点 |预测 − 观测| 均值，仅作客观离散对照',
+      extract: (item) => (useLin ? item.linHoldout?.meanAbs : item.expHoldout?.meanAbs),
+    }
+  }
+  if (caseData.id === 'senior-cooling') {
+    return {
+      label: '牛顿冷却检验点平均绝对残差（MAE）',
+      unit: '℃',
+      note: '30 min 与 40 min 留出检验点 |预测 − 观测| 均值，仅作客观离散对照',
+      extract: (item) => item.newtonHoldout?.meanAbs,
+    }
+  }
+  if (caseData.id === 'junior-commute') {
+    return {
+      label: '公交对照点平均绝对偏差（MAE）',
+      unit: '分钟',
+      note: '第 5、6 次实测对照点 |预测 − 观测| 均值，仅作客观离散对照',
+      extract: (item) => item.holdoutStats?.meanAbs,
+    }
+  }
+  if (caseData.id === 'junior-purchase') {
+    return {
+      label: '最低方案采购总费用',
+      unit: '元',
+      note: '各组当前采购量下三商家中的最低总费用分布，便于对照规模与预算边界',
+      extract: (item) => {
+        const costs = (item.result?.plans || []).map((pl) => pl.cost).filter((v) => typeof v === 'number' && Number.isFinite(v))
+        return costs.length ? Math.min(...costs) : null
+      },
+    }
+  }
+  if (caseData.id === 'junior-water') {
+    return {
+      label: '节水后月水费',
+      unit: '元',
+      note: '各组节水方案执行后的月度总水费分布，便于对照跨档节费幅度',
+      extract: (item) => item.result?.saved?.total,
+    }
+  }
+  return null
+}
+
+// 计算全班各组核心量化指标的分布统计（最小值、最大值、中位数、四分位区间与离散跨度）
+export function computeGroupDistribution(caseData, compared = [], options = {}) {
+  const cfg = getPrimaryMetricConfig(caseData, options)
+  if (!cfg || !Array.isArray(compared) || compared.length === 0) {
+    return {
+      label: cfg?.label || '核心量化指标',
+      unit: cfg?.unit || '',
+      note: cfg?.note || '',
+      count: 0,
+      min: null,
+      max: null,
+      median: null,
+      q1: null,
+      q3: null,
+      spread: null,
+      iqr: null,
+      points: [],
+    }
+  }
+
+  const rawPoints = []
+  for (const item of compared) {
+    const val = cfg.extract(item)
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      rawPoints.push({ item, value: round2(val) })
+    }
+  }
+
+  if (!rawPoints.length) {
+    return {
+      label: cfg.label,
+      unit: cfg.unit,
+      note: cfg.note,
+      count: 0,
+      min: null,
+      max: null,
+      median: null,
+      q1: null,
+      q3: null,
+      spread: null,
+      iqr: null,
+      points: [],
+    }
+  }
+
+  const sorted = rawPoints.map((p) => p.value).sort((a, b) => a - b)
+  const min = sorted[0]
+  const max = sorted[sorted.length - 1]
+  const median = round2(computeQuantile(sorted, 0.5))
+  const q1 = round2(computeQuantile(sorted, 0.25))
+  const q3 = round2(computeQuantile(sorted, 0.75))
+  const spread = round2(max - min)
+  const iqr = round2(q3 - q1)
+
+  const points = rawPoints.map(({ item, value }) => {
+    const delta = round2(value - median)
+    return {
+      id: item.group.id,
+      groupName: item.group.groupName,
+      style: item.style,
+      styleIndex: item.group.styleIndex ?? 0,
+      isDemo: Boolean(item.group.isDemo),
+      isClassroomPack: Boolean(item.group.isClassroomPack),
+      value,
+      valueText: formatNum(value) + (cfg.unit ? ' ' + cfg.unit : ''),
+      deltaFromMedian: delta,
+      deltaText: formatSigned(delta) + (cfg.unit ? ' ' + cfg.unit : ''),
+      formulaText: item.formulaText,
+    }
+  })
+
+  return {
+    label: cfg.label,
+    unit: cfg.unit,
+    note: cfg.note,
+    count: points.length,
+    min,
+    max,
+    median,
+    q1,
+    q3,
+    spread,
+    iqr,
+    minText: formatNum(min) + (cfg.unit ? ' ' + cfg.unit : ''),
+    maxText: formatNum(max) + (cfg.unit ? ' ' + cfg.unit : ''),
+    medianText: formatNum(median) + (cfg.unit ? ' ' + cfg.unit : ''),
+    spreadText: formatNum(spread) + (cfg.unit ? ' ' + cfg.unit : ''),
+    points,
+  }
+}
+
+// CSV 单元格安全转义：防表格公式注入（=、+、-、@、Tab、CR 开头加单引号）并按 RFC-4180 包裹引号
+export function escapeCsvCell(value) {
+  let str = value == null ? '' : String(value)
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = "'" + str
+  }
+  if (/[",\n\r]/.test(str)) {
+    return '"' + str.replace(/"/g, '""') + '"'
+  }
+  return str
+}
+
+// 导出课堂多组客观对照 CSV（含公式注入防护）
+export function formatComparisonCsv(caseData, groups, options = {}) {
+  if (!caseData) return ''
+  const visibleGroups = (groups || []).filter((g) => g.visible !== false)
+  const items = computeGroupComparison(caseData, visibleGroups)
+  const dist = computeGroupDistribution(caseData, items, options)
+  const distById = new Map(dist.points.map((pt) => [pt.id, pt]))
+
+  const header = [
+    '小组名称',
+    '数据来源',
+    '模型与参数',
+    dist.label,
+    '与全班中位数差',
+    '模型假设',
+    '检验依据',
+    '小组结论',
+    '修订记录',
+  ]
+  const rows = [header.map(escapeCsvCell).join(',')]
+  for (const item of items) {
+    const pt = distById.get(item.group.id)
+    const sourceLabel = item.group.isClassroomPack
+      ? '教学模拟演示数据'
+      : item.group.isDemo
+        ? '课堂示例小组'
+        : '导入方案'
+    rows.push(
+      [
+        item.group.groupName,
+        sourceLabel,
+        item.formulaText,
+        pt ? pt.valueText : '—',
+        pt ? pt.deltaText : '—',
+        item.group.assumptions || '',
+        item.group.evidence || '',
+        item.group.conclusion || '',
+        item.group.revisionNote || '',
+      ]
+        .map(escapeCsvCell)
+        .join(',')
+    )
+  }
+  return rows.join('\n')
 }

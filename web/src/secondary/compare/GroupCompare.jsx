@@ -24,17 +24,23 @@ import {
   polylinePath,
 } from '../charts/scale.js'
 import {
+  CLASSROOM_DEMO_NOTICE,
   GROUP_STYLES,
   MAX_GROUPS,
   buildGroupPackage,
   computeGroupComparison,
+  computeGroupDistribution,
+  formatComparisonCsv,
   formatComparisonMarkdown,
+  getClassroomDemoPack,
   getDemoGroups,
   validateGroupPackage,
 } from './compareData.js'
+import GroupDistributionChart from './GroupDistributionChart.jsx'
+import GroupSpotlightModal from './GroupSpotlightModal.jsx'
 import './compare.css'
 
-const SWATCH_CLASS = ['', 'is-dashed-1', 'is-dashed-2', 'is-dashed-3']
+const SWATCH_CLASS = ['', 'is-dashed-1', 'is-dashed-2', 'is-dashed-3', 'is-dashed-4', 'is-dashed-5']
 
 function GroupSwatch({ styleIndex }) {
   const idx = (styleIndex ?? 0) % GROUP_STYLES.length
@@ -632,6 +638,8 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
   const [importError, setImportError] = useState('')
   const [notice, setNotice] = useState(unknown ? '未找到指定案例，已切换到默认案例的课堂示例小组。' : '')
   const [projection, setProjection] = useState(false)
+  const [activeGroupId, setActiveGroupId] = useState(null)
+  const [spotlightGroupId, setSpotlightGroupId] = useState(null)
   const fileInputRef = useRef(null)
 
   const caseData = findSecondaryCase(selectedCaseId) || SECONDARY_CASES[0]
@@ -652,7 +660,7 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
           loaded.push({
             ...res.group,
             id: `handoff-${Date.now()}-${loaded.length}`,
-            styleIndex: loaded.length % 4,
+            styleIndex: loaded.length % GROUP_STYLES.length,
             visible: true,
             isDemo: false,
           })
@@ -670,6 +678,16 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
   const visibleGroups = useMemo(() => groups.filter((g) => g.visible !== false), [groups])
   const compared = useMemo(() => computeGroupComparison(caseData, visibleGroups), [caseData, visibleGroups])
   const allCompared = useMemo(() => computeGroupComparison(caseData, groups), [caseData, groups])
+  const distribution = useMemo(
+    () => computeGroupDistribution(caseData, compared, { growthMode }),
+    [caseData, compared, growthMode]
+  )
+  const hasClassroomPack = useMemo(() => groups.some((g) => g.isClassroomPack), [groups])
+  const spotlightList = compared.length > 0 ? compared : allCompared
+  const spotlightIndex = useMemo(
+    () => (spotlightGroupId ? spotlightList.findIndex((it) => it.group.id === spotlightGroupId) : -1),
+    [spotlightGroupId, spotlightList]
+  )
 
   // 投屏讲评模式：同步全局 data-scw-projection 隐藏侧栏与顶栏，按 Esc 退出
   useEffect(() => {
@@ -678,14 +696,14 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
     else docEl.removeAttribute('data-scw-projection')
     if (!projection) return undefined
     const onKey = (e) => {
-      if (e.key === 'Escape') setProjection(false)
+      if (e.key === 'Escape' && !spotlightGroupId) setProjection(false)
     }
     window.addEventListener('keydown', onKey)
     return () => {
       window.removeEventListener('keydown', onKey)
       docEl.removeAttribute('data-scw-projection')
     }
-  }, [projection])
+  }, [projection, spotlightGroupId])
 
   function updateCaseGroups(updater) {
     setGroupsByCase((prev) => ({
@@ -698,6 +716,8 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
     setSelectedCaseId(nextCaseId)
     setImportError('')
     setNotice('')
+    setActiveGroupId(null)
+    setSpotlightGroupId(null)
   }
 
   function toggleVisible(id) {
@@ -716,7 +736,29 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
   function resetDemos() {
     updateCaseGroups(() => getDemoGroups(caseData.id))
     setImportError('')
-    setNotice(`已恢复「${caseData.title}」的 3 个课堂示例小组。`)
+    setActiveGroupId(null)
+    setSpotlightGroupId(null)
+    setNotice('已恢复当前案例的默认课堂示例小组。')
+  }
+
+  function loadClassroomDemoPack() {
+    updateCaseGroups(() => getClassroomDemoPack(caseData.id))
+    setImportError('')
+    setActiveGroupId(null)
+    setSpotlightGroupId(null)
+    setNotice(`已载入「${caseData.title}」6 组课堂演示样例（${CLASSROOM_DEMO_NOTICE}）。`)
+  }
+
+  function downloadSummaryCsv() {
+    const csv = formatComparisonCsv(caseData, groups, { growthMode })
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `mmg-compare-${caseData.id}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+    setNotice('已下载课堂多组客观对照 .csv 文件。')
   }
 
   function handleImportRaw(rawText) {
@@ -833,15 +875,21 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
               <p className="sgc-eyebrow">中学数学建模 · 离线课堂讲评</p>
               <h2>课堂多组模型同屏对比台</h2>
               <p className="sgc-subtitle">
-                无需联网或后台，导入 2–4 个学生小组的 JSON 方案包（或直接使用课堂示例小组），在同一张图表上叠加对照各组曲线、检验点残差与论述。本台只呈现客观读数，不作打分或排名。
+                无需联网或后台，导入 2–6 个学生小组的 JSON 方案包（或一键载入 6 组课堂演示样例），同屏叠加曲线、全班分布对照与投影聚焦讲评。本台只呈现客观读数，不作打分或排名。
               </p>
             </div>
             <div className="sgc-header-actions">
+              <button type="button" className="btn btn-sm sgc-btn-demo-pack" onClick={loadClassroomDemoPack}>
+                载入 6 组课堂演示样例
+              </button>
               <button type="button" className="btn btn-sm sgc-btn-primary" onClick={() => setImportOpen((v) => !v)}>
                 {importOpen ? '收起导入面板' : '导入小组 JSON'}
               </button>
               <button type="button" className="btn btn-sm btn-ghost" onClick={resetDemos}>
                 恢复示例小组
+              </button>
+              <button type="button" className="btn btn-sm btn-ghost" onClick={downloadSummaryCsv}>
+                导出 .csv
               </button>
               <button type="button" className="btn btn-sm btn-ghost" onClick={copySummaryMarkdown}>
                 复制讲评 Markdown
@@ -914,13 +962,27 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
             </div>
           )}
 
+          {hasClassroomPack && (
+            <div className="sgc-sim-banner" role="note" aria-label="演示数据声明">
+              <span className="sgc-sim-badge">{CLASSROOM_DEMO_NOTICE}</span>
+              <span>
+                当前已载入「{caseData.title}」6 组对比样例（含常见误区与修订笔记），点击任意小组「投影聚焦」即可全屏步进讲评。
+              </span>
+            </div>
+          )}
+
           {/* 小组管理条 */}
-          <div className="sgc-groups-strip" aria-label="已载入小组列表">
+          <div className={'sgc-groups-strip' + (allCompared.length > 4 ? ' is-six-grid' : '')} aria-label="已载入小组列表">
             {allCompared.map((item) => {
               const g = item.group
               const isVisible = g.visible !== false
+              const isSelected = g.id === activeGroupId
               return (
-                <article key={g.id} className={'sgc-group-card' + (isVisible ? '' : ' is-hidden')}>
+                <article
+                  key={g.id}
+                  className={'sgc-group-card' + (isVisible ? '' : ' is-hidden') + (isSelected ? ' is-selected' : '')}
+                  style={{ '--sgc-card-color': item.style.cssVar }}
+                >
                   <div className="sgc-group-top">
                     <label className="sgc-group-toggle">
                       <input
@@ -950,6 +1012,13 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
                     ))}
                   </div>
                   <div className="sgc-group-actions">
+                    <button
+                      type="button"
+                      className="sgc-focus-btn"
+                      onClick={() => setSpotlightGroupId(g.id)}
+                    >
+                      投影聚焦
+                    </button>
                     <button type="button" className="sgc-remove-btn" onClick={() => removeGroup(g.id)}>
                       移除
                     </button>
@@ -1026,6 +1095,14 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
         </div>
       </section>
 
+      {/* 全班小组量化指标分布与中位数对照 SVG 图 */}
+      <GroupDistributionChart
+        distribution={distribution}
+        activeGroupId={activeGroupId}
+        onSelectGroup={setActiveGroupId}
+        onSpotlightGroup={(id) => setSpotlightGroupId(id)}
+      />
+
       {/* 客观参数与残差/读数对照表 */}
       <section className="sgc-section" aria-labelledby="sgc-table-title">
         <div className="sgc-section-head">
@@ -1040,34 +1117,61 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
               <thead>
                 <tr>
                   <th>对照维度</th>
-                  {compared.map((item) => (
-                    <th key={item.group.id}>
-                      <span className="sgc-th-group">
-                        <GroupSwatch styleIndex={item.group.styleIndex} />
-                        <span>{item.group.groupName}</span>
-                      </span>
-                    </th>
-                  ))}
+                  {compared.map((item) => {
+                    const isColActive = item.group.id === activeGroupId
+                    return (
+                      <th
+                        key={item.group.id}
+                        className={isColActive ? 'is-col-active' : undefined}
+                        onClick={() => setActiveGroupId(isColActive ? null : item.group.id)}
+                      >
+                        <div className="sgc-th-wrap">
+                          <span className="sgc-th-group">
+                            <GroupSwatch styleIndex={item.group.styleIndex} />
+                            <span>{item.group.groupName}</span>
+                          </span>
+                          <button
+                            type="button"
+                            className="sgc-th-focus-btn"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setSpotlightGroupId(item.group.id)
+                            }}
+                          >
+                            投影聚焦
+                          </button>
+                        </div>
+                      </th>
+                    )
+                  })}
                 </tr>
               </thead>
               <tbody>
                 <tr>
                   <td>模型与参数</td>
                   {compared.map((item) => (
-                    <td key={item.group.id}>{item.formulaText}</td>
+                    <td
+                      key={item.group.id}
+                      className={item.group.id === activeGroupId ? 'is-col-active' : undefined}
+                    >
+                      {item.formulaText}
+                    </td>
                   ))}
                 </tr>
                 {compared[0].metrics.map((metric, mIdx) => (
                   <tr key={metric.label}>
                     <td>{metric.label}</td>
-                    {compared.map((item) => (
-                      <td
-                        key={item.group.id}
-                        className={item.metrics[mIdx]?.highlight ? 'sgc-metric-highlight' : undefined}
-                      >
-                        {item.metrics[mIdx]?.value ?? '—'}
-                      </td>
-                    ))}
+                    {compared.map((item) => {
+                      const cls = [
+                        item.metrics[mIdx]?.highlight ? 'sgc-metric-highlight' : '',
+                        item.group.id === activeGroupId ? 'is-col-active' : '',
+                      ].filter(Boolean).join(' ')
+                      return (
+                        <td key={item.group.id} className={cls || undefined}>
+                          {item.metrics[mIdx]?.value ?? '—'}
+                        </td>
+                      )
+                    })}
                   </tr>
                 ))}
               </tbody>
@@ -1115,12 +1219,33 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
                     <dt>小组结论</dt>
                     <dd>{item.group.conclusion || '（未填写）'}</dd>
                   </div>
+                  {item.group.revisionNote && (
+                    <div>
+                      <dt>修订记录</dt>
+                      <dd>{item.group.revisionNote}</dd>
+                    </div>
+                  )}
                 </dl>
               </article>
             ))}
           </div>
         )}
       </section>
+
+      {/* 投影聚焦此组全屏弹窗（Portal 挂载至 document.body，完全不透明） */}
+      {spotlightIndex >= 0 && (
+        <GroupSpotlightModal
+          caseData={caseData}
+          items={spotlightList}
+          activeIndex={spotlightIndex}
+          distribution={distribution}
+          onClose={() => setSpotlightGroupId(null)}
+          onNavigate={(nextIdx) => {
+            const next = spotlightList[nextIdx]
+            if (next) setSpotlightGroupId(next.group.id)
+          }}
+        />
+      )}
     </section>
   )
 }

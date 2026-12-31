@@ -3,12 +3,19 @@ import assert from 'node:assert/strict'
 import { SECONDARY_CASES, findSecondaryCase, initialParams } from '../web/src/secondary/workbench/cases.js'
 import { parseSecondaryHash } from '../web/src/secondary/routes.js'
 import {
+  CLASSROOM_DEMO_NOTICE,
+  CLASSROOM_DEMO_PACKS_BY_CASE,
   DEMO_GROUPS_BY_CASE,
   GROUP_SCHEMA,
+  MAX_GROUPS,
   MAX_JSON_BYTES,
   buildGroupPackage,
   computeGroupComparison,
+  computeGroupDistribution,
+  escapeCsvCell,
+  formatComparisonCsv,
   formatComparisonMarkdown,
+  getClassroomDemoPack,
   getDemoGroups,
   validateGroupPackage,
 } from '../web/src/secondary/compare/compareData.js'
@@ -151,4 +158,92 @@ test('安全边界：导入参数超滑块范围应被拒绝、caseVersion 截�
   const accepted = validateGroupPackage(okPkg, 'senior-tide')
   assert.equal(accepted.ok, true)
   assert.equal(accepted.group.caseVersion.length, 32)
+})
+
+test('compareData: 6 个案例均内置 6 组课堂演示样例包、全部通过校验且不含禁用词', () => {
+  assert.equal(MAX_GROUPS, 6)
+  assert.equal(Object.keys(CLASSROOM_DEMO_PACKS_BY_CASE).length, 6)
+  assert.equal(CLASSROOM_DEMO_NOTICE, '教学模拟演示数据，非真实学生提交')
+  const forbidden = ['猜一猜', '猜测', '第一名', '获胜', '胜出', '得分']
+
+  for (const c of SECONDARY_CASES) {
+    const pack = getClassroomDemoPack(c.id)
+    assert.equal(pack.length, 6, `案例 ${c.id} 课堂演示包应有 6 组`)
+    for (const g of pack) {
+      assert.equal(g.isDemo, true)
+      assert.equal(g.isClassroomPack, true)
+      assert.ok(typeof g.revisionNote === 'string' && g.revisionNote.length > 0, `${c.id} ${g.groupName} 应包含修订记录`)
+      const checked = validateGroupPackage(g, c.id)
+      assert.equal(checked.ok, true, `${c.id} ${g.groupName} 校验失败：${checked.error || ''}`)
+      assert.equal(checked.group.revisionNote, g.revisionNote)
+      const serialized = JSON.stringify(g)
+      for (const word of forbidden) {
+        assert.equal(serialized.includes(word), false, `${g.groupName} 不应包含禁用词「${word}」`)
+      }
+    }
+  }
+})
+
+test('compareData: computeGroupDistribution 准确计算全班中位数、最值、四分位与离散跨度', () => {
+  for (const c of SECONDARY_CASES) {
+    const pack = getClassroomDemoPack(c.id)
+    const compared = computeGroupComparison(c, pack)
+    const dist = computeGroupDistribution(c, compared)
+
+    assert.equal(dist.count, 6)
+    assert.equal(dist.points.length, 6)
+    assert.ok(typeof dist.min === 'number' && Number.isFinite(dist.min))
+    assert.ok(typeof dist.max === 'number' && Number.isFinite(dist.max))
+    assert.ok(typeof dist.median === 'number' && Number.isFinite(dist.median))
+    assert.ok(dist.min <= dist.q1 && dist.q1 <= dist.median && dist.median <= dist.q3 && dist.q3 <= dist.max)
+    assert.equal(dist.spread, Math.round((dist.max - dist.min) * 100) / 100)
+
+    // 校验 6 组偶数中位数 = 排序后第 3、4 项均值
+    const sorted = dist.points.map((p) => p.value).sort((a, b) => a - b)
+    const expectedMedian = Math.round(((sorted[2] + sorted[3]) / 2) * 100) / 100
+    assert.equal(dist.median, expectedMedian, `${c.id} 中位数计算应精确匹配`)
+
+    for (const pt of dist.points) {
+      assert.equal(pt.deltaFromMedian, Math.round((pt.value - dist.median) * 100) / 100)
+    }
+  }
+
+  // senior-growth 切换线性模式应返回线性检验点 MAE
+  const growthCase = findSecondaryCase('senior-growth')
+  const growthCompared = computeGroupComparison(growthCase, getClassroomDemoPack('senior-growth'))
+  const linDist = computeGroupDistribution(growthCase, growthCompared, { growthMode: 'lin' })
+  assert.match(linDist.label, /线性检验点/)
+  assert.equal(linDist.count, 6)
+
+  // 空小组列表安全返回 count=0
+  const emptyDist = computeGroupDistribution(growthCase, [])
+  assert.equal(emptyDist.count, 0)
+  assert.equal(emptyDist.median, null)
+})
+
+test('安全边界：防原型污染（__proto__/constructor/prototype）与 CSV 公式注入转义', () => {
+  const tideCase = findSecondaryCase('senior-tide')
+  const validBase = buildGroupPackage(tideCase, {}, '安全测试组')
+
+  // JSON 字符串中的 __proto__ 键应被拦截
+  const protoRoot = '{"schema":"mmg_secondary_group_v1","__proto__":{"polluted":true},"caseId":"senior-tide","groupName":"恶意组","params":{"mean":2.2,"amplitude":0.8,"period":12.4,"peak":4,"windowStart":19,"windowEnd":23}}'
+  assert.equal(validateGroupPackage(protoRoot, 'senior-tide').ok, false)
+
+  const protoParams = '{"schema":"mmg_secondary_group_v1","caseId":"senior-tide","groupName":"恶意组","params":{"__proto__":{"polluted":true},"mean":2.2,"amplitude":0.8,"period":12.4,"peak":4,"windowStart":19,"windowEnd":23}}'
+  assert.equal(validateGroupPackage(protoParams, 'senior-tide').ok, false)
+
+  const ctorParams = { ...validBase, params: { ...validBase.params, constructor: { prototype: {} } } }
+  assert.equal(validateGroupPackage(ctorParams, 'senior-tide').ok, false)
+  assert.equal(({}).polluted, undefined)
+
+  // CSV 单元格公式注入防护
+  assert.equal(escapeCsvCell('=SUM(A1:A2)'), "'=SUM(A1:A2)")
+  assert.equal(escapeCsvCell('+1+2'), "'+1+2")
+  assert.equal(escapeCsvCell('-10'), "'-10")
+  assert.equal(escapeCsvCell('@cmd'), "'@cmd")
+  assert.equal(escapeCsvCell('\tcalc'), "'\tcalc")
+  assert.equal(escapeCsvCell('含,逗号和"引号"'), '"含,逗号和""引号"""')
+
+  const csv = formatComparisonCsv(tideCase, [{ ...validBase, groupName: '=HYPERLINK("http://x")', visible: true }])
+  assert.ok(csv.includes("\"'=HYPERLINK(\"\"http://x\"\")\""))
 })

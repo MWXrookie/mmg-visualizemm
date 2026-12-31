@@ -137,3 +137,80 @@ test('课堂多组对比台：深色模式正常渲染，且案例工作台提�
   expect(overflow).toBeLessThanOrEqual(1)
   expect(errors).toEqual([])
 })
+
+test('课堂多组对比台 2.0：一键载入 6 组演示样例、分布 SVG 联动高亮与不透明投影聚焦弹窗（浅/深双模式 + 1440/1280）', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(baseURL + '/#/secondary/compare/senior-cooling')
+
+  // 1. 一键载入 6 组课堂演示样例 + 中性声明徽章
+  await page.getByRole('button', { name: '载入 6 组课堂演示样例' }).click()
+  await expect(page.locator('.sgc-group-card')).toHaveCount(6)
+  await expect(page.locator('.sgc-sim-banner')).toContainText('教学模拟演示数据，非真实学生提交')
+
+  // 2. 分布 SVG 图表渲染 6 个小组圆点与全班中位数参考线
+  await expect(page.locator('.sgc-dist-svg')).toBeVisible()
+  await expect(page.locator('.sgc-dist-dot')).toHaveCount(6)
+  await expect(page.locator('.sgc-dist-median-line')).toHaveCount(1)
+  await expect(page.locator('.sgc-dist-median-pill')).toBeVisible()
+
+  // 点击第 2 个分布圆点 -> 同步高亮下方对照表对应列 + 出现选中快捷聚焦条
+  await page.locator('.sgc-dist-dot-group').nth(1).click()
+  await expect(page.locator('.sgc-dist-selected-bar')).toBeVisible()
+  await expect(page.locator('.sgc-table th.is-col-active')).toHaveCount(1)
+
+  // 3. 点击「投影聚焦此组」-> 打开挂载在 document.body 下的全屏不透明 Portal 弹窗
+  await page.getByRole('button', { name: '投影聚焦此组' }).click()
+  const backdrop = page.locator('body > .sgc-spotlight-backdrop')
+  await expect(backdrop).toBeVisible()
+  const lightOpacity = await backdrop.evaluate((el) => {
+    const bg = getComputedStyle(el).backgroundColor
+    const m = bg.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/)
+    return m ? (m[4] === undefined ? 1 : Number(m[4])) : 0
+  })
+  expect(lightOpacity).toBe(1)
+
+  // 键盘 ArrowRight 切换下一组，Esc 关闭弹窗
+  const firstTitle = await page.locator('#sgc-spotlight-title').textContent()
+  await page.keyboard.press('ArrowRight')
+  const secondTitle = await page.locator('#sgc-spotlight-title').textContent()
+  expect(secondTitle).not.toBe(firstTitle)
+  await page.keyboard.press('Escape')
+  await expect(backdrop).toHaveCount(0)
+
+  // 4. 切换多个案例验证 6 组演示包均可 1 键载入并渲染分布图
+  for (const label of ['班级秋游水果采购', '港口潮汐与赶海活动']) {
+    await page.getByRole('tab', { name: new RegExp(label) }).click()
+    await page.getByRole('button', { name: '载入 6 组课堂演示样例' }).click()
+    await expect(page.locator('.sgc-group-card')).toHaveCount(6)
+    await expect(page.locator('.sgc-dist-dot')).toHaveCount(6)
+  }
+
+  // 5. 1440×900 与 1280×800 浅色无横向溢出
+  for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(vp)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(overflow).toBeLessThanOrEqual(1)
+  }
+
+  // 6. 深色模式下验证分布图 + 投影聚焦弹窗 100% 不透明与零溢出
+  await page.evaluate(() => {
+    localStorage.setItem('mmg_theme_v1', 'dark')
+    document.documentElement.setAttribute('data-theme', 'dark')
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.locator('.sgc-group-card .sgc-focus-btn').first().click()
+  await expect(backdrop).toBeVisible()
+  const darkBg = await backdrop.evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(darkBg).not.toContain('rgba(0, 0, 0, 0)')
+  await page.keyboard.press('Escape')
+  await expect(backdrop).toHaveCount(0)
+
+  for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(vp)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(overflow).toBeLessThanOrEqual(1)
+  }
+
+  expect(errors).toEqual([])
+})
