@@ -20,10 +20,11 @@ import {
   validateGroupPackage,
 } from '../web/src/secondary/compare/compareData.js'
 
-test('routes: 解析 #/secondary/compare 与指定案例路径', () => {
-  assert.deepEqual(parseSecondaryHash('#/secondary/compare'), { kind: 'compare', caseId: null })
-  assert.deepEqual(parseSecondaryHash('#/secondary/compare/senior-tide'), { kind: 'compare', caseId: 'senior-tide' })
-  assert.deepEqual(parseSecondaryHash('#/secondary/compare/unknown-case'), { kind: 'compare', caseId: null, unknown: true })
+test('routes: 解析 #/secondary/compare 与指定案例路径（默认学生模式隔离，?mode=teacher 放行）', () => {
+  assert.deepEqual(parseSecondaryHash('#/secondary/compare'), { kind: 'compare', caseId: null, teacherMode: false })
+  assert.deepEqual(parseSecondaryHash('#/secondary/compare/senior-tide'), { kind: 'compare', caseId: 'senior-tide', teacherMode: false })
+  assert.deepEqual(parseSecondaryHash('#/secondary/compare/senior-tide?mode=teacher'), { kind: 'compare', caseId: 'senior-tide', teacherMode: true })
+  assert.deepEqual(parseSecondaryHash('#/secondary/compare/unknown-case'), { kind: 'compare', caseId: null, teacherMode: false, unknown: true })
 })
 
 test('compareData: 6 个案例均内置 3 个有效课堂示例小组且全部通过校验', () => {

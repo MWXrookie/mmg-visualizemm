@@ -116,11 +116,12 @@ test('教师数值核对算例与 6 个案例的实际计算函数完全一致',
   assert.equal(computeTeacherVerification('non-existent'), null)
 })
 
-test('路由解析支持 #/secondary/teacher、#/secondary/teacher/<id> 与投屏参数', () => {
-  assert.deepEqual(parseSecondaryHash('#/secondary/teacher'), { kind: 'teacher', caseId: null })
-  assert.deepEqual(parseSecondaryHash('#/secondary/teacher/senior-tide'), { kind: 'teacher', caseId: 'senior-tide' })
-  assert.deepEqual(parseSecondaryHash('#/secondary/teacher/junior-water'), { kind: 'teacher', caseId: 'junior-water' })
-  assert.deepEqual(parseSecondaryHash('#/secondary/teacher/unknown-case'), { kind: 'teacher', caseId: null, unknown: true })
+test('路由解析支持 #/secondary/teacher、#/secondary/teacher/<id>、教师模式参数与投屏参数', () => {
+  assert.deepEqual(parseSecondaryHash('#/secondary/teacher'), { kind: 'teacher', caseId: null, teacherMode: false })
+  assert.deepEqual(parseSecondaryHash('#/secondary/teacher?mode=teacher'), { kind: 'teacher', caseId: null, teacherMode: true })
+  assert.deepEqual(parseSecondaryHash('#/secondary/teacher/senior-tide'), { kind: 'teacher', caseId: 'senior-tide', teacherMode: false })
+  assert.deepEqual(parseSecondaryHash('#/secondary/teacher/junior-water?mode=teacher'), { kind: 'teacher', caseId: 'junior-water', teacherMode: true })
+  assert.deepEqual(parseSecondaryHash('#/secondary/teacher/unknown-case'), { kind: 'teacher', caseId: null, teacherMode: false, unknown: true })
   assert.deepEqual(parseSecondaryHash('#/secondary/cases/senior-tide?projection=1'), {
     kind: 'case', caseId: 'senior-tide', step: null, projection: true,
   })

@@ -41,7 +41,8 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   processHandle?.kill()
-  if (dataDir) await rm(dataDir, { recursive: true, force: true })
+  await new Promise((r) => setTimeout(r, 250))
+  if (dataDir) await rm(dataDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 120 }).catch(() => {})
 })
 
 test.use({ viewport: { width: 1440, height: 900 } })
@@ -58,7 +59,7 @@ function collectErrors(page) {
 test('从中学导航进入学习档案中心、加载示例档案、核对总览与 6 案链接并完成 JSON 差异预览合并导入', async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto(baseURL + '/#/secondary')
-  await page.locator('.secondary-hub-link', { hasText: '学习档案与备份' }).click()
+  await page.locator('.secondary-hub-link', { hasText: '我的建模档案' }).click()
   await expect(page).toHaveURL(/#\/secondary\/portfolio$/)
   await expect(page.locator('#sp-title')).toHaveText('学习档案与便携备份中心')
 

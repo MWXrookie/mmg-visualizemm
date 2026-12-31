@@ -20,14 +20,18 @@ import {
   evaluateNetworkState,
   cycleEdgeState,
 } from '../web/src/secondary/labs/labsMath.js'
-import { parseSecondaryHash } from '../web/src/secondary/routes.js'
+import { STUDENT_LAB_IDS, parseSecondaryHash } from '../web/src/secondary/routes.js'
 
-describe('中学原理微实验室 · 路由与纯数学引擎（全部 6 个微实验）', () => {
-  it('路由正确解析 #/secondary/labs 及全部 6 个微实验子地址', () => {
+describe('中学原理微实验室 · 路由与纯数学引擎（区分课标内 3 项与高阶拓展）', () => {
+  it('路由正确解析 #/secondary/labs 及微实验子地址，并标记超课标实验', () => {
     assert.deepEqual(parseSecondaryHash('#/secondary/labs'), { kind: 'labs', labId: null })
     assert.equal(LAB_IDS.length, 6)
     for (const id of LAB_IDS) {
-      assert.deepEqual(parseSecondaryHash('#/secondary/labs/' + id), { kind: 'labs', labId: id })
+      assert.deepEqual(parseSecondaryHash('#/secondary/labs/' + id), {
+        kind: 'labs',
+        labId: id,
+        beyondCurriculum: !STUDENT_LAB_IDS.includes(id),
+      })
     }
     assert.deepEqual(parseSecondaryHash('#/secondary/labs/non-existent'), { kind: 'labs', labId: null, unknown: true })
   })

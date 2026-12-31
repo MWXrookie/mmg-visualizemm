@@ -14,7 +14,7 @@ export function computeSharedXLayout(rows, queryInfo) {
   const obsMaxX = xs.length ? Math.max(...xs) : 10
   let rawMinX = obsMinX
   let rawMaxX = obsMaxX
-  if (queryInfo?.x !== null && Number.isFinite(queryInfo?.x)) {
+  if (queryInfo?.x != null && Number.isFinite(queryInfo.x)) {
     rawMinX = Math.min(rawMinX, queryInfo.x)
     rawMaxX = Math.max(rawMaxX, queryInfo.x)
   }
@@ -90,7 +90,7 @@ export default function ExplorerChart({
     const obsYSpan = Math.max(obsMaxY - obsMinY, 1)
     const reasonableLo = obsMinY - obsYSpan * 1.5
     const reasonableHi = obsMaxY + obsYSpan * 1.5
-    if (queryInfo?.x !== null) {
+    if (queryInfo?.x != null) {
       for (const mId of activeModels) {
         const val = queryInfo.predictions?.[mId]
         if (Number.isFinite(val) && val >= reasonableLo && val <= reasonableHi) {
@@ -251,7 +251,7 @@ export default function ExplorerChart({
             />
           )}
 
-          {queryInfo?.x !== null && (
+          {queryInfo?.x != null && (
             <line
               x1={sx(queryInfo.x)}
               y1={CHART_PAD.top}
@@ -274,7 +274,7 @@ export default function ExplorerChart({
             ) : null
           )}
 
-          {queryInfo?.x !== null &&
+          {queryInfo?.x != null &&
             activeModels.map((id) => {
               const fam = MODEL_FAMILIES.find((m) => m.id === id)
               const pred = queryInfo.predictions?.[id]

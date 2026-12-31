@@ -31,7 +31,8 @@ test.beforeAll(async () => {
 })
 test.afterAll(async () => {
   processHandle?.kill()
-  if (dataDir) await rm(dataDir, { recursive: true, force: true })
+  await new Promise((r) => setTimeout(r, 250))
+  if (dataDir) await rm(dataDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 120 }).catch(() => {})
 })
 
 test.use({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] })
@@ -43,11 +44,11 @@ function collectErrors(page) {
   return errors
 }
 
-test('案例列表展示 6 个课堂案例（初中 3 + 高中 3）且入口文案已更新', async ({ page }) => {
+test('案例列表展示 6 个课堂案例（初中 3 + 高中 3）且学生入口已收敛', async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto(baseURL + '/#/secondary')
-  await expect(page.locator('.secondary-case-entry')).toContainText('初中、高中各 3 个课堂案例')
-  await expect(page.locator('.secondary-teacher-entry')).toContainText('6 个案例的 45 分钟课堂节奏')
+  await expect(page.locator('.sow-case-card')).toHaveCount(6)
+  await expect(page.locator('.secondary-hub-bar')).not.toContainText('教师备课')
 
   await page.goto(baseURL + '/#/secondary/cases')
   await expect(page.locator('.scw-case-card')).toHaveCount(6)
@@ -126,7 +127,7 @@ test('高中新案例 senior-cooling：原始测温、适口区间带、留作�
 test('教师备课台包含两个新案例的 45 分钟教案与核对表，深浅色及 1280px 无横向溢出', async ({ page }) => {
   const errors = collectErrors(page)
   for (const [id, keyword] of [['junior-commute', '上学通勤路线与候车时间权衡'], ['senior-cooling', '教室敞口杯热水冷却规律检验']]) {
-    await page.goto(baseURL + '/#/secondary/teacher/' + id)
+    await page.goto(baseURL + '/#/secondary/teacher/' + id + '?mode=teacher')
     await expect(page.locator('.stg')).toContainText(keyword)
     await expect(page.locator('.stg')).toContainText('45 分钟')
     await expect(page.locator('.stg-table-num tbody tr').first()).toBeVisible()

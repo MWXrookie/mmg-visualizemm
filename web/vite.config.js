@@ -12,7 +12,7 @@ const pythonCore = {
   apply: 'build',
   generateBundle() {
     for (const name of ['pyodide.js', 'pyodide.asm.js', 'pyodide.asm.wasm', 'pyodide-lock.json', 'python_stdlib.zip']) {
-      this.emitFile({ type:'asset', fileName:'python-core/' + name, source:readFileSync(path.join(runtime, name)) })
+      this.emitFile({ type: 'asset', fileName: 'python-core/' + name, source: readFileSync(path.join(runtime, name)) })
     }
   },
 }
@@ -34,10 +34,15 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       output: {
-        // Keep the math renderer separate from application code. Besides
-        // improving caching, this avoids esbuild's >1 MiB temporary-input path
-        // that fails with Access is denied on this Windows environment.
-        manualChunks: { 'math-renderer': ['katex'] },
+        // Keep vendor libraries and stage bundles separated so every chunk stays
+        // well below esbuild's 1 MiB temp-input threshold on Windows while avoiding
+        // circular chunks. Secondary sub-surfaces are further split via React.lazy().
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/')
+          if (normalized.includes('node_modules/katex')) return 'math-renderer'
+          if (normalized.includes('node_modules/')) return 'vendor'
+          if (normalized.includes('/src/university/')) return 'university-app'
+        },
       },
     },
   },

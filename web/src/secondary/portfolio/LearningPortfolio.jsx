@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { CASE_STEPS } from '../workbench/cases.js'
+import { OPEN_STEPS, loadOpenProblems } from '../open-workbench/openWorkbenchData.js'
+import { openProblemHref } from '../open-workbench/OpenWorkbench.jsx'
 import {
   applyPortfolioImport,
   buildPortfolioMarkdown,
@@ -43,6 +45,7 @@ function fmtParamValue(value) {
 
 export default function LearningPortfolio() {
   const [snapshot, setSnapshot] = useState(() => exportPortfolioSnapshot())
+  const [openProblems, setOpenProblems] = useState(() => loadOpenProblems())
   const [meta, setMeta] = useState(() => loadPortfolioMeta())
   const [importText, setImportText] = useState('')
   const [preview, setPreview] = useState(null) // { data, diff, warnings }
@@ -56,6 +59,7 @@ export default function LearningPortfolio() {
   useEffect(() => {
     const sync = () => {
       setSnapshot(exportPortfolioSnapshot())
+      setOpenProblems(loadOpenProblems())
       setMeta(loadPortfolioMeta())
     }
     addEventListener('storage', sync)
@@ -256,6 +260,31 @@ export default function LearningPortfolio() {
             {status.text}
           </div>
         )}
+
+        {/* 0. 学生自建自由建模问题 */}
+        <section className="sp-section" aria-labelledby="sp-open-problems-title">
+          <div className="sp-section-head">
+            <h2 id="sp-open-problems-title">我的自由建模问题（{openProblems.length}）</h2>
+            <a className="sp-btn" href="#/secondary">去工作台新建问题 →</a>
+          </div>
+          {openProblems.length > 0 ? (
+            <div className="sow-problem-grid">
+              {openProblems.map((prob) => (
+                <a key={prob.id} className="sow-problem-card" href={openProblemHref(prob.id, prob.step)}>
+                  <div className="sow-card-top">
+                    <span className="sow-badge">{prob.level === 'junior' ? '初中' : '高中'}</span>
+                    <span className="sow-meta">{prob.rows.length} 点 · {prob.revisions.length} 版修订</span>
+                  </div>
+                  <strong>{prob.title || '未命名问题'}</strong>
+                  <p>{prob.conclusion || prob.scenario || '点击继续五步建模。'}</p>
+                  <span className="sow-card-link">继续（{(OPEN_STEPS[prob.step] || OPEN_STEPS[0]).short}）→</span>
+                </a>
+              ))}
+            </div>
+          ) : (
+            <p className="sow-section-note">还没有自建自由建模问题。你可以随时在「学生建模工作台」录入实际问题与小数据开始五步建模。</p>
+          )}
+        </section>
 
         {/* 1. 客观进度总览条 */}
         <section className="sp-overview-grid" aria-label="学习记录客观总览">

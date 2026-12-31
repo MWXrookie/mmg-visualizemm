@@ -15,7 +15,8 @@ import {
   LOGISTIC_PRESETS,
   evaluateLogisticState,
 } from './labsMath.js'
-import { MonteCarloLab, QueueingLab, NetworkFlowLab } from './ExtraMicroLabs.jsx'
+import { STUDENT_LAB_IDS } from '../routes.js'
+import { MonteCarloLab } from './ExtraMicroLabs.jsx'
 import './labs.css'
 
 function SwitchThumb({ id }) {
@@ -983,8 +984,9 @@ function LabGuidanceSection({ labId }) {
   )
 }
 
-export default function MicroLabs({ labId = null }) {
-  const initialId = LAB_IDS.includes(labId) ? labId : 'pareto'
+export default function MicroLabs({ labId = null, beyondCurriculum = false }) {
+  const studentDefs = LAB_DEFINITIONS.filter((item) => STUDENT_LAB_IDS.includes(item.id))
+  const initialId = STUDENT_LAB_IDS.includes(labId) ? labId : 'simpson'
   const [activeId, setActiveId] = useState(initialId)
 
   const selectLab = (id) => {
@@ -996,23 +998,29 @@ export default function MicroLabs({ labId = null }) {
   }
 
   return (
-    <main className="sml-page" aria-label="中学数学原理微实验室">
+    <main className="sml-page" aria-label="中学课标数学原理微实验室">
       <header className="sml-header">
         <div>
-          <p className="sml-eyebrow">中学建模 · 交互式原理微实验室</p>
-          <h1>数学原理微实验室</h1>
+          <p className="sml-eyebrow">中学建模 · 课标内交互式原理微实验</p>
+          <h1>课标数学原理微实验</h1>
           <p className="sml-lead">
-            把容易直觉失灵的核心建模原理做成可直接拨动参数的交互画布——所有读数均为纯确定性数学结果，留给你自己发现规律并作出取舍判断。
+            精选贴合初高中数学课标基础的 3 个反直觉实验——亲手拨动参数、即时观察对比变化，所有读数均为纯确定性数学计算。
           </p>
         </div>
         <div className="sml-header-badge">
           <span className="sml-header-dot" />
-          6 个离线微实验 · 纯确定性计算
+          3 个课标微实验 · 纯确定性计算
         </div>
       </header>
 
-      <div className="sml-switcher" role="tablist" aria-label="选择数学原理微实验">
-        {LAB_DEFINITIONS.map((lab) => {
+      {beyondCurriculum && (
+        <div className="sow-toast" role="note">
+          <span>该拓展实验超出初高中常规课标门槛，已移出中学学生常规入口；下方为你展示符合初高中基础的 3 个课标微实验。</span>
+        </div>
+      )}
+
+      <div className="sml-switcher" role="tablist" aria-label="选择课标数学原理微实验">
+        {studentDefs.map((lab) => {
           const active = lab.id === activeId
           return (
             <button
@@ -1035,12 +1043,9 @@ export default function MicroLabs({ labId = null }) {
         })}
       </div>
 
-      {activeId === 'pareto' && <ParetoLab />}
       {activeId === 'simpson' && <SimpsonLab />}
       {activeId === 'wave-growth' && <WaveGrowthLab />}
       {activeId === 'monte-carlo' && <MonteCarloLab SliderField={SliderField} LabGuidanceSection={LabGuidanceSection} />}
-      {activeId === 'queueing' && <QueueingLab SliderField={SliderField} LabGuidanceSection={LabGuidanceSection} />}
-      {activeId === 'network-flow' && <NetworkFlowLab LabGuidanceSection={LabGuidanceSection} />}
     </main>
   )
 }

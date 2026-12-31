@@ -32,7 +32,8 @@ test.beforeAll(async () => {
 })
 test.afterAll(async () => {
   processHandle?.kill()
-  if (dataDir) await rm(dataDir, { recursive: true, force: true })
+  await new Promise((r) => setTimeout(r, 250))
+  if (dataDir) await rm(dataDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 120 }).catch(() => {})
 })
 
 test.use({ viewport: { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write'] })
@@ -47,7 +48,7 @@ function collectErrors(page) {
 test('从中学目录导航进入工坊、6 组教学数据集、残差茎叶图、敏感性扫描、SVG 与 Markdown 导出', async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto(baseURL + '/#/secondary')
-  await page.locator('.secondary-hub-link', { hasText: '小数据探索工坊' }).click()
+  await page.locator('.secondary-hub-link', { hasText: '数据与微实验' }).click()
   await expect(page).toHaveURL(/#\/secondary\/explorer$/)
   await expect(page.locator('#sde-title')).toHaveText('小数据探索与模型对照工坊')
 

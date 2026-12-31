@@ -225,10 +225,10 @@ export default function LearningEntry({
             >
               <a className="card learning-section-link" href="#/secondary">
                 <span className="learning-card-kicker" aria-hidden="true">02 · 初中与高中</span>
-                <h2>中学生学习</h2>
-                <p>从图解和生活情境理解数学</p>
+                <h2>中学生建模学习</h2>
+                <p>从实际问题出发，五步建模与图解验证</p>
                 <span className="learning-card-cta">
-                  <span>浏览知识卡</span>
+                  <span>进入学生建模工作台</span>
                   <IconChevronRight size={15} />
                 </span>
               </a>

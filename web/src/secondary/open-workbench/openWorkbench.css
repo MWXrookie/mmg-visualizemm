@@ -1,0 +1,877 @@
+/* 中学自由实际问题 · 五步学生建模工作台样式（严格遵循 MMG 纸墨 Studio 令牌与深浅双主题） */
+
+.sow-home,
+.sow-shell {
+  max-width: 1180px;
+  margin: 18px auto 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sow-hero-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 22px;
+  padding: 24px 26px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--primary);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--primary) 4.5%, transparent) 0%, transparent 50%),
+    var(--surface);
+  box-shadow: var(--sec-card-shadow);
+}
+
+.sow-eyebrow {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--primary-strong);
+}
+
+.sow-hero-copy h2 {
+  margin: 0 0 10px;
+  font-size: 22px;
+  line-height: 1.35;
+  color: var(--fg);
+}
+
+.sow-lead {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.sow-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sow-five-steps {
+  margin: 0;
+  padding: 16px 18px;
+  list-style: none;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 60%, var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sow-five-steps li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sow-five-steps strong {
+  font-size: 13px;
+  color: var(--primary-strong);
+}
+
+.sow-five-steps span {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.sow-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sow-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sow-section-head h3 {
+  margin: 0;
+  font-size: 17px;
+  color: var(--fg);
+}
+
+.sow-section-note {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.sow-problem-grid,
+.sow-case-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sow-problem-card,
+.sow-case-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  text-decoration: none;
+  box-shadow: var(--sec-card-shadow);
+  transition: border-color 0.16s var(--motion-ease), transform 0.16s var(--motion-ease), box-shadow 0.18s var(--motion-ease);
+}
+
+.sow-problem-card:hover,
+.sow-case-card:hover {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border-strong));
+  transform: translateY(-2px);
+  box-shadow: var(--sec-card-shadow-hover);
+}
+
+.sow-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sow-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--primary-strong);
+}
+
+.sow-meta,
+.sow-resume-tag {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.sow-resume-tag {
+  color: var(--primary-strong);
+  font-weight: 600;
+}
+
+.sow-problem-card strong,
+.sow-case-card strong {
+  font-size: 15.5px;
+  color: var(--fg);
+}
+
+.sow-problem-card p,
+.sow-case-card p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+  flex: 1;
+}
+
+.sow-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+  color: var(--primary-strong);
+}
+
+.sow-card-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary-strong);
+}
+
+.sow-delete-btn,
+.sow-row-del {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.sow-delete-btn:hover,
+.sow-row-del:hover {
+  border-color: #dc2626;
+  color: #dc2626;
+}
+
+/* 工作台顶栏与步骤条 */
+.sow-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sow-topbar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.sow-title {
+  margin: 0;
+  font-size: 19px;
+  color: var(--fg);
+}
+
+.sow-topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sow-toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--primary);
+  background: var(--accent-soft);
+  color: var(--primary-strong);
+  font-size: 13.5px;
+}
+
+.sow-toast-close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+.sow-stepper {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sow-step-btn {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+
+.sow-step-btn.is-done {
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+  color: var(--fg);
+}
+
+.sow-step-btn.is-current {
+  border-color: var(--primary);
+  border-bottom-width: 3px;
+  background: var(--accent-soft);
+  color: var(--primary-strong);
+  font-weight: 700;
+}
+
+.sow-step-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.sow-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 20px;
+  align-items: start;
+}
+
+.sow-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--sec-card-shadow);
+}
+
+.sow-step-head h3 {
+  margin: 0 0 6px;
+  font-size: 18px;
+  color: var(--fg);
+}
+
+.sow-step-head p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.sow-step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sow-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.sow-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--fg);
+}
+
+.sow-field-grow {
+  flex: 1 1 260px;
+}
+
+.sow-var-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.sow-field input,
+.sow-field textarea,
+.sow-field select,
+.sow-rev-form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 13.5px;
+  font-family: inherit;
+}
+
+.sow-data-toolbar,
+.sow-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sow-inline-meta {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-left: 8px;
+}
+
+.sow-toolbar-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sow-csv-box,
+.sow-panel,
+.sow-chart-panel,
+.sow-params-box,
+.sow-model-picker {
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 42%, var(--surface));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sow-notice {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.sow-notice.is-ok { background: var(--accent-soft); color: var(--primary-strong); }
+.sow-notice.is-error { background: rgb(220 38 38 / 12%); color: #dc2626; }
+
+/* 遵循 Modern Web Guidance 的语义响应式数据表 */
+.sow-table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: min(440px, 65vh);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  container-type: inline-size;
+}
+
+.sow-data-table,
+.sow-metrics-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sow-data-table thead,
+.sow-metrics-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--surface-2);
+}
+
+.sow-data-table th,
+.sow-data-table td,
+.sow-metrics-table th,
+.sow-metrics-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.sow-data-table input[type='number'],
+.sow-data-table input[type='text'] {
+  width: 100%;
+  min-width: 72px;
+  box-sizing: border-box;
+  padding: 5px 7px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 13px;
+}
+
+.sow-data-table tr.is-holdout {
+  background: color-mix(in srgb, #d97706 7%, transparent);
+}
+
+.sow-metrics-table tr.is-primary {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+.sow-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sow-model-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sow-model-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sow-model-chip.is-active {
+  border-color: var(--primary);
+  background: var(--accent-soft);
+  color: var(--primary-strong);
+  font-weight: 600;
+}
+
+.sow-model-chip small {
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.sow-primary-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.sow-primary-select select {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.sow-eq {
+  font-size: 12.5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.sow-sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sow-slider-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.sow-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sow-slider-head input {
+  width: 96px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.sow-query-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-end;
+}
+
+.sow-query-result {
+  flex: 1 1 280px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sow-query-result.is-extrap {
+  border-color: #d97706;
+  background: color-mix(in srgb, #d97706 7%, var(--surface));
+}
+
+.sow-query-preds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sow-rev-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sow-rev-form input {
+  flex: 1 1 260px;
+}
+
+.sow-rev-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sow-rev-list li {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.sow-rev-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.sow-rev-list p {
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.sow-step-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.sow-step-counter {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* 右侧随步支架栏 */
+.sow-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sow-aside-card {
+  padding: 15px 16px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--sec-card-shadow);
+}
+
+.sow-aside-card h4 {
+  margin: 0 0 8px;
+  font-size: 14.5px;
+  color: var(--fg);
+}
+
+.sow-aside-card ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sow-aside-note {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.sow-card-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sow-aside-link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+  text-decoration: none;
+  color: var(--fg);
+}
+
+.sow-aside-link:hover {
+  border-color: var(--primary);
+}
+
+.sow-aside-link small {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.sow-aside-link strong {
+  font-size: 13.5px;
+  color: var(--primary-strong);
+}
+
+.sow-missing {
+  max-width: 640px;
+  margin: 36px auto;
+  padding: 24px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: center;
+}
+
+/* 教师外置辅助入口隔离提示页 */
+.sow-teacher-gate {
+  max-width: 680px;
+  margin: 28px auto;
+  padding: 26px 28px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--primary);
+  background: var(--surface);
+  box-shadow: var(--sec-card-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sow-teacher-gate h2 {
+  margin: 0;
+  font-size: 19px;
+  color: var(--fg);
+}
+
+.sow-teacher-gate p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.sow-teacher-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.sow-subswitch {
+  max-width: 1180px;
+  margin: 12px auto 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sow-subswitch a {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 13px;
+}
+
+.sow-subswitch a[aria-current='page'] {
+  border-color: var(--primary);
+  background: var(--accent-soft);
+  color: var(--primary-strong);
+  font-weight: 600;
+}
+
+.sow-lazy-loading {
+  max-width: 1180px;
+  margin: 32px auto;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+@container (width < 520px) {
+  .sow-data-table,
+  .sow-data-table thead,
+  .sow-data-table tbody,
+  .sow-data-table tr,
+  .sow-data-table th,
+  .sow-data-table td {
+    display: block;
+  }
+  .sow-data-table thead {
+    display: none;
+  }
+  .sow-data-table tr {
+    margin-block-end: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 8px;
+  }
+  .sow-data-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 1px dashed var(--border);
+  }
+  .sow-data-table td::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: var(--muted);
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 980px) {
+  .sow-hero-panel,
+  .sow-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+  .sow-problem-grid,
+  .sow-case-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sow-var-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .sow-stepper,
+  .sow-problem-grid,
+  .sow-case-grid,
+  .sow-sliders {
+    grid-template-columns: 1fr;
+  }
+  .sow-main {
+    padding: 15px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sow-problem-card,
+  .sow-case-card,
+  .sow-step-btn {
+    transition: none;
+  }
+  .sow-problem-card:hover,
+  .sow-case-card:hover {
+    transform: none;
+  }
+}

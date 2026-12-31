@@ -158,8 +158,9 @@ test('课堂小报告汇总学生填写内容与客观读数，不生成结论',
   assert.match(purchaseReport, /丙批发：总价 92 元/)
 })
 
-test('中学地址解析：目录、卡片、案例列表、案例环节与返回参数', () => {
-  assert.deepEqual(parseSecondaryHash('#/secondary'), { kind: 'cards' })
+test('中学地址解析：学生工作台默认首页、知识卡目录、卡片、案例列表、案例环节与返回参数', () => {
+  assert.deepEqual(parseSecondaryHash('#/secondary'), { kind: 'workbench' })
+  assert.deepEqual(parseSecondaryHash('#/secondary/cards'), { kind: 'cards' })
   assert.equal(parseSecondaryHash('#/secondary/tide-cycle').cardId, 'tide-cycle')
   assert.equal(parseSecondaryHash('#/secondary/cases').kind, 'case-list')
   assert.deepEqual(parseSecondaryHash('#/secondary/cases/senior-tide?step=4'), { kind: 'case', caseId: 'senior-tide', step: 3 })
@@ -169,6 +170,6 @@ test('中学地址解析：目录、卡片、案例列表、案例环节与返�
   assert.equal(fromCase.fromCase, 'senior-tide')
   assert.equal(fromCase.step, 2)
   assert.equal(parseSecondaryHash('#/secondary/tide-cycle?from=case:missing').fromCase, null)
-  assert.equal(parseSecondaryHash('#/secondary/unknown-card').kind, 'cards')
+  assert.equal(parseSecondaryHash('#/secondary/unknown-card').kind, 'workbench')
   assert.equal(parseSecondaryHash('#/university').kind, 'other')
 })

@@ -1,69 +1,100 @@
-import React, { useEffect, useState } from 'react'
+import React, { Suspense, useEffect, useState } from 'react'
 import SecondaryCards from '../pages/SecondaryCards.jsx'
-import { CaseList, CaseWorkbench } from './workbench/CaseWorkbench.jsx'
-import TeacherGuide from './teacher/TeacherGuide.jsx'
-import DataExplorer from './explorer/DataExplorer.jsx'
-import ConceptMap from './map/ConceptMap.jsx'
-import GroupCompare from './compare/GroupCompare.jsx'
-import LearningPortfolio from './portfolio/LearningPortfolio.jsx'
-import MicroLabs from './labs/MicroLabs.jsx'
+import OpenWorkbench, { StudentWorkbenchHome } from './open-workbench/OpenWorkbench.jsx'
 import { parseSecondaryHash } from './routes.js'
 import './hub.css'
 
-// 中学板块入口：按地址在知识卡目录 / 阅读页、课堂案例工作台、教师备课台与小数据探索工坊之间切换。
+// 按路由动态拆分重型子模块：
+// 1) 教师外置辅助入口（TeacherGuide / GroupCompare）与学生主包物理分离，默认学生模式绝不加载教师核对算例；
+// 2) 各子模块独立分包，避免单 chunk 超出 Windows esbuild 1 MiB 限制。
+const CaseWorkbenchLazy = React.lazy(() =>
+  import('./workbench/CaseWorkbench.jsx').then((m) => ({ default: m.CaseWorkbench }))
+)
+const CaseListLazy = React.lazy(() =>
+  import('./workbench/CaseWorkbench.jsx').then((m) => ({ default: m.CaseList }))
+)
+const DataExplorerLazy = React.lazy(() => import('./explorer/DataExplorer.jsx'))
+const MicroLabsLazy = React.lazy(() => import('./labs/MicroLabs.jsx'))
+const ConceptMapLazy = React.lazy(() => import('./map/ConceptMap.jsx'))
+const LearningPortfolioLazy = React.lazy(() => import('./portfolio/LearningPortfolio.jsx'))
+const TeacherGuideLazy = React.lazy(() => import('./teacher/TeacherGuide.jsx'))
+const GroupCompareLazy = React.lazy(() => import('./compare/GroupCompare.jsx'))
 
+// 严格回归大创申报书定位：中学一级主导航完全面向学生，仅保留 4 个核心学生入口。
 const HUB_LINKS = [
-  { id: 'cards', href: '#/secondary', label: '知识卡目录' },
-  { id: 'cases', href: '#/secondary/cases', label: '课堂案例工作台' },
-  { id: 'teacher', href: '#/secondary/teacher', label: '教师备课与教案台' },
-  { id: 'explorer', href: '#/secondary/explorer', label: '小数据探索工坊' },
-  { id: 'labs', href: '#/secondary/labs', label: '原理微实验室' },
-  { id: 'map', href: '#/secondary/map', label: '知识图谱与进度' },
-  { id: 'compare', href: '#/secondary/compare', label: '课堂多组对比台' },
-  { id: 'portfolio', href: '#/secondary/portfolio', label: '学习档案与备份' },
+  { id: 'workbench', href: '#/secondary', label: '学生建模工作台' },
+  { id: 'cards', href: '#/secondary/cards', label: '中学知识卡片' },
+  { id: 'explorer', href: '#/secondary/explorer', label: '数据与微实验' },
+  { id: 'portfolio', href: '#/secondary/portfolio', label: '我的建模档案' },
 ]
 
 function SecondaryHubBar({ current }) {
   return (
-    <nav className="secondary-hub-bar" aria-label="中学板块导航">
+    <nav className="secondary-hub-bar" aria-label="中学生建模学习导航">
       {HUB_LINKS.map((link) => (
-        <a key={link.id} className={'secondary-hub-link' + (link.id === current ? ' is-active' : '')} href={link.href}
-          aria-current={link.id === current ? 'page' : undefined}>{link.label}</a>
+        <a
+          key={link.id}
+          className={'secondary-hub-link' + (link.id === current ? ' is-active' : '')}
+          href={link.href}
+          aria-current={link.id === current ? 'page' : undefined}
+        >
+          {link.label}
+        </a>
       ))}
     </nav>
   )
 }
 
-// 知识卡目录顶部的三个板块入口，样式一致、并排排列。
-function SecondaryHubEntries() {
+function ExploreSubSwitch({ current }) {
   return (
-    <div className="secondary-hub-entries" aria-label="中学板块入口">
-      <a className="secondary-hub-entry secondary-case-entry" href="#/secondary/cases">
-        <small>学生 · 课堂</small>
-        <strong>课堂案例工作台</strong>
-        <span>初中、高中各 3 个课堂案例，按五个环节完成一次建模并整理课堂小报告。</span>
-        <b>进入课堂案例 →</b>
+    <nav className="sow-subswitch" aria-label="切换探究工具">
+      <a href="#/secondary/explorer" aria-current={current === 'explorer' ? 'page' : undefined}>
+        小数据探索工坊
       </a>
-      <a className="secondary-hub-entry secondary-teacher-entry" href="#/secondary/teacher">
-        <small>教师 · 备课</small>
-        <strong>教师备课与教案台</strong>
-        <span>6 个案例的 45 分钟课堂节奏、课前检查清单、数值核对算例与匿名课后问卷。</span>
-        <b>进入教师备课台 →</b>
+      <a href="#/secondary/labs" aria-current={current === 'labs' ? 'page' : undefined}>
+        课标原理微实验
       </a>
-      <a className="secondary-hub-entry secondary-explorer-entry" href="#/secondary/explorer">
-        <small>学生 · 自由探索</small>
-        <strong>小数据探索工坊</strong>
-        <span>录入或粘贴小数据表，同屏对照线性、分段、二次与指数模型，并导出实验记录。</span>
-        <b>进入探索工坊 →</b>
-      </a>
-      <a className="secondary-hub-entry secondary-compare-entry" href="#/secondary/compare">
-        <small>课堂 · 同屏讲评</small>
-        <strong>课堂多组对比台</strong>
-        <span>离线导入 2–4 个小组 JSON 方案包，同屏叠加曲线、检验点残差与论述并支持投屏。</span>
-        <b>进入多组对比 →</b>
-      </a>
-    </div>
+    </nav>
   )
+}
+
+function PortfolioSubSwitch({ current }) {
+  return (
+    <nav className="sow-subswitch" aria-label="切换档案与知识图谱">
+      <a href="#/secondary/portfolio" aria-current={current === 'portfolio' ? 'page' : undefined}>
+        学习档案与离线备份
+      </a>
+      <a href="#/secondary/map" aria-current={current === 'map' ? 'page' : undefined}>
+        知识图谱与学习进度
+      </a>
+    </nav>
+  )
+}
+
+// 教师外置教案辅助入口隔离守卫：
+// 默认面向学生的运行状态下，直接访问 #/secondary/teacher 或 #/secondary/compare 不会加载教师核对算例与参考材料。
+function TeacherExternalGate({ kind }) {
+  const title = kind === 'compare' ? '课堂多组讲评辅助入口（仅供教师）' : '教师备课与教案辅助入口（仅供教师）'
+  return (
+    <section className="sow-teacher-gate" aria-labelledby="sow-teacher-gate-title">
+      <p className="sow-eyebrow">教学边界保护 · 外置教案专用</p>
+      <h2 id="sow-teacher-gate-title">{title}</h2>
+      <p>
+        MMG 中学工作台面向学生开展五步数学建模。教师教案、核对算例与课堂讲评材料属于外置教师辅助资源，不在学生日常入口中开放，避免干扰建模过程或提前泄露参考数值。
+      </p>
+      <p>
+        如果你是正在做建模题的学生，请返回「学生建模工作台」继续自己的假设与检验；如果你是授课教师，请从随项目提供的外置教案文档中的专用教师链接（带 <code>?mode=teacher</code> 参数）打开。
+      </p>
+      <div className="sow-teacher-gate-actions">
+        <a className="btn btn-primary" href="#/secondary">返回学生建模工作台</a>
+        <a className="btn btn-ghost" href="#/secondary/cards">浏览中学知识卡片</a>
+      </div>
+    </section>
+  )
+}
+
+function LazyFallback() {
+  return <div className="sow-lazy-loading" role="status">正在载入模块…</div>
 }
 
 export default function SecondarySection() {
@@ -77,68 +108,127 @@ export default function SecondarySection() {
       removeEventListener('popstate', sync)
     }
   }, [])
+
   if (route.kind === 'teacher') {
+    if (!route.teacherMode) {
+      return (
+        <>
+          <SecondaryHubBar current="" />
+          <TeacherExternalGate kind="teacher" />
+        </>
+      )
+    }
     return (
-      <>
-        <SecondaryHubBar current="teacher" />
-        <TeacherGuide key={route.caseId || 'default'} caseId={route.caseId} unknown={Boolean(route.unknown)} />
-      </>
+      <Suspense fallback={<LazyFallback />}>
+        <SecondaryHubBar current="" />
+        <TeacherGuideLazy key={route.caseId || 'default'} caseId={route.caseId} unknown={Boolean(route.unknown)} />
+      </Suspense>
     )
   }
-  if (route.kind === 'labs') {
-    return (
-      <>
-        <SecondaryHubBar current="labs" />
-        <MicroLabs key={route.labId || 'default'} labId={route.labId} />
-      </>
-    )
-  }
-  if (route.kind === 'explorer') {
-    return (
-      <>
-        <SecondaryHubBar current="explorer" />
-        <DataExplorer />
-      </>
-    )
-  }
-  if (route.kind === 'map') {
-    return (
-      <>
-        <SecondaryHubBar current="map" />
-        <ConceptMap />
-      </>
-    )
-  }
-  if (route.kind === 'portfolio') {
-    return (
-      <>
-        <SecondaryHubBar current="portfolio" />
-        <LearningPortfolio />
-      </>
-    )
-  }
+
   if (route.kind === 'compare') {
+    if (!route.teacherMode) {
+      return (
+        <>
+          <SecondaryHubBar current="" />
+          <TeacherExternalGate kind="compare" />
+        </>
+      )
+    }
+    return (
+      <Suspense fallback={<LazyFallback />}>
+        <SecondaryHubBar current="" />
+        <GroupCompareLazy key={route.caseId || 'default'} caseId={route.caseId} unknown={Boolean(route.unknown)} />
+      </Suspense>
+    )
+  }
+
+  if (route.kind === 'open') {
     return (
       <>
-        <SecondaryHubBar current="compare" />
-        <GroupCompare key={route.caseId || 'default'} caseId={route.caseId} unknown={Boolean(route.unknown)} />
+        <SecondaryHubBar current="workbench" />
+        <OpenWorkbench key={route.problemId} problemId={route.problemId} stepFromHash={route.step} />
       </>
     )
   }
+
   if (route.kind === 'case-list') {
     return (
+      <Suspense fallback={<LazyFallback />}>
+        <SecondaryHubBar current="workbench" />
+        <CaseListLazy />
+      </Suspense>
+    )
+  }
+
+  if (route.kind === 'case') {
+    return (
+      <Suspense fallback={<LazyFallback />}>
+        <CaseWorkbenchLazy
+          key={route.caseId}
+          caseId={route.caseId}
+          stepFromHash={route.step}
+          versionFromHash={route.version}
+          projectionFromHash={Boolean(route.projection)}
+        />
+      </Suspense>
+    )
+  }
+
+  if (route.kind === 'explorer') {
+    return (
+      <Suspense fallback={<LazyFallback />}>
+        <SecondaryHubBar current="explorer" />
+        <ExploreSubSwitch current="explorer" />
+        <DataExplorerLazy />
+      </Suspense>
+    )
+  }
+
+  if (route.kind === 'labs') {
+    return (
+      <Suspense fallback={<LazyFallback />}>
+        <SecondaryHubBar current="explorer" />
+        <ExploreSubSwitch current="labs" />
+        <MicroLabsLazy key={route.labId || 'default'} labId={route.labId} beyondCurriculum={Boolean(route.beyondCurriculum)} />
+      </Suspense>
+    )
+  }
+
+  if (route.kind === 'map') {
+    return (
+      <Suspense fallback={<LazyFallback />}>
+        <SecondaryHubBar current="portfolio" />
+        <PortfolioSubSwitch current="map" />
+        <ConceptMapLazy />
+      </Suspense>
+    )
+  }
+
+  if (route.kind === 'portfolio') {
+    return (
+      <Suspense fallback={<LazyFallback />}>
+        <SecondaryHubBar current="portfolio" />
+        <PortfolioSubSwitch current="portfolio" />
+        <LearningPortfolioLazy />
+      </Suspense>
+    )
+  }
+
+  if (route.kind === 'cards' || route.kind === 'card') {
+    return (
       <>
-        <SecondaryHubBar current="cases" />
-        <CaseList />
+        {route.kind === 'cards' && <SecondaryHubBar current="cards" />}
+        <SecondaryCards />
       </>
     )
   }
-  if (route.kind === 'case') return <CaseWorkbench key={route.caseId} caseId={route.caseId} stepFromHash={route.step} versionFromHash={route.version} projectionFromHash={Boolean(route.projection)} />
+
+  // 默认落脚点（#/secondary）：面向学生的建模工作台首页（自由建题五步建模 + 入门示范案例）
   return (
     <>
-      {route.kind === 'cards' && <SecondaryHubBar current="cards" />}
-      {route.kind === 'cards' && <SecondaryHubEntries />}
-      <SecondaryCards />
+      <SecondaryHubBar current="workbench" />
+      <StudentWorkbenchHome />
     </>
   )
 }
