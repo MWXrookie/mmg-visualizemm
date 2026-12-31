@@ -13,7 +13,8 @@ for (const c of cards) {
     lines.push('- 概念：' + c.definition, '- 示例：' + c.example)
   }
   if (c.exp) lines.push('- 原理：' + c.definition, '- 教学实验：' + c.exp.lab, '- 应用：' + c.exp.apply)
-  if (c.practice) lines.push('- 推演：' + c.practice[0], '- 解读：' + c.practice[1])
+  const qa = c.practice || (c.exp?.transfer && c.exp?.answer ? [c.exp.transfer, c.exp.answer] : null)
+  if (qa) lines.push('- 推演：' + qa[0], '- 解读：' + qa[1])
   lines.push('- 适用：' + c.when, '- 边界：' + c.cautions, '- 参考：' + c.src, '', '---', '')
 }
 writeFileSync('docs/07-论文库/知识卡片库-概念速查.md', lines.join('\n'))

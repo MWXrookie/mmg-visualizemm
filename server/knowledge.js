@@ -343,7 +343,7 @@ export async function searchKnowledge(query, provider, topK = 4) {
   const safeTopK = Math.max(1, Math.min(Math.trunc(Number(topK)) || 4, 8))
   const intent = searchIntent(trimmed)
   const topic = trimmed.toLowerCase()
-    .replace(/20\d{2}\s*[-年]?\s*[a-f]题?|\b[a-f]\d{3}\b|优秀论文|论文|获奖/g, ' ')
+    .replace(/20\d{2}\s*[-年]?\s*[a-f]题?|\b[a-f]\d{3}\b|优秀论文|那篇论文|这篇论文|那篇|这篇|论文|获奖/g, ' ')
     .replace(/是什么意思|是什么|为什么|什么|(?:怎么|如何)选(?:择)?|怎么|如何|是否|请问|建模方法|分析方法|方法/g, ' ')
   const terms = queryTerms(topic)
   if (!terms.length && !intent.contest && !intent.entry) return []
@@ -364,18 +364,25 @@ export async function searchKnowledge(query, provider, topK = 4) {
     if (intent.entry && !c.file.endsWith('-' + intent.entry + '.md')) continue
     if (intent.type === 'paper' && c.type !== 'paper') continue
     const sim = cosine(vector, vecs[i])
-    let text, hits = -1
-    for (const passage of passagesFor(c)) {
-      const count = coverage(passage.normalized, terms)
-      if (count > hits) { hits = count; text = passage.text }
-    }
     const title = compact(c.type === 'paper' ? c.file.split('-').at(-1).slice(0, -3) : c.section.replace(/^.*?：/, ''))
     const inTitle = coverage(title, terms)
+    const bodyTerms = c.type === 'paper' && inTitle ? terms.filter(t => !title.includes(t)) : terms
+    let text, hits = -1, bodyHits = -1
+    for (const passage of passagesFor(c)) {
+      const count = coverage(passage.normalized, terms)
+      const bCount = bodyTerms === terms ? count : coverage(passage.normalized, bodyTerms)
+      if (bCount > bodyHits || (bCount === bodyHits && count > hits)) {
+        bodyHits = bCount; hits = count; text = passage.text
+      }
+    }
     const named = inTitle && cleanQuery.includes(title)
     const minHits = Math.min(terms.length, n > 9 ? 3 : 2)
     if (!inTitle && hits < minHits && !(remote && sim > 0.55)) continue
     const prior = intent.type === c.type ? 0.13 : c.type === 'method' ? 0.05 : c.type === 'card' ? 0.04 : 0
-    const score = 0.38 * sim + 0.62 * Math.max(hits, inTitle) / n + 0.22 * inTitle / n + (named ? 0.12 : 0) + prior
+    const hitRatio = bodyTerms !== terms && bodyTerms.length
+      ? bodyHits / bodyTerms.length
+      : Math.max(hits, inTitle) / n
+    const score = 0.38 * sim + 0.62 * hitRatio + 0.22 * inTitle / n + (named ? 0.12 : 0) + prior
       + (inTitle && intent.type === c.type ? 0.08 : 0)
     scored.push({...c, text, score})
   }
