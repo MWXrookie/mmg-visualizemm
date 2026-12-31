@@ -65,9 +65,28 @@ export function useMoWindow({ view, enabled, open, pick, minimize }) {
   useEffect(() => {
     setChoice(null)
     if (!enabled) return
-    function read() { setChoice(selected(view, reader)) }
+    // 记录选区出现时各滚动容器的位置：scrollIntoView 之后迟到派发的 scroll 事件位置并未变化，
+    // 不应让刚出现的「问小墨」按钮消失；只有容器真正滚动时才清除。
+    const scrollOffsets = new Map()
+    const scrollNode = target => target === document ? (document.scrollingElement || document.documentElement) : target
+    function rememberScrolls() {
+      scrollOffsets.clear()
+      const sel = window.getSelection()
+      let node = sel?.anchorNode
+      if (node && node.nodeType !== 1) node = node.parentElement
+      for (let el = node; el; el = el.parentElement) scrollOffsets.set(el, [el.scrollTop, el.scrollLeft])
+      for (const el of [document.scrollingElement, document.documentElement, document.body]) {
+        if (el) scrollOffsets.set(el, [el.scrollTop, el.scrollLeft])
+      }
+    }
+    function read() { rememberScrolls(); setChoice(selected(view, reader)) }
     function reset() { setPosition(null); setChoice(null) }
-    function clear() { setChoice(null) }
+    function clear(event) {
+      const node = scrollNode(event.target)
+      const before = node && scrollOffsets.get(node)
+      if (before && before[0] === node.scrollTop && before[1] === node.scrollLeft) return
+      setChoice(null)
+    }
     document.addEventListener('selectionchange', read)
     document.addEventListener('select', read)
     document.addEventListener('scroll', clear, true)
