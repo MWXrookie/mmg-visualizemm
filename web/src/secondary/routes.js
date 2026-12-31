@@ -6,6 +6,7 @@
 //   #/secondary/cases/<案例 id>?step=<n> 打开一个课堂案例的第 n 个环节（可带 projection=1 直接进入投屏）
 //   #/secondary/teacher                 教师备课与试课台
 //   #/secondary/teacher/<案例 id>       打开指定案例的 45 分钟教案与核对算例
+//   #/secondary/explorer                小数据探索与模型对照工坊
 import { SECONDARY_CARD_IDS } from './catalog.js'
 import { SECONDARY_CASES } from './workbench/cases.js'
 
@@ -23,6 +24,9 @@ export function parseSecondaryHash(hash = location.hash) {
       return { kind: 'teacher', caseId }
     }
     return { kind: 'teacher', caseId: null, unknown: true }
+  }
+  if (parts[1] === 'explorer') {
+    return { kind: 'explorer', ...(parts.length > 2 ? { unknown: true } : {}) }
   }
   if (parts[1] === 'cases') {
     if (parts.length === 2) return { kind: 'case-list' }

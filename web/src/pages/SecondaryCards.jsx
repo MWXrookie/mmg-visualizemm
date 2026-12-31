@@ -30,7 +30,7 @@ function caseReturnFromHash(hash = location.hash) {
 }
 
 function isSecondaryHash(hash = location.hash) {
-  // 课堂案例与教师备课台等子路由由 SecondarySection 接管，这里只处理知识卡目录与单卡页。
+  // 课堂案例、教师备课台与小数据探索工坊等子路由由 SecondarySection 接管，这里只处理知识卡目录与单卡页。
   const kind = parseSecondaryHash(hash).kind
   return kind === 'cards' || kind === 'card'
 }
@@ -144,10 +144,6 @@ export default function SecondaryCards() {
       <div className="secondary-library-heading">
         <h2 id="secondary-library-title">中学建模知识卡</h2>
       </div>
-      {!card && <a className="secondary-case-entry" href="#/secondary/cases">
-        <span><strong>课堂案例工作台</strong><span>初中采购、高中潮汐两个课堂案例，按五个环节完成一次建模并整理课堂小报告。</span></span>
-        <b>进入课堂案例 →</b>
-      </a>}
       <div className="kl-scopes" role="group" aria-label="选择学段">
         {['初中', '高中', '收藏'].map((group) => (
           <button key={group} type="button" aria-pressed={level === group} onClick={() => chooseLevel(group)}>{group}</button>

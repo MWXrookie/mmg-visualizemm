@@ -2,9 +2,56 @@ import React, { useEffect, useState } from 'react'
 import SecondaryCards from '../pages/SecondaryCards.jsx'
 import { CaseList, CaseWorkbench } from './workbench/CaseWorkbench.jsx'
 import TeacherGuide from './teacher/TeacherGuide.jsx'
+import DataExplorer from './explorer/DataExplorer.jsx'
 import { parseSecondaryHash } from './routes.js'
+import './hub.css'
 
-// 中学板块入口：按地址在知识卡目录 / 阅读页、课堂案例工作台与教师备课台之间切换。
+// 中学板块入口：按地址在知识卡目录 / 阅读页、课堂案例工作台、教师备课台与小数据探索工坊之间切换。
+
+const HUB_LINKS = [
+  { id: 'cards', href: '#/secondary', label: '知识卡目录' },
+  { id: 'cases', href: '#/secondary/cases', label: '课堂案例工作台' },
+  { id: 'teacher', href: '#/secondary/teacher', label: '教师备课与教案台' },
+  { id: 'explorer', href: '#/secondary/explorer', label: '小数据探索工坊' },
+]
+
+function SecondaryHubBar({ current }) {
+  return (
+    <nav className="secondary-hub-bar" aria-label="中学板块导航">
+      {HUB_LINKS.map((link) => (
+        <a key={link.id} className={'secondary-hub-link' + (link.id === current ? ' is-active' : '')} href={link.href}
+          aria-current={link.id === current ? 'page' : undefined}>{link.label}</a>
+      ))}
+    </nav>
+  )
+}
+
+// 知识卡目录顶部的三个板块入口，样式一致、并排排列。
+function SecondaryHubEntries() {
+  return (
+    <div className="secondary-hub-entries" aria-label="中学板块入口">
+      <a className="secondary-hub-entry secondary-case-entry" href="#/secondary/cases">
+        <small>学生 · 课堂</small>
+        <strong>课堂案例工作台</strong>
+        <span>初中、高中各 2 个课堂案例，按五个环节完成一次建模并整理课堂小报告。</span>
+        <b>进入课堂案例 →</b>
+      </a>
+      <a className="secondary-hub-entry secondary-teacher-entry" href="#/secondary/teacher">
+        <small>教师 · 备课</small>
+        <strong>教师备课与教案台</strong>
+        <span>4 个案例的 45 分钟课堂节奏、课前检查清单、数值核对算例与匿名课后问卷。</span>
+        <b>进入教师备课台 →</b>
+      </a>
+      <a className="secondary-hub-entry secondary-explorer-entry" href="#/secondary/explorer">
+        <small>学生 · 自由探索</small>
+        <strong>小数据探索工坊</strong>
+        <span>录入或粘贴小数据表，同屏对照线性、分段、二次与指数模型，并导出实验记录。</span>
+        <b>进入探索工坊 →</b>
+      </a>
+    </div>
+  )
+}
+
 export default function SecondarySection() {
   const [route, setRoute] = useState(() => parseSecondaryHash())
   useEffect(() => {
@@ -17,13 +64,21 @@ export default function SecondarySection() {
     }
   }, [])
   if (route.kind === 'teacher') return <TeacherGuide key={route.caseId || 'default'} caseId={route.caseId} unknown={Boolean(route.unknown)} />
-  if (route.kind === 'case-list') return <CaseList />
+  if (route.kind === 'explorer') return <DataExplorer />
+  if (route.kind === 'case-list') {
+    return (
+      <>
+        <SecondaryHubBar current="cases" />
+        <CaseList />
+      </>
+    )
+  }
   if (route.kind === 'case') return <CaseWorkbench key={route.caseId} caseId={route.caseId} stepFromHash={route.step} versionFromHash={route.version} projectionFromHash={Boolean(route.projection)} />
-  return <>
-    {route.kind === 'cards' && <a className="secondary-teacher-entry" href="#/secondary/teacher">
-      <span><strong>教师备课与试课台</strong><span>4 个案例的 45 分钟课堂节奏、课前检查清单、数值核对算例与匿名课后问卷。</span></span>
-      <b>进入教师备课台 →</b>
-    </a>}
-    <SecondaryCards />
-  </>
+  return (
+    <>
+      {route.kind === 'cards' && <SecondaryHubBar current="cards" />}
+      {route.kind === 'cards' && <SecondaryHubEntries />}
+      <SecondaryCards />
+    </>
+  )
 }
