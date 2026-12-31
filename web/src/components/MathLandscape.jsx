@@ -36,6 +36,8 @@ function Landscape({ mode }) {
   const [, force] = useState(0)
   const [dragging, setDragging] = useState(false)
   const [styleStep, setStyleStep] = useState(0)
+  const [resetting, setResetting] = useState(false)
+  const resetTimer = useRef(0)
   const reduced = useRef(prefersReducedMotion())
 
   const wake = useDecorLoop(root, (dt) => {
@@ -129,13 +131,20 @@ function Landscape({ mode }) {
       wake.current()
     } else if (ev.key === 'Escape' || ev.key === 'Home') {
       v.targetYaw = 0; v.targetLift = 1; v.targetTilt = 0
+      flashReset()
       wake.current()
     }
+  }
+  const flashReset = () => {
+    setResetting(true)
+    clearTimeout(resetTimer.current)
+    resetTimer.current = setTimeout(() => setResetting(false), 520)
   }
   const onDoubleClick = (ev) => {
     ev.preventDefault(); ev.stopPropagation()
     const v = view.current
     v.targetYaw = 0; v.targetLift = 1; v.targetTilt = 0; v.vyaw = 0
+    flashReset()
     wake.current()
   }
 
@@ -148,7 +157,7 @@ function Landscape({ mode }) {
   return (
     <span
       ref={root}
-      className={'math-landscape-hit' + (dragging ? ' is-dragging' : '')}
+      className={'math-landscape-hit' + (dragging ? ' is-dragging' : '') + (resetting ? ' is-reset' : '')}
       data-decor="landscape"
       data-mode={mode}
       data-style={style}
@@ -156,7 +165,7 @@ function Landscape({ mode }) {
       data-lift={v.lift.toFixed(3)}
       role="button"
       tabIndex={0}
-      aria-label="可交互曲面装饰：左右拖动旋转，上下拖动调整起伏，点击激起波纹，双击复位"
+      aria-label="可交互曲面装饰：左右拖动或用左右方向键旋转，上下拖动或用上下方向键调整起伏，点击或按回车激起波纹，双击或按 Esc、Home 复位"
       title="拖动旋转 · 点击起波 · 双击复位"
       onKeyDown={onKeyDown}
       {...pointers}

@@ -141,3 +141,23 @@
   border-color: color-mix(in srgb, var(--primary) 52%, rgb(255 255 255 / 14%));
   box-shadow: 0 1px 0 rgb(255 255 255 / 8%) inset, 0 16px 34px -14px rgb(0 0 0 / 68%);
 }
+
+/* ---------- Lobby & Landscape Decoration Polish (Wave 3) ---------- */
+.decor-ornament:focus-visible, .math-landscape-hit:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+.decor-ornament.is-reset, .math-landscape-hit.is-reset {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--signal, var(--primary)) 70%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .decor-ornament.is-reset, .math-landscape-hit.is-reset { animation: decor-reset-feedback .5s ease-out; }
+  @keyframes decor-reset-feedback {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal, var(--primary)) 60%, transparent); }
+    100% { box-shadow: 0 0 0 10px transparent; }
+  }
+}
+:root[data-theme='dark'] .decor-ornament:focus-visible, :root[data-theme='dark'] .math-landscape-hit:focus-visible {
+  outline-color: color-mix(in srgb, var(--primary) 85%, white);
+}

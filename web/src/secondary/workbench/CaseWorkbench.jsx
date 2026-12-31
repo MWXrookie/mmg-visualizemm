@@ -141,6 +141,9 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, pr
   useEffect(() => { if (projectionFromHash) setProjection(true) }, [projectionFromHash])
   const [linkNotice, setLinkNotice] = useState('')
   const [printPreview, setPrintPreview] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const shortcutsButton = useRef(null)
+  const shortcutsPanel = useRef(null)
   const loadedCase = useRef(caseId)
   const heading = useRef(null)
   const sync = useRef(null)
@@ -319,6 +322,59 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, pr
     }
   }, [projection])
 
+  // 键盘快捷操作：Alt+←/→ 切换建模环节，? 打开/关闭快捷键说明，Esc 关闭说明。
+  // 焦点在输入框、文本域、下拉框或可编辑区域时一律不拦截，保证正常输入（包括输入 ? 与 Alt+方向键）。
+  useEffect(() => {
+    if (!caseData) return undefined
+    const isTyping = (target) => {
+      if (!(target instanceof Element)) return false
+      if (target.isContentEditable || target.closest('[contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]')) return true
+      const tag = target.tagName
+      return tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'submit', 'reset'].includes(target.type))
+    }
+    const onKey = (event) => {
+      if (event.defaultPrevented || event.isComposing) return
+      if (event.key === 'Escape' && shortcutsOpen) {
+        event.preventDefault()
+        event.stopPropagation()
+        setShortcutsOpen(false)
+        shortcutsButton.current?.focus()
+        return
+      }
+      if (event.ctrlKey || event.metaKey) return
+      if (isTyping(event.target) || isTyping(document.activeElement)) return
+      if (document.querySelector('dialog[open]')) return
+      if (event.altKey && !event.shiftKey && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        const current = latest.current?.step ?? 0
+        const next = current + (event.key === 'ArrowRight' ? 1 : -1)
+        event.preventDefault()
+        if (next < 0 || next >= CASE_STEPS.length) return
+        setStep(next)
+        setDraft((draftNow) => applyDraftPatch(draftNow, { step: next }))
+        history.replaceState(history.state, '', caseHref(caseData.id, next, versionFromHash))
+        const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        requestAnimationFrame(() => heading.current?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' }))
+        return
+      }
+      if (!event.altKey && (event.key === '?' || (event.key === '/' && event.shiftKey))) {
+        event.preventDefault()
+        setShortcutsOpen((open) => !open)
+      }
+    }
+    addEventListener('keydown', onKey, true)
+    return () => removeEventListener('keydown', onKey, true)
+  }, [caseData, shortcutsOpen, versionFromHash])
+
+  useEffect(() => {
+    if (!shortcutsOpen) return undefined
+    const onPointer = (event) => {
+      if (shortcutsPanel.current?.contains(event.target) || shortcutsButton.current?.contains(event.target)) return
+      setShortcutsOpen(false)
+    }
+    addEventListener('pointerdown', onPointer)
+    return () => removeEventListener('pointerdown', onPointer)
+  }, [shortcutsOpen])
+
   if (!caseData) return <CaseList />
 
   const update = (patch) => setDraft((current) => applyDraftPatch(current, patch))
@@ -458,6 +514,22 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, pr
         <button type="button" className="btn btn-sm btn-ghost" aria-pressed={projection} onClick={() => setProjection((value) => !value)}>{projection ? '退出投屏' : '投屏模式'}</button>
         <button type="button" className="btn btn-sm btn-ghost" onClick={printWorksheet}>打印任务单</button>
         <button type="button" className="btn btn-sm btn-ghost" onClick={copyTaskLink}>复制任务链接</button>
+        <span className="scw-shortcuts">
+          <button ref={shortcutsButton} type="button" className="btn btn-sm btn-ghost scw-shortcuts-toggle" aria-expanded={shortcutsOpen} aria-controls="scw-shortcuts-panel" aria-keyshortcuts="?" title="键盘快捷键（?）" onClick={() => setShortcutsOpen((open) => !open)}><kbd aria-hidden="true">?</kbd> 快捷键</button>
+          {shortcutsOpen && <div ref={shortcutsPanel} id="scw-shortcuts-panel" className="scw-shortcuts-panel" role="dialog" aria-label="工作台键盘快捷键">
+            <div className="scw-shortcuts-head">
+              <b>键盘快捷键</b>
+              <button type="button" className="btn btn-sm btn-ghost" aria-label="关闭快捷键说明" onClick={() => { setShortcutsOpen(false); shortcutsButton.current?.focus() }}>×</button>
+            </div>
+            <dl>
+              <div><dt><kbd>Alt</kbd> + <kbd>←</kbd> / <kbd>→</kbd></dt><dd>切换到上一个 / 下一个建模环节</dd></div>
+              <div><dt><kbd>?</kbd></dt><dd>打开或关闭本快捷键说明</dd></div>
+              <div><dt><kbd>Esc</kbd></dt><dd>退出投屏模式或关闭弹窗</dd></div>
+              <div><dt><kbd>Ctrl</kbd> + <kbd>K</kbd></dt><dd>快速跳转到其他页面、知识卡或案例</dd></div>
+            </dl>
+            <p>在输入框、文本域中输入文字时，这些快捷键不会触发。</p>
+          </div>}
+        </span>
       </div>
       {confirmClear ? <span className="scw-confirm">
         清空后本案填写的内容和修订记录都会删除。

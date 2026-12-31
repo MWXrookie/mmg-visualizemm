@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { prefersReducedMotion, useDecorLoop, useOrnamentPointer } from './decorMotion.js'
 import './decor.css'
 
@@ -188,6 +188,11 @@ function SolidOrnament() {
 
   const onKeyDown = useCallback((ev) => {
     const v = view.current
+    if (ev.key === 'Escape' || ev.key === 'Home') {
+      ev.stopPropagation()
+      resetView()
+      return
+    }
     const keys = { ArrowLeft: [-0.25, 0], ArrowRight: [0.25, 0], ArrowUp: [0, -0.18], ArrowDown: [0, 0.18] }
     if (keys[ev.key]) {
       ev.preventDefault(); ev.stopPropagation()
@@ -205,6 +210,20 @@ function SolidOrnament() {
     }
   }, [wake])
 
+  const [resetting, setResetting] = useState(false)
+  const resetTimer = useRef(0)
+  const resetView = () => {
+    const v = view.current
+    v.yaw = -0.55; v.pitch = 0.38; v.vy = 0; v.vp = 0
+    v.pulse = 1
+    setResetting(true)
+    clearTimeout(resetTimer.current)
+    resetTimer.current = setTimeout(() => setResetting(false), 520)
+    wake.current()
+  }
+  useEffect(() => () => clearTimeout(resetTimer.current), [])
+  const onDoubleClick = (ev) => { ev.preventDefault(); ev.stopPropagation(); resetView() }
+
   const s = SOLIDS[solidIndex]
   const mode = MODES[modeIndex]
   const v = view.current
@@ -215,7 +234,7 @@ function SolidOrnament() {
   return (
     <span
       ref={root}
-      className={'decor-ornament decor-solid' + (dragging ? ' is-dragging' : '')}
+      className={'decor-ornament decor-solid' + (dragging ? ' is-dragging' : '') + (resetting ? ' is-reset' : '')}
       data-decor="solid"
       data-shape={s.name}
       data-mode={mode}
@@ -223,9 +242,10 @@ function SolidOrnament() {
       data-pitch={v.pitch.toFixed(3)}
       role="button"
       tabIndex={0}
-      aria-label={`可交互三维装饰：${SOLID_LABELS[s.name]}，${MODE_LABELS[mode]}。拖动旋转，点击或按回车切换显示与立体`}
+      aria-label={`可交互三维装饰：${SOLID_LABELS[s.name]}，${MODE_LABELS[mode]}。拖动或用方向键旋转，点击或按回车切换显示与立体，双击或按 Esc、Home 复位`}
       title="拖动旋转 · 点击切换"
       onKeyDown={onKeyDown}
+      onDoubleClick={onDoubleClick}
       {...pointers}
     >
       <svg viewBox="0 0 156 104" className="section-art" fill="none" aria-hidden="true">
@@ -348,7 +368,28 @@ function RibbonOrnament() {
     onHoverEnd() { view.current.hover = false },
   })
 
+  const [resetting, setResetting] = useState(false)
+  const resetTimer = useRef(0)
+  const resetView = () => {
+    const v = view.current
+    v.yaw = 0.3; v.pitch = -0.25; v.vy = 0
+    v.spreadTarget = 1
+    setSpreadStep(0)
+    v.pulse = 1
+    setResetting(true)
+    clearTimeout(resetTimer.current)
+    resetTimer.current = setTimeout(() => setResetting(false), 520)
+    wake.current()
+  }
+  useEffect(() => () => clearTimeout(resetTimer.current), [])
+  const onDoubleClick = (ev) => { ev.preventDefault(); ev.stopPropagation(); resetView() }
+
   const onKeyDown = (ev) => {
+    if (ev.key === 'Escape' || ev.key === 'Home') {
+      ev.stopPropagation()
+      resetView()
+      return
+    }
     if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
       ev.preventDefault(); ev.stopPropagation()
       view.current.yaw += ev.key === 'ArrowLeft' ? -0.25 : 0.25
@@ -394,15 +435,16 @@ function RibbonOrnament() {
   return (
     <span
       ref={root}
-      className={'decor-ornament decor-ribbon' + (dragging ? ' is-dragging' : '')}
+      className={'decor-ornament decor-ribbon' + (dragging ? ' is-dragging' : '') + (resetting ? ' is-reset' : '')}
       data-decor="ribbon"
       data-spread={spreadStep}
       data-yaw={v.yaw.toFixed(3)}
       role="button"
       tabIndex={0}
-      aria-label="可交互三维装饰：旋转的曲面环带。拖动旋转，点击或按回车改变展开程度"
+      aria-label="可交互三维装饰：旋转的曲面环带。拖动或用左右方向键旋转，点击或按回车改变展开程度，双击或按 Esc、Home 复位"
       title="拖动旋转 · 点击收放"
       onKeyDown={onKeyDown}
+      onDoubleClick={onDoubleClick}
       {...pointers}
     >
       <svg viewBox="0 0 156 104" className="section-art" fill="none" aria-hidden="true">

@@ -1,13 +1,14 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
 import { cards } from '../university/catalog.js'
 import { IconSearch, IconClose } from './Icons.jsx'
+import { buildSecondaryQuickOpenItems, filterQuickOpenItems } from './secondaryQuickOpen.js'
 
 export default function QuickOpen({ pages, workspaces, select, close }) {
   const dialog = useRef(null)
   const [term, query] = useState('')
   const [index, highlight] = useState(0)
   const value = term.trim().toLowerCase()
-  const list = [
+  const list = filterQuickOpenItems([
     ...pages.map((p) => ({ ...p, type: '导航' })),
     ...workspaces.map((w) => ({ type: '工作区', label: w.title || '未命名题目', id: w.id })),
     ...cards.map((c) => ({
@@ -16,8 +17,9 @@ export default function QuickOpen({ pages, workspaces, select, close }) {
       keywords: [c.question, ...c.terms].join(' '),
       id: c.id,
     })),
-  ].filter((item) => !value || (item.label + ' ' + (item.keywords || '')).toLowerCase().includes(value))
-  if (value) list.sort((a, b) => Number(b.label.toLowerCase() === value) - Number(a.label.toLowerCase() === value))
+    // 中学：6 个功能页 + 12 张知识卡 + 6 个课堂案例，id 即目标 hash 路径。
+    ...buildSecondaryQuickOpenItems(),
+  ], value)
   const active = Math.min(list.length - 1, index)
   useLayoutEffect(() => {
     const el = dialog.current
@@ -45,8 +47,8 @@ export default function QuickOpen({ pages, workspaces, select, close }) {
             role="combobox"
             aria-controls="quick-options"
             aria-expanded="true"
-            aria-label="查找页面、工作区或大学方法"
-            placeholder="查找页面、工作区或大学方法"
+            aria-label="查找页面、工作区、大学方法或中学内容"
+            placeholder="查找页面、工作区、大学方法或中学内容"
             aria-activedescendant={active >= 0 ? 'result-' + active : undefined}
             value={term}
             onChange={(e) => {

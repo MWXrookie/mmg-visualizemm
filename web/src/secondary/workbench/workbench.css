@@ -412,3 +412,43 @@
   .scw-case-card, .scw-steps button { transition: none; }
   .scw-case-card:hover, .scw-steps button:hover { transform: none; }
 }
+
+/* 工作台键盘快捷键说明 */
+.scw-shortcuts { position: relative; display: inline-flex; }
+.scw-shortcuts-toggle { color: var(--muted); }
+.scw-shortcuts-toggle kbd, .scw-shortcuts-panel kbd {
+  font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  padding: 2px 5px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  background: var(--surface-2);
+  color: var(--fg);
+}
+.scw-shortcuts-toggle:focus-visible, .scw-shortcuts-panel button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.scw-shortcuts-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  width: min(340px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--fg);
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 35%);
+  text-align: left;
+}
+.scw-shortcuts-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.scw-shortcuts-panel dl { margin: 0; display: grid; gap: 8px; }
+.scw-shortcuts-panel dl > div { display: grid; grid-template-columns: 118px 1fr; gap: 10px; align-items: baseline; font-size: 13px; }
+.scw-shortcuts-panel dt { white-space: nowrap; }
+.scw-shortcuts-panel dd { margin: 0; color: var(--muted); }
+.scw-shortcuts-panel p { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+:root[data-theme='dark'] .scw-shortcuts-panel { border-color: rgb(255 255 255 / 14%); box-shadow: 0 18px 40px -16px rgb(0 0 0 / 70%); }
+@media (prefers-reduced-motion: no-preference) {
+  .scw-shortcuts-panel { animation: scw-shortcuts-in .16s ease-out; }
+  @keyframes scw-shortcuts-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+}
+@media print { .scw-shortcuts { display: none; } }
