@@ -818,3 +818,95 @@
   white-space: normal;
   line-height: 1.35;
 }
+
+
+/* ---------- Studio-Grade Visual Polish (Wave 2) ---------- */
+.sde-card {
+  border-radius: 14px;
+  box-shadow: var(--sec-card-shadow);
+}
+/* Prevent awkward single-character orphan wrap in left data-table card header */
+.sde-card-head {
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+.sde-card-head > div:first-child {
+  flex: 1 1 210px;
+  min-width: 0;
+}
+.sde-card-head h3 {
+  line-height: 1.38;
+  text-wrap: balance;
+}
+.sde-ds-pill {
+  border-radius: 13px;
+  box-shadow: var(--sec-card-shadow);
+  transition: border-color 0.18s var(--motion-ease), background-color 0.18s var(--motion-ease), transform 0.18s var(--motion-ease), box-shadow 0.2s var(--motion-ease);
+}
+.sde-ds-pill:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sec-card-shadow-hover);
+}
+.sde-ds-pill.is-active {
+  box-shadow: 0 0 0 1px var(--primary), var(--sec-card-shadow);
+}
+.sde-param-card {
+  border-radius: 12px;
+  box-shadow: var(--sec-card-shadow);
+}
+.sde-table thead th,
+.sde-readout-table thead th {
+  background: var(--sec-table-head);
+  border-bottom: 1.5px solid var(--border-strong);
+  padding: 8px 10px;
+}
+.sde-table tbody tr,
+.sde-readout-table tbody tr {
+  transition: background-color 0.14s var(--motion-ease);
+}
+.sde-table tbody tr:hover td,
+.sde-readout-table tbody tr:hover td {
+  background: var(--sec-table-hover);
+}
+/* Sharper, cleaner SVG chart gridlines, axes & ticks */
+.sde-grid {
+  stroke: color-mix(in srgb, var(--fg) 9%, transparent);
+  stroke-dasharray: 2 3;
+}
+.sde-axis {
+  stroke: color-mix(in srgb, var(--fg) 46%, transparent);
+  stroke-opacity: 1;
+  stroke-width: 1.3;
+}
+.sde-tick {
+  fill: var(--muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+:root[data-theme='dark'] .sde-card,
+:root[data-theme='dark'] .sde-ds-pill,
+:root[data-theme='dark'] .sde-param-card {
+  border-color: rgb(255 255 255 / 10%);
+  background-color: color-mix(in srgb, var(--surface) 92%, var(--surface-2));
+}
+:root[data-theme='dark'] .sde-ds-pill.is-active {
+  background-color: color-mix(in srgb, var(--primary) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--primary) 72%, transparent);
+}
+:root[data-theme='dark'] .sde-plot-bg {
+  fill: color-mix(in srgb, var(--bg) 76%, var(--surface));
+  stroke: rgb(255 255 255 / 10%);
+}
+:root[data-theme='dark'] .sde-grid {
+  stroke: rgb(255 255 255 / 9%);
+}
+:root[data-theme='dark'] .sde-axis {
+  stroke: rgb(227 239 236 / 40%);
+}
+:root[data-theme='dark'] .sde-tick {
+  fill: color-mix(in srgb, var(--fg) 76%, var(--muted));
+}
+@media (prefers-reduced-motion: reduce) {
+  .sde-ds-pill { transition: none; }
+  .sde-ds-pill:hover { transform: none; }
+}

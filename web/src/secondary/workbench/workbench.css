@@ -298,3 +298,117 @@
 :root[data-theme='dark'] .scw-comfort-band { fill: color-mix(in srgb, #2dd4bf 14%, transparent); }
 :root[data-theme='dark'] .scw-intersect { stroke: #2dd4bf; }
 :root[data-theme='dark'] .scw-legend i.scw-intersect { border-color: #2dd4bf; }
+
+/* ---------- Studio-Grade Visual Polish (Wave 2) ---------- */
+.scw-case-card {
+  box-shadow: var(--sec-card-shadow);
+  transition: border-color 0.18s var(--motion-ease), transform 0.18s var(--motion-ease), box-shadow 0.2s var(--motion-ease);
+}
+.scw-case-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sec-card-shadow-hover);
+}
+.scw-header {
+  border-radius: 14px;
+  box-shadow: var(--sec-card-shadow);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--primary) 4.5%, transparent) 0%, transparent 40%),
+    var(--surface);
+}
+.scw-steps button {
+  box-shadow: 0 1px 2px rgb(16 38 36 / 3%);
+  transition: border-color 0.16s var(--motion-ease), background-color 0.16s var(--motion-ease), box-shadow 0.16s var(--motion-ease), transform 0.16s var(--motion-ease);
+}
+.scw-steps button:hover {
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--border-strong));
+  transform: translateY(-1px);
+}
+.scw-steps button.is-current {
+  box-shadow: var(--sec-pill-shadow);
+}
+/* Fix dark-mode contrast on active step badge & AI mode toggle */
+.scw-steps button.is-current b {
+  background: var(--primary-strong);
+  color: var(--on-primary);
+}
+.scw-ai-modes {
+  background: var(--surface-2);
+  padding: 2px;
+}
+.scw-ai-modes button {
+  border-radius: 999px;
+  background: transparent;
+  transition: background-color 0.15s var(--motion-ease), color 0.15s var(--motion-ease);
+}
+.scw-ai-modes button.is-on {
+  background: var(--primary-strong);
+  color: var(--on-primary);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 16%);
+}
+.scw-main,
+.scw-side {
+  box-shadow: var(--sec-card-shadow);
+}
+.scw-side {
+  background: var(--sec-surface-tint);
+}
+.scw-table thead th {
+  background: var(--sec-table-head);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  border-bottom: 1.5px solid var(--border-strong);
+  padding: 8px 10px;
+}
+.scw-table td {
+  padding: 8px 10px;
+}
+.scw-table tbody tr {
+  transition: background-color 0.14s var(--motion-ease);
+}
+.scw-table tbody tr:hover td {
+  background: var(--sec-table-hover);
+}
+.scw-grid {
+  stroke: color-mix(in srgb, var(--fg) 9%, transparent);
+  stroke-dasharray: 2 3;
+}
+.scw-axis {
+  stroke: color-mix(in srgb, var(--fg) 42%, transparent);
+  stroke-width: 1.3;
+}
+.scw-tick {
+  fill: var(--muted);
+  font-size: 11.5px;
+}
+:root[data-theme='dark'] .scw-header,
+:root[data-theme='dark'] .scw-main,
+:root[data-theme='dark'] .scw-case-card {
+  border-color: rgb(255 255 255 / 10%);
+  background-color: color-mix(in srgb, var(--surface) 92%, var(--surface-2));
+}
+:root[data-theme='dark'] .scw-side {
+  border-color: rgb(255 255 255 / 10%);
+  background: color-mix(in srgb, var(--primary) 5%, var(--surface));
+}
+:root[data-theme='dark'] .scw-steps button {
+  background: color-mix(in srgb, var(--surface) 88%, var(--surface-2));
+  border-color: rgb(255 255 255 / 11%);
+}
+:root[data-theme='dark'] .scw-steps button.is-current {
+  background: color-mix(in srgb, var(--primary) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--primary) 72%, transparent);
+}
+:root[data-theme='dark'] .scw-grid {
+  stroke: rgb(255 255 255 / 9%);
+}
+:root[data-theme='dark'] .scw-axis {
+  stroke: rgb(227 239 236 / 38%);
+}
+:root[data-theme='dark'] .scw-tick {
+  fill: color-mix(in srgb, var(--fg) 72%, var(--muted));
+}
+@media (prefers-reduced-motion: reduce) {
+  .scw-case-card, .scw-steps button { transition: none; }
+  .scw-case-card:hover, .scw-steps button:hover { transform: none; }
+}

@@ -126,3 +126,18 @@
 }
 .kl-entry:hover .lesson-cover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 22%, transparent); }
 .lesson-cover { transition: box-shadow .25s ease; }
+
+
+/* ---------- Lobby & Ornament Surface Elevation (Wave 2) ---------- */
+[data-section="home"] .learning-section-slot .learning-section-link {
+  border-radius: 16px;
+  transition: border-color 0.2s var(--motion-ease), box-shadow 0.22s var(--motion-ease), background-color 0.2s var(--motion-ease);
+}
+:root[data-theme='dark'] [data-section="home"] .learning-section-slot .learning-section-link {
+  border-color: rgb(255 255 255 / 11%);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 5%) inset, 0 10px 26px -14px rgb(0 0 0 / 55%);
+}
+:root[data-theme='dark'] [data-section="home"] .learning-section-slot:hover .learning-section-link {
+  border-color: color-mix(in srgb, var(--primary) 52%, rgb(255 255 255 / 14%));
+  box-shadow: 0 1px 0 rgb(255 255 255 / 8%) inset, 0 16px 34px -14px rgb(0 0 0 / 68%);
+}

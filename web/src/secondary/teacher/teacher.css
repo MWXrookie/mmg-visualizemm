@@ -575,3 +575,69 @@
     margin: 12mm;
   }
 }
+
+
+/* ---------- Studio-Grade Visual Polish (Wave 2) ---------- */
+.stg-hero,
+.stg-action-bar,
+.stg-card {
+  border-radius: 14px;
+  box-shadow: var(--sec-card-shadow);
+}
+.stg-hero {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--primary) 4.5%, transparent) 0%, transparent 42%),
+    var(--surface);
+}
+.stg-case-tab {
+  border-radius: 13px;
+  box-shadow: var(--sec-card-shadow);
+  transition: border-color 0.18s var(--motion-ease), background-color 0.18s var(--motion-ease), transform 0.18s var(--motion-ease), box-shadow 0.2s var(--motion-ease);
+}
+.stg-case-tab:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sec-card-shadow-hover);
+}
+.stg-case-tab.is-active {
+  box-shadow: 0 0 0 1px var(--primary), var(--sec-card-shadow);
+}
+.stg-table thead th {
+  background: var(--sec-table-head);
+  border-bottom: 1.5px solid var(--border-strong);
+  padding: 10px 14px;
+}
+.stg-table td {
+  padding: 11px 14px;
+}
+.stg-table tbody tr {
+  transition: background-color 0.14s var(--motion-ease);
+}
+.stg-table tbody tr:hover td {
+  background: var(--sec-table-hover);
+}
+.stg-check-item {
+  transition: border-color 0.15s var(--motion-ease), background-color 0.15s var(--motion-ease);
+}
+.stg-check-item:hover {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border-strong));
+  background: var(--sec-surface-tint);
+}
+:root[data-theme='dark'] .stg-hero,
+:root[data-theme='dark'] .stg-action-bar,
+:root[data-theme='dark'] .stg-card,
+:root[data-theme='dark'] .stg-case-tab {
+  border-color: rgb(255 255 255 / 10%);
+  background-color: color-mix(in srgb, var(--surface) 92%, var(--surface-2));
+}
+:root[data-theme='dark'] .stg-case-tab.is-active {
+  background-color: color-mix(in srgb, var(--primary) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--primary) 72%, transparent);
+}
+:root[data-theme='dark'] .stg-case-tab-badge {
+  background: color-mix(in srgb, var(--surface-2) 90%, transparent);
+  border-color: rgb(255 255 255 / 14%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .stg-case-tab, .stg-check-item { transition: none; }
+  .stg-case-tab:hover { transform: none; }
+}
