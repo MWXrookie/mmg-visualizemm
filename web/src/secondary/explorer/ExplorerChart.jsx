@@ -38,7 +38,7 @@ function buildCurvePath(familyId, params, xDomain, sx, sy, yDomain) {
   const ySpan = Math.max(yMax - yMin, 1)
   const clipLo = yMin - ySpan * 4
   const clipHi = yMax + ySpan * 4
-  const samples = 160
+  const samples = 180
   const segments = []
   let current = []
 
@@ -68,8 +68,11 @@ export default function ExplorerChart({
   xLabel,
   yLabel,
   activeModels,
+  primaryModelId,
+  compareModelId,
   modelParams,
   queryInfo,
+  holdoutSplit,
   xLayout: externalXLayout,
   svgRef,
 }) {
@@ -104,9 +107,15 @@ export default function ExplorerChart({
 
     const curves = activeModels.map((id) => {
       const fam = MODEL_FAMILIES.find((m) => m.id === id)
+      const isPrimary = id === primaryModelId
+      const isCompare = id === compareModelId && id !== primaryModelId
       return {
         id,
         fam,
+        isPrimary,
+        isCompare,
+        roleClass: isPrimary ? 'sde-role-primary' : isCompare ? 'sde-role-compare' : '',
+        dash: isPrimary ? undefined : isCompare ? '8 5' : fam?.dash || undefined,
         d: buildCurvePath(id, modelParams[id], sharedX.xDomain, sharedX.sx, sy, yDomain),
       }
     })
@@ -118,13 +127,27 @@ export default function ExplorerChart({
       sy,
       curves,
     }
-  }, [rows, activeModels, modelParams, queryInfo, externalXLayout])
+  }, [rows, activeModels, primaryModelId, compareModelId, modelParams, queryInfo, externalXLayout])
 
   const { obsMinX, obsMaxX, xDomain, xTicks, yTicks, sx, sy, curves } = layout
   const showExtrap = Boolean(queryInfo?.isExtrapolation && rows.length > 0)
   const leftZoneW = showExtrap ? Math.max(0, sx(obsMinX) - CHART_PAD.left) : 0
   const rightZoneX = showExtrap ? Math.min(CHART_PAD.left + CHART_PLOT_W, sx(obsMaxX)) : CHART_PAD.left + CHART_PLOT_W
   const rightZoneW = showExtrap ? Math.max(0, CHART_PAD.left + CHART_PLOT_W - rightZoneX) : 0
+
+  // 留作外推检验区阴影带（当采用末端分割且 holdoutCount > 0 时）
+  const showHoldoutZone = Boolean(
+    holdoutSplit?.isTailSplit &&
+    holdoutSplit?.holdoutCount > 0 &&
+    Number.isFinite(holdoutSplit?.splitX)
+  )
+  const splitPx = showHoldoutZone
+    ? Math.max(CHART_PAD.left, Math.min(CHART_PAD.left + CHART_PLOT_W, sx(holdoutSplit.splitX)))
+    : null
+  const holdoutZoneRight = showHoldoutZone
+    ? Math.min(CHART_PAD.left + CHART_PLOT_W, showExtrap ? rightZoneX : CHART_PAD.left + CHART_PLOT_W)
+    : null
+  const holdoutZoneW = showHoldoutZone && holdoutZoneRight > splitPx ? holdoutZoneRight - splitPx : 0
 
   const piecewiseActive = activeModels.includes('piecewise') && Number.isFinite(Number(modelParams?.piecewise?.x0))
   const piecewiseX0 = piecewiseActive ? Number(modelParams.piecewise.x0) : null
@@ -146,6 +169,27 @@ export default function ExplorerChart({
 
         {/* 绘图底板 */}
         <rect x={CHART_PAD.left} y={CHART_PAD.top} width={CHART_PLOT_W} height={CHART_PLOT_H} className="sde-plot-bg" />
+
+        {/* 留作外推检验区阴影带（调参区 / 留作外推检验区分割） */}
+        {showHoldoutZone && holdoutZoneW > 2 && (
+          <g className="sde-holdout-zone" data-testid="holdout-extrap-zone">
+            <rect x={splitPx} y={CHART_PAD.top} width={holdoutZoneW} height={CHART_PLOT_H} />
+            <line
+              x1={splitPx}
+              y1={CHART_PAD.top}
+              x2={splitPx}
+              y2={CHART_PAD.top + CHART_PLOT_H}
+              className="sde-split-guide"
+            />
+            <text
+              x={splitPx + 6}
+              y={CHART_PAD.top + 16}
+              className="sde-split-label"
+            >
+              {`检验区(${holdoutSplit.holdoutCount}点)`}
+            </text>
+          </g>
+        )}
 
         {/* 外推阴影区域（当查询点超出观测范围 [xMin, xMax] 时显示） */}
         {showExtrap && leftZoneW > 1 && (
@@ -217,14 +261,15 @@ export default function ExplorerChart({
             />
           )}
 
-          {curves.map(({ id, fam, d }) =>
+          {curves.map(({ id, fam, roleClass, dash, d }) =>
             d ? (
               <path
                 key={id}
                 d={d}
                 fill="none"
-                className={`sde-curve ${fam.strokeClass}`}
-                strokeDasharray={fam.dash || undefined}
+                data-model={id}
+                className={`sde-curve ${fam.strokeClass} ${roleClass}`.trim()}
+                strokeDasharray={dash}
               />
             ) : null
           )}
@@ -237,15 +282,16 @@ export default function ExplorerChart({
               const cx = sx(queryInfo.x)
               const cy = sy(pred)
               if (cy < CHART_PAD.top - 10 || cy > CHART_PAD.top + CHART_PLOT_H + 10) return null
+              const roleClass = id === primaryModelId ? 'sde-role-primary' : id === compareModelId ? 'sde-role-compare' : ''
               return (
-                <circle key={'q-' + id} cx={cx} cy={cy} r={4.5} className={`sde-query-dot ${fam.strokeClass}`}>
+                <circle key={'q-' + id} cx={cx} cy={cy} r={4.5} className={`sde-query-dot ${fam.strokeClass} ${roleClass}`.trim()}>
                   <title>{`${fam.name} 在 x=${formatNumber(queryInfo.x, 2)} 处预测：${formatNumber(pred, 2)}`}</title>
                 </circle>
               )
             })}
         </g>
 
-        {/* 数据散点：建模点为实心圆，留作检验点为空心方框 */}
+        {/* 数据散点：调参区为实心圆，留作外推检验点为空心琥珀方框 */}
         {rows.map((row) => {
           const cx = sx(row.x)
           const cy = sy(row.y)
@@ -267,7 +313,7 @@ export default function ExplorerChart({
           }
           return (
             <circle key={row.id} cx={cx} cy={cy} r={4.5} className="sde-point-obs">
-              <title>{`建模观测点 (${formatNumber(row.x, 2)}, ${formatNumber(row.y, 2)})`}</title>
+              <title>{`调参观测点 (${formatNumber(row.x, 2)}, ${formatNumber(row.y, 2)})`}</title>
             </circle>
           )
         })}
@@ -275,18 +321,23 @@ export default function ExplorerChart({
 
       {/* 图例 */}
       <div className="sde-legend" aria-label="图例">
-        <span><i className="sde-leg-obs" />建模观测点</span>
+        <span><i className="sde-leg-obs" />调参观测点</span>
         <span><i className="sde-leg-holdout" />留作检验点</span>
         {activeModels.map((id) => {
           const fam = MODEL_FAMILIES.find((m) => m.id === id)
           if (!fam) return null
+          const isPrimary = id === primaryModelId
+          const isCompare = id === compareModelId && id !== primaryModelId
+          const roleClass = isPrimary ? 'sde-role-primary' : isCompare ? 'sde-role-compare' : ''
+          const rolePrefix = isPrimary ? '模型 A · ' : isCompare ? '对照 B · ' : ''
           return (
             <span key={id}>
-              <i className={`sde-leg-line ${fam.strokeClass}`} />
-              {fam.name}
+              <i className={`sde-leg-line ${fam.strokeClass} ${roleClass}`.trim()} />
+              {rolePrefix + fam.name}
             </span>
           )
         })}
+        {showHoldoutZone && <span><i className="sde-leg-holdout-zone" />留作外推检验区</span>}
         {showExtrap && <span><i className="sde-leg-extrap" />外推阴影区（超出观测范围）</span>}
       </div>
     </div>

@@ -1,10 +1,11 @@
 import { EXPLORER_DATASETS, findDataset } from './explorerData.js'
 export { EXPLORER_DATASETS, findDataset }
 
-// 中学小数据探索与多模型对照工坊：纯前端离线计算核心（无 DOM 依赖）
-// 所有计算只提供客观读数（预测值、预测减观测、平均绝对偏差与外推标记），绝不自动判定「最佳模型」。
+// 中学小数据探索与多模型对照工坊 3.0：纯前端离线计算与确定性拟合核心（无 DOM 依赖）
+// 所有计算只提供客观读数（预测值、残差、R² / MAE / RMSE、调参区 vs 留作外推检验区对照与复杂度提示），绝不替学生判定模型优劣。
 
 export const MAX_ROWS = 50
+export const MAX_TAIL_HOLDOUT = 4
 export const STORAGE_KEY = 'mmg_secondary_explorer_v1'
 
 export const MODEL_FAMILIES = [
@@ -12,6 +13,7 @@ export const MODEL_FAMILIES = [
     id: 'linear',
     name: '一次线性',
     formulaText: 'y = a·x + b',
+    paramCount: 2,
     strokeClass: 'sde-line-linear',
     colorLight: '#07695f',
     colorDark: '#2dd4bf',
@@ -25,6 +27,7 @@ export const MODEL_FAMILIES = [
     id: 'piecewise',
     name: '分段折线',
     formulaText: 'x ≤ x₀: y₀ + k₁(x - x₀)；x > x₀: y₀ + k₂(x - x₀)',
+    paramCount: 4,
     strokeClass: 'sde-line-piecewise',
     colorLight: '#c2410c',
     colorDark: '#fb923c',
@@ -40,6 +43,7 @@ export const MODEL_FAMILIES = [
     id: 'quadratic',
     name: '二次函数',
     formulaText: 'y = a·(x - h)² + c',
+    paramCount: 3,
     strokeClass: 'sde-line-quadratic',
     colorLight: '#4f46e5',
     colorDark: '#818cf8',
@@ -54,6 +58,7 @@ export const MODEL_FAMILIES = [
     id: 'exponential',
     name: '指数增长',
     formulaText: 'y = y₀·(1 + r)^x',
+    paramCount: 2,
     strokeClass: 'sde-line-exponential',
     colorLight: '#9333ea',
     colorDark: '#c084fc',
@@ -61,6 +66,20 @@ export const MODEL_FAMILIES = [
     params: [
       { key: 'y0', label: '初始值 y₀' },
       { key: 'r', label: '增长率 r' },
+    ],
+  },
+  {
+    id: 'power',
+    name: '幂函数',
+    formulaText: 'y = a·x^b (x > 0)',
+    paramCount: 2,
+    strokeClass: 'sde-line-power',
+    colorLight: '#0284c7',
+    colorDark: '#38bdf8',
+    dash: '5 3 2 3',
+    params: [
+      { key: 'a', label: '系数 a' },
+      { key: 'b', label: '幂指数 b' },
     ],
   },
 ]
@@ -90,7 +109,7 @@ export function formatSigned(value, digits = 2) {
   return clean > 0 ? '+' + clean : String(clean)
 }
 
-// 4 类数学模型求值器：对非有限输入与溢出严格兜底，返回有限数值或 null
+// 5 类数学模型求值器：对非有限输入与溢出严格兜底，返回有限数值或 null
 export function evaluateModel(familyId, params, x) {
   if (!Number.isFinite(x) || !params || typeof params !== 'object') return null
   let result = NaN
@@ -126,9 +145,16 @@ export function evaluateModel(familyId, params, x) {
       if (!Number.isFinite(y0) || !Number.isFinite(r)) return null
       const base = 1 + r
       if (base <= 0) return null
-      // 防止指数溢出导致 SVG 崩溃或 NaN
       if (Math.abs(x) > 5000) return null
       result = y0 * Math.pow(base, x)
+      break
+    }
+    case 'power': {
+      const a = Number(params.a)
+      const b = Number(params.b)
+      if (!Number.isFinite(a) || !Number.isFinite(b)) return null
+      if (x <= 0) return null
+      result = a * Math.pow(x, b)
       break
     }
     default:
@@ -158,10 +184,327 @@ export function formatModelEquation(familyId, params) {
     }
     case 'exponential':
       return `y = ${f(params.y0)}·(1 ${Number(params.r) < 0 ? '- ' + f(Math.abs(params.r), 4) : '+ ' + f(params.r, 4)})^x`
+    case 'power':
+      return `y = ${f(params.a, 3)}·x^${f(params.b, 3)}`
     default:
       return ''
   }
 }
+
+// ---------- 纯 JS 确定性最小二乘拟合（严格仅使用调参区 !holdout 点） ----------
+
+function solveLinearSystem3x3(A, b) {
+  const M = A.map((row, i) => [...row, b[i]])
+  for (let col = 0; col < 3; col++) {
+    let pivotRow = col
+    for (let r = col + 1; r < 3; r++) {
+      if (Math.abs(M[r][col]) > Math.abs(M[pivotRow][col])) pivotRow = r
+    }
+    if (Math.abs(M[pivotRow][col]) < 1e-12) return null
+    if (pivotRow !== col) {
+      const tmp = M[col]
+      M[col] = M[pivotRow]
+      M[pivotRow] = tmp
+    }
+    const diag = M[col][col]
+    for (let c = col; c < 4; c++) M[col][c] /= diag
+    for (let r = 0; r < 3; r++) {
+      if (r === col) continue
+      const factor = M[r][col]
+      for (let c = col; c < 4; c++) M[r][c] -= factor * M[col][c]
+    }
+  }
+  const sol = [M[0][3], M[1][3], M[2][3]]
+  return sol.every(Number.isFinite) ? sol : null
+}
+
+function fitSimpleOls(pairs) {
+  const n = pairs.length
+  if (n < 2) return null
+  let sx = 0
+  let sy = 0
+  for (const [x, y] of pairs) {
+    sx += x
+    sy += y
+  }
+  const mx = sx / n
+  const my = sy / n
+  let sxx = 0
+  let sxy = 0
+  for (const [x, y] of pairs) {
+    const dx = x - mx
+    sxx += dx * dx
+    sxy += dx * (y - my)
+  }
+  if (sxx < 1e-12) return null
+  const slope = sxy / sxx
+  const intercept = my - slope * mx
+  if (!Number.isFinite(slope) || !Number.isFinite(intercept)) return null
+  return { slope, intercept }
+}
+
+// 严格仅基于调参区（!row.holdout）数据点执行确定性拟合，返回 { ok, params, trainingCount, reason? }
+export function fitModelToTrainingRows(familyId, rows) {
+  const train = (Array.isArray(rows) ? rows : [])
+    .filter((r) => r && !r.holdout && Number.isFinite(r.x) && Number.isFinite(r.y))
+    .sort((a, b) => a.x - b.x)
+
+  if (!MODEL_FAMILY_MAP[familyId]) {
+    return { ok: false, params: null, trainingCount: train.length, reason: '未知模型类型。' }
+  }
+
+  switch (familyId) {
+    case 'linear': {
+      const ols = fitSimpleOls(train.map((r) => [r.x, r.y]))
+      if (!ols) {
+        return { ok: false, params: null, trainingCount: train.length, reason: '一次线性拟合至少需要 2 个不同 x 值的调参区观测点。' }
+      }
+      return {
+        ok: true,
+        trainingCount: train.length,
+        params: { a: cleanNumber(ols.slope, 5), b: cleanNumber(ols.intercept, 4) },
+      }
+    }
+
+    case 'quadratic': {
+      const distinctX = new Set(train.map((r) => r.x)).size
+      if (distinctX < 3) {
+        return { ok: false, params: null, trainingCount: train.length, reason: '二次函数拟合至少需要 3 个不同 x 值的调参区观测点。' }
+      }
+      const n = train.length
+      const xBar = train.reduce((acc, r) => acc + r.x, 0) / n
+      let s0 = n
+      let s1 = 0
+      let s2 = 0
+      let s3 = 0
+      let s4 = 0
+      let t0 = 0
+      let t1 = 0
+      let t2 = 0
+      for (const r of train) {
+        const u = r.x - xBar
+        const u2 = u * u
+        s1 += u
+        s2 += u2
+        s3 += u2 * u
+        s4 += u2 * u2
+        t0 += r.y
+        t1 += u * r.y
+        t2 += u2 * r.y
+      }
+      const sol = solveLinearSystem3x3(
+        [
+          [s0, s1, s2],
+          [s1, s2, s3],
+          [s2, s3, s4],
+        ],
+        [t0, t1, t2]
+      )
+      if (!sol) {
+        return { ok: false, params: null, trainingCount: train.length, reason: '调参区横坐标分布退化，无法唯一求解二次函数。' }
+      }
+      const [c0, c1, c2] = sol
+      if (Math.abs(c2) < 1e-11) {
+        return {
+          ok: true,
+          trainingCount: train.length,
+          params: { a: 0, h: cleanNumber(xBar, 3), c: cleanNumber(c0, 4) },
+        }
+      }
+      const hShift = -c1 / (2 * c2)
+      const h = xBar + hShift
+      const c = c0 - (c1 * c1) / (4 * c2)
+      return {
+        ok: true,
+        trainingCount: train.length,
+        params: {
+          a: cleanNumber(c2, 6),
+          h: cleanNumber(h, 4),
+          c: cleanNumber(c, 4),
+        },
+      }
+    }
+
+    case 'exponential': {
+      const pos = train.filter((r) => r.y > 0)
+      if (pos.length < 2) {
+        return { ok: false, params: null, trainingCount: train.length, reason: '指数拟合（对数线性化）要求调参区至少有 2 个 y > 0 的观测点。' }
+      }
+      const ols = fitSimpleOls(pos.map((r) => [r.x, Math.log(r.y)]))
+      if (!ols) {
+        return { ok: false, params: null, trainingCount: train.length, reason: '调参区有效横坐标相同，无法完成指数拟合。' }
+      }
+      const y0 = Math.exp(ols.intercept)
+      const r = Math.exp(ols.slope) - 1
+      if (!Number.isFinite(y0) || !Number.isFinite(r) || 1 + r <= 0 || Math.abs(y0) > 1e9) {
+        return { ok: false, params: null, trainingCount: train.length, reason: '对数拟合结果超出数值安全范围。' }
+      }
+      return {
+        ok: true,
+        trainingCount: pos.length,
+        params: { y0: cleanNumber(y0, 4), r: cleanNumber(r, 5) },
+      }
+    }
+
+    case 'power': {
+      const pos = train.filter((r) => r.x > 0 && r.y > 0)
+      if (pos.length < 2) {
+        return { ok: false, params: null, trainingCount: train.length, reason: '幂函数拟合（双对数线性化）要求调参区至少有 2 个 x > 0 且 y > 0 的观测点。' }
+      }
+      const ols = fitSimpleOls(pos.map((r) => [Math.log(r.x), Math.log(r.y)]))
+      if (!ols) {
+        return { ok: false, params: null, trainingCount: train.length, reason: '调参区正横坐标相同，无法完成幂函数拟合。' }
+      }
+      const a = Math.exp(ols.intercept)
+      const b = ols.slope
+      if (!Number.isFinite(a) || !Number.isFinite(b) || Math.abs(a) > 1e9 || Math.abs(b) > 20) {
+        return { ok: false, params: null, trainingCount: train.length, reason: '幂函数拟合结果超出数值安全范围。' }
+      }
+      return {
+        ok: true,
+        trainingCount: pos.length,
+        params: { a: cleanNumber(a, 4), b: cleanNumber(b, 4) },
+      }
+    }
+
+    case 'piecewise': {
+      const distinctXs = [...new Set(train.map((r) => r.x))].sort((a, b) => a - b)
+      if (distinctXs.length < 4) {
+        return { ok: false, params: null, trainingCount: train.length, reason: '分段折线拟合至少需要 4 个不同 x 值的调参区观测点。' }
+      }
+      // 候选转折点：取内部数据点及相邻中点
+      const candidates = []
+      for (let i = 1; i < distinctXs.length - 1; i++) {
+        candidates.push(distinctXs[i])
+        if (i + 1 < distinctXs.length - 1) {
+          candidates.push((distinctXs[i] + distinctXs[i + 1]) / 2)
+        }
+      }
+      let best = null
+      for (const x0 of candidates) {
+        const A = [
+          [0, 0, 0],
+          [0, 0, 0],
+          [0, 0, 0],
+        ]
+        const rhs = [0, 0, 0]
+        for (const r of train) {
+          const left = Math.min(r.x - x0, 0)
+          const right = Math.max(r.x - x0, 0)
+          const phi = [1, left, right]
+          for (let i = 0; i < 3; i++) {
+            rhs[i] += phi[i] * r.y
+            for (let j = 0; j < 3; j++) {
+              A[i][j] += phi[i] * phi[j]
+            }
+          }
+        }
+        const sol = solveLinearSystem3x3(A, rhs)
+        if (!sol) continue
+        const [y0, k1, k2] = sol
+        let sse = 0
+        for (const r of train) {
+          const pred = r.x <= x0 ? y0 + k1 * (r.x - x0) : y0 + k2 * (r.x - x0)
+          const diff = pred - r.y
+          sse += diff * diff
+        }
+        if (!best || sse < best.sse) {
+          best = { sse, x0, y0, k1, k2 }
+        }
+      }
+      if (!best) {
+        return { ok: false, params: null, trainingCount: train.length, reason: '未能找到稳定的分段转折点。' }
+      }
+      return {
+        ok: true,
+        trainingCount: train.length,
+        params: {
+          x0: cleanNumber(best.x0, 3),
+          y0: cleanNumber(best.y0, 4),
+          k1: cleanNumber(best.k1, 5),
+          k2: cleanNumber(best.k2, 5),
+        },
+      }
+    }
+
+    default:
+      return { ok: false, params: null, trainingCount: train.length, reason: '不支持的模型类型。' }
+  }
+}
+
+export function fitModelsToTrainingRows(modelIds, rows, currentParams = {}) {
+  const nextParams = structuredClone(currentParams)
+  const fitNotes = {}
+  const uniqueIds = [...new Set((modelIds || []).filter((id) => MODEL_FAMILY_MAP[id]))]
+  for (const id of uniqueIds) {
+    const res = fitModelToTrainingRows(id, rows)
+    fitNotes[id] = res
+    if (res.ok && res.params) {
+      nextParams[id] = res.params
+    }
+  }
+  return { nextParams, fitNotes }
+}
+
+// ---------- 调参区 / 留作外推检验区 末端分割工具 ----------
+
+export function getMaxTailHoldout(rows) {
+  const n = Array.isArray(rows) ? rows.length : 0
+  return Math.max(0, Math.min(MAX_TAIL_HOLDOUT, n - 2))
+}
+
+export function applyTailHoldoutSplit(rows, holdoutCount) {
+  const safeRows = Array.isArray(rows) ? rows : []
+  const maxK = getMaxTailHoldout(safeRows)
+  const k = Math.max(0, Math.min(maxK, Math.round(Number(holdoutCount) || 0)))
+  // 按 x 升序确定末端 k 个点（保持原数组顺序，仅更新 holdout 标记）
+  const indexed = safeRows.map((row, idx) => ({ idx, x: Number(row.x) }))
+  indexed.sort((a, b) => a.x - b.x || a.idx - b.idx)
+  const holdoutIndices = new Set(k > 0 ? indexed.slice(indexed.length - k).map((item) => item.idx) : [])
+  return safeRows.map((row, idx) => ({
+    ...row,
+    holdout: holdoutIndices.has(idx),
+  }))
+}
+
+export function computeHoldoutSplitInfo(rows) {
+  const safeRows = (Array.isArray(rows) ? rows : []).filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y))
+  const train = safeRows.filter((r) => !r.holdout)
+  const hold = safeRows.filter((r) => r.holdout)
+  const maxTail = getMaxTailHoldout(safeRows)
+
+  if (hold.length === 0 || train.length === 0) {
+    return {
+      isTailSplit: false,
+      tailHoldoutCount: 0,
+      holdoutCount: hold.length,
+      trainingCount: train.length,
+      maxTailHoldout: maxTail,
+      splitX: null,
+      trainMaxX: train.length ? Math.max(...train.map((r) => r.x)) : null,
+      holdoutMinX: hold.length ? Math.min(...hold.map((r) => r.x)) : null,
+    }
+  }
+
+  const trainMaxX = Math.max(...train.map((r) => r.x))
+  const holdoutMinX = Math.min(...hold.map((r) => r.x))
+  // 当全部留作检验点都严格位于调参区右侧时，视为干净的「调参区 / 留作外推检验区」分割
+  const isTailSplit = holdoutMinX > trainMaxX
+  const splitX = isTailSplit ? (trainMaxX + holdoutMinX) / 2 : null
+
+  return {
+    isTailSplit,
+    tailHoldoutCount: isTailSplit ? Math.min(hold.length, maxTail) : 0,
+    holdoutCount: hold.length,
+    trainingCount: train.length,
+    maxTailHoldout: maxTail,
+    splitX,
+    trainMaxX,
+    holdoutMinX,
+  }
+}
+
+// ---------- CSV / TSV 解析 ----------
 
 function parseStrictFinite(raw) {
   if (raw == null) return NaN
@@ -276,13 +619,59 @@ export function parseDelimitedData(text, options = {}) {
   }
 }
 
+function sanitizeCsvCell(value) {
+  const str = String(value ?? '').replace(/[\r\n]+/g, ' ')
+  const guarded = /^[=+\-@\t]/.test(str) ? "'" + str : str
+  if (/[",]/.test(guarded)) return '"' + guarded.replace(/"/g, '""') + '"'
+  return guarded
+}
+
 export function rowsToCsv(rows, xLabel = 'x', yLabel = 'y') {
-  const header = `${xLabel},${yLabel},留作检验`
+  const header = `${sanitizeCsvCell(xLabel)},${sanitizeCsvCell(yLabel)},留作检验`
   const body = (rows || []).map((r) => `${r.x},${r.y},${r.holdout ? 1 : 0}`)
   return [header, ...body].join('\n')
 }
 
-// 计算每个数据点在各启用模型下的预测值、「预测减观测」，以及建模点 / 留作检验点的平均绝对偏差
+// ---------- 客观评价指标（R²、MAE、RMSE、参数个数 k） ----------
+
+function computeSubsetStats(items, modelId) {
+  const valid = []
+  for (const item of items) {
+    const res = item.residuals[modelId]
+    if (res !== null && Number.isFinite(res) && Number.isFinite(item.y)) {
+      valid.push({ y: item.y, res })
+    }
+  }
+  const count = valid.length
+  if (count === 0) {
+    return { count: 0, mae: null, rmse: null, r2: null }
+  }
+  let absSum = 0
+  let sqSum = 0
+  let ySum = 0
+  for (const v of valid) {
+    absSum += Math.abs(v.res)
+    sqSum += v.res * v.res
+    ySum += v.y
+  }
+  const mae = absSum / count
+  const rmse = Math.sqrt(sqSum / count)
+  let r2 = null
+  if (count >= 2) {
+    const yMean = ySum / count
+    let sst = 0
+    for (const v of valid) {
+      const dy = v.y - yMean
+      sst += dy * dy
+    }
+    if (sst > 1e-12) {
+      r2 = 1 - sqSum / sst
+    }
+  }
+  return { count, mae, rmse, r2 }
+}
+
+// 计算每个数据点在各启用模型下的预测值、「预测减观测」，以及调参区 / 留作检验区的 MAE、RMSE、R²
 export function computeModelEvaluation(rows, activeModels, modelParams) {
   const safeRows = Array.isArray(rows) ? rows : []
   const models = Array.isArray(activeModels) ? activeModels.filter((id) => MODEL_FAMILY_MAP[id]) : []
@@ -302,36 +691,123 @@ export function computeModelEvaluation(rows, activeModels, modelParams) {
     }
   })
 
+  const calItems = pointResults.filter((item) => !item.holdout)
+  const holdItems = pointResults.filter((item) => item.holdout)
+
   const summary = {}
   for (const modelId of models) {
-    let calSum = 0
-    let calCount = 0
-    let holdSum = 0
-    let holdCount = 0
-    for (const item of pointResults) {
-      const res = item.residuals[modelId]
-      if (res === null) continue
-      if (item.holdout) {
-        holdSum += Math.abs(res)
-        holdCount += 1
-      } else {
-        calSum += Math.abs(res)
-        calCount += 1
-      }
-    }
+    const cal = computeSubsetStats(calItems, modelId)
+    const hold = computeSubsetStats(holdItems, modelId)
     summary[modelId] = {
-      calibrationCount: calCount,
-      calibrationMad: calCount > 0 ? calSum / calCount : null,
-      holdoutCount: holdCount,
-      holdoutMad: holdCount > 0 ? holdSum / holdCount : null,
+      calibrationCount: cal.count,
+      calibrationMad: cal.mae,
+      calibrationRmse: cal.rmse,
+      calibrationR2: cal.r2,
+      holdoutCount: hold.count,
+      holdoutMad: hold.mae,
+      holdoutRmse: hold.rmse,
+      holdoutR2: hold.r2,
+      paramCount: MODEL_FAMILY_MAP[modelId]?.paramCount ?? 2,
     }
   }
 
   return {
     points: pointResults,
     summary,
-    calibrationTotal: safeRows.filter((r) => !r.holdout).length,
-    holdoutTotal: safeRows.filter((r) => r.holdout).length,
+    calibrationTotal: calItems.length,
+    holdoutTotal: holdItems.length,
+  }
+}
+
+// 克制、非指令性的复杂度与泛化提示（不替学生做决定）
+export function buildComplexityNote(primaryId, compareId, evaluation, queryInfo) {
+  const famA = MODEL_FAMILY_MAP[primaryId]
+  const sumA = evaluation?.summary?.[primaryId]
+  if (!famA || !sumA) {
+    return {
+      tone: 'neutral',
+      title: '复杂度与泛化提示',
+      text: '启用主模型与对照模型后，可并排比较两者在调参区与留作外推检验区上的 R²、MAE 与 RMSE。',
+    }
+  }
+
+  const famB = compareId && compareId !== 'none' && compareId !== primaryId ? MODEL_FAMILY_MAP[compareId] : null
+  const sumB = famB ? evaluation?.summary?.[compareId] : null
+
+  if (!famB || !sumB) {
+    if (sumA.holdoutCount === 0) {
+      return {
+        tone: 'neutral',
+        title: '复杂度与泛化提示',
+        text: `当前仅启用 ${famA.name}（参数个数 k = ${sumA.paramCount}），且尚未划出留作检验点。可开启对照模型 B 或拖动「留作外推检验点数」滑块观察样本外表现。`,
+      }
+    }
+    if (Number.isFinite(sumA.calibrationMad) && Number.isFinite(sumA.holdoutMad) && sumA.holdoutMad > Math.max(sumA.calibrationMad * 1.4, 0.2)) {
+      return {
+        tone: 'caution',
+        title: '复杂度与泛化提示',
+        text: `${famA.name}（k = ${sumA.paramCount}）在留作外推检验区的 MAE（${formatNumber(sumA.holdoutMad, 3)}）高于调参区 MAE（${formatNumber(sumA.calibrationMad, 3)}），提示样本边界之外可能出现机制变化或弯曲放大，请结合问题背景核查。`,
+      }
+    }
+    return {
+      tone: 'neutral',
+      title: '复杂度与泛化提示',
+      text: `${famA.name}（k = ${sumA.paramCount}）已给出调参区与留作检验区的客观误差读数，建议再叠加一个不同复杂度的对照模型 B 进行横向比较。`,
+    }
+  }
+
+  // 双模型对照场景
+  const kA = sumA.paramCount
+  const kB = sumB.paramCount
+  const moreComplex = kA > kB ? { fam: famA, sum: sumA } : kB > kA ? { fam: famB, sum: sumB } : null
+  const simpler = kA > kB ? { fam: famB, sum: sumB } : kB > kA ? { fam: famA, sum: sumA } : null
+
+  if (moreComplex && simpler && sumA.holdoutCount > 0 && sumB.holdoutCount > 0) {
+    const mcCal = moreComplex.sum.calibrationMad
+    const spCal = simpler.sum.calibrationMad
+    const mcHold = moreComplex.sum.holdoutMad
+    const spHold = simpler.sum.holdoutMad
+    if (
+      Number.isFinite(mcCal) &&
+      Number.isFinite(spCal) &&
+      Number.isFinite(mcHold) &&
+      Number.isFinite(spHold) &&
+      mcCal <= spCal * 1.05 &&
+      mcHold > spHold * 1.25
+    ) {
+      return {
+        tone: 'caution',
+        title: '复杂度与泛化提示',
+        text: `${moreComplex.fam.name}（k = ${moreComplex.sum.paramCount}）在调参区贴合更紧（MAE ${formatNumber(mcCal, 3)} vs ${formatNumber(spCal, 3)}），但在留作外推检验区偏差放大（MAE ${formatNumber(mcHold, 3)} vs ${formatNumber(spHold, 3)}）；参数更多可能带来局部弯曲过度，请结合实际变化机制权衡。`,
+      }
+    }
+  }
+
+  if (sumA.holdoutCount === 0) {
+    return {
+      tone: 'neutral',
+      title: '复杂度与泛化提示',
+      text: `当前仅展示调参区读数（${famA.name} k = ${kA}，${famB.name} k = ${kB}）。向右拖动「留作外推检验点数」滑块（1～4 点），可直观观察两模型在未参与调参的末端点上是否开始分叉。`,
+    }
+  }
+
+  if (queryInfo?.isExtrapolation) {
+    const pA = queryInfo.predictions?.[primaryId]
+    const pB = queryInfo.predictions?.[compareId]
+    if (Number.isFinite(pA) && Number.isFinite(pB)) {
+      const gap = Math.abs(pA - pB)
+      return {
+        tone: 'neutral',
+        title: '复杂度与泛化提示',
+        text: `在观测范围外 x = ${formatNumber(queryInfo.x, 2)} 处，${famA.name}（k = ${kA}）与 ${famB.name}（k = ${kB}）的预测相差 ${formatNumber(gap, 2)}。外推距离越远，不同函数族的弯曲假设分歧通常越明显。`,
+      }
+    }
+  }
+
+  return {
+    tone: 'neutral',
+    title: '复杂度与泛化提示',
+    text: `${famA.name}（k = ${kA}）与 ${famB.name}（k = ${kB}）的调参区与检验区指标已并排列出。可结合参数物理含义、残差分布形态与样本外误差自行判断适用范围。`,
   }
 }
 
@@ -364,25 +840,27 @@ export function deriveParameterRanges(rows) {
   const xMin = xs.length ? Math.min(...xs) : 0
   const xMax = xs.length ? Math.max(...xs) : 10
   const yMin = ys.length ? Math.min(...ys) : 0
-  const yMax = ys.length ? Math.max(...ys) : 20
+  const yMax = ys.length ? Math.max(...ys) : 10
   const xSpan = Math.max(xMax - xMin, 1)
   const ySpan = Math.max(yMax - yMin, 1)
-  const slopeScale = Math.max((ySpan / xSpan) * 3, 0.05)
-  const quadScale = Math.max((ySpan / (xSpan * xSpan)) * 4, 0.0002)
+  const slopeScale = Math.max((ySpan / xSpan) * 4, 1)
+  const quadScale = Math.max((ySpan / (xSpan * xSpan)) * 8, 0.001)
 
   const roundStep = (span) => {
     const raw = span / 200
-    const exp = Math.floor(Math.log10(Math.max(raw, 1e-8)))
-    const base = 10 ** exp
-    const frac = raw / base
-    const nice = frac <= 1 ? 1 : frac <= 2 ? 2 : frac <= 5 ? 5 : 10
-    return cleanNumber(nice * base, 6) || 0.01
+    if (raw <= 0) return 0.01
+    const mag = 10 ** Math.floor(Math.log10(raw))
+    const norm = raw / mag
+    const nice = norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10
+    return cleanNumber(nice * mag, 6) || 0.0001
   }
+
+  const aPowerMax = Math.max(Math.abs(yMax) * 2, 20)
 
   return {
     linear: {
       a: { min: cleanNumber(-slopeScale, 4), max: cleanNumber(slopeScale, 4), step: roundStep(slopeScale * 2) },
-      b: { min: cleanNumber(yMin - ySpan, 2), max: cleanNumber(yMax + ySpan, 2), step: roundStep(ySpan * 3) },
+      b: { min: cleanNumber(yMin - ySpan * 2, 2), max: cleanNumber(yMax + ySpan * 2, 2), step: roundStep(ySpan * 4) },
     },
     piecewise: {
       x0: { min: cleanNumber(xMin, 2), max: cleanNumber(xMax, 2), step: roundStep(xSpan) },
@@ -399,10 +877,14 @@ export function deriveParameterRanges(rows) {
       y0: { min: cleanNumber(Math.min(0, yMin - ySpan * 0.5), 2), max: cleanNumber(Math.max(yMax * 1.5, 10), 2), step: roundStep(Math.max(yMax, 10)) },
       r: { min: -0.5, max: 0.8, step: 0.005 },
     },
+    power: {
+      a: { min: 0.01, max: cleanNumber(aPowerMax, 2), step: roundStep(aPowerMax) },
+      b: { min: -2, max: 3, step: 0.02 },
+    },
   }
 }
 
-// 为自定义数据生成一套温和的初始参数（基于数据范围的简单中点，不做自动拟合/择优）
+// 为自定义数据生成一套温和的初始参数（基于数据范围的简单中点，不做自动择优）
 export function initialParamsForRows(rows) {
   const xs = (rows || []).map((r) => r.x).filter(Number.isFinite)
   const ys = (rows || []).map((r) => r.y).filter(Number.isFinite)
@@ -412,6 +894,7 @@ export function initialParamsForRows(rows) {
       piecewise: { x0: 5, y0: 5, k1: 1, k2: 1 },
       quadratic: { a: 0, h: 5, c: 5 },
       exponential: { y0: 1, r: 0.05 },
+      power: { a: 1, b: 0.5 },
     }
   }
   const xMin = Math.min(...xs)
@@ -423,17 +906,21 @@ export function initialParamsForRows(rows) {
   const sorted = [...rows].filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y)).sort((a, b) => a.x - b.x)
   const firstPt = sorted[0]
   const lastPt = sorted[sorted.length - 1]
-  const spanX = Math.max(xMax - xMin, 1)
-  const approxSlope = cleanNumber((lastPt.y - firstPt.y) / spanX, 3)
+  const dx = lastPt.x - firstPt.x
+  const avgSlope = Math.abs(dx) > 1e-9 ? cleanNumber((lastPt.y - firstPt.y) / dx, 4) : 0
+  const intercept = cleanNumber(firstPt.y - avgSlope * firstPt.x, 2)
+  const baseY0 = cleanNumber(Math.max(firstPt.y, 1), 2)
+
   return {
-    linear: { a: approxSlope, b: cleanNumber(firstPt.y - approxSlope * firstPt.x, 2) },
-    piecewise: { x0: xMid, y0: yMid, k1: approxSlope, k2: cleanNumber(approxSlope * 0.6, 3) },
+    linear: { a: avgSlope, b: intercept },
+    piecewise: { x0: xMid, y0: yMid, k1: avgSlope, k2: avgSlope },
     quadratic: { a: 0, h: xMid, c: yMid },
-    exponential: { y0: cleanNumber(Math.max(yMin, 1), 2), r: 0.05 },
+    exponential: { y0: baseY0, r: 0.03 },
+    power: { a: cleanNumber(Math.max(yMin, 1), 2), b: 0.5 },
   }
 }
 
-// 导出 Markdown 实验记录（纯客观数据与学生记录，不输出自动评判结论）
+// 导出干净、结构化的 Markdown 笔记（用于放入学生的建模记录或报告）
 export function buildExplorerMarkdown(state) {
   const {
     datasetTitle = '自定义小数据',
@@ -442,93 +929,102 @@ export function buildExplorerMarkdown(state) {
     yLabel = 'y',
     rows = [],
     activeModels = [],
+    primaryModel = activeModels[0] || 'linear',
+    compareModel = activeModels[1] || 'none',
     modelParams = {},
     queryX = null,
     studentNote = '',
   } = state || {}
 
-  const evaluation = computeModelEvaluation(rows, activeModels, modelParams)
+  const evalResult = computeModelEvaluation(rows, activeModels, modelParams)
   const queryInfo = analyzeQueryPoint(rows, queryX, activeModels, modelParams)
+  const complexityNote = buildComplexityNote(primaryModel, compareModel, evalResult, queryInfo)
   const lines = []
 
-  lines.push(`# 小数据探索与模型对照实验记录`)
+  lines.push(`# 小数据探索与多模型对照记录：${datasetTitle}${isBuiltIn ? '（教学数据集）' : ''}`)
   lines.push('')
-  lines.push(`- 数据集：${datasetTitle}${isBuiltIn ? '（教学数据集）' : '（自定义数据）'}`)
-  lines.push(`- 变量：横轴 ${xLabel}，纵轴 ${yLabel}`)
-  lines.push(`- 数据规模：共 ${rows.length} 行（建模数据 ${evaluation.calibrationTotal} 行，留作检验 ${evaluation.holdoutTotal} 行）`)
+  lines.push(`- 横轴变量：${xLabel}`)
+  lines.push(`- 纵轴变量：${yLabel}`)
+  lines.push(`- 数据点总数：${rows.length}（建模点 ${evalResult.calibrationTotal} 个，留作检验点 ${evalResult.holdoutTotal} 个）`)
   lines.push('')
 
-  lines.push('## 一、当前参与对照的模型与参数')
-  lines.push('')
+  lines.push('## 一、启用的模型与参数')
   if (activeModels.length === 0) {
-    lines.push('（当前未启用任何模型）')
+    lines.push('- （当前未启用任何模型）')
   } else {
-    for (const modelId of activeModels) {
-      const fam = MODEL_FAMILY_MAP[modelId]
+    for (const id of activeModels) {
+      const fam = MODEL_FAMILY_MAP[id]
       if (!fam) continue
-      lines.push(`- **${fam.name}**：` + '`' + formatModelEquation(modelId, modelParams[modelId]) + '`')
+      const roleTag = id === primaryModel ? ' [主模型 A]' : id === compareModel ? ' [对照模型 B]' : ''
+      lines.push(`- **${fam.name}${roleTag}**（k = ${fam.paramCount}）：\`${formatModelEquation(id, modelParams[id])}\``)
     }
   }
   lines.push('')
 
-  lines.push('## 二、建模点与留作检验点的平均绝对偏差（客观对照）')
-  lines.push('')
-  lines.push('| 模型 | 建模点数量 | 建模点平均绝对偏差 | 留作检验点数量 | 留作检验点平均绝对偏差 |')
-  lines.push('| --- | ---: | ---: | ---: | ---: |')
-  for (const modelId of activeModels) {
-    const fam = MODEL_FAMILY_MAP[modelId]
-    const s = evaluation.summary[modelId]
-    if (!fam || !s) continue
-    lines.push(`| ${fam.name} | ${s.calibrationCount} | ${formatNumber(s.calibrationMad, 3)} | ${s.holdoutCount} | ${formatNumber(s.holdoutMad, 3)} |`)
+  lines.push('## 二、客观指标对照（调参区 vs 留作外推检验区）')
+  if (activeModels.length === 0) {
+    lines.push('（无启用模型）')
+  } else {
+    lines.push('| 模型 | 参数数 k | 调参区 R² | 调参区 MAE | 调参区 RMSE | 检验区 MAE | 检验区 RMSE |')
+    lines.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: |')
+    for (const id of activeModels) {
+      const fam = MODEL_FAMILY_MAP[id]
+      const s = evalResult.summary[id]
+      if (!fam || !s) continue
+      lines.push(
+        `| ${fam.name} | ${s.paramCount} | ${formatNumber(s.calibrationR2, 3)} | ${formatNumber(s.calibrationMad, 3)} | ${formatNumber(s.calibrationRmse, 3)} | ${formatNumber(s.holdoutMad, 3)} | ${formatNumber(s.holdoutRmse, 3)} |`
+      )
+    }
   }
   lines.push('')
-
-  lines.push('## 三、逐点观测、预测与「预测减观测」')
+  lines.push(`> **${complexityNote.title}**：${complexityNote.text}`)
   lines.push('')
-  const headerCols = [xLabel, `观测 ${yLabel}`, '分组']
-  for (const modelId of activeModels) {
-    const fam = MODEL_FAMILY_MAP[modelId]
+
+  if (queryInfo.x !== null) {
+    const scopeText = queryInfo.isExtrapolation
+      ? `超出观测范围 [${formatNumber(queryInfo.xMin, 2)}, ${formatNumber(queryInfo.xMax, 2)}]，属于外推，请谨慎判断`
+      : `位于观测范围 [${formatNumber(queryInfo.xMin, 2)}, ${formatNumber(queryInfo.xMax, 2)}] 内（内插）`
+    lines.push(`## 三、查询点预测（${xLabel} = ${formatNumber(queryInfo.x, 3)}）`)
+    lines.push(`- 区间位置：${scopeText}`)
+    for (const id of activeModels) {
+      const fam = MODEL_FAMILY_MAP[id]
+      if (!fam) continue
+      lines.push(`- ${fam.name}预测值：${formatNumber(queryInfo.predictions[id], 3)}`)
+    }
+    lines.push('')
+  }
+
+  lines.push('## 四、逐点观测值与「预测减观测」读数')
+  const headerCols = [xLabel, yLabel, '用途']
+  for (const id of activeModels) {
+    const fam = MODEL_FAMILY_MAP[id]
     if (!fam) continue
     headerCols.push(`${fam.name}预测`, `${fam.name}(预测减观测)`)
   }
   lines.push('| ' + headerCols.join(' | ') + ' |')
   lines.push('| ' + headerCols.map(() => '---').join(' | ') + ' |')
-  for (const pt of evaluation.points) {
-    const rowCols = [formatNumber(pt.x, 3), formatNumber(pt.y, 3), pt.holdout ? '留作检验' : '建模数据']
-    for (const modelId of activeModels) {
-      if (!MODEL_FAMILY_MAP[modelId]) continue
-      rowCols.push(formatNumber(pt.predictions[modelId], 3), formatSigned(pt.residuals[modelId], 3))
+  for (const pt of evalResult.points) {
+    const cols = [formatNumber(pt.x, 3), formatNumber(pt.y, 3), pt.holdout ? '留作检验' : '建模点']
+    for (const id of activeModels) {
+      cols.push(formatNumber(pt.predictions[id], 3), formatSigned(pt.residuals[id], 3))
     }
-    lines.push('| ' + rowCols.join(' | ') + ' |')
+    lines.push('| ' + cols.join(' | ') + ' |')
   }
   lines.push('')
 
-  if (queryInfo.x !== null) {
-    lines.push('## 四、查询点读数')
-    lines.push('')
-    const rangeTag = queryInfo.isExtrapolation
-      ? `外推（超出当前观测区间 [${formatNumber(queryInfo.xMin, 3)}, ${formatNumber(queryInfo.xMax, 3)}]）`
-      : `内插（位于当前观测区间 [${formatNumber(queryInfo.xMin, 3)}, ${formatNumber(queryInfo.xMax, 3)}] 内）`
-    lines.push(`- 查询横坐标：${xLabel} = ${formatNumber(queryInfo.x, 3)}（${rangeTag}）`)
-    for (const modelId of activeModels) {
-      const fam = MODEL_FAMILY_MAP[modelId]
-      if (!fam) continue
-      lines.push(`- ${fam.name} 预测值：${formatNumber(queryInfo.predictions[modelId], 3)}`)
-    }
-    lines.push('')
-  }
+  lines.push('## 五、我的观察与判断')
+  lines.push(studentNote.trim() ? studentNote.trim() : '（待补充：结合实际机制、检验点误差与外推合理性写下你的判断）')
+  lines.push('')
 
-  lines.push('## 五、我的观察与判断记录')
-  lines.push('')
-  lines.push(studentNote && studentNote.trim() ? studentNote.trim() : '（尚未填写）')
-  lines.push('')
   return lines.join('\n')
 }
 
 export function createInitialExplorerState(datasetId = 'temperature') {
   const ds = findDataset(datasetId)
+  const primaryModel = ds.defaultActiveModels[0] || 'linear'
+  const compareModel = ds.defaultActiveModels[1] || 'none'
   return {
-    version: 1,
+    version: 2,
     datasetId: ds.id,
     datasetTitle: ds.title,
     isBuiltIn: true,
@@ -536,11 +1032,15 @@ export function createInitialExplorerState(datasetId = 'temperature') {
     yLabel: ds.yLabel,
     rows: ds.rows.map((r) => ({ ...r })),
     activeModels: [...ds.defaultActiveModels],
+    primaryModel,
+    compareModel,
     modelParams: structuredClone(ds.defaultParams),
     queryX: ds.defaultQueryX,
     studentNote: '',
   }
 }
+
+const hasOwnModel = (id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(MODEL_FAMILY_MAP, id)
 
 export function loadExplorerState(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
   const fallback = createInitialExplorerState('temperature')
@@ -556,29 +1056,46 @@ export function loadExplorerState(storage = typeof localStorage !== 'undefined' 
       .slice(0, MAX_ROWS)
       .filter((r) => r && Number.isFinite(Number(r.x)) && Number.isFinite(Number(r.y)))
       .map((r, idx) => ({
-        id: String(r.id || `r${idx + 1}`),
+        id: String(r.id || `r${idx + 1}`).slice(0, 32),
         x: Number(r.x),
         y: Number(r.y),
         holdout: Boolean(r.holdout),
       }))
     if (cleanRows.length === 0) return fallback
     const activeModels = Array.isArray(parsed.activeModels)
-      ? parsed.activeModels.filter((id) => typeof id === 'string' && Object.hasOwn(MODEL_FAMILY_MAP, id))
+      ? parsed.activeModels.filter((id) => hasOwnModel(id))
       : fallback.activeModels
+    const defaultParams = initialParamsForRows(cleanRows)
+    const mergedParams = {}
+    for (const fam of MODEL_FAMILIES) {
+      mergedParams[fam.id] = {
+        ...defaultParams[fam.id],
+        ...(parsed.modelParams && typeof parsed.modelParams[fam.id] === 'object' ? parsed.modelParams[fam.id] : {}),
+      }
+    }
+    const primaryModel = hasOwnModel(parsed.primaryModel)
+      ? parsed.primaryModel
+      : activeModels[0] || 'linear'
+    const compareModel =
+      parsed.compareModel === 'none'
+        ? 'none'
+        : hasOwnModel(parsed.compareModel) && parsed.compareModel !== primaryModel
+          ? parsed.compareModel
+          : activeModels.find((id) => id !== primaryModel) || 'none'
+
     return {
-      version: 1,
+      version: 2,
       datasetId: typeof parsed.datasetId === 'string' ? parsed.datasetId.slice(0, 64) : 'custom',
-      datasetTitle: typeof parsed.datasetTitle === 'string' ? parsed.datasetTitle.slice(0, 120) : '自定义小数据',
+      datasetTitle: typeof parsed.datasetTitle === 'string' && parsed.datasetTitle.trim() ? parsed.datasetTitle.trim().slice(0, 120) : '自定义小数据',
       isBuiltIn: Boolean(parsed.isBuiltIn),
-      xLabel: typeof parsed.xLabel === 'string' && parsed.xLabel.trim() ? parsed.xLabel.slice(0, 80) : 'x',
-      yLabel: typeof parsed.yLabel === 'string' && parsed.yLabel.trim() ? parsed.yLabel.slice(0, 80) : 'y',
+      xLabel: typeof parsed.xLabel === 'string' && parsed.xLabel.trim() ? parsed.xLabel.trim().slice(0, 80) : 'x',
+      yLabel: typeof parsed.yLabel === 'string' && parsed.yLabel.trim() ? parsed.yLabel.trim().slice(0, 80) : 'y',
       rows: cleanRows,
       activeModels,
-      modelParams: {
-        ...fallback.modelParams,
-        ...(parsed.modelParams && typeof parsed.modelParams === 'object' ? parsed.modelParams : {}),
-      },
-      queryX: Number.isFinite(Number(parsed.queryX)) ? Number(parsed.queryX) : fallback.queryX,
+      primaryModel,
+      compareModel,
+      modelParams: mergedParams,
+      queryX: Number.isFinite(Number(parsed.queryX)) ? Number(parsed.queryX) : null,
       studentNote: typeof parsed.studentNote === 'string' ? parsed.studentNote.slice(0, 2000) : '',
     }
   } catch {
@@ -587,7 +1104,7 @@ export function loadExplorerState(storage = typeof localStorage !== 'undefined' 
 }
 
 export function saveExplorerState(state, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
-  if (!storage) return false
+  if (!storage || !state) return false
   try {
     storage.setItem(STORAGE_KEY, JSON.stringify(state))
     return true
@@ -622,7 +1139,7 @@ export function computeResidualSeries(rows, activeModels, modelParams) {
 export const SWEEP_RATIOS = [-0.2, -0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15, 0.2]
 
 // 确定性 ±20% 单参数敏感性扫描（9 个等距点）：
-// 仅客观展示拟合点与留作检验点平均绝对偏差的变化曲线，绝不自动推荐或判定「最优参数」。
+// 仅客观展示拟合点与留作检验点平均绝对偏差的变化曲线，绝不自动推荐或判定模型优劣。
 export function computeParameterSensitivitySweep(rows, modelId, paramKey, modelParams) {
   const fam = MODEL_FAMILY_MAP[modelId]
   if (!fam || !fam.params.some((p) => p.key === paramKey)) {

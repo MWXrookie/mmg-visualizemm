@@ -275,3 +275,129 @@ test('安全边界：parseDelimitedData 限制错误条数与回显长度；load
   assert.equal(restored.yLabel.length, 80)
   assert.equal(restored.studentNote.length, 2000)
 })
+
+// ---------- Explorer 3.0: 多模型确定性拟合、调参/外推分割与 R²/MAE/RMSE 指标 ----------
+import {
+  applyTailHoldoutSplit,
+  buildComplexityNote,
+  computeHoldoutSplitInfo,
+  fitModelToTrainingRows,
+  fitModelsToTrainingRows,
+  rowsToCsv,
+} from '../web/src/secondary/explorer/explorerMath.js'
+
+test('Explorer 3.0 确定性拟合：一次线性 / 二次多项式 / 指数 / 幂函数 / 分段折线均能精确还原无噪数据', () => {
+  // 1) Linear: y = 2.5x + 4
+  const linRows = [1, 2, 3, 4, 5].map((x, i) => ({ id: 'l' + i, x, y: 2.5 * x + 4, holdout: false }))
+  const linFit = fitModelToTrainingRows('linear', linRows)
+  assert.equal(linFit.ok, true)
+  assert.ok(Math.abs(linFit.params.a - 2.5) < 1e-4)
+  assert.ok(Math.abs(linFit.params.b - 4) < 1e-3)
+
+  // 2) Quadratic: y = 0.5*(x - 3)^2 + 2
+  const quadRows = [0, 1, 2, 3, 4, 5, 6].map((x, i) => ({ id: 'q' + i, x, y: 0.5 * (x - 3) ** 2 + 2, holdout: false }))
+  const quadFit = fitModelToTrainingRows('quadratic', quadRows)
+  assert.equal(quadFit.ok, true)
+  assert.ok(Math.abs(quadFit.params.a - 0.5) < 1e-4)
+  assert.ok(Math.abs(quadFit.params.h - 3) < 1e-3)
+  assert.ok(Math.abs(quadFit.params.c - 2) < 1e-3)
+
+  // 3) Exponential: y = 3 * (1 + 0.25)^x
+  const expRows = [0, 1, 2, 3, 4].map((x, i) => ({ id: 'e' + i, x, y: 3 * Math.pow(1.25, x), holdout: false }))
+  const expFit = fitModelToTrainingRows('exponential', expRows)
+  assert.equal(expFit.ok, true)
+  assert.ok(Math.abs(expFit.params.y0 - 3) < 1e-3)
+  assert.ok(Math.abs(expFit.params.r - 0.25) < 1e-4)
+
+  // 4) Power: y = 2 * x^0.5
+  const powRows = [1, 4, 9, 16, 25].map((x, i) => ({ id: 'p' + i, x, y: 2 * Math.sqrt(x), holdout: false }))
+  const powFit = fitModelToTrainingRows('power', powRows)
+  assert.equal(powFit.ok, true)
+  assert.ok(Math.abs(powFit.params.a - 2) < 1e-3)
+  assert.ok(Math.abs(powFit.params.b - 0.5) < 1e-3)
+  assert.ok(Math.abs(evaluateModel('power', powFit.params, 36) - 12) < 1e-2)
+
+  // 5) Piecewise: x<=5: 10 + 2(x-5), x>5: 10 + 0.5(x-5)
+  const pwRows = [1, 2, 3, 5, 7, 9, 11].map((x, i) => ({
+    id: 'w' + i,
+    x,
+    y: x <= 5 ? 10 + 2 * (x - 5) : 10 + 0.5 * (x - 5),
+    holdout: false,
+  }))
+  const pwFit = fitModelToTrainingRows('piecewise', pwRows)
+  assert.equal(pwFit.ok, true)
+  assert.ok(Math.abs(pwFit.params.x0 - 5) < 1e-2)
+  assert.ok(Math.abs(pwFit.params.k1 - 2) < 1e-2)
+  assert.ok(Math.abs(pwFit.params.k2 - 0.5) < 1e-2)
+})
+
+test('Explorer 3.0 调参区 / 留作外推检验区分割：拟合严格只使用调参区点，绝不泄露检验点', () => {
+  const baseRows = [
+    { id: '1', x: 1, y: 3, holdout: false },
+    { id: '2', x: 2, y: 5, holdout: false },
+    { id: '3', x: 3, y: 7, holdout: false },
+    { id: '4', x: 4, y: 9, holdout: false },
+    { id: '5', x: 5, y: 11, holdout: false },
+    { id: '6', x: 6, y: 13, holdout: false },
+  ]
+  const splitRows = applyTailHoldoutSplit(baseRows, 2)
+  const info = computeHoldoutSplitInfo(splitRows)
+  assert.equal(info.isTailSplit, true)
+  assert.equal(info.trainingCount, 4)
+  assert.equal(info.holdoutCount, 2)
+  assert.equal(info.tailHoldoutCount, 2)
+  assert.equal(info.splitX, 4.5)
+
+  // 极端污染最后 2 个留作检验点的 y 值，验证拟合参数丝毫不受影响
+  const polluted = splitRows.map((r) => (r.holdout ? { ...r, y: r.y + 9999 } : r))
+  const fitClean = fitModelToTrainingRows('linear', splitRows)
+  const fitPolluted = fitModelToTrainingRows('linear', polluted)
+  assert.deepEqual(fitClean.params, fitPolluted.params)
+  assert.equal(fitClean.trainingCount, 4)
+
+  // 验证 R² / MAE / RMSE 指标
+  const { nextParams } = fitModelsToTrainingRows(['linear', 'quadratic'], polluted, {})
+  const ev = computeModelEvaluation(polluted, ['linear', 'quadratic'], nextParams)
+  assert.ok(ev.summary.linear.calibrationR2 > 0.999)
+  assert.ok(ev.summary.linear.calibrationMad < 1e-6)
+  assert.ok(ev.summary.linear.calibrationRmse < 1e-6)
+  assert.ok(ev.summary.linear.holdoutMad > 9000)
+  assert.equal(ev.summary.linear.paramCount, 2)
+  assert.equal(ev.summary.quadratic.paramCount, 3)
+
+  // 复杂度提示保持克制客观，不含禁用词
+  const note = buildComplexityNote('linear', 'quadratic', ev, analyzeQueryPoint(polluted, 8, ['linear', 'quadratic'], nextParams))
+  assert.ok(note.text.length > 10)
+  assert.doesNotMatch(note.text, /猜一猜|猜测|最佳模型/)
+})
+
+test('Explorer 3.0 边界情况：小样本与非正数值兜底、CSV 公式注入防护', () => {
+  const oneRow = [{ id: 'a', x: 1, y: 2, holdout: false }]
+  assert.equal(fitModelToTrainingRows('linear', oneRow).ok, false)
+  assert.equal(fitModelToTrainingRows('quadratic', oneRow).ok, false)
+
+  const twoRows = [
+    { id: 'a', x: 1, y: 2, holdout: false },
+    { id: 'b', x: 2, y: 4, holdout: false },
+  ]
+  assert.equal(fitModelToTrainingRows('linear', twoRows).ok, true)
+  assert.equal(fitModelToTrainingRows('quadratic', twoRows).ok, false)
+
+  const nonPosY = [
+    { id: 'a', x: 1, y: -2, holdout: false },
+    { id: 'b', x: 2, y: 0, holdout: false },
+    { id: 'c', x: 3, y: 5, holdout: false },
+  ]
+  assert.equal(fitModelToTrainingRows('exponential', nonPosY).ok, false)
+  const nonPosX = [
+    { id: 'a', x: -1, y: 2, holdout: false },
+    { id: 'b', x: 0, y: 4, holdout: false },
+    { id: 'c', x: 2, y: 8, holdout: false },
+  ]
+  assert.equal(fitModelToTrainingRows('power', nonPosX).ok, false)
+  assert.equal(evaluateModel('power', { a: 2, b: 0.5 }, 0), null)
+  assert.equal(evaluateModel('power', { a: 2, b: 0.5 }, -3), null)
+
+  const csv = rowsToCsv([{ x: 1, y: 2, holdout: false }], '=CMD()', '+SUM(A1)')
+  assert.ok(csv.startsWith("'=CMD(),'+SUM(A1),留作检验"))
+})

@@ -11,8 +11,11 @@ export default function ExplorerResidualChart({
   rows,
   xLabel,
   activeModels,
+  primaryModelId,
+  compareModelId,
   modelParams,
   queryInfo,
+  holdoutSplit,
   xLayout: externalXLayout,
 }) {
   const [hovered, setHovered] = useState(null)
@@ -44,11 +47,15 @@ export default function ExplorerResidualChart({
         const px = basePx + offsetPx
         const py = sy(res)
         if (!Number.isFinite(py)) return
+        const isPrimary = modelId === primaryModelId
+        const isCompare = modelId === compareModelId && modelId !== primaryModelId
         stems.push({
           key: `${pt.id}-${modelId}`,
           rowId: pt.id,
           modelId,
           fam,
+          roleClass: isPrimary ? 'sde-role-primary' : isCompare ? 'sde-role-compare' : '',
+          dash: isPrimary ? undefined : isCompare ? '4 3' : fam.dash || undefined,
           x: pt.x,
           obs: pt.y,
           pred,
@@ -68,7 +75,7 @@ export default function ExplorerResidualChart({
       zeroY,
       stems,
     }
-  }, [rows, queryInfo, externalXLayout, series, activeModels])
+  }, [rows, queryInfo, externalXLayout, series, activeModels, primaryModelId, compareModelId])
 
   if (activeModels.length === 0) {
     return (
@@ -79,6 +86,15 @@ export default function ExplorerResidualChart({
   }
 
   const { xTicks, yTicks, sx, sy, zeroY, stems } = layout
+  const showHoldoutZone = Boolean(
+    holdoutSplit?.isTailSplit &&
+    holdoutSplit?.holdoutCount > 0 &&
+    Number.isFinite(holdoutSplit?.splitX)
+  )
+  const splitPx = showHoldoutZone
+    ? Math.max(RES_PAD.left, Math.min(RES_PAD.left + CHART_PLOT_W, sx(holdoutSplit.splitX)))
+    : null
+  const holdoutZoneW = showHoldoutZone ? Math.max(0, RES_PAD.left + CHART_PLOT_W - splitPx) : 0
 
   return (
     <div className="sde-residual-wrap" data-testid="residual-stem-plot">
@@ -86,7 +102,7 @@ export default function ExplorerResidualChart({
         <div>
           <strong>有符号残差茎叶图（预测减观测）</strong>
           <span className="sde-subchart-hint">
-            横轴与主图对齐；空心橙圈为留作检验点，便于分辨系统弯曲与随机散布。
+            横轴与主图对齐；主模型 A（松石绿实线）与对照模型 B（暖琥珀虚线）同图对照，空心橙圈为留作检验点。
           </span>
         </div>
         <span className="sde-subchart-badge">零线 = 0</span>
@@ -106,6 +122,14 @@ export default function ExplorerResidualChart({
             height={RES_PLOT_H}
             className="sde-plot-bg"
           />
+
+          {/* 留作外推检验区同步底纹 */}
+          {showHoldoutZone && holdoutZoneW > 2 && (
+            <g className="sde-holdout-zone">
+              <rect x={splitPx} y={RES_PAD.top} width={holdoutZoneW} height={RES_PLOT_H} />
+              <line x1={splitPx} y1={RES_PAD.top} x2={splitPx} y2={RES_PAD.top + RES_PLOT_H} className="sde-split-guide" />
+            </g>
+          )}
 
           {/* 网格与刻度 */}
           {yTicks.map((tick) => {
@@ -179,18 +203,17 @@ export default function ExplorerResidualChart({
                   y1={s.zeroY}
                   x2={s.px}
                   y2={s.py}
-                  className={`sde-stem-line ${s.fam.strokeClass}`}
-                  strokeDasharray={s.fam.dash || undefined}
+                  className={`sde-stem-line ${s.fam.strokeClass} ${s.roleClass}`.trim()}
+                  strokeDasharray={s.dash}
                 />
                 {s.holdout ? (
                   <>
                     <circle cx={s.px} cy={s.py} r={5.5} className="sde-stem-holdout-ring" />
-                    <circle cx={s.px} cy={s.py} r={2.3} className={`sde-stem-dot ${s.fam.strokeClass}`} />
+                    <circle cx={s.px} cy={s.py} r={2.3} className={`sde-stem-dot ${s.fam.strokeClass} ${s.roleClass}`.trim()} />
                   </>
                 ) : (
-                  <circle cx={s.px} cy={s.py} r={4} className={`sde-stem-dot ${s.fam.strokeClass}`} />
+                  <circle cx={s.px} cy={s.py} r={4} className={`sde-stem-dot ${s.fam.strokeClass} ${s.roleClass}`.trim()} />
                 )}
-                {/* 透明热区便于悬停 */}
                 <circle cx={s.px} cy={s.py} r={10} className="sde-stem-hit">
                   <title>{tooltipText}</title>
                 </circle>
@@ -209,7 +232,7 @@ export default function ExplorerResidualChart({
             }}
           >
             <div className="sde-tt-head">
-              <span className={`sde-model-tag ${hovered.fam.strokeClass}`}>{hovered.fam.name}</span>
+              <span className={`sde-model-tag ${hovered.fam.strokeClass} ${hovered.roleClass}`.trim()}>{hovered.fam.name}</span>
               <span className={`sde-role-pill ${hovered.holdout ? 'is-holdout' : ''}`}>
                 {hovered.holdout ? '留作检验' : '建模点'}
               </span>

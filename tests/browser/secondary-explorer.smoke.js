@@ -186,3 +186,59 @@ test('粘贴与本地上传 CSV 数据、深色模式与 1280px 视口零溢出�
   expect(overflow).toBeLessThanOrEqual(1)
   expect(errors).toEqual([])
 })
+
+test('Explorer 3.0 双模型同图对照、调参/外推分割滑块与客观指标卡（浅色 1440px & 深色 1280px）', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(baseURL + '/#/secondary/explorer')
+
+  await page.locator('.sde-ds-pill', { hasText: '社区共享单车逐月骑行量' }).click()
+  const studioBar = page.locator('[data-testid="explorer-studio-bar"]')
+  await expect(studioBar).toBeVisible()
+
+  await studioBar.locator('select[aria-label="主模型 A"]').selectOption('linear')
+  await studioBar.locator('select[aria-label="对照模型 B"]').selectOption('exponential')
+  await studioBar.locator('[data-testid="fit-ab-btn"]').click()
+
+  await expect(page.locator('.sde-curve.sde-role-primary')).toHaveCount(1)
+  await expect(page.locator('.sde-curve.sde-role-compare')).toHaveCount(1)
+
+  const metrics = page.locator('[data-testid="multimodel-metrics"]')
+  await expect(metrics.locator('[data-testid="metric-card-primary"]')).toContainText('一次线性')
+  await expect(metrics.locator('[data-testid="metric-card-compare"]')).toContainText('指数增长')
+  await expect(metrics.locator('[data-testid="complexity-note"]')).toBeVisible()
+
+  const splitSlider = studioBar.locator('input[aria-label="留作外推检验点数"]')
+  await splitSlider.fill('3')
+  await expect(studioBar.locator('[data-testid="holdout-split-readout"]')).toContainText('调参区 7 点 · 留作检验 3 点')
+  await expect(page.locator('[data-testid="holdout-extrap-zone"]')).toBeVisible()
+  await expect(page.locator('.sde-point-holdout')).toHaveCount(3)
+  await expect(page.locator('.sde-point-obs')).toHaveCount(7)
+
+  await studioBar.locator('select[aria-label="对照模型 B"]').selectOption('none')
+  await expect(metrics.locator('[data-testid="metric-card-compare"]')).toHaveCount(0)
+  await expect(page.locator('.sde-curve.sde-role-primary')).toHaveCount(1)
+
+  const lightOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(lightOverflow).toBeLessThanOrEqual(1)
+  const textLight = await page.locator('.sde-page').innerText()
+  expect(textLight).not.toContain('猜一猜')
+  expect(textLight).not.toContain('猜测')
+  expect(textLight).not.toContain('最佳模型')
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.evaluate(() => {
+    localStorage.setItem('mmg_theme_v1', 'dark')
+    document.documentElement.setAttribute('data-theme', 'dark')
+  })
+  await page.locator('.sde-ds-pill', { hasText: '操场单摆摆长与摆动周期' }).click()
+  await studioBar.locator('select[aria-label="主模型 A"]').selectOption('power')
+  await studioBar.locator('select[aria-label="对照模型 B"]').selectOption('quadratic')
+  await splitSlider.fill('2')
+  await expect(page.locator('[data-testid="holdout-extrap-zone"]')).toBeVisible()
+  await expect(metrics.locator('[data-testid="metric-card-primary"]')).toContainText('幂函数')
+
+  const darkOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(darkOverflow).toBeLessThanOrEqual(1)
+  expect(errors).toEqual([])
+})

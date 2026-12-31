@@ -1,5 +1,5 @@
 // 中学小数据探索与模型对照工坊：6 组教学数据集（明确标注为教学数据集）
-// 每组均包含建模观测点与「留作检验」点，并附温和初始参数（不做自动拟合/择优）。
+// 每组均包含建模观测点与「留作检验」点，并附温和初始参数（不做自动择优）。
 
 export const EXPLORER_DATASETS = [
   {
@@ -17,6 +17,7 @@ export const EXPLORER_DATASETS = [
       piecewise: { x0: 14, y0: 26.0, k1: 1.4, k2: -1.3 },
       quadratic: { a: -0.14, h: 14, c: 26.0 },
       exponential: { y0: 14.0, r: 0.02 },
+      power: { a: 12.0, b: 0.18 },
     },
     rows: [
       { id: 't1', x: 0, y: 14.2, holdout: false },
@@ -48,6 +49,7 @@ export const EXPLORER_DATASETS = [
       piecewise: { x0: 5, y0: 26.0, k1: 4.0, k2: 2.5 },
       quadratic: { a: -0.1, h: 12, c: 39.0 },
       exponential: { y0: 10.0, r: 0.15 },
+      power: { a: 10.6, b: 0.56 },
     },
     rows: [
       { id: 'e1', x: 0.5, y: 10.0, holdout: false },
@@ -78,6 +80,7 @@ export const EXPLORER_DATASETS = [
       piecewise: { x0: 250, y0: 17.0, k1: 0.02, k2: 0.048 },
       quadratic: { a: 0.00005, h: 0, c: 12.0 },
       exponential: { y0: 12.0, r: 0.0015 },
+      power: { a: 7.8, b: 0.15 },
     },
     rows: [
       { id: 's1', x: 0, y: 12.0, holdout: false },
@@ -105,6 +108,7 @@ export const EXPLORER_DATASETS = [
       piecewise: { x0: 12, y0: 5.4, k1: 0.45, k2: 0.76 },
       quadratic: { a: 0.015, h: 2, c: 1.0 },
       exponential: { y0: 1.2, r: 0.11 },
+      power: { a: 0.42, b: 1.12 },
     },
     rows: [
       { id: 'c1', x: 2, y: 1.0, holdout: false },
@@ -124,7 +128,7 @@ export const EXPLORER_DATASETS = [
     title: '操场单摆摆长与摆动周期',
     badge: '教学数据集',
     gradeHint: '高中 · 非线性曲线与残差结构',
-    description: '物理实验课在操场测得的不同摆长下 10 次全振动用时记录（教学数据集），曲线呈上凸增速放缓趋势，适合观察一次线性残差的系统弯曲与非线性对照。',
+    description: '物理实验课在操场测得的不同摆长下 10 次全振动用时记录（教学数据集），曲线呈上凸增速放缓趋势，适合观察一次线性残差的系统弯曲与幂函数/二次对照。',
     xLabel: '摆长 (cm)',
     yLabel: '10次全振动用时 (s)',
     defaultQueryX: 160,
@@ -134,6 +138,7 @@ export const EXPLORER_DATASETS = [
       piecewise: { x0: 70, y0: 16.8, k1: 0.155, k2: 0.1 },
       quadratic: { a: -0.00048, h: 210, c: 26.2 },
       exponential: { y0: 8.5, r: 0.0075 },
+      power: { a: 2.01, b: 0.5 },
     },
     rows: [
       { id: 'p1', x: 20, y: 9.0, holdout: false },
@@ -162,6 +167,7 @@ export const EXPLORER_DATASETS = [
       piecewise: { x0: 5, y0: 9.0, k1: 1.2, k2: 2.2 },
       quadratic: { a: 0.125, h: -2, c: 3.1 },
       exponential: { y0: 3.6, r: 0.19 },
+      power: { a: 3.4, b: 0.72 },
     },
     rows: [
       { id: 'b1', x: 1, y: 4.2, holdout: false },

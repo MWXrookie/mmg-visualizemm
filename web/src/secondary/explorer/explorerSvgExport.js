@@ -22,9 +22,14 @@ export function serializeExplorerSvg(svgEl, options = {}) {
   const cPiecewise = computed ? resolveVar(computed, '--sde-piecewise', isDark ? '#fb923c' : '#c2410c') : '#c2410c'
   const cQuadratic = computed ? resolveVar(computed, '--sde-quadratic', isDark ? '#818cf8' : '#4f46e5') : '#4f46e5'
   const cExponential = computed ? resolveVar(computed, '--sde-exponential', isDark ? '#c084fc' : '#9333ea') : '#9333ea'
+  const cPower = computed ? resolveVar(computed, '--sde-power', isDark ? '#38bdf8' : '#0284c7') : '#0284c7'
+  const cPrimary = computed ? resolveVar(computed, '--sde-role-a', isDark ? '#2dd4bf' : '#07695f') : '#07695f'
+  const cCompare = computed ? resolveVar(computed, '--sde-role-b', isDark ? '#fbbf24' : '#d97706') : '#d97706'
   const cHoldout = computed ? resolveVar(computed, '--sde-holdout', isDark ? '#fb923c' : '#c2410c') : '#c2410c'
   const cExtrapFill = isDark ? 'rgba(251,146,60,0.14)' : 'rgba(180,83,9,0.10)'
   const cExtrapStroke = isDark ? '#fb923c' : '#b45309'
+  const cHoldoutZoneFill = isDark ? 'rgba(251,191,36,0.11)' : 'rgba(217,119,6,0.08)'
+  const cHoldoutZoneStroke = isDark ? '#fbbf24' : '#b45309'
 
   const clone = svgEl.cloneNode(true)
   clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
@@ -41,6 +46,9 @@ export function serializeExplorerSvg(svgEl, options = {}) {
     `.sde-axis-label { fill: ${fg}; font-size: 12.5px; font-weight: 600; }`,
     `.sde-extrap-zone rect { fill: ${cExtrapFill}; }`,
     `.sde-extrap-label { fill: ${cExtrapStroke}; font-size: 11px; font-weight: 600; }`,
+    `.sde-holdout-zone rect { fill: ${cHoldoutZoneFill}; }`,
+    `.sde-split-guide { stroke: ${cHoldoutZoneStroke}; stroke-width: 1.4; stroke-dasharray: 5 4; opacity: 0.85; }`,
+    `.sde-split-label { fill: ${cHoldoutZoneStroke}; font-size: 11px; font-weight: 700; }`,
     `.sde-turn-guide { stroke: ${cPiecewise}; stroke-width: 1.2; stroke-dasharray: 4 3; opacity: 0.7; }`,
     `.sde-query-guide { stroke: ${muted}; stroke-width: 1.4; stroke-dasharray: 5 3; }`,
     `.sde-query-guide.is-extrap { stroke: ${cExtrapStroke}; }`,
@@ -49,7 +57,12 @@ export function serializeExplorerSvg(svgEl, options = {}) {
     `.sde-line-piecewise { stroke: ${cPiecewise}; }`,
     `.sde-line-quadratic { stroke: ${cQuadratic}; }`,
     `.sde-line-exponential { stroke: ${cExponential}; }`,
+    `.sde-line-power { stroke: ${cPower}; }`,
+    `.sde-curve.sde-role-primary { stroke: ${cPrimary}; stroke-width: 2.9; }`,
+    `.sde-curve.sde-role-compare { stroke: ${cCompare}; stroke-width: 2.5; }`,
     `.sde-query-dot { fill: ${bg}; stroke-width: 2.4; }`,
+    `.sde-query-dot.sde-role-primary { stroke: ${cPrimary}; }`,
+    `.sde-query-dot.sde-role-compare { stroke: ${cCompare}; }`,
     `.sde-point-obs { fill: ${fg}; stroke: ${bg}; stroke-width: 1.5; }`,
     `.sde-point-holdout { fill: ${bg}; stroke: ${cHoldout}; stroke-width: 2.2; }`,
   ].join('\n')
