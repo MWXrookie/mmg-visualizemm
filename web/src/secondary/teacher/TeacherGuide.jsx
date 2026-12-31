@@ -14,6 +14,8 @@ import {
   loadTeacherChecks,
   saveTeacherChecks,
 } from './lessonPlans.js'
+import ClassroomTimer from './ClassroomTimer.jsx'
+import ClassMatrixPanel from './ClassMatrixPanel.jsx'
 import './teacher.css'
 
 const levelLabel = (level) => (level === 'senior' ? '高中' : '初中')
@@ -27,6 +29,8 @@ export default function TeacherGuide({ caseId, unknown = false }) {
   const [copyStatus, setCopyStatus] = useState('')
   const [feedbackCopyStatus, setFeedbackCopyStatus] = useState('')
   const [feedback, setFeedback] = useState(() => emptyFeedbackForm())
+  // 打印目标：'feedback' 匿名课后问卷 / 'podium' 45 分钟讲台教案卡
+  const [printTarget, setPrintTarget] = useState('feedback')
 
   const caseChecks = checks[activeCase.id] || {}
   const progress = countCaseChecks(checks, activeCase.id)
@@ -75,24 +79,31 @@ export default function TeacherGuide({ caseId, unknown = false }) {
   }
 
   function printFeedbackSheet() {
-    window.print()
+    setPrintTarget('feedback')
+    // 等待 data-print-target 写入 DOM 后再调起打印
+    window.setTimeout(() => window.print(), 0)
+  }
+
+  function printPodiumCard() {
+    setPrintTarget('podium')
+    window.setTimeout(() => window.print(), 0)
   }
 
   return (
-    <section className="stg" aria-labelledby="stg-title">
+    <section className="stg" aria-labelledby="stg-title" data-print-target={printTarget}>
       <div className="stg-top">
         <div className="stg-nav-links">
           <a className="btn btn-ghost" href="#/secondary">← 返回中学知识卡</a>
           <a className="btn btn-ghost" href="#/secondary/cases">课堂案例工作台</a>
         </div>
-        <span className="stg-status-pill">教师备课与试课台 · 4 个课堂案例 · 45 分钟标准课时</span>
+        <span className="stg-status-pill">教师备课与试课台 · 6 个课堂案例 · 45 分钟标准课时</span>
       </div>
 
       <header className="stg-hero">
         <p className="stg-eyebrow">中学建模教学支持</p>
         <h2 id="stg-title">教师备课与课堂教案台</h2>
         <p className="stg-hero-desc">
-          覆盖全部 4 个中学课堂案例的 45 分钟课堂节奏编排、课前离线准备检查清单、基于案例计算器实时算出的教师数值核对表，以及可打印 / 可复制的匿名课后反馈问卷。
+          覆盖全部 6 个中学课堂案例的 45 分钟课堂节奏编排、课前离线准备检查清单、基于案例计算器实时算出的教师数值核对表，以及可打印 / 可复制的匿名课后反馈问卷。
         </p>
         {unknown && (
           <p className="stg-panel-sub" role="status" style={{ marginTop: 8 }}>
@@ -132,6 +143,7 @@ export default function TeacherGuide({ caseId, unknown = false }) {
           <a className="btn btn-ghost" href={projectionCaseHref}>投屏模式打开案例</a>
           <button type="button" className="btn btn-ghost" onClick={copyTaskLink}>复制学生任务链接</button>
           <button type="button" className="btn btn-ghost" onClick={printFeedbackSheet}>打印匿名问卷（A4）</button>
+          <button type="button" className="btn btn-ghost" data-print-action="podium" onClick={printPodiumCard}>打印 45 分钟讲台教案卡</button>
         </div>
         {copyStatus && <p className="stg-panel-sub" role="status" style={{ width: '100%' }}>{copyStatus}</p>}
       </div>
@@ -183,6 +195,8 @@ export default function TeacherGuide({ caseId, unknown = false }) {
           </div>
         </section>
       </div>
+
+      <ClassroomTimer caseId={activeCase.id} caseTitle={activeCase.title} />
 
       <section className="stg-panel stg-no-print" aria-labelledby="stg-pacing-title">
         <div className="stg-panel-head">
@@ -272,6 +286,8 @@ export default function TeacherGuide({ caseId, unknown = false }) {
         </section>
       )}
 
+      <ClassMatrixPanel caseId={activeCase.id} caseTitle={activeCase.title} />
+
       <section className="stg-panel stg-no-print" aria-labelledby="stg-feedback-title">
         <div className="stg-panel-head">
           <h3 id="stg-feedback-title">匿名课后反馈问卷</h3>
@@ -352,7 +368,7 @@ export default function TeacherGuide({ caseId, unknown = false }) {
       </section>
 
       {/* A4 匿名课后问卷打印版 */}
-      <article className="stg-print-only stg-print-sheet" aria-hidden="true">
+      <article className="stg-print-only stg-print-sheet stg-print-feedback" aria-hidden="true">
         <h2>MMG 中学建模课堂 · 匿名课后反馈问卷</h2>
         <p className="stg-print-meta">
           对应案例：{activeCase.title}（{levelLabel(activeCase.level)}） · 匿名 / 去标识化记录（请勿填写姓名、学号或班级个人标识）
@@ -382,6 +398,73 @@ export default function TeacherGuide({ caseId, unknown = false }) {
         <div className="stg-print-box">
           {feedback.notes && feedback.notes.trim() ? feedback.notes.trim() : ''}
         </div>
+      </article>
+
+      {/* A4 讲台教案卡打印版（45 分钟五环节） */}
+      <article className="stg-print-only stg-print-sheet stg-print-podium" aria-hidden="true">
+        <header className="stg-podium-head">
+          <h2>MMG 中学建模课堂 · 45 分钟讲台教案卡</h2>
+          <p className="stg-print-meta">
+            {activeCase.title}（{levelLabel(activeCase.level)} · {plan.targetGrade}） · 标准课时 {plan.totalMinutes} 分钟 · 讲台提示用，不含学生个人信息
+          </p>
+        </header>
+        <div className="stg-podium-top">
+          <p><b>教学目标：</b>{plan.classroomGoal}</p>
+          <p><b>先备知识：</b>{plan.prerequisites.join('；')}</p>
+          <p><b>课堂准备：</b>{plan.materials.join('；')}</p>
+          <p><b>交付要求：</b>{activeCase.deliverable}</p>
+        </div>
+        <table className="stg-podium-table">
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>环节</th>
+              <th>教师引导问题</th>
+              <th>常见卡点与转向建议</th>
+              <th className="stg-podium-note-col">课堂记录</th>
+            </tr>
+          </thead>
+          <tbody>
+            {plan.stages.reduce((acc, stage) => {
+              const start = acc.length ? acc[acc.length - 1].end : 0
+              acc.push({ stage, start, end: start + stage.minutes })
+              return acc
+            }, []).map(({ stage, start, end }, index) => (
+              <tr key={stage.id}>
+                <td className="stg-podium-time">{start}–{end}′<br />{stage.minutes} 分钟</td>
+                <td><b>{index + 1}. {stage.title}</b><br /><span>学生第 {index + 1} 步：{stage.studentStep}</span></td>
+                <td>
+                  <ul>{stage.teacherPrompts.map((prompt, i) => <li key={i}>{prompt}</li>)}</ul>
+                </td>
+                <td>
+                  <ul>
+                    {stage.commonStickingPoints.slice(0, 2).map((pt, i) => <li key={'s' + i}>{pt}</li>)}
+                    {stage.classroomPivots.slice(0, 1).map((tip, i) => <li key={'p' + i}>转向：{tip}</li>)}
+                  </ul>
+                </td>
+                <td className="stg-podium-note-col" />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <div className="stg-podium-board">
+          <b>核心板书提纲：</b>{plan.boardSummary}
+        </div>
+        {verification && (
+          <div className="stg-podium-verify">
+            <b>数值核对（{verification.title}）：</b>{verification.summary}
+            <table className="stg-podium-table stg-podium-verify-table">
+              <thead>
+                <tr>{verification.columns.map((col) => <th key={col}>{col}</th>)}</tr>
+              </thead>
+              <tbody>
+                {verification.rows.slice(0, 4).map((row, idx) => (
+                  <tr key={idx}>{row.map((cell, cIdx) => <td key={cIdx}>{cell}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </article>
     </section>
   )

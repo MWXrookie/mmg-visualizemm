@@ -641,3 +641,344 @@
   .stg-case-tab, .stg-check-item { transition: none; }
   .stg-case-tab:hover { transform: none; }
 }
+
+/* ---------- 教师备课台 2.0：45 分钟课堂计时器 ---------- */
+.stg-num,
+.stg-timer-digits,
+.stg-timer-strip-digits {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+.stg-timer { margin-bottom: 20px; }
+.stg-timer-main {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+.stg-timer-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--sec-surface-tint, var(--surface-2));
+  text-align: center;
+}
+.stg-timer-clock.is-ended {
+  border-color: color-mix(in srgb, var(--primary) 60%, var(--border-strong));
+}
+.stg-timer-stage-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--primary-strong);
+}
+.stg-timer-digits {
+  font-size: 60px;
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--fg);
+}
+.stg-timer-status {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.stg-timer-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.stg-timer-prompt {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--primary);
+  border-radius: 8px;
+  background: var(--sec-surface-tint, var(--surface-2));
+  font-size: 14px;
+  line-height: 1.6;
+}
+.stg-timer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.stg-timer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.stg-timer-progress,
+.stg-timer-lesson {
+  position: relative;
+  height: 6px;
+  margin-top: 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-strong) 55%, transparent);
+  overflow: hidden;
+}
+.stg-timer-lesson { height: 3px; margin-top: 8px; }
+.stg-timer-progress-fill,
+.stg-timer-lesson-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width 0.25s linear;
+}
+.stg-timer-lesson-fill { opacity: 0.55; }
+.stg-timer-stages {
+  display: flex;
+  gap: 6px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.stg-timer-stages li { min-width: 0; }
+.stg-timer-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.stg-timer-stage b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stg-timer-stage span { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.stg-timer-stage:hover { border-color: color-mix(in srgb, var(--primary) 55%, var(--border-strong)); }
+.stg-timer-stage.is-done { background: color-mix(in srgb, var(--primary) 6%, var(--surface)); }
+.stg-timer-stage.is-active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+/* 大屏计时条模式：固定在视口顶部的高对比紧凑条，适合课堂投影 */
+.stg-timer-strip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1200;
+  background: #0b1220;
+  color: #f8fafc;
+  border-bottom: 3px solid #facc15;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 35%);
+}
+.stg-timer-strip-inner {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 10px 28px;
+}
+.stg-timer-strip-stage { font-size: 22px; font-weight: 700; white-space: nowrap; }
+.stg-timer-strip-digits {
+  font-size: 52px;
+  line-height: 1;
+  font-weight: 800;
+  color: #fde047;
+  letter-spacing: 0.03em;
+}
+.stg-timer-strip-status { font-size: 15px; color: #cbd5e1; white-space: nowrap; }
+.stg-timer-strip-controls { display: flex; gap: 8px; margin-left: auto; }
+.stg-strip-btn {
+  padding: 7px 14px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  background: transparent;
+  color: #f8fafc;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.stg-strip-btn:hover { background: rgb(255 255 255 / 12%); }
+.stg-strip-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.stg-timer-strip-progress { height: 5px; background: rgb(255 255 255 / 14%); }
+.stg-timer-strip-progress > div { height: 100%; background: #facc15; transition: width 0.25s linear; }
+
+/* ---------- 教师备课台 2.0：整班客观汇总矩阵 ---------- */
+.stg-matrix { margin-bottom: 20px; }
+.stg-dropzone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 12px;
+  background: var(--sec-surface-tint, var(--surface-2));
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.stg-dropzone.is-over {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+}
+.stg-dropzone-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 360px; }
+.stg-dropzone-text strong { font-size: 14px; }
+.stg-dropzone-text span { font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+.stg-dropzone-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.stg-matrix-notice {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--primary-strong);
+  line-height: 1.6;
+}
+.stg-matrix-issues {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  font-size: 12.5px;
+}
+.stg-matrix-issues ul { margin: 4px 0 0; padding-left: 18px; }
+.stg-matrix-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0 10px;
+}
+.stg-matrix-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.stg-matrix-table { font-size: 12.5px; }
+.stg-matrix-table th,
+.stg-matrix-table td { vertical-align: top; padding: 9px 10px; }
+.stg-matrix-table .stg-matrix-check { width: 34px; text-align: center; }
+.stg-matrix-table tbody tr.is-selected td { background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.stg-matrix-name strong { display: block; }
+.stg-matrix-name span { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+.stg-matrix-formula { display: block; margin-top: 3px; font-size: 11.5px; color: var(--muted); }
+.stg-matrix-footnote { margin: 10px 0 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+:root[data-theme='dark'] .stg-timer-clock,
+:root[data-theme='dark'] .stg-timer-prompt,
+:root[data-theme='dark'] .stg-dropzone {
+  border-color: rgb(255 255 255 / 12%);
+}
+:root[data-theme='dark'] .stg-timer-stage { border-color: rgb(255 255 255 / 12%); }
+:root[data-theme='dark'] .stg-timer-stage.is-active { border-color: var(--primary); }
+
+@media (prefers-reduced-motion: reduce) {
+  .stg-timer-progress-fill, .stg-timer-lesson-fill, .stg-timer-strip-progress > div, .stg-timer-stage { transition: none; }
+}
+
+/* ---------- 打印：匿名问卷 / 讲台教案卡 二选一 ---------- */
+@media print {
+  .stg[data-print-target='podium'] .stg-print-feedback { display: none !important; }
+  .stg[data-print-target='feedback'] .stg-print-podium { display: none !important; }
+
+  .stg-print-podium {
+    padding: 0;
+    font-size: 8.6pt;
+    line-height: 1.38;
+    color: #111;
+  }
+  .stg-print-podium h2 { margin: 0 0 2pt; font-size: 14pt; }
+  .stg-print-podium .stg-print-meta { margin: 0 0 5pt; font-size: 8.5pt; color: #333; }
+  .stg-podium-top {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1pt 12pt;
+    margin-bottom: 5pt;
+  }
+  .stg-podium-top p { margin: 0; }
+  .stg-podium-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 3pt 0 5pt;
+    font-size: 8.2pt;
+  }
+  .stg-podium-table th,
+  .stg-podium-table td {
+    border: 0.6pt solid #555;
+    padding: 2.5pt 4pt;
+    vertical-align: top;
+    text-align: left;
+  }
+  .stg-podium-table th { background: #eee; font-weight: 700; }
+  .stg-podium-table ul { margin: 0; padding-left: 10pt; }
+  .stg-podium-table li { margin: 0 0 1pt; }
+  .stg-podium-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .stg-podium-note-col { width: 22mm; }
+  .stg-podium-board {
+    border: 0.6pt solid #555;
+    padding: 3pt 5pt;
+    margin-bottom: 5pt;
+  }
+  .stg-podium-verify-table { font-size: 7.8pt; }
+  .stg-print-podium tr { break-inside: avoid; }
+}
+
+
+/* 案例工作台的打印样式会把 body * 设为 visibility: hidden，这里恢复教师打印页的可见性 */
+@media print {
+  .stg .stg-print-only,
+  .stg .stg-print-only * {
+    visibility: visible !important;
+  }
+  .stg[data-print-target='podium'] .stg-print-feedback,
+  .stg[data-print-target='podium'] .stg-print-feedback *,
+  .stg[data-print-target='feedback'] .stg-print-podium,
+  .stg[data-print-target='feedback'] .stg-print-podium * {
+    visibility: hidden !important;
+  }
+}
+
+/* 打印时取消学习入口容器的居中定宽，让 A4 打印页占满可打印宽度（原先问卷会被挤到右侧并裁切） */
+@media print {
+  body:has(.stg) .app-shell {
+    display: block !important;
+  }
+  body:has(.stg) .sidebar {
+    display: none !important;
+  }
+  body:has(.stg) .content,
+  body:has(.stg) .learning-entry,
+  body:has(.stg) .learning-entry-body,
+  body:has(.stg) .learning-secondary-wrap {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}
+@media print {
+  .stg-print-podium { font-size: 8pt; line-height: 1.3; }
+  .stg-podium-table { font-size: 7.6pt; }
+  .stg-podium-table th, .stg-podium-table td { padding: 1.8pt 3.5pt; }
+  .stg-podium-table th:nth-child(1), .stg-podium-table td:nth-child(1) { width: 15mm; }
+  .stg-podium-table th:nth-child(2), .stg-podium-table td:nth-child(2) { width: 27mm; }
+  .stg-podium-verify-table th, .stg-podium-verify-table td { width: auto !important; }
+  .stg-podium-top { margin-bottom: 3pt; }
+  .stg-print-podium .stg-print-meta { margin-bottom: 3pt; }
+}
+
+/* 打印时页面其余内容只是 visibility: hidden，仍占据高度，会把打印页顶到下方；改为绝对定位到页面顶部 */
+@media print {
+  .stg .stg-print-only {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: auto !important;
+  }
+  .stg-print-feedback .stg-print-box {
+    min-height: 36mm;
+  }
+}
