@@ -1,10 +1,17 @@
 .u-studio {
   --u-paper: var(--surface);
   --u-ink: var(--fg);
-  --u-teal: color-mix(in srgb, #04877c 72%, var(--fg));
-  --u-amber: color-mix(in srgb, #e99332 82%, var(--fg));
-  --u-wash: color-mix(in srgb, var(--u-teal) 7%, var(--u-paper));
+  --u-teal: #066e64;
+  --u-on-teal: #ffffff;
+  --u-amber: #c76b14;
+  --u-wash: color-mix(in srgb, var(--u-teal) 6.5%, var(--u-paper));
+  --u-wash-strong: color-mix(in srgb, var(--u-teal) 12%, var(--u-paper));
+  --u-bench-bg: color-mix(in srgb, var(--u-ink) 2.5%, var(--u-paper));
   --u-rule: color-mix(in srgb, var(--u-ink) 14%, transparent);
+  --u-rule-strong: color-mix(in srgb, var(--u-ink) 24%, transparent);
+  --u-code-bg: #16262b;
+  --u-code-fg: #e2f3ee;
+  --u-code-border: color-mix(in srgb, var(--u-teal) 24%, #16262b);
   font:
     14px/1.7 'Microsoft YaHei',
     system-ui,
@@ -12,6 +19,19 @@
   color: var(--u-ink);
   text-align: left;
   overflow-wrap: anywhere;
+}
+:root[data-theme='dark'] .u-studio {
+  --u-teal: #6fd6c3;
+  --u-on-teal: #0b1c1a;
+  --u-amber: #f2af5c;
+  --u-wash: color-mix(in srgb, var(--u-teal) 11%, var(--u-paper));
+  --u-wash-strong: color-mix(in srgb, var(--u-teal) 18%, var(--u-paper));
+  --u-bench-bg: color-mix(in srgb, var(--u-ink) 4.5%, var(--u-paper));
+  --u-rule: color-mix(in srgb, var(--u-ink) 19%, transparent);
+  --u-rule-strong: color-mix(in srgb, var(--u-ink) 30%, transparent);
+  --u-code-bg: #101c20;
+  --u-code-fg: #e2f1ed;
+  --u-code-border: color-mix(in srgb, var(--u-teal) 28%, var(--u-rule));
 }
 .u-studio :is(button, select, textarea):not(:where(.mo-panel *, .mo-launch, .mo-picker)) {
   font: inherit;
@@ -40,6 +60,10 @@
 .u-studio button:is(:hover, [aria-pressed='true']):not(:disabled):not(:where(.mo-panel *, .mo-launch, .mo-picker)) {
   color: var(--u-teal);
   border-color: var(--u-teal);
+  background: var(--u-wash);
+}
+.u-studio select:hover:not(:disabled):not(:where(.mo-panel *)) {
+  border-color: var(--u-rule-strong);
   background: var(--u-wash);
 }
 .u-studio button:disabled {
@@ -82,10 +106,13 @@
   padding: 6px 1px 12px;
   min-height: 40px;
 }
+.u-tabs button:hover:not(:disabled):not([aria-pressed='true']) {
+  border-bottom-color: var(--u-rule-strong);
+}
 .u-tabs button[aria-pressed='true']:not(:disabled) {
   border-bottom-color: var(--u-teal);
   color: var(--u-teal);
-  font-weight: bold;
+  font-weight: 650;
 }
 .u-count,
 .u-bench-top,
@@ -100,6 +127,7 @@
 .u-count {
   margin: 18px 0 9px;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .u-library .u-count select {
   width: auto;
@@ -135,6 +163,7 @@
 .u-library .u-entry.kl-entry:hover {
   background: var(--u-wash);
   border-color: var(--u-teal);
+  box-shadow: var(--shadow);
 }
 .u-figure {
   display: grid;
@@ -147,6 +176,7 @@
   background-color: var(--u-wash);
   background-image: radial-gradient(var(--u-rule) 0.7px, transparent 0.8px);
   background-size: 10px 10px;
+  border: 1px solid color-mix(in srgb, var(--u-teal) 14%, transparent);
   border-radius: 10px;
 }
 .u-figure svg {
@@ -181,12 +211,19 @@
   align-self: start;
   color: var(--u-teal);
   font-size: 15px;
+  transition: transform 140ms var(--motion-ease, ease);
+}
+.u-library .u-entry.kl-entry:hover > span:last-child {
+  transform: translate(2px, -2px);
 }
 .u-library .kl-entry:not(.is-lab) {
   border-width: 0 0 1px;
-  border-radius: 0;
-  padding: 10px 5px 16px;
+  border-radius: 8px 8px 0 0;
+  padding: 11px 10px 15px;
   background: transparent;
+}
+.u-library .kl-entry:not(.is-lab):hover {
+  box-shadow: none;
 }
 @container (max-width:330px) {
   .u-library .u-entry.kl-entry {
@@ -224,15 +261,18 @@ dialog.u-dialog {
   padding: 0;
   background: var(--u-paper);
   border-radius: 14px;
-  border: 1px solid var(--u-rule);
-  box-shadow: 0 18px 80px #071c3445;
+  border: 1px solid var(--u-rule-strong);
+  box-shadow: 0 18px 80px rgb(7 28 52 / 28%);
   color: var(--u-ink);
   font-size: 15px;
   line-height: 1.8;
   font-family: var(--font);
 }
+:root[data-theme='dark'] dialog.u-dialog {
+  box-shadow: 0 24px 80px rgb(0 0 0 / 58%), inset 0 1px 0 rgb(255 255 255 / 6%);
+}
 .u-dialog::backdrop {
-  background: rgba(13, 26, 40, 0.52);
+  background: rgba(13, 26, 40, 0.56);
   backdrop-filter: blur(5px);
 }
 .u-window {
@@ -263,7 +303,7 @@ dialog.u-dialog {
   border-radius:6px; font:500 13px/1.5 var(--font); white-space:nowrap; gap:4px;
 }
 .u-toolbar .u-jumps {
-  gap: 0;
+  gap: 2px;
   padding-right: 12px;
   border-right: 1px solid var(--u-rule);
 }
@@ -272,8 +312,15 @@ dialog.u-dialog {
   background: transparent;
   color: var(--u-teal);
 }
+.u-jumps button:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--u-wash);
+}
 .u-scroll :is(.u-principle, .u-bench, .u-brief h3, .u-example, .u-case, .u-apply textarea, .u-related) {
   scroll-margin-block-start: 22px;
+}
+.u-scroll :is(.u-equation, .u-equation .katex) {
+  scroll-margin-block-start: 64px;
 }
 .u-scroll :is(.u-principle, .u-bench, .u-brief h3, .u-example, .u-case):focus-visible {
   outline:2px solid var(--u-teal);
@@ -286,12 +333,13 @@ dialog.u-dialog {
   right: 0;
   z-index: 2;
   display: grid;
+  gap: 2px;
   width: min(278px, 78vw);
   padding: 6px;
   background: var(--u-paper);
-  border: 1px solid var(--u-rule);
+  border: 1px solid var(--u-rule-strong);
   border-radius: 12px;
-  box-shadow: 0 12px 26px #09242d24;
+  box-shadow: var(--shadow-raised);
 }
 .u-reading-links button {
   justify-content: space-between;
@@ -305,6 +353,7 @@ dialog.u-dialog {
   fill: currentColor;
   text-anchor: middle;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 .u-residual .u-actual { font-weight: 700; fill: var(--u-teal); }
 .u-difference {
@@ -318,7 +367,9 @@ dialog.u-dialog {
   margin-block: 16px 0;
   padding: 12px 16px;
   background:var(--u-wash);
-  border-left: 2px solid var(--u-teal);
+  border: 1px solid var(--u-rule);
+  border-left: 3px solid var(--u-teal);
+  border-radius: 0 8px 8px 0;
 }
 .u-example strong { margin-right: 12px; color: var(--u-teal); }
 .u-dialog .u-brief .u-pair { grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px }
@@ -339,6 +390,7 @@ dialog.u-dialog {
 .u-dialog .u-case + .u-apply { border-top:0 }
 .u-dialog .u-apply textarea { display:block; margin-bottom:6px; line-height:1.6; color:var(--u-ink) }
 .u-dialog .u-related + .u-row button { background:transparent; border:0; padding:4px 12px 4px 0; color:var(--u-teal); text-align:left }
+.u-dialog .u-related + .u-row button:hover:not(:disabled) { text-decoration:underline; text-underline-offset:4px; background:transparent }
 .u-footer {
   border-top: 1px solid var(--u-rule);
   border-bottom: none;
@@ -346,8 +398,13 @@ dialog.u-dialog {
 }
 .u-footer .u-primary {
   background: var(--u-teal);
-  color: var(--u-paper);
+  color: var(--u-on-teal);
   font-weight: 650;
+  border-color: transparent;
+}
+.u-footer .u-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--u-teal) 88%, var(--u-ink));
+  color: var(--u-on-teal);
   border-color: transparent;
 }
 .u-footer .u-target {
@@ -414,8 +471,9 @@ dialog.u-dialog {
 }
 .u-exposition .u-feedback {
   background: var(--u-wash);
-  border-radius:6px;
-  padding:12px;
+  border: 1px solid color-mix(in srgb, var(--u-teal) 22%, var(--u-rule));
+  border-radius: 8px;
+  padding: 12px 14px;
   margin: 18px 0;
 }
 .u-dialog .u-case { border-block:1px solid var(--u-rule); margin:22px 0 12px; padding:16px 0 10px }
@@ -430,7 +488,8 @@ dialog.u-dialog {
   font-size: clamp(14px, 1.4vw, 17px);
   padding: 0 3px;
   background: var(--u-wash);
-  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--u-teal) 22%, var(--u-rule));
+  border-radius: 10px;
 }
 .u-equation .katex-display {
   width: max-content;
@@ -443,9 +502,9 @@ dialog.u-dialog {
 .u-bench {
   min-width:0;
   padding: 14px 18px;
-  border-radius: 9px;
+  border-radius: 12px;
   border: 1px solid var(--u-rule);
-  background: color-mix(in srgb, var(--u-ink) 2%, var(--u-paper));
+  background: var(--u-bench-bg);
 }
 .u-bench p {
   font-size: 14px;
@@ -464,6 +523,10 @@ dialog.u-dialog {
   border: 0;
   color: var(--muted);
 }
+.u-bench-top button:hover:not(:disabled) {
+  color: var(--u-teal);
+  background: var(--u-wash);
+}
 .u-metrics {
   display:grid;
   grid-auto-columns:minmax(0,1fr);
@@ -476,7 +539,7 @@ dialog.u-dialog {
 .u-metrics > div { display:grid; grid-template-rows:subgrid; grid-row:1 / span 2; gap:3px }
 .u-metrics:has(.u-baseline) > div { grid-row:1 / span 3 }
 .u-metrics small { line-height:1.45; text-wrap:balance; align-self:end }
-.u-reference { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 8px; margin:8px 0; line-height:1.55 }
+.u-reference { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 8px; margin:8px 0; line-height:1.55; font-variant-numeric:tabular-nums }
 .u-reference > span { flex:1; min-width:115px; font-size:13px }
 .u-reference small { display:block; color:var(--muted); font-size:12px }
 .u-bench .u-reference button { font-size:12px; padding:4px 8px; min-height:32px }
@@ -504,6 +567,7 @@ dialog.u-dialog {
 .u-plot text {
   font-size: 13px;
   fill: currentColor;
+  font-variant-numeric: tabular-nums;
 }
 .u-slider {
   display: block;
@@ -513,14 +577,65 @@ dialog.u-dialog {
 .u-slider b {
   font-variant-numeric: tabular-nums;
   color: var(--u-teal);
+  font-weight: 650;
 }
 .u-slider input {
+  -webkit-appearance: none;
+  appearance: none;
   display: block;
   width: 100%;
   height: 24px;
+  background: transparent;
   accent-color: var(--u-teal);
   margin: 0;
   cursor: pointer;
+}
+.u-slider input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--u-rule-strong);
+  border: 1px solid var(--u-rule);
+}
+.u-slider input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--u-teal);
+  border: 2px solid var(--u-paper);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 28%);
+  transition: transform 140ms var(--motion-ease, ease), box-shadow 140ms var(--motion-ease, ease);
+}
+.u-slider input:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--u-teal) 24%, transparent);
+}
+.u-slider input:active::-webkit-slider-thumb {
+  transform: scale(0.98);
+}
+.u-slider input::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--u-rule-strong);
+  border: 1px solid var(--u-rule);
+}
+.u-slider input::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--u-teal);
+  border: 2px solid var(--u-paper);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 28%);
+  transition: transform 140ms var(--motion-ease, ease), box-shadow 140ms var(--motion-ease, ease);
+}
+.u-slider input:hover::-moz-range-thumb {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--u-teal) 24%, transparent);
+}
+.u-slider input:focus-visible {
+  border-radius: 6px;
 }
 .u-row {
   display: flex;
@@ -529,12 +644,12 @@ dialog.u-dialog {
 }
 .u-bench .u-observe {
   margin: 15px 0 5px;
-  border-left: 2px solid var(--u-amber);
+  border-left: 3px solid var(--u-amber);
   padding-left: 12px;
 }
 .u-regression-detail table { width:100%; font-size:13px; border-collapse:collapse; font-variant-numeric:tabular-nums }
 .u-regression-detail :is(th,td) { text-align:right; padding:5px 0; border-bottom:1px solid var(--u-rule) }
-.u-regression-detail th { font-weight:500; color:var(--muted) }
+.u-regression-detail th { font-weight:600; color:var(--muted) }
 .u-regression-detail :is(th,td):first-child { text-align:left }
 .u-regression-detail tbody tr:last-child { color:var(--u-teal); font-weight:600 }
 @media(max-width:520px) {
@@ -543,26 +658,37 @@ dialog.u-dialog {
 }
 .u-pop {
   display: grid;
-  gap: 3px;
+  gap: 4px;
   margin: 14px 0;
 }
 .u-pop > div {
   display: grid;
   grid-template-columns: 1.6fr repeat(6, 1fr) 1.5fr 1.5fr;
-  gap: 3px;
+  gap: 4px;
   text-align: center;
   font-size: 12px;
   line-height: 2;
+  font-variant-numeric: tabular-nums;
+}
+.u-pop > div:first-child {
+  color: var(--muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--u-rule);
+  padding-bottom: 2px;
+  margin-bottom: 2px;
 }
 .u-pop i {
-  border-radius: 4px;
+  border-radius: 5px;
   font-style: normal;
   background: var(--u-wash);
+  border: 1px solid var(--u-rule);
   color: var(--muted);
 }
 .u-pop i[data-bit='1'] {
   background: var(--u-teal);
-  color: var(--u-paper);
+  border-color: var(--u-teal);
+  color: var(--u-on-teal);
+  font-weight: 700;
 }
 .u-dialog summary,
 .u-library summary {
@@ -571,16 +697,16 @@ dialog.u-dialog {
   cursor: pointer;
   color: var(--u-teal);
   padding: 8px 0;
+  border-radius: 6px;
 }
 .u-code pre {
   margin: 10px 0;
-  padding: 14px;
-  background: #182e35;
-  color: #e1f5ef;
+  padding: 14px 16px;
+  background: var(--u-code-bg);
+  color: var(--u-code-fg);
+  border: 1px solid var(--u-code-border);
   border-radius: 10px;
-  font:
-    13px/1.6 Consolas,
-    monospace;
+  font: 13px/1.65 var(--mono);
   overflow: auto;
 }
 .u-code small,
@@ -596,6 +722,10 @@ dialog.u-dialog {
 }
 .u-source a {
   color: var(--u-teal);
+  text-underline-offset: 3px;
+}
+.u-source a:hover {
+  text-decoration: underline;
 }
 .u-case h3 {
   margin: 5px 0;
@@ -603,11 +733,15 @@ dialog.u-dialog {
 .u-apply textarea {
   width: 100%;
   min-height: 90px;
-  background: inherit;
+  background: var(--u-paper);
   border-radius: 10px;
   padding: 12px;
   resize: vertical;
   border: 1px solid var(--u-rule);
+  transition: border-color 140ms var(--motion-ease, ease), background 140ms var(--motion-ease, ease);
+}
+.u-apply textarea:hover {
+  border-color: var(--u-rule-strong);
 }
 @media (max-width: 820px) {
   .u-dialog .u-brief .u-pair { grid-template-columns:1fr; gap:0 }
