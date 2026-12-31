@@ -31,7 +31,7 @@ export const LAB_DEFINITIONS = [
   },
   {
     id: 'wave-growth',
-    title: '双波相位叠加与容量受限增长',
+    title: '双波叠加与容量受限增长',
     eyebrow: '周期干涉 · 非线性演化',
     summary: '在同一微实验室中切换探索两类经典演化：双周期波的相位叠加干涉，以及有限容量 Logistic 增长的饱和、振荡与分叉。',
     relatedCards: [
@@ -42,6 +42,51 @@ export const LAB_DEFINITIONS = [
       '在双波叠加中，先令 T₁ = T₂ = 12 小时，拖动相位差 Δφ 从 0° 到 180°，记录合成波峰振幅的变化幅度。',
       '切换到「双频拍频波包」（T₁ = 12, T₂ = 12.4），对比合成波在前半段与后半段的波峰高度为何不再保持一致。',
       '切换到「容量受限增长」，将增长率 r 从 0.55 依次调到 1.6、2.2、2.7，观察曲线从 S 型饱和演变为振荡和分叉的临界区间。',
+    ],
+  },
+  {
+    id: 'monte-carlo',
+    title: '随机模拟与大数收敛',
+    eyebrow: '概率模拟 · 1/√N 收敛律',
+    summary: '用可复现的确定性种子撒点估算圆周率 π 或不规则池塘面积，同步观察收敛轨迹如何收束进理论 ±1.96σ/√N 误差漏斗。',
+    relatedCards: [
+      { id: 'water-check', title: '估计值、实测值与误差', level: '初中' },
+      { id: 'sample-bias', title: '抽样方式与样本偏差', level: '初中' },
+    ],
+    prompts: [
+      '把样本量 N 从 100 提高到 400，再提高到 1600：每次样本量变为 4 倍时，理论 95% 误差半宽大约缩小到原来的几分之几？',
+      '开启「显示 3 组独立重复试验收敛轨迹」，对比 N=80 与 N=3000 时三条曲线的离散程度，说明为何小样本单次读数容易偏离真值。',
+      '切换到「不规则池塘面积估算」，思考当边界没有初等面积公式时，撒点命中率如何把面积测量转化为比例统计。',
+    ],
+  },
+  {
+    id: 'queueing',
+    title: '食堂窗口排队与利用率拐点',
+    eyebrow: '排队论 · 曲棍球棒效应',
+    summary: '调节午高峰到达率 λ、单窗服务率 μ 与开放窗口数 c，对比 M/M/c 稳态等待曲线与 60 分钟队列演化，直击 ρ 逼近 100% 时的排队暴涨拐点。',
+    relatedCards: [
+      { id: 'budget-constraints', title: '约束与可行解', level: '高中' },
+      { id: 'growth-compare', title: '线性增长与指数增长', level: '高中' },
+    ],
+    prompts: [
+      '保持 3 个窗口与 μ=2.5 不变，对比利用率 ρ 从 56% 升至 80%，再从 80% 升至 95% 时，平均等待时间 Wq 的增幅为何呈现急剧上翘？',
+      '点击「增开 1 个窗口对照」，观察仅把窗口从 3 个增加到 4 个（运力增加 33%），平均等待时间却下降了多少比例。',
+      '切换到「过载积压 (ρ≥105%)」，观察 60 分钟排队人数为何不再回落，并找出打破稳态的临界条件 λ ≥ c·μ。',
+    ],
+  },
+  {
+    id: 'network-flow',
+    title: '校园应急路径与网络瓶颈',
+    eyebrow: '图论最短路 · 断路韧性',
+    summary: '在 9 节点校园路网中直接点击任意道路切换「畅通 / 拥堵(2×) / 封闭」，实时求解 Dijkstra 最短路、次优备选路与关键瓶颈边。',
+    relatedCards: [
+      { id: 'ratio-scale', title: '比例缩放与地图尺', level: '初中' },
+      { id: 'optimization-tradeoff', title: '双目标权衡与可行域', level: '高中' },
+    ],
+    prompts: [
+      '在「正常畅通」状态下，直接点击当前绿线最短路上的某条路段将其设为「拥堵(2×)」或「封闭」，观察系统如何切换到虚线次优备选路径。',
+      '观察右侧「关键瓶颈边」读数：为什么封闭某些路段只增加 1–2 分钟，而封闭关键连接边却会导致大幅绕行甚至全网断联？',
+      '尝试用最少的「封闭」路段数切断「校门 → 应急仓库」的所有通路，思考校园应急规划应如何布置冗余通道。',
     ],
   },
 ]
@@ -94,19 +139,37 @@ export const PARETO_PRESETS = [
   },
 ]
 
-// 10 个确定性校园运动会防暑物资候选方案（成本越低越好，覆盖人数越高越好）
-export const PARETO_BASE_PLANS = [
-  { id: 'P1', name: '方案 A · 轻量补水', cost: 1320, coverage: 410, note: '3 补水点 + 2 遮阳棚 + 2 志愿组' },
-  { id: 'P2', name: '方案 B · 紧凑均衡', cost: 1740, coverage: 545, note: '5 补水点 + 2 遮阳棚 + 2 志愿组' },
-  { id: 'P3', name: '方案 C · 偏重棚位', cost: 2180, coverage: 510, note: '2 补水点 + 6 遮阳棚 + 2 志愿组' },
-  { id: 'P4', name: '方案 D · 常规主力', cost: 2260, coverage: 660, note: '6 补水点 + 3 遮阳棚 + 3 志愿组' },
-  { id: 'P5', name: '方案 E · 志愿偏多', cost: 2740, coverage: 625, note: '4 补水点 + 4 遮阳棚 + 8 志愿组' },
-  { id: 'P6', name: '方案 F · 扩展覆盖', cost: 2880, coverage: 755, note: '8 补水点 + 4 遮阳棚 + 3 志愿组' },
-  { id: 'P7', name: '方案 G · 冗余棚组', cost: 3420, coverage: 715, note: '4 补水点 + 8 遮阳棚 + 5 志愿组' },
-  { id: 'P8', name: '方案 H · 全场保障', cost: 3560, coverage: 830, note: '9 补水点 + 6 遮阳棚 + 3 志愿组' },
-  { id: 'P9', name: '方案 I · 高配冗余', cost: 4080, coverage: 805, note: '6 补水点 + 9 遮阳棚 + 6 志愿组' },
-  { id: 'P10', name: '方案 J · 峰值满配', cost: 4320, coverage: 885, note: '11 补水点 + 7 遮阳棚 + 4 志愿组' },
+export function computeParetoMetrics(waterStations, shadeTents, volunteerTeams) {
+  const cost = 180 * waterStations + 260 * shadeTents + 120 * volunteerTeams
+  // 边际递减覆盖模型 + 补水点与遮阳棚协同加成（确定性、单调有界）
+  const rawCover = 890 * (1 - Math.exp(-0.155 * waterStations - 0.115 * shadeTents - 0.08 * volunteerTeams)) + 16 * Math.min(waterStations, shadeTents)
+  const coverage = Math.round(clamp(rawCover, 120, 940))
+  return { cost, coverage }
+}
+
+const PARETO_BASE_SPECS = [
+  { id: 'P1', name: '方案 A · 轻量补水', waterStations: 3, shadeTents: 2, volunteerTeams: 2 },
+  { id: 'P2', name: '方案 B · 紧凑均衡', waterStations: 5, shadeTents: 2, volunteerTeams: 2 },
+  { id: 'P3', name: '方案 C · 偏重棚位', waterStations: 2, shadeTents: 6, volunteerTeams: 2 },
+  { id: 'P4', name: '方案 D · 常规主力', waterStations: 6, shadeTents: 3, volunteerTeams: 3 },
+  { id: 'P5', name: '方案 E · 志愿偏多', waterStations: 3, shadeTents: 3, volunteerTeams: 8 },
+  { id: 'P6', name: '方案 F · 扩展覆盖', waterStations: 8, shadeTents: 4, volunteerTeams: 3 },
+  { id: 'P7', name: '方案 G · 冗余棚组', waterStations: 4, shadeTents: 8, volunteerTeams: 5 },
+  { id: 'P8', name: '方案 H · 全场保障', waterStations: 9, shadeTents: 6, volunteerTeams: 3 },
+  { id: 'P9', name: '方案 I · 高配冗余', waterStations: 4, shadeTents: 9, volunteerTeams: 6 },
+  { id: 'P10', name: '方案 J · 峰值满配', waterStations: 10, shadeTents: 7, volunteerTeams: 3 },
 ]
+
+// 10 个确定性校园运动会防暑物资候选方案（由与滑块完全一致的公式计算，确保坐标严格重合）
+export const PARETO_BASE_PLANS = PARETO_BASE_SPECS.map((spec) => {
+  const { cost, coverage } = computeParetoMetrics(spec.waterStations, spec.shadeTents, spec.volunteerTeams)
+  return {
+    ...spec,
+    cost,
+    coverage,
+    note: `${spec.waterStations} 补水点 + ${spec.shadeTents} 遮阳棚 + ${spec.volunteerTeams} 志愿组`,
+  }
+})
 
 export function dominatesPlan(a, b) {
   return a.cost <= b.cost && a.coverage >= b.coverage && (a.cost < b.cost || a.coverage > b.coverage)
@@ -134,10 +197,7 @@ export function computeCustomParetoPlan(rawParams = {}) {
   const budgetLimit = Math.round(clamp(rawParams.budgetLimit ?? PARETO_DEFAULT_PARAMS.budgetLimit, 1200, 4600))
   const minCoverage = Math.round(clamp(rawParams.minCoverage ?? PARETO_DEFAULT_PARAMS.minCoverage, 250, 900))
 
-  const cost = 180 * waterStations + 260 * shadeTents + 120 * volunteerTeams
-  // 边际递减覆盖模型 + 补水点与遮阳棚协同加成（确定性、单调有界）
-  const rawCover = 890 * (1 - Math.exp(-0.155 * waterStations - 0.115 * shadeTents - 0.08 * volunteerTeams)) + 16 * Math.min(waterStations, shadeTents)
-  const coverage = Math.round(clamp(rawCover, 120, 940))
+  const { cost, coverage } = computeParetoMetrics(waterStations, shadeTents, volunteerTeams)
 
   return {
     id: 'CUSTOM',
@@ -291,15 +351,15 @@ export const WAVE_DEFAULT_PARAMS = {
   amp1: 1.2,
   period1: 12.0,
   amp2: 0.9,
-  period2: 12.4,
+  period2: 13.5,
   phaseDeg: 45,
 }
 
 export const WAVE_PRESETS = [
   {
     id: 'beat-envelope',
-    label: '双频拍频波包（12h + 12.4h）',
-    params: { amp1: 1.2, period1: 12.0, amp2: 0.9, period2: 12.4, phaseDeg: 45 },
+    label: '双频拍频波包（12h + 13.5h）',
+    params: { amp1: 1.2, period1: 12.0, amp2: 0.9, period2: 13.5, phaseDeg: 45 },
   },
   {
     id: 'constructive',
@@ -402,15 +462,15 @@ export const LOGISTIC_PRESETS = [
 export function classifyLogisticRegime(r) {
   if (r <= 1.0) return { code: 'monotonic', label: '单调 S 型趋近容纳量 K' }
   if (r <= 2.0) return { code: 'damped', label: '阻尼振荡后收敛到 K' }
-  if (r <= 2.45) return { code: 'period-2', label: '周期 2 稳定分叉振荡' }
-  if (r <= 2.57) return { code: 'multi-period', label: '高阶多周期倍周期分叉' }
+  if (r < 2.4495) return { code: 'period-2', label: '周期 2 稳定分叉振荡' }
+  if (r < 2.5699) return { code: 'multi-period', label: '高阶多周期倍周期分叉' }
   return { code: 'chaotic', label: '非周期波动（对初值高度敏感）' }
 }
 
 export function evaluateLogisticState(rawParams = {}) {
   const r = roundTo(clamp(rawParams.r ?? LOGISTIC_DEFAULT_PARAMS.r, 0.1, 2.85), 2)
   const K = Math.round(clamp(rawParams.K ?? LOGISTIC_DEFAULT_PARAMS.K, 200, 1200))
-  const n0 = Math.round(clamp(rawParams.n0 ?? LOGISTIC_DEFAULT_PARAMS.n0, 20, Math.min(300, K - 20)))
+  const n0 = Math.round(clamp(rawParams.n0 ?? LOGISTIC_DEFAULT_PARAMS.n0, 20, Math.min(300, Math.floor(K * 0.9))))
   const steps = Math.round(clamp(rawParams.steps ?? LOGISTIC_DEFAULT_PARAMS.steps, 16, 40))
 
   const series = []
@@ -475,3 +535,5 @@ export function evaluateLogisticState(rawParams = {}) {
     },
   }
 }
+
+export * from './labsMathExtra.js'

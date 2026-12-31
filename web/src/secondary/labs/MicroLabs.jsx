@@ -15,6 +15,7 @@ import {
   LOGISTIC_PRESETS,
   evaluateLogisticState,
 } from './labsMath.js'
+import { MonteCarloLab, QueueingLab, NetworkFlowLab } from './ExtraMicroLabs.jsx'
 import './labs.css'
 
 function SwitchThumb({ id }) {
@@ -41,6 +42,45 @@ function SwitchThumb({ id }) {
         <circle cx="44" cy="14" r="2.4" fill="var(--primary)" />
         <circle cx="15" cy="30" r="2.4" fill="#c2410c" />
         <circle cx="47" cy="30" r="2.4" fill="#c2410c" />
+      </svg>
+    )
+  }
+  if (id === 'monte-carlo') {
+    return (
+      <svg width="56" height="42" viewBox="0 0 56 42" aria-hidden="true">
+        <rect x="6" y="5" width="22" height="32" rx="2" fill="none" stroke="var(--border-strong)" strokeWidth="1.3" />
+        <path d="M6 37 L28 37 A22 22 0 0 0 6 15 Z" fill="var(--primary)" opacity="0.16" />
+        <path d="M28 37 A22 22 0 0 0 6 15" fill="none" stroke="var(--primary)" strokeWidth="1.8" />
+        <circle cx="13" cy="27" r="1.7" fill="var(--primary)" />
+        <circle cx="19" cy="31" r="1.7" fill="var(--primary)" />
+        <circle cx="24" cy="12" r="1.7" fill="#c2410c" />
+        <path d="M33 21 L52 21" stroke="var(--border-strong)" strokeDasharray="2 2" />
+        <path d="M33 10 Q42 18 52 19 L52 23 Q42 24 33 32 Z" fill="var(--primary)" opacity="0.16" />
+        <path d="M33 14 L38 25 L43 19 L48 22 L52 21" fill="none" stroke="var(--primary)" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    )
+  }
+  if (id === 'queueing') {
+    return (
+      <svg width="56" height="42" viewBox="0 0 56 42" aria-hidden="true">
+        <rect x="40" y="6" width="10" height="30" fill="#c2410c" opacity="0.14" />
+        <line x1="6" y1="36" x2="50" y2="36" stroke="var(--border-strong)" strokeWidth="1.2" />
+        <path d="M8 34 C22 34, 34 32, 41 24 C45 19, 47 12, 48 6" fill="none" stroke="var(--primary)" strokeWidth="2.2" strokeLinecap="round" />
+        <circle cx="42" cy="22" r="3" fill="#c2410c" />
+      </svg>
+    )
+  }
+  if (id === 'network-flow') {
+    return (
+      <svg width="56" height="42" viewBox="0 0 56 42" aria-hidden="true">
+        <line x1="9" y1="21" x2="27" y2="10" stroke="var(--primary)" strokeWidth="2.2" />
+        <line x1="27" y1="10" x2="47" y2="21" stroke="var(--primary)" strokeWidth="2.2" />
+        <line x1="9" y1="21" x2="27" y2="32" stroke="#d97706" strokeWidth="1.6" strokeDasharray="2.5 2.5" />
+        <line x1="27" y1="32" x2="47" y2="21" stroke="#dc2626" strokeWidth="1.5" strokeDasharray="2 2" />
+        <circle cx="9" cy="21" r="3.4" fill="var(--primary)" />
+        <circle cx="27" cy="10" r="2.8" fill="var(--surface)" stroke="var(--primary)" strokeWidth="1.8" />
+        <circle cx="27" cy="32" r="2.5" fill="var(--surface)" stroke="var(--muted)" strokeWidth="1.5" />
+        <circle cx="47" cy="21" r="3.4" fill="#0284c7" />
       </svg>
     )
   }
@@ -90,7 +130,7 @@ function ParetoLab() {
   const plotW = W - pad.left - pad.right
   const plotH = H - pad.top - pad.bottom
 
-  const minCost = 1000
+  const minCost = 600
   const maxCost = 4800
   const minCov = 200
   const maxCov = 960
@@ -102,13 +142,23 @@ function ParetoLab() {
     .map((p, i) => `${i === 0 ? 'M' : 'L'}${xOf(p.cost).toFixed(1)},${yOf(p.coverage).toFixed(1)}`)
     .join(' ')
 
-  // 被支配区阴影多边形（前沿折线右下方）
+  // 离散帕累托被支配区阴影（严格阶梯形：前沿点右下方并集，避免误盖非支配三角区）
   const dominatedAreaPath = (() => {
     if (!state.baseFrontier.length) return ''
-    const first = state.baseFrontier[0]
-    const last = state.baseFrontier[state.baseFrontier.length - 1]
-    const pts = state.baseFrontier.map((p) => `${xOf(p.cost).toFixed(1)},${yOf(p.coverage).toFixed(1)}`)
-    return `M${pts[0]} L${pts.slice(1).join(' L')} L${xOf(maxCost).toFixed(1)},${yOf(last.coverage).toFixed(1)} L${xOf(maxCost).toFixed(1)},${yOf(minCov).toFixed(1)} L${xOf(first.cost).toFixed(1)},${yOf(minCov).toFixed(1)} Z`
+    const front = state.baseFrontier
+    const segs = [
+      `M${xOf(front[0].cost).toFixed(1)},${yOf(minCov).toFixed(1)}`,
+      `L${xOf(front[0].cost).toFixed(1)},${yOf(front[0].coverage).toFixed(1)}`,
+    ]
+    for (let i = 1; i < front.length; i++) {
+      segs.push(`L${xOf(front[i].cost).toFixed(1)},${yOf(front[i - 1].coverage).toFixed(1)}`)
+      segs.push(`L${xOf(front[i].cost).toFixed(1)},${yOf(front[i].coverage).toFixed(1)}`)
+    }
+    const last = front[front.length - 1]
+    segs.push(`L${xOf(maxCost).toFixed(1)},${yOf(last.coverage).toFixed(1)}`)
+    segs.push(`L${xOf(maxCost).toFixed(1)},${yOf(minCov).toFixed(1)}`)
+    segs.push('Z')
+    return segs.join(' ')
   })()
 
   const hoveredPlan = useMemo(() => {
@@ -185,7 +235,7 @@ function ParetoLab() {
             <path d={dominatedAreaPath} fill="#c2410c" opacity="0.08" />
 
             {/* 网格线与刻度 */}
-            {[1500, 2000, 2500, 3000, 3500, 4000, 4500].map((c) => (
+            {[1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500].map((c) => (
               <g key={c}>
                 <line x1={xOf(c)} y1={pad.top} x2={xOf(c)} y2={pad.top + plotH} stroke="var(--border)" strokeDasharray="3 4" />
                 <text x={xOf(c)} y={H - 18} textAnchor="middle" className="sml-tick-label">{c}</text>
@@ -293,7 +343,7 @@ function ParetoLab() {
         <div className="sml-legend-row">
           <span className="sml-legend-item"><i className="sml-swatch" style={{ background: 'var(--primary)', borderRadius: '50%' }} />既有前沿方案（不被支配）</span>
           <span className="sml-legend-item"><i className="sml-swatch" style={{ background: 'var(--surface)', border: '2px solid var(--muted)', borderRadius: '50%' }} />被支配方案</span>
-          <span className="sml-legend-item"><i className="sml-swatch" style={{ background: '#c2410c', borderRadius: '50%' }} />当前方案（被支配态）</span>
+          <span className="sml-legend-item"><i className="sml-swatch" style={{ background: '#c2410c', borderRadius: '50%' }} />当前方案（橙色＝被支配）</span>
           <span className="sml-legend-item"><i className="sml-swatch-dashed" />预算/覆盖参考线与对照快照</span>
         </div>
       </section>
@@ -703,7 +753,7 @@ function WaveGrowthLab() {
 
     // 分叉迷你图坐标
     const bW = 580
-    const bH = 92
+    const bH = 148
     const bx = (rVal) => 36 + ((rVal - 1.4) / (2.85 - 1.4)) * (bW - 52)
     const by = (ratio) => bH - 18 - (ratio / 1.45) * (bH - 28)
 
@@ -723,7 +773,7 @@ function WaveGrowthLab() {
           <div className="sml-callout">
             <span className="sml-callout-label">后 10 步振幅</span>
             <span className="sml-callout-val">{logState.summary.tailSwing}</span>
-            <span className="sml-callout-sub">{logState.summary.tailSwing < 2 ? '已趋于稳定' : '持续波动/分叉'}</span>
+            <span className="sml-callout-sub">{logState.params.r <= 1.0 ? '单调趋近稳定' : logState.params.r <= 2.0 ? (logState.summary.tailSwing / logState.params.K < 0.01 ? '已趋于稳定' : '阻尼衰减中') : '持续波动/分叉'}</span>
           </div>
           <div className="sml-callout">
             <span className="sml-callout-label">环境容纳量 K</span>
@@ -765,7 +815,7 @@ function WaveGrowthLab() {
         {/* 确定性分叉扫频条 */}
         <div className="sml-subpanel">
           <p className="sml-subpanel-title">
-            稳态分叉全景条（r ∈ [1.4, 2.85] · 纵轴 N/K）
+            稳态分叉全景条（r ∈ [1.4, 2.85] · r 越大，长期数量从稳定变成来回跳，最后变得没有规律）
             <span>竖线指示当前 r = {logState.params.r}</span>
           </p>
           <svg className="sml-svg" viewBox={`0 0 ${bW} ${bH}`} role="img" aria-label="Logistic 方程随增长率 r 变化的稳态分叉图">
@@ -876,8 +926,8 @@ function WaveGrowthLab() {
               <div className="sml-deck-head"><h3>Logistic 演化参数</h3></div>
               <div className="sml-sliders">
                 <SliderField id="log-r" label="内禀增长率 r" value={logParams.r} min={0.1} max={2.85} step={0.05} onChange={(v) => setLogParams((p) => ({ ...p, r: v }))} />
-                <SliderField id="log-k" label="环境容纳量 K" value={logParams.K} min={200} max={1200} step={50} onChange={(v) => setLogParams((p) => ({ ...p, K: v }))} />
-                <SliderField id="log-n0" label="初始规模 N₀" value={logParams.n0} min={20} max={300} step={10} onChange={(v) => setLogParams((p) => ({ ...p, n0: v }))} />
+                <SliderField id="log-k" label="环境容纳量 K" value={logParams.K} min={200} max={1200} step={50} onChange={(v) => setLogParams((p) => ({ ...p, K: v, n0: Math.min(p.n0, Math.min(300, Math.floor(v * 0.9))) }))} />
+                <SliderField id="log-n0" label="初始规模 N₀" value={Math.min(logParams.n0, Math.min(300, Math.floor(logParams.K * 0.9)))} min={20} max={Math.min(300, Math.floor(logParams.K * 0.9))} step={10} onChange={(v) => setLogParams((p) => ({ ...p, n0: v }))} />
                 <SliderField id="log-steps" label="演化步数" value={logParams.steps} min={16} max={40} step={2} unit=" 步" onChange={(v) => setLogParams((p) => ({ ...p, steps: v }))} />
               </div>
               <div className="sml-actions-row">
@@ -950,7 +1000,7 @@ export default function MicroLabs({ labId = null }) {
         </div>
         <div className="sml-header-badge">
           <span className="sml-header-dot" />
-          3 个离线微实验 · 纯确定性计算
+          6 个离线微实验 · 纯确定性计算
         </div>
       </header>
 
@@ -981,6 +1031,9 @@ export default function MicroLabs({ labId = null }) {
       {activeId === 'pareto' && <ParetoLab />}
       {activeId === 'simpson' && <SimpsonLab />}
       {activeId === 'wave-growth' && <WaveGrowthLab />}
+      {activeId === 'monte-carlo' && <MonteCarloLab SliderField={SliderField} LabGuidanceSection={LabGuidanceSection} />}
+      {activeId === 'queueing' && <QueueingLab SliderField={SliderField} LabGuidanceSection={LabGuidanceSection} />}
+      {activeId === 'network-flow' && <NetworkFlowLab LabGuidanceSection={LabGuidanceSection} />}
     </main>
   )
 }

@@ -78,10 +78,10 @@
 .sml-switch-card {
   position: relative;
   display: flex;
-  align-items: stretch;
-  gap: 14px;
+  align-items: center;
+  gap: 12px;
   text-align: left;
-  padding: 14px 16px;
+  padding: 11px 14px;
   border-radius: 14px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -138,10 +138,11 @@
 }
 
 .sml-switch-title {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 700;
   line-height: 1.3;
   color: var(--fg);
+  text-wrap: balance;
 }
 
 .sml-switch-meta {
@@ -644,5 +645,192 @@
   }
   .sml-callout-val {
     font-size: 15px;
+  }
+}
+
+/* ---------- 扩展微实验室（Monte Carlo / Queueing / Network Flow） ---------- */
+.sml-banner {
+  margin: 0 20px 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12.6px;
+  line-height: 1.5;
+  color: var(--fg);
+}
+
+.sml-banner strong {
+  font-size: 13px;
+}
+
+.sml-banner.is-info {
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface-2));
+}
+
+.sml-banner.is-warn {
+  border-color: rgb(217 119 6 / 45%);
+  background: rgb(217 119 6 / 10%);
+}
+
+.sml-banner.is-danger {
+  border-color: rgb(220 38 38 / 50%);
+  background: rgb(220 38 38 / 10%);
+}
+
+.sml-dual-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.12fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.sml-dual-panel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sml-dual-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sml-seed-row {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.sml-seed-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.sml-chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sml-chip-btn {
+  flex: 1;
+  min-width: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--fg);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.sml-chip-btn:hover {
+  border-color: var(--primary);
+}
+
+.sml-chip-btn.is-active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.sml-toggle-row {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.8px;
+  color: var(--fg);
+  cursor: pointer;
+  user-select: none;
+}
+
+.sml-toggle-row input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
+.sml-select-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.sml-select-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.sml-select-field select {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--fg);
+  font-size: 13px;
+}
+
+/* 校园应急路网交互 SVG */
+.sml-net-svg {
+  user-select: none;
+}
+
+.sml-net-edge {
+  cursor: pointer;
+  outline: none;
+}
+
+.sml-net-edge:focus-visible line:nth-child(2) {
+  stroke-width: 6;
+}
+
+.sml-net-badge-text {
+  font-size: 10.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.sml-net-node-code {
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+.sml-net-node-label {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--fg);
+  pointer-events: none;
+}
+
+@media (max-width: 1100px) {
+  .sml-switcher {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sml-dual-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
