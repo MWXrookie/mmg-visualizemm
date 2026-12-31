@@ -19,8 +19,8 @@ test('routes: 解析 #/secondary/compare 与指定案例路径', () => {
   assert.deepEqual(parseSecondaryHash('#/secondary/compare/unknown-case'), { kind: 'compare', caseId: null, unknown: true })
 })
 
-test('compareData: 4 个案例均内置 3 个有效课堂示例小组且全部通过校验', () => {
-  assert.equal(SECONDARY_CASES.length, 4)
+test('compareData: 6 个案例均内置 3 个有效课堂示例小组且全部通过校验', () => {
+  assert.equal(SECONDARY_CASES.length, 6)
   for (const c of SECONDARY_CASES) {
     const demos = getDemoGroups(c.id)
     assert.equal(demos.length, 3, `案例 ${c.id} 应有 3 个示例小组`)
@@ -30,7 +30,7 @@ test('compareData: 4 个案例均内置 3 个有效课堂示例小组且全部�
       assert.equal(checked.ok, true, `${c.id} 示例组 ${g.groupName} 校验失败：${checked.error || ''}`)
     }
   }
-  assert.equal(Object.keys(DEMO_GROUPS_BY_CASE).length, 4)
+  assert.equal(Object.keys(DEMO_GROUPS_BY_CASE).length, 6)
 })
 
 test('compareData: buildGroupPackage 序列化后可通过 validateGroupPackage 往返校验', () => {

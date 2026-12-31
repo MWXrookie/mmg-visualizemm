@@ -35,6 +35,12 @@ function formatNum(value) {
   return text.includes('.') ? text.replace(/0+$/, '').replace(/\.$/, '') : text
 }
 
+// 冷却系数 k 通常在 0.005–0.06 之间，保留 3 位小数避免 0.025 被显示成 0.03
+function formatK(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
+  return String(Math.round(value * 1000) / 1000)
+}
+
 function formatSigned(value) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
   const absText = formatNum(Math.abs(value))
@@ -182,7 +188,7 @@ export function validateGroupPackage(rawInput, expectedCaseId = null) {
   }
 }
 
-// 4 个课堂案例的内置教学示例小组（各 3 组，清晰标注「课堂示例小组」，一键即可讲评演示）
+// 6 个课堂案例的内置教学示例小组（各 3 组，清晰标注「课堂示例小组」，一键即可讲评演示）
 export const DEMO_GROUPS_BY_CASE = {
   'senior-tide': [
     {
@@ -348,6 +354,88 @@ export const DEMO_GROUPS_BY_CASE = {
       conclusion: '超出观测区间越远，两类模型的外推结果分化越剧烈，外推结论必须标明前提与失效条件。',
     },
   ],
+  'junior-commute': [
+    {
+      schema: GROUP_SCHEMA,
+      id: 'demo-commute-1',
+      isDemo: true,
+      visible: true,
+      groupName: '示例一组 · 平均候车 4 分钟',
+      caseId: 'junior-commute',
+      params: { distance: 4.5, busWait: 4, deadline: 25 },
+      assumptions: '假设三种方式速度恒定，公交候车取前 4 次早高峰记录的平均水平约 4 分钟。',
+      modelDesc: '步行 T = 12d；骑行 T = 4 + 4d；公交 T = 6 + w + 2.5d（w = 4）',
+      evidence: '在 d = 4.5 公里处分别计算三种方式总耗时，并与 25 分钟到校时限比较余量。',
+      conclusion: '按平均候车 4 分钟，公交在较远距离更省时；但结论依赖候车时间稳定这一前提。',
+    },
+    {
+      schema: GROUP_SCHEMA,
+      id: 'demo-commute-2',
+      isDemo: true,
+      visible: true,
+      groupName: '示例二组 · 候车 7 分钟偏保守',
+      caseId: 'junior-commute',
+      params: { distance: 4.5, busWait: 7, deadline: 25 },
+      assumptions: '考虑早高峰候车波动，取第 4 次记录的 7 分钟作为偏保守的候车估计。',
+      modelDesc: '公交 T = 6 + 7 + 2.5d，步行与骑行关系式不变',
+      evidence: '候车增加后公交总耗时整体上移，骑行与公交的交点距离向远处移动。',
+      conclusion: '候车偏长时，中等距离下骑行可能比公交更快，建议按候车时间分段讨论。',
+    },
+    {
+      schema: GROUP_SCHEMA,
+      id: 'demo-commute-3',
+      isDemo: true,
+      visible: true,
+      groupName: '示例三组 · 对照第 5 次长候车',
+      caseId: 'junior-commute',
+      params: { distance: 4, busWait: 10, deadline: 25 },
+      assumptions: '以留作对照的第 5 次记录（候车 10 分钟）检验固定候车模型。',
+      modelDesc: '公交 T = 6 + 10 + 2.5 × 4 = 26 分钟',
+      evidence: '4 公里处第 5 次实测总耗时 26 分钟，超过 25 分钟时限；第 6 次为 20 分钟。',
+      conclusion: '固定平均候车会低估个别早晨的总耗时，通勤建议应留出候车波动的余量。',
+    },
+  ],
+  'senior-cooling': [
+    {
+      schema: GROUP_SCHEMA,
+      id: 'demo-cooling-1',
+      isDemo: true,
+      visible: true,
+      groupName: '示例一组 · 牛顿冷却贴合调参',
+      caseId: 'senior-cooling',
+      params: { t0: 90, k: 0.025, m: 1.25, forecastAt: 55, tEnv: 22 },
+      assumptions: '教室室温恒为 22 °C，杯子散热速率与水温高于室温的差值成正比。',
+      modelDesc: '牛顿冷却 T(t) = 22 + (90 − 22)e^(−0.025t)；线性 T(t) = 90 − 1.25t',
+      evidence: '用 0–25 分钟的 7 次记录调参，再比较第 30、38、45 分钟三点的「预测减观测」。',
+      conclusion: '牛顿冷却在检验三点上偏差较小；线性模型随时间推移逐渐偏低。',
+    },
+    {
+      schema: GROUP_SCHEMA,
+      id: 'demo-cooling-2',
+      isDemo: true,
+      visible: true,
+      groupName: '示例二组 · 偏快冷却系数',
+      caseId: 'senior-cooling',
+      params: { t0: 90, k: 0.03, m: 1.4, forecastAt: 55, tEnv: 22 },
+      assumptions: '认为敞口散热更快，取较大的冷却系数与线性降温速率。',
+      modelDesc: '牛顿冷却 T(t) = 22 + 68e^(−0.03t)；线性 T(t) = 90 − 1.4t',
+      evidence: '前期与记录接近，但到检验三点时预测水温普遍低于观测。',
+      conclusion: '冷却系数偏大时模型降温过快，适口区间的到达时刻会被估计得偏早。',
+    },
+    {
+      schema: GROUP_SCHEMA,
+      id: 'demo-cooling-3',
+      isDemo: true,
+      visible: true,
+      groupName: '示例三组 · 60 分钟外推边界',
+      caseId: 'senior-cooling',
+      params: { t0: 89.5, k: 0.024, m: 1.2, forecastAt: 60, tEnv: 22 },
+      assumptions: '初始水温取 89.5 °C，并把查看时刻放到 60 分钟的外推区。',
+      modelDesc: '牛顿冷却 T(t) = 22 + 67.5e^(−0.024t)；线性 T(t) = 89.5 − 1.2t',
+      evidence: '60 分钟处牛顿模型仍高于室温，线性模型继续下降，两者差距随外推扩大。',
+      conclusion: '超过 45 分钟的外推需要说明前提；线性模型可能跌破室温，不符合实际冷却规律。',
+    },
+  ],
 }
 
 export function getDemoGroups(caseId) {
@@ -457,6 +545,73 @@ export function computeGroupComparison(caseData, groups) {
             value: `${formatNum(pl.cost)} 元（与预算差 ${formatSigned(round2(pl.cost - p.budget))} 元）`,
           })),
         ],
+      }
+    }
+
+    if (caseData.id === 'junior-commute') {
+      const opts = result.options || []
+      const fitRows = (result.records || []).filter((r) => !r.holdout)
+      const holdoutRows = (result.records || []).filter((r) => r.holdout)
+      const fitStats = summarizeResiduals(fitRows, 'diff')
+      const holdoutStats = summarizeResiduals(holdoutRows, 'diff')
+      const bikeBus = (result.intersections || []).find((it) => it.id === 'bike-bus')
+      return {
+        group,
+        style,
+        result,
+        formulaText: '步行 12d ｜ 骑行 4+4d ｜ 公交 6+' + formatNum(p.busWait) + '+2.5d（d = ' + formatNum(p.distance) + ' 公里）',
+        paramChips: ['d=' + formatNum(p.distance) + '公里', '候车 w=' + formatNum(p.busWait) + '分钟', '时限 ' + formatNum(p.deadline) + '分钟'],
+        metrics: [
+          {
+            label: '三种方式总耗时（与时限余量）',
+            value: opts.map((o) => o.name + ' ' + formatNum(o.total) + ' 分钟（余量 ' + formatSigned(o.margin) + (o.overDeadline ? '，超时限' : '') + '）').join(' ｜ ') || '—',
+            highlight: true,
+          },
+          ...opts.map((o) => ({
+            label: o.name + '耗时构成',
+            value: '固定 ' + formatNum(o.walk) + ' + 候车 ' + formatNum(o.wait) + ' + 路程 ' + formatNum(o.ride) + ' = ' + formatNum(o.total) + ' 分钟',
+          })),
+          { label: '骑行与公交交点距离', value: bikeBus ? formatNum(bikeBus.distance) + ' 公里（约 ' + formatNum(bikeBus.time) + ' 分钟）' : '8 公里内无交点' },
+          {
+            label: formatNum(result.recordDistance) + ' 公里公交模型与实测「预测减观测」（对照第 5、6 次）',
+            value: holdoutStats.points.map((pt) => pt.text.replace('t=', '第 ') + ' 次').join('；') || '—',
+          },
+        ],
+        fitStats,
+        holdoutStats,
+      }
+    }
+
+    if (caseData.id === 'senior-cooling') {
+      const rows = result.rows || []
+      const fitRows = rows.filter((r) => !r.holdout)
+      const holdoutRows = rows.filter((r) => r.holdout)
+      const nFit = summarizeResiduals(fitRows, 'newtonDiff')
+      const nHoldout = summarizeResiduals(holdoutRows, 'newtonDiff')
+      const lFit = summarizeResiduals(fitRows, 'linearDiff')
+      const lHoldout = summarizeResiduals(holdoutRows, 'linearDiff')
+      const fc = result.forecast || {}
+      const envNote = (v, below) => (v === null || v === undefined ? '—' : formatNum(v) + ' °C' + (below ? '（低于室温）' : ''))
+      return {
+        group,
+        style,
+        result,
+        formulaText: '牛顿 ' + formatNum(result.tEnv) + '+(' + formatNum(p.t0) + '−' + formatNum(result.tEnv) + ')e^(−' + formatK(p.k) + 't) ｜ 线性 ' + formatNum(p.t0) + '−' + formatNum(p.m) + 't',
+        paramChips: ['T₀=' + formatNum(p.t0) + '°C', 'k=' + formatK(p.k) + '/分钟', 'm=' + formatNum(p.m) + '°C/分钟', '查看 ' + formatNum(p.forecastAt) + ' 分钟'],
+        metrics: [
+          { label: '牛顿冷却 · 检验点「预测减观测」', value: nHoldout.points.map((pt) => pt.text + '°C').join('；') || '—', highlight: true },
+          { label: '线性降温 · 检验点「预测减观测」', value: lHoldout.points.map((pt) => pt.text + '°C').join('；') || '—' },
+          { label: '拟合/检验平均绝对偏差（牛顿）', value: formatNum(nFit.meanAbs) + ' / ' + formatNum(nHoldout.meanAbs) + ' °C' },
+          { label: '拟合/检验平均绝对偏差（线性）', value: formatNum(lFit.meanAbs) + ' / ' + formatNum(lHoldout.meanAbs) + ' °C' },
+          {
+            label: '查看时刻的温度估计',
+            value: 't=' + formatNum(p.forecastAt) + ' 分钟（' + (fc.extrapolated ? '外推' : '区内') + '）：牛顿 ' + envNote(fc.newton, false) + (fc.newtonInComfort ? '（适口区）' : '') + ' ｜ 线性 ' + envNote(fc.linear, fc.linearBelowEnv) + (fc.linearInComfort ? '（适口区）' : ''),
+          },
+        ],
+        newtonFit: nFit,
+        newtonHoldout: nHoldout,
+        linearFit: lFit,
+        linearHoldout: lHoldout,
       }
     }
 

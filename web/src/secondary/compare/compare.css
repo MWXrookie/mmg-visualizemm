@@ -69,7 +69,7 @@
 /* 案例切换条 */
 .sgc-case-bar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 14px;
 }
@@ -655,3 +655,7 @@
   color: var(--muted);
   font-size: 14px;
 }
+
+/* 合体补充：冷却案例适口饮水区间带 */
+.sgc-comfort-band { fill: color-mix(in srgb, #0f766e 12%, transparent); }
+:root[data-theme='dark'] .sgc-comfort-band { fill: color-mix(in srgb, #2dd4bf 14%, transparent); }

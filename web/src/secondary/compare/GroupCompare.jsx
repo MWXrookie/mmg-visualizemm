@@ -3,9 +3,16 @@ import {
   GROWTH_OBSERVED_END,
   SECONDARY_CASES,
   WATER_TIERS,
+  COMMUTE_OPTIONS,
+  COOLING_COMFORT_BAND,
+  COOLING_ENV_TEMP,
+  COOLING_OBSERVED_END,
+  commuteOptionTime,
   exponentialGrowth,
   findSecondaryCase,
+  linearCooling,
   linearGrowth,
+  newtonCooling,
   tideHeight,
   tieredWaterBill,
 } from '../workbench/cases.js'
@@ -349,6 +356,177 @@ function MultiGroupOverlayChart({ caseData, compared, growthMode }) {
     )
   }
 
+  // 5. 初中：上学通勤多组公交耗时线与所选距离叠加
+  if (caseData.id === 'junior-commute') {
+    const walk = COMMUTE_OPTIONS.find((o) => o.id === 'walk')
+    const bike = COMMUTE_OPTIONS.find((o) => o.id === 'bike')
+    const bus = COMMUTE_OPTIONS.find((o) => o.id === 'bus')
+    const ds = []
+    for (let d = 0; d <= 8 + 1e-9; d += 0.25) ds.push(d)
+    const line = (opt, wait) => ds.map((d) => ({ x: d, y: commuteOptionTime(opt, d, wait)?.total ?? null }))
+    const walkPts = line(walk, 0)
+    const bikePts = line(bike, 0)
+    const busLines = compared.map((item) => ({ item, pts: line(bus, item.group.params.busWait) }))
+    const allY = [0, 30]
+    for (const pts of [walkPts, bikePts, ...busLines.map((b) => b.pts)]) for (const pt of pts) if (pt.y !== null) allY.push(pt.y)
+    for (const item of compared) allY.push(item.group.params.deadline)
+    const yTickInfo = niceTicks(0, Math.max(...allY), 5)
+    const xScale = linearScale([0, 8], [M.left, M.left + innerW])
+    const yScale = linearScale([0, yTickInfo.domain[1]], [M.top + innerH, M.top])
+    const xTicks = [0, 1, 2, 3, 4, 5, 6, 7, 8]
+    const toPath = (pts) => polylinePath(pts.map((pt) => (pt.y === null ? null : { x: xScale(pt.x), y: yScale(pt.y) })))
+    return (
+      <div className="sgc-svg-wrap">
+        <svg className="sgc-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="上学通勤案例多组方案同屏叠加图">
+          {yTickInfo.ticks.map((tick) => (
+            <g key={'y-' + tick}>
+              <line className="sgc-grid-line" x1={M.left} x2={M.left + innerW} y1={yScale(tick)} y2={yScale(tick)} />
+              <text className="sgc-axis-text" x={M.left - 10} y={yScale(tick) + 4} textAnchor="end">{formatNumber(tick, 0)}</text>
+            </g>
+          ))}
+          {xTicks.map((tick) => (
+            <g key={'x-' + tick}>
+              <line className="sgc-grid-line" x1={xScale(tick)} x2={xScale(tick)} y1={M.top} y2={M.top + innerH} />
+              <text className="sgc-axis-text" x={xScale(tick)} y={M.top + innerH + 18} textAnchor="middle">{tick}km</text>
+            </g>
+          ))}
+          <line className="sgc-axis-line" x1={M.left} x2={M.left + innerW} y1={M.top + innerH} y2={M.top + innerH} />
+          <line className="sgc-axis-line" x1={M.left} x2={M.left} y1={M.top} y2={M.top + innerH} />
+
+          {/* 步行、骑行基准线（与候车时间无关） */}
+          {[{ id: 'walk', label: '步行 12d', pts: walkPts }, { id: 'bike', label: '骑行 4+4d', pts: bikePts }].map((ref) => {
+            const last = ref.pts[ref.pts.length - 1]
+            return (
+              <g key={ref.id}>
+                <path d={toPath(ref.pts)} fill="none" stroke="var(--sgc-ref-line)" strokeWidth="1.8" />
+                <text className="sgc-axis-text" x={xScale(last.x) - 6} y={yScale(last.y) - 6} textAnchor="end">{ref.label}</text>
+              </g>
+            )
+          })}
+
+          {/* 各组公交耗时线（随本组候车时间 w 变化）、所选距离竖线、时限横线与三种方式读数点 */}
+          {busLines.map(({ item, pts }) => {
+            const d = item.group.params.distance
+            const x = xScale(d)
+            return (
+              <g key={item.group.id}>
+                <path
+                  className="sgc-curve"
+                  data-group-id={item.group.id}
+                  d={toPath(pts)}
+                  stroke={item.style.cssVar}
+                  strokeDasharray={item.style.dash || undefined}
+                />
+                <line x1={x} x2={x} y1={M.top} y2={M.top + innerH} stroke={item.style.cssVar} strokeWidth="1.2" strokeDasharray="2 4" opacity="0.6" />
+                <line
+                  x1={M.left} x2={M.left + innerW}
+                  y1={yScale(item.group.params.deadline)} y2={yScale(item.group.params.deadline)}
+                  stroke={item.style.cssVar} strokeWidth="1.2" strokeDasharray="6 3" opacity="0.55"
+                />
+                {(item.result.options || []).map((o) => (
+                  <circle key={o.id} cx={x} cy={yScale(o.total)} r="4.8" fill={item.style.cssVar} stroke="var(--surface)" strokeWidth="1.5" />
+                ))}
+              </g>
+            )
+          })}
+
+          <text className="sgc-axis-title" x={M.left + innerW / 2} y={H - 8} textAnchor="middle">家校距离 / 公里（彩色线：各组公交总耗时；竖线：本组所选距离；横虚线：本组到校时限）</text>
+          <text className="sgc-axis-title" x={18} y={M.top + innerH / 2} textAnchor="middle" transform={`rotate(-90 18 ${M.top + innerH / 2})`}>总耗时 / 分钟</text>
+        </svg>
+      </div>
+    )
+  }
+
+  // 6. 高中：保温杯水温冷却多组牛顿/线性模型叠加
+  if (caseData.id === 'senior-cooling') {
+    const obs = caseData.observations || []
+    const ts = []
+    for (let t = 0; t <= 70 + 1e-9; t += 0.5) ts.push(t)
+    const allY = [0, 100]
+    for (const o of obs) allY.push(o.h)
+    const curves = compared.map((item) => {
+      const newtonPts = ts.map((t) => {
+        const y = newtonCooling(item.group.params, t)
+        if (y !== null) allY.push(y)
+        return { x: t, y }
+      })
+      const linearPts = ts.map((t) => {
+        const y = linearCooling(item.group.params, t)
+        const clipped = y !== null && y >= -5 ? y : null
+        if (clipped !== null) allY.push(clipped)
+        return { x: t, y: clipped }
+      })
+      return { item, newtonPts, linearPts }
+    })
+    const yTickInfo = niceTicks(Math.min(...allY), Math.max(...allY), 5)
+    const xScale = linearScale([0, 70], [M.left, M.left + innerW])
+    const yScale = linearScale([yTickInfo.domain[0], yTickInfo.domain[1]], [M.top + innerH, M.top])
+    const xTicks = [0, 10, 20, 30, 40, 45, 50, 60, 70]
+    const toPath = (pts) => polylinePath(pts.map((pt) => (pt.y === null ? null : { x: xScale(pt.x), y: yScale(pt.y) })))
+    const bandTop = yScale(COOLING_COMFORT_BAND.high)
+    const bandBottom = yScale(COOLING_COMFORT_BAND.low)
+    return (
+      <div className="sgc-svg-wrap">
+        <svg className="sgc-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="保温杯水温冷却案例多组模型同屏叠加图">
+          <rect x={xScale(COOLING_OBSERVED_END)} y={M.top} width={xScale(70) - xScale(COOLING_OBSERVED_END)} height={innerH} fill="var(--sgc-extrap-fill)" />
+          <line x1={xScale(COOLING_OBSERVED_END)} x2={xScale(COOLING_OBSERVED_END)} y1={M.top} y2={M.top + innerH} stroke="var(--sgc-extrap-stroke)" strokeWidth="1.2" strokeDasharray="4 4" />
+          <text className="sgc-axis-text" x={xScale(57.5)} y={M.top + 16} textAnchor="middle">外推区间（t &gt; 45 分钟）</text>
+          <rect className="sgc-comfort-band" x={M.left} y={bandTop} width={innerW} height={Math.max(0, bandBottom - bandTop)} />
+          <text className="sgc-axis-text" x={M.left + 6} y={bandTop + 13}>适口区 45–55 °C</text>
+
+          {yTickInfo.ticks.map((tick) => (
+            <g key={'y-' + tick}>
+              <line className="sgc-grid-line" x1={M.left} x2={M.left + innerW} y1={yScale(tick)} y2={yScale(tick)} />
+              <text className="sgc-axis-text" x={M.left - 10} y={yScale(tick) + 4} textAnchor="end">{formatNumber(tick, 0)}</text>
+            </g>
+          ))}
+          {xTicks.map((tick) => (
+            <g key={'x-' + tick}>
+              <line className="sgc-grid-line" x1={xScale(tick)} x2={xScale(tick)} y1={M.top} y2={M.top + innerH} />
+              <text className="sgc-axis-text" x={xScale(tick)} y={M.top + innerH + 18} textAnchor="middle">{tick}</text>
+            </g>
+          ))}
+          <line className="sgc-axis-line" x1={M.left} x2={M.left + innerW} y1={M.top + innerH} y2={M.top + innerH} />
+          <line className="sgc-axis-line" x1={M.left} x2={M.left} y1={M.top} y2={M.top + innerH} />
+
+          {/* 室温参考线 */}
+          <line x1={M.left} x2={M.left + innerW} y1={yScale(COOLING_ENV_TEMP)} y2={yScale(COOLING_ENV_TEMP)} stroke="var(--sgc-ref-line)" strokeWidth="1.4" strokeDasharray="5 4" />
+          <text className="sgc-axis-text" x={M.left + innerW - 6} y={yScale(COOLING_ENV_TEMP) - 6} textAnchor="end">室温 22 °C</text>
+
+          {curves.map(({ item, newtonPts, linearPts }) => (
+            <g key={item.group.id}>
+              <path
+                className="sgc-curve"
+                data-group-id={item.group.id}
+                d={toPath(newtonPts)}
+                stroke={item.style.cssVar}
+                strokeDasharray={item.style.dash || undefined}
+              />
+              <path
+                className="sgc-curve-secondary"
+                d={toPath(linearPts)}
+                stroke={item.style.cssVar}
+                strokeDasharray="2 5"
+              />
+            </g>
+          ))}
+
+          {obs.map((o) => (
+            <g key={'obs-' + o.t}>
+              <circle className={o.holdout ? 'sgc-holdout-dot' : 'sgc-obs-dot'} cx={xScale(o.t)} cy={yScale(o.h)} r={o.holdout ? 5.2 : 4} />
+              {o.holdout && (
+                <text className="sgc-axis-text" x={xScale(o.t)} y={yScale(o.h) - 10} textAnchor="middle">检验({o.t}分)</text>
+              )}
+            </g>
+          ))}
+
+          <text className="sgc-axis-title" x={M.left + innerW / 2} y={H - 8} textAnchor="middle">经过时间 / 分钟（实线/组线型：牛顿冷却；细点线：线性降温）</text>
+          <text className="sgc-axis-title" x={18} y={M.top + innerH / 2} textAnchor="middle" transform={`rotate(-90 18 ${M.top + innerH / 2})`}>水温 / °C</text>
+        </svg>
+      </div>
+    )
+  }
+
   // 4. 初中：阶梯水费多组节水前后叠加
   const xScale = linearScale([0, 45], [M.left, M.left + innerW])
   const billPts = [0, 18, 30, 45].map((u) => ({ x: u, y: tieredWaterBill(u).total }))
@@ -640,7 +818,7 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
             </div>
           </header>
 
-          {/* 四案例切换 */}
+          {/* 六案例切换 */}
           <div className="sgc-case-bar" role="tablist" aria-label="选择对比案例">
             {SECONDARY_CASES.map((item) => (
               <button
@@ -795,7 +973,7 @@ export default function GroupCompare({ caseId: initialCaseId = null, unknown = f
               <span>{item.group.groupName}</span>
             </span>
           ))}
-          {(caseData.id === 'senior-tide' || caseData.id === 'senior-growth' || caseData.id === 'junior-water') && (
+          {(caseData.id === 'senior-tide' || caseData.id === 'senior-growth' || caseData.id === 'junior-water' || caseData.id === 'senior-cooling') && (
             <>
               <span className="sgc-legend-item">
                 <span className="sgc-legend-dot" aria-hidden="true" />

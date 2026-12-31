@@ -58,8 +58,8 @@ test('从中学首页进入知识图谱、渲染全部节点与连线、筛选�
   expect(text).not.toContain('猜一猜')
   expect(text).not.toContain('猜测')
 
-  // 12 张知识卡 + 4 个案例 + 1 个探索工坊 = 17 个节点，连线数 > 15
-  await expect(page.locator('.scm-node')).toHaveCount(17)
+  // 12 张知识卡 + 6 个案例 + 1 个探索工坊 = 19 个节点，连线数 > 15
+  await expect(page.locator('.scm-node')).toHaveCount(19)
   const edgeCount = await page.locator('.scm-edge').count()
   expect(edgeCount).toBeGreaterThan(15)
 
@@ -76,7 +76,7 @@ test('从中学首页进入知识图谱、渲染全部节点与连线、筛选�
   expect(seniorCount).toBeLessThan(17)
 
   await page.locator('.scm-filter-pill[data-filter="all"]').click()
-  await expect(page.locator('.scm-node')).toHaveCount(17)
+  await expect(page.locator('.scm-node')).toHaveCount(19)
 
   // 点击知识卡节点，检查高亮与右侧详情面板
   await page.locator('.scm-node[data-node-id="purchase-graph"]').click()
