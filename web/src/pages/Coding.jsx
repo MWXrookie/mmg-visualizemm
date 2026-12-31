@@ -1387,7 +1387,7 @@ export default function Coding({ settings, ws, patchWsAt, askMo, active = true, 
           <span className="panel-tag" style={{ fontFamily: 'var(--mono)', fontSize: 11, letterSpacing: '.12em', color: 'var(--coding)', textTransform: 'uppercase' }}>代码区 · Python</span>
           <div className="code-head-spacer" style={{ flex: 1 }} />
           <div className="code-actions">
-            <button className={`btn btn-sm ${hasCode ? 'btn-ghost' : 'btn-primary'}`} onClick={() => setGenOpen(true)} disabled={running}><IconSparkles size={13} /> AI生成</button>
+            <button className="btn btn-ghost btn-sm" onClick={() => setGenOpen(true)} disabled={running}><IconSparkles size={13} /> AI生成</button>
             <button className="btn btn-ghost btn-sm" onClick={() => openImprovement()} disabled={running || !hasCode}><IconSparkles size={13} /> AI改进</button>
             <div className="wb-tools-menu" ref={moreMenuRef}>
               <button type="button" className="btn btn-ghost btn-sm" aria-haspopup="menu" aria-expanded={moreOpen} onClick={() => setMoreOpen((open) => !open)}>更多<span aria-hidden="true"> ▾</span></button>
@@ -1449,8 +1449,11 @@ export default function Coding({ settings, ws, patchWsAt, askMo, active = true, 
             </div>
             {!hasCode && (
               <div className="code-empty-card">
-                <button type="button" className="btn btn-ghost btn-sm" disabled={running} onClick={() => setGenOpen(true)}><IconSparkles size={14} /> AI 生成初版代码</button>
-                <button type="button" className="code-empty-edit" onClick={() => editRef.current?.focus()}>也可以直接输入 Python 代码</button>
+                <p className="code-empty-lead">AI 帮你看懂题，建模与代码始终由你主导</p>
+                <div className="code-empty-actions">
+                  <button type="button" className="btn btn-primary btn-sm code-empty-btn" onClick={() => editRef.current?.focus()}>自己先写代码</button>
+                  <button type="button" className="btn btn-ghost btn-sm code-empty-btn" disabled={running} onClick={() => setGenOpen(true)}>✦ AI 生成初版代码</button>
+                </div>
               </div>
             )}
           </div>

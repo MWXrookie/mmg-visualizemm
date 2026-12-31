@@ -19,8 +19,7 @@
   top: 0;
   z-index: 10;
   border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--chrome) 92%, var(--surface));
-  backdrop-filter: blur(6px);
+  background: var(--chrome);
 }
 
 .learning-entry-header,
@@ -460,13 +459,13 @@
   background-image: radial-gradient(circle at 76% 0%, #18403980, transparent 40rem);
 }
 .learning-entry-body, .learning-entry-header { max-width: 1080px; width: calc(100% - 48px); }
-.learning-entry-topbar { background: color-mix(in srgb, var(--bg) 88%, transparent); }
+.learning-entry-topbar { background: var(--chrome); }
 .learning-entry a { text-decoration: none; }
 .learning-entry-back { background: transparent; border: none; padding-left: 0; }
 .learning-entry .learning-brand-mark { width: 32px; height: 32px; border-radius: 10px; }
 .learning-hero { position: relative; isolation: isolate; padding: 8px 0 30px; }
 .learning-hero h1, .learning-hero p { max-width: 60%; text-wrap: pretty; }
-.learning-entry-body h1 { font-family: var(--font); letter-spacing: -.035em; }
+.learning-entry-body h1 { font-family: var(--display); letter-spacing: -.02em; }
 .learning-subtitle { font-size: 15px; }
 .math-landscape {
   position: absolute;
@@ -499,7 +498,7 @@
 .learning-card-cta svg { transition: transform .22s; }
 .learning-card-index { background: var(--accent-soft); color: var(--primary); }
 .space-nav { margin-bottom: 14px; border-bottom:1px solid var(--border); padding-bottom:8px; }
-.space-work .btn { background: var(--surface); border: 1px solid var(--border); }
+.space-work .btn-ghost { background: var(--surface); border: 1px solid var(--border); }
 .space-nav { gap: 10px 24px; }
 .space-nav a { position: relative; border: 0; font-size:16px; font-weight:600; }
 .space-nav a::after {

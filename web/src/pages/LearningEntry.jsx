@@ -82,7 +82,7 @@ export default function LearningEntry({
   const experiments = view === 'university/experiments'
   const isUniversity = view === 'university' || experiments
   const title = isHome ? '数学建模工作台' : experiments ? '建模实验室' : isUniversity ? '建模方法库' : '中学生学习'
-  const eyebrow = isHome ? 'MMG   /   LEARNING STUDIO' : '初中与高中'
+  const eyebrow = isHome ? 'MMG   /   学习工作台' : '初中与高中'
   const subtitle = isHome
     ? '从一个问题开始，或打开上次的工作区。'
     : isUniversity
@@ -152,7 +152,7 @@ export default function LearningEntry({
                   继续学习
                 </button>
               )}
-              <button className="btn btn-ghost" onClick={onStart}>
+              <button className="btn btn-primary" onClick={onStart}>
                 导入自己的题目
               </button>
             </aside>

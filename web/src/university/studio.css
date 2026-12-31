@@ -808,3 +808,127 @@ dialog.u-dialog {
   .u-dialog .u-toolbar > button[aria-pressed] span { display:none }
   .u-dialog .u-toolbar > button[aria-pressed] { width:38px }
 }
+
+
+/* 新手 4 步核心路径 */
+.u-starter-ribbon {
+  margin: 14px 0 18px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--u-teal) 26%, var(--u-rule));
+  background: color-mix(in srgb, var(--u-teal) 5%, var(--surface));
+}
+.u-starter-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.u-starter-title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.u-starter-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--u-teal) 14%, transparent);
+  color: var(--u-teal);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.u-starter-title {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--fg);
+  line-height: 1.35;
+}
+.u-starter-sub {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.u-starter-toggle {
+  flex: none;
+  padding: 4px 10px;
+  min-height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--u-rule-strong);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.u-starter-toggle:hover {
+  border-color: var(--u-teal);
+  color: var(--u-teal);
+}
+.u-starter-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.u-starter-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--u-rule);
+  background: var(--surface);
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-fast) ease-out, transform var(--motion-fast) ease-out, box-shadow var(--motion-fast) ease-out;
+}
+.u-starter-card:hover {
+  border-color: var(--u-teal);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--u-teal) 10%, transparent);
+}
+.u-starter-step {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: var(--u-teal);
+}
+.u-starter-card strong {
+  font-size: 14.5px;
+  font-weight: 650;
+  color: var(--fg);
+  line-height: 1.4;
+}
+.u-starter-desc {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.u-starter-go {
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--u-teal);
+}
+@media (max-width: 960px) {
+  .u-starter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .u-starter-grid {
+    grid-template-columns: 1fr;
+  }
+}

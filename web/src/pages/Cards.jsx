@@ -547,6 +547,13 @@ function ReaderArticle({ card, active, label, heading, scope, onClose, onAddToBr
   )
 }
 
+const STARTER_PATH_STEPS = [
+  { id: 'dictionary', step: '01', subtitle: '先理清字段、主键与量纲' },
+  { id: 'variance', step: '02', subtitle: '量化数据离散与波动范围' },
+  { id: 'linear-regression', step: '03', subtitle: '拟合变量关系并检验残差' },
+  { id: 'linear-programming', step: '04', subtitle: '在约束条件下求最优方案' },
+]
+
 export function KnowledgeLibrary({
   scope = 'workbench',
   studyTarget,
@@ -562,7 +569,8 @@ export function KnowledgeLibrary({
     tab = scope === 'experiment' ? '实验' : selected,
     [chapter, setChapter] = useState(''),
     [depth, setDepth] = useState(''),
-    [active, open] = useState(null)
+    [active, open] = useState(null),
+    [starterOpen, setStarterOpen] = useState(true)
   const stars = useStars()
   const term = query.trim().toLowerCase()
   const experimentsOnly = scope === 'experiment' || (tab === '实验' && !term)
@@ -631,6 +639,46 @@ export function KnowledgeLibrary({
         )}
         <span aria-live="polite">{visible.length} 项</span>
       </div>
+      {scope === 'study' && tab === '全部方法' && !term && !chapter && (
+        <section className="u-starter-ribbon" aria-label="新手 4 步起步路径">
+          <div className="u-starter-head">
+            <div className="u-starter-title-wrap">
+              <span className="u-starter-badge">新手路径</span>
+              <h2 className="u-starter-title">新手从这里开始 · 4 步核心路径</h2>
+              <span className="u-starter-sub">先走通数据整理 → 统计描述 → 关系拟合 → 约束优化，再按需查阅其余方法</span>
+            </div>
+            <button
+              type="button"
+              className="u-starter-toggle"
+              aria-expanded={starterOpen}
+              onClick={() => setStarterOpen((v) => !v)}
+            >
+              {starterOpen ? '收起' : '展开'}
+            </button>
+          </div>
+          {starterOpen && (
+            <div className="u-starter-grid">
+              {STARTER_PATH_STEPS.map((item) => {
+                const c = CARD_BY_ID.get(item.id)
+                if (!c) return null
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className="u-starter-card"
+                    onClick={() => open(item.id)}
+                  >
+                    <span className="u-starter-step">STEP {item.step}</span>
+                    <strong>{c.title}</strong>
+                    <span className="u-starter-desc">{item.subtitle}</span>
+                    <span className="u-starter-go" aria-hidden="true">打开卡片 ↗</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      )}
       <nav aria-label="知识卡片目录">
         {visible.map((c) => (
           <button

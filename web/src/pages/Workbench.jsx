@@ -755,7 +755,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
           <span className="ws-title">{title || '未命名题目'}</span>
           {hasContent && (
             <div className="ws-head-actions">
-              <button className="btn btn-primary btn-sm" onClick={runOverview} disabled={busy}>
+              <button className="btn btn-ghost btn-sm" onClick={runOverview} disabled={busy}>
                 {busy ? 'AI 解读中…' : <><IconSparkles size={14} /> AI 整体解读</>}
               </button>
               <div className="wb-tools-menu" ref={toolsMenuRef}>
@@ -857,6 +857,12 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
                     </div>
                   </div>
                 </>
+              )}
+              {hasContent && (
+                <div className="reading-guidance-strip" role="note">
+                  <span className="reading-guidance-dot" aria-hidden="true" />
+                  <span>先自己读一遍，划出已知条件、约束和目标，再决定要不要请 AI 解读。</span>
+                </div>
               )}
               {hasContent && <ProblemTextView text={problemText} sourceKind={ws?.problemSourceKind || ''} pages={problemPages} document={ws?.problemDocument} annotations={annotations} onAnnotationClick={handleAnnotationClick} />}
               <AttachmentList attachments={attachments} onRemove={(id) => patchWs((prev) => ({ attachments: (prev?.attachments || []).filter((a) => a.id !== id) }))} />
@@ -1009,18 +1015,12 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
         </div>
       </section>
 
-      {/* 书签竖栏 */}
-      <aside className="bookmarks">
-        <ResizeHandle value={panelW} onWidth={(px) => { const v = px + 'px'; setPanelW(v); localStorage.setItem('mmg_panel_w_v1', v) }} />
-        <button type="button" className={`bookmark-item ${bookmark === '精读' ? 'active' : ''}`} aria-pressed={bookmark === '精读'} onClick={() => setBookmark('精读')}>选段精读</button>
-        <button type="button" className={`bookmark-item ${bookmark === '卡片' ? 'active' : ''}`} aria-pressed={bookmark === '卡片'} onClick={() => setBookmark('卡片')}>知识卡片</button>
-      </aside>
-
-      {/* AI 面板 */}
+      {/* AI 面板（顶部横向标签页取代竖排书签条） */}
       <section className="ai-panel">
-        <div className="mobile-knowledge-switch" role="group" aria-label="侧栏内容">
-          <button type="button" aria-pressed={bookmark === '精读'} onClick={() => setBookmark('精读')}>选段精读</button>
-          <button type="button" aria-pressed={bookmark === '卡片'} onClick={() => setBookmark('卡片')}>知识卡片</button>
+        <ResizeHandle value={panelW} onWidth={(px) => { const v = px + 'px'; setPanelW(v); localStorage.setItem('mmg_panel_w_v1', v) }} />
+        <div className="ai-panel-tabs" role="group" aria-label="侧栏内容">
+          <button type="button" className={`ai-panel-tab ${bookmark === '精读' ? 'active' : ''}`} aria-pressed={bookmark === '精读'} onClick={() => setBookmark('精读')}>选段精读</button>
+          <button type="button" className={`ai-panel-tab ${bookmark === '卡片' ? 'active' : ''}`} aria-pressed={bookmark === '卡片'} onClick={() => setBookmark('卡片')}>知识卡片</button>
         </div>
         <div className="ai-panel-body" ref={aiPanelBodyRef}>
           {bookmark === '精读' && overview && (

@@ -123,7 +123,7 @@ async function installModelMocks(page) {
 }
 
 async function pastePython(page, editor, code) {
-  await page.getByRole('button', { name: '也可以直接输入 Python 代码' }).click()
+  await page.getByRole('button', { name: '自己先写代码' }).click()
   await expect(editor).toBeFocused()
   // 触发实际粘贴处理程序，不改动运行测试者的系统剪贴板。
   await editor.evaluate((element, source) => {
@@ -2218,7 +2218,7 @@ test('原生Enter换行与立即离台刷新保留代码，批注迟到不覆盖
     await page.getByRole('button', { name: '编程工作台', exact: true }).click()
     const root = page.locator('.code-split')
     const editor = root.locator('pre.code[contenteditable]')
-    await page.getByRole('button', { name: '也可以直接输入 Python 代码', exact: true }).click()
+    await page.getByRole('button', { name: '自己先写代码', exact: true }).click()
     await page.keyboard.type('value = 1')
     await page.keyboard.press('Enter')
     await page.keyboard.type('print(value)')
