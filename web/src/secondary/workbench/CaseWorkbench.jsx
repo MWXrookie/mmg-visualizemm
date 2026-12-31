@@ -1,3 +1,4 @@
+import { buildGroupPackage } from '../compare/compareData.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { SECONDARY_CASES, CASE_STEPS, findSecondaryCase } from './cases.js'
@@ -350,6 +351,20 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, pr
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
+  function exportGroupJson() {
+    const pkg = buildGroupPackage(caseData, draft, caseData.title + ' · 小组方案')
+    const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'mmg-group-' + caseData.id + '.json'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setNotice('已导出小组 JSON 方案包，可在「课堂多组对比台」导入叠加讲评。')
+  }
+
   function resolveConflict(choice) {
     const s = sync.current
     const stored = readStoredCaseDraft(caseData)
@@ -598,6 +613,7 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, pr
               <div>
                 <button type="button" className="btn btn-sm" onClick={copyReport}>复制 Markdown</button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={downloadReport}>下载 .md</button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={exportGroupJson}>导出小组 JSON</button>
               </div>
             </div>
             <pre className="scw-report-body" tabIndex={0}>{report}</pre>

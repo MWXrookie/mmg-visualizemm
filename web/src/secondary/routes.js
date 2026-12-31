@@ -8,6 +8,8 @@
 //   #/secondary/teacher/<案例 id>       打开指定案例的 45 分钟教案与核对算例
 //   #/secondary/explorer                小数据探索与模型对照工坊
 //   #/secondary/map                     知识图谱与学习进度地图
+//   #/secondary/compare                 课堂多组模型同屏对比台
+//   #/secondary/compare/<案例 id>       打开指定案例的多组模型同屏对比台
 import { SECONDARY_CARD_IDS } from './catalog.js'
 import { SECONDARY_CASES } from './workbench/cases.js'
 
@@ -31,6 +33,14 @@ export function parseSecondaryHash(hash = location.hash) {
   }
   if (parts[1] === 'map') {
     return { kind: 'map', ...(parts.length > 2 ? { unknown: true } : {}) }
+  }
+  if (parts[1] === 'compare') {
+    if (parts.length === 2) return { kind: 'compare', caseId: null }
+    const caseId = parts[2]
+    if (parts.length === 3 && SECONDARY_CASES.some((item) => item.id === caseId)) {
+      return { kind: 'compare', caseId }
+    }
+    return { kind: 'compare', caseId: null, unknown: true }
   }
   if (parts[1] === 'cases') {
     if (parts.length === 2) return { kind: 'case-list' }

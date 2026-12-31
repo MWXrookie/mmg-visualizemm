@@ -4,6 +4,7 @@ import { CaseList, CaseWorkbench } from './workbench/CaseWorkbench.jsx'
 import TeacherGuide from './teacher/TeacherGuide.jsx'
 import DataExplorer from './explorer/DataExplorer.jsx'
 import ConceptMap from './map/ConceptMap.jsx'
+import GroupCompare from './compare/GroupCompare.jsx'
 import { parseSecondaryHash } from './routes.js'
 import './hub.css'
 
@@ -15,6 +16,7 @@ const HUB_LINKS = [
   { id: 'teacher', href: '#/secondary/teacher', label: '教师备课与教案台' },
   { id: 'explorer', href: '#/secondary/explorer', label: '小数据探索工坊' },
   { id: 'map', href: '#/secondary/map', label: '知识图谱与进度' },
+  { id: 'compare', href: '#/secondary/compare', label: '课堂多组对比台' },
 ]
 
 function SecondaryHubBar({ current }) {
@@ -50,6 +52,12 @@ function SecondaryHubEntries() {
         <span>录入或粘贴小数据表，同屏对照线性、分段、二次与指数模型，并导出实验记录。</span>
         <b>进入探索工坊 →</b>
       </a>
+      <a className="secondary-hub-entry secondary-compare-entry" href="#/secondary/compare">
+        <small>课堂 · 同屏讲评</small>
+        <strong>课堂多组对比台</strong>
+        <span>离线导入 2–4 个小组 JSON 方案包，同屏叠加曲线、检验点残差与论述并支持投屏。</span>
+        <b>进入多组对比 →</b>
+      </a>
     </div>
   )
 }
@@ -72,6 +80,14 @@ export default function SecondarySection() {
       <>
         <SecondaryHubBar current="map" />
         <ConceptMap />
+      </>
+    )
+  }
+  if (route.kind === 'compare') {
+    return (
+      <>
+        <SecondaryHubBar current="compare" />
+        <GroupCompare key={route.caseId || 'default'} caseId={route.caseId} unknown={Boolean(route.unknown)} />
       </>
     )
   }

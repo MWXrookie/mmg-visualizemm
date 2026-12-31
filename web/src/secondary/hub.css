@@ -42,7 +42,7 @@
   max-width: 1180px;
   margin: 14px auto 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
 }
 
@@ -65,6 +65,8 @@
 
 .secondary-hub-entries .secondary-teacher-entry { border-top-color: var(--teal, var(--primary)); }
 .secondary-hub-entries .secondary-explorer-entry { border-top-color: color-mix(in srgb, var(--primary) 55%, var(--fg)); }
+.secondary-hub-entries .secondary-compare-entry { border-top-color: #c2410c; }
+:root[data-scw-projection='on'] .secondary-hub-bar { display: none; }
 
 .secondary-hub-entries .secondary-hub-entry:hover {
   border-color: var(--primary);
