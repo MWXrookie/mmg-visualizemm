@@ -129,10 +129,15 @@ function Comparison({ result, referenceMax }) {
           const diff = val - other
           lines.push('较另一项：' + (diff >= 0 ? '+' : '') + fmtNum(diff) + ' ' + unit)
         }
+        // 将读数胶囊锚定在条形图文字读数相反一侧，避免遮挡如「90 元」数值标签
+        const anchorX = Math.max(x0 + 18, px(val) - 24)
+        const anchorY = hoveredIdx === 0 ? Math.min(y1 - 8, cy + 52) : Math.max(y0 + 10, cy - 16)
         return (
           <CrosshairOverlay
             x={px(val)}
             y={cy}
+            calloutAnchorX={anchorX}
+            calloutAnchorY={anchorY}
             bounds={{ x0, x1, y0, y1 }}
             viewW={viewW}
             viewH={viewH}

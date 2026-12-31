@@ -8,6 +8,7 @@ export default function QuickOpen({ pages, workspaces, select, close }) {
   const [term, query] = useState('')
   const [index, highlight] = useState(0)
   const value = term.trim().toLowerCase()
+  const preferSecondary = typeof window !== 'undefined' && String(window.location.hash || '').startsWith('#/secondary')
   const list = filterQuickOpenItems([
     ...pages.map((p) => ({ ...p, type: '导航' })),
     ...workspaces.map((w) => ({ type: '工作区', label: w.title || '未命名题目', id: w.id })),
@@ -17,9 +18,9 @@ export default function QuickOpen({ pages, workspaces, select, close }) {
       keywords: [c.question, ...c.terms].join(' '),
       id: c.id,
     })),
-    // 中学：6 个功能页 + 12 张知识卡 + 6 个课堂案例，id 即目标 hash 路径。
+    // 中学：8 个功能页 + 6 个原理微实验 + 12 张知识卡 + 6 个课堂案例，id 即目标 hash 路径。
     ...buildSecondaryQuickOpenItems(),
-  ], value)
+  ], value, { preferSecondary })
   const active = Math.min(list.length - 1, index)
   useLayoutEffect(() => {
     const el = dialog.current

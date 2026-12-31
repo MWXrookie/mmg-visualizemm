@@ -39,6 +39,25 @@
   --srp-holdout-bg: #fff5ed;
   --srp-holdout-ink: #9a3412;
   --srp-shadow: 0 18px 48px rgb(10 28 24 / 10%), 0 2px 8px rgb(10 28 24 / 6%);
+  /* 显式映射内嵌图表依赖的全局 token，确保全局暗色下切浅色投屏同样清晰 */
+  --bg: #eef2f0;
+  --surface: #ffffff;
+  --surface-2: #eaf0ed;
+  --surface-alt: #f6f9f7;
+  --card: #f6f9f7;
+  --fg: #182f30;
+  --ink: #182f30;
+  --text: #182f30;
+  --text-muted: #4b5d5e;
+  --text-soft: #52696a;
+  --muted: #4b5d5e;
+  --primary: #07695f;
+  --primary-strong: #074d47;
+  --accent: #07695f;
+  --on-primary: #ffffff;
+  --border: rgb(18 60 56 / 14%);
+  --border-strong: rgb(18 60 56 / 25%);
+  --line: rgb(18 60 56 / 18%);
 }
 
 .srp-slides-overlay[data-presenter-theme='dark'] {
@@ -56,6 +75,46 @@
   --srp-holdout-bg: rgb(234 88 12 / 16%);
   --srp-holdout-ink: #fdba74;
   --srp-shadow: 0 22px 60px rgb(0 0 0 / 45%), 0 2px 10px rgb(0 0 0 / 28%);
+  /* 显式映射内嵌图表依赖的全局 token，确保全局浅色下切深色投屏高对比清晰 */
+  --bg: #0b1417;
+  --surface: #15262b;
+  --surface-2: #1c3137;
+  --surface-alt: #1c3137;
+  --card: #1c3137;
+  --fg: #edf6f4;
+  --ink: #edf6f4;
+  --text: #edf6f4;
+  --text-muted: #a9c1bf;
+  --text-soft: #9bb5b3;
+  --muted: #a9c1bf;
+  --primary: #7bdac8;
+  --primary-strong: #a1ebdd;
+  --accent: #7bdac8;
+  --on-primary: #0d1618;
+  --border: rgb(255 255 255 / 12%);
+  --border-strong: rgb(255 255 255 / 22%);
+  --line: rgb(255 255 255 / 16%);
+}
+
+.srp-slides-overlay[data-presenter-theme='dark'] .scw-holdout,
+.srp-slides-overlay[data-presenter-theme='dark'] .scw-legend i.scw-holdout {
+  stroke: #fb923c;
+  border-color: #fb923c;
+}
+.srp-slides-overlay[data-presenter-theme='dark'] .scw-dot-1 {
+  fill: #fb923c;
+}
+.srp-slides-overlay[data-presenter-theme='dark'] .scw-comfort-band {
+  fill: color-mix(in srgb, #2dd4bf 16%, transparent);
+}
+.srp-slides-overlay[data-presenter-theme='dark'] .scw-intersect {
+  stroke: #2dd4bf;
+}
+.srp-slides-overlay[data-presenter-theme='dark'] .scw-legend i.scw-intersect {
+  border-color: #2dd4bf;
+}
+.srp-slides-overlay[data-presenter-theme='dark'] .scw-extrap-note {
+  color: #fdba74;
 }
 
 .srp-slides-overlay {

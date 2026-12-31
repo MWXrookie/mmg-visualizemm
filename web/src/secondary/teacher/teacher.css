@@ -860,6 +860,8 @@
 .stg-matrix-table th,
 .stg-matrix-table td { vertical-align: top; padding: 9px 10px; }
 .stg-matrix-table .stg-matrix-check { width: 34px; text-align: center; }
+.stg-matrix-table .stg-matrix-name,
+.stg-matrix-table th:nth-child(2) { min-width: 140px; }
 .stg-matrix-table tbody tr.is-selected td { background: color-mix(in srgb, var(--primary) 9%, transparent); }
 .stg-matrix-name strong { display: block; }
 .stg-matrix-name span { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); }

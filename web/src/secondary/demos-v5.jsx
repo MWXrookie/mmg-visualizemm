@@ -309,7 +309,7 @@ export function OptimizationTradeoffDemo({ value }) {
       <text x={px(0)} y="17" className="kc-plot-label sk-axis-title">手册 / 本</text>
       <text x={px(8)} y="266" textAnchor="end" className="kc-plot-label sk-axis-title">海报 / 张</text>
       <text x={px(3.2)} y={py(7.25)} className="secondary-v5-small sk-halo-label">时间 2x + y = 12</text>
-      <text x={px(5.1)} y={py(1.1)} className="secondary-v5-small sk-halo-label">材料 x + 2y = 12</text>
+      <text x={px(5.15)} y={py(3.85)} className="secondary-v5-small sk-halo-label">材料 x + 2y = 12</text>
 
       {unique.length >= 2 && (
         <g>
@@ -398,7 +398,7 @@ export function PeriodicPhaseDemo({ value, view, setView }) {
   const reading = waveReading({ amplitude, period, phase })
 
   const viewW = 440
-  const viewH = 246
+  const viewH = 262
   const px = (t) => 46 + (t / 24) * 366
   const py = (y) => 122 - y * 36
   const bounds = { x0: px(0), x1: px(24), y0: py(2.5), y1: py(-2.5) }
@@ -461,7 +461,7 @@ export function PeriodicPhaseDemo({ value, view, setView }) {
         <text key={yVal} x={bounds.x0 - 8} y={py(yVal) + 4} textAnchor="end" className="kc-plot-label sk-tick-label">{yVal}</text>
       ))}
       {[0, 3, 6, 9, 12, 15, 18, 21, 24].map((t) => (
-        <text key={t} x={px(t)} y={bounds.y1 + 18} textAnchor="middle" className="kc-plot-label sk-tick-label">{t}</text>
+        <text key={t} x={px(t)} y={bounds.y1 + 16} textAnchor="middle" className="kc-plot-label sk-tick-label">{t}</text>
       ))}
       <text x={bounds.x0} y="18" className="kc-plot-label sk-axis-title">高度 / 米</text>
       <text x={bounds.x1} y={viewH - 4} textAnchor="end" className="sk-axis-title">时间 / 小时</text>

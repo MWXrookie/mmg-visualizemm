@@ -167,6 +167,8 @@ export function CrosshairOverlay({
   dots = [],
   showHorizontal = true,
   showVertical = true,
+  calloutAnchorX,
+  calloutAnchorY,
 }) {
   return (
     <g className="sk-crosshair-layer" data-sketch-crosshair="true" aria-hidden="true">
@@ -180,8 +182,8 @@ export function CrosshairOverlay({
         <LuminousPoint key={index} cx={dot.x} cy={dot.y} r={dot.r ?? 4.5} variant={dot.variant ?? 'primary'} />
       ))}
       <CalloutPill
-        anchorX={x}
-        anchorY={y}
+        anchorX={calloutAnchorX ?? x}
+        anchorY={calloutAnchorY ?? y}
         viewW={viewW}
         viewH={viewH}
         title={title}

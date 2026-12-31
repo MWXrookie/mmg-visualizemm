@@ -292,7 +292,13 @@ function ParetoLab() {
                   strokeDasharray="4 3"
                 />
                 <circle cx={xOf(snapState.custom.cost)} cy={yOf(snapState.custom.coverage)} r="7" fill="none" stroke="var(--muted)" strokeWidth="2" strokeDasharray="3 2" />
-                <text x={xOf(snapState.custom.cost) + 10} y={yOf(snapState.custom.coverage) + 14} className="sml-tick-label">对照方案</text>
+                <text
+                  x={xOf(snapState.custom.cost) > pad.left + plotW - 110 ? xOf(snapState.custom.cost) - 12 : xOf(snapState.custom.cost) + 12}
+                  y={Math.min(yOf(snapState.custom.coverage) + 18, pad.top + plotH - 18)}
+                  textAnchor={xOf(snapState.custom.cost) > pad.left + plotW - 110 ? 'end' : 'start'}
+                  className="sml-tick-label"
+                  style={{ paintOrder: 'stroke', stroke: 'var(--surface)', strokeWidth: 4, strokeLinejoin: 'round' }}
+                >对照方案</text>
               </g>
             )}
 
@@ -314,10 +320,11 @@ function ParetoLab() {
                 strokeWidth="2.4"
               />
               <text
-                x={xOf(state.custom.cost) > pad.left + plotW - 95 ? xOf(state.custom.cost) - 12 : xOf(state.custom.cost) + 12}
-                y={Math.max(yOf(state.custom.coverage) - 10, pad.top + 16)}
-                textAnchor={xOf(state.custom.cost) > pad.left + plotW - 95 ? 'end' : 'start'}
+                x={xOf(state.custom.cost) > pad.left + plotW - 110 ? xOf(state.custom.cost) - 14 : xOf(state.custom.cost) + 14}
+                y={Math.max(yOf(state.custom.coverage) - 14, pad.top + 16)}
+                textAnchor={xOf(state.custom.cost) > pad.left + plotW - 110 ? 'end' : 'start'}
                 className="sml-point-label"
+                style={{ paintOrder: 'stroke', stroke: 'var(--surface)', strokeWidth: 4, strokeLinejoin: 'round' }}
               >
                 当前方案
               </text>

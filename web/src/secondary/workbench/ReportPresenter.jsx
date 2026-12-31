@@ -82,7 +82,7 @@ function SlideBody({ slide, caseData, draft, Chart }) {
                 ))}
               </ul>
             ) : (
-              <p className="srp-text is-blank">{BLANK_PLACEHOLDER}（尚未勾选已知条件）</p>
+              <p className="srp-text is-blank">尚未填写：还没勾选已知条件</p>
             )}
           </article>
           <article className="srp-card">
@@ -97,7 +97,7 @@ function SlideBody({ slide, caseData, draft, Chart }) {
                 ))}
               </div>
             ) : (
-              <p className="srp-text is-blank">{BLANK_PLACEHOLDER}（尚未勾选变量）</p>
+              <p className="srp-text is-blank">尚未填写：还没勾选变量</p>
             )}
             {slide.variableNotesFilled && <p className="srp-sub-note">补充说明：{slide.variableNotes}</p>}
           </article>
@@ -376,7 +376,7 @@ export default function ReportPresenter({ mode, onModeChange, onClose, caseData,
 
   if (mode === 'slides') {
     const slide = deck.slides[slideIndex] || deck.slides[0]
-    return (
+    return createPortal(
       <div
         className="srp-overlay srp-slides-overlay"
         data-presenter-theme={projectorTheme}
@@ -476,7 +476,8 @@ export default function ReportPresenter({ mode, onModeChange, onClose, caseData,
             </button>
           </div>
         </footer>
-      </div>
+      </div>,
+      document.body
     )
   }
 

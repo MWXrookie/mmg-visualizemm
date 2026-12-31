@@ -30,6 +30,9 @@ const LAB_ALIASES = {
   pareto: '帕累托 帕累托前沿 多目标 权衡 支配 可行域 优化',
   simpson: '辛普森 辛普森悖论 抽样 偏差 加权 反转 分组',
   'wave-growth': '双波 相位 叠加 干涉 拍频 容量受限 Logistic 逻辑斯蒂 分叉 周期',
+  'monte-carlo': '蒙特卡洛 随机模拟 大数 大数收敛 圆周率 pi 池塘 面积 误差漏斗',
+  queueing: '食堂 排队 队列 窗口 利用率 拐点 曲棍球棒 Erlang M/M/c 等待时间',
+  'network-flow': '校园 应急 路径 最短路 Dijkstra 网络 瓶颈 封路 拥堵 图论',
 }
 
 const text = (value) => (Array.isArray(value) ? value.map(text).join(' ') : value == null ? '' : typeof value === 'object' ? Object.values(value).map(text).join(' ') : String(value))
@@ -64,17 +67,39 @@ export function buildSecondaryQuickOpenItems() {
 }
 
 // 匹配优先级：标题完全相同 > 标题包含 > 仅关键词包含；同级保持原有顺序。
-export function filterQuickOpenItems(items, term) {
+function isSecondaryQuickOpenItem(item) {
+  const id = String(item?.id || '')
+  const type = String(item?.type || '')
+  return id === 'secondary' || id.startsWith('secondary/') || type.startsWith('中学')
+}
+
+export function filterQuickOpenItems(items, term, options = {}) {
   const value = String(term || '').trim().toLowerCase()
-  if (!value) return items.slice()
+  const preferSecondary = Boolean(options?.preferSecondary)
+  if (!value) {
+    if (!preferSecondary) return items.slice()
+    return items
+      .map((item, order) => ({ item, sec: isSecondaryQuickOpenItem(item) ? 0 : 1, order }))
+      .sort((a, b) => a.sec - b.sec || a.order - b.order)
+      .map((entry) => entry.item)
+  }
   const scored = []
   items.forEach((item, order) => {
     const label = String(item.label || '').toLowerCase()
     const haystack = (label + ' ' + (item.keywords || '')).toLowerCase()
     if (!haystack.includes(value)) return
     const score = label === value ? 0 : label.includes(value) ? 1 : 2
-    scored.push({ item, score, order })
+    const sec = isSecondaryQuickOpenItem(item) ? 0 : 1
+    scored.push({ item, score, sec, order })
   })
-  scored.sort((a, b) => a.score - b.score || a.order - b.order)
+  scored.sort((a, b) => {
+    if (preferSecondary) {
+      const aExact = a.score === 0 ? 0 : 1
+      const bExact = b.score === 0 ? 0 : 1
+      if (aExact !== bExact) return aExact - bExact
+      if (a.sec !== b.sec) return a.sec - b.sec
+    }
+    return a.score - b.score || a.order - b.order
+  })
   return scored.map((entry) => entry.item)
 }

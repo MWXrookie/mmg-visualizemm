@@ -5,13 +5,13 @@ import { SECONDARY_CASES } from '../web/src/secondary/workbench/cases.js'
 import { LAB_DEFINITIONS } from '../web/src/secondary/labs/labsMath.js'
 import { SECONDARY_SURFACES, buildSecondaryQuickOpenItems, filterQuickOpenItems } from '../web/src/components/secondaryQuickOpen.js'
 
-test('quick open: 动态索引 8 个中学功能页、3 个原理微实验、12 张知识卡与 6 个课堂案例', () => {
+test('quick open: 动态索引 8 个中学功能页、6 个原理微实验、12 张知识卡与 6 个课堂案例', () => {
   assert.equal(SECONDARY_SURFACES.length, 8)
   assert.equal(SECONDARY_CARDS.length, 12)
   assert.equal(SECONDARY_CASES.length, 6)
   const items = buildSecondaryQuickOpenItems()
-  assert.equal(LAB_DEFINITIONS.length, 3)
-  assert.equal(items.length, 29)
+  assert.equal(LAB_DEFINITIONS.length, 6)
+  assert.equal(items.length, 32)
   const ids = items.map((item) => item.id)
   assert.equal(new Set(ids).size, ids.length, '索引 id 不应重复')
   for (const surface of ['secondary', 'secondary/cases', 'secondary/teacher', 'secondary/explorer', 'secondary/labs', 'secondary/map', 'secondary/compare', 'secondary/portfolio']) {
@@ -51,9 +51,15 @@ test('quick open: 中文关键词检索能把目标排在首位', () => {
   assert.equal(first('原理微实验室'), 'secondary/labs')
   assert.equal(first('多目标权衡与帕累托前沿'), 'secondary/labs/pareto')
   assert.equal(first('抽样偏差与辛普森悖论反转'), 'secondary/labs/simpson')
-  assert.equal(first('双波相位叠加与容量受限增长'), 'secondary/labs/wave-growth')
+  assert.equal(first('双波叠加与容量受限增长'), 'secondary/labs/wave-growth')
+  assert.equal(first('随机模拟与大数收敛'), 'secondary/labs/monte-carlo')
+  assert.equal(first('食堂窗口排队与利用率拐点'), 'secondary/labs/queueing')
+  assert.equal(first('校园应急路径与网络瓶颈'), 'secondary/labs/network-flow')
+  assert.equal(first('蒙特卡洛'), 'secondary/labs/monte-carlo')
+  assert.equal(first('排队'), 'secondary/labs/queueing')
+  assert.equal(first('最短路'), 'secondary/labs/network-flow')
   assert.equal(first('辛普森'), 'secondary/labs/simpson')
-  assert.equal(filterQuickOpenItems(items, '  ').length, 29)
+  assert.equal(filterQuickOpenItems(items, '  ').length, 32)
   assert.equal(filterQuickOpenItems(items, '不存在的关键词xyz').length, 0)
 })
 
@@ -73,4 +79,15 @@ test('quick open: 完全匹配标题优先于标题包含，标题包含优先�
     { label: '潮汐', keywords: '', id: 'e' },
   ]
   assert.deepEqual(filterQuickOpenItems(items, '潮汐').map((item) => item.id), ['e', 'l', 'k'])
+})
+
+test('quick open: 在中学板块内搜索 Logistic 优先命中中学微实验而非大学方法卡', () => {
+  const mixed = [
+    { type: '大学方法', label: '逻辑回归 Logistic', id: 'logistic', keywords: '分类 逻辑回归 Logistic' },
+    ...buildSecondaryQuickOpenItems(),
+  ]
+  const inSecondary = filterQuickOpenItems(mixed, 'Logistic', { preferSecondary: true })
+  assert.equal(inSecondary[0]?.id, 'secondary/labs/wave-growth')
+  const inDefault = filterQuickOpenItems(mixed, 'Logistic')
+  assert.equal(inDefault[0]?.id, 'logistic')
 })

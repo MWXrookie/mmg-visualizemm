@@ -1,4 +1,4 @@
-import React, { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
@@ -278,6 +278,11 @@ export function Reader({ initial, initialAction, scope, onClose, returnLabel = '
     }
     return () => el.close()
   }, [])
+  useEffect(() => {
+    const handleHashChange = () => onClose()
+    window.addEventListener('hashchange', handleHashChange)
+    return () => window.removeEventListener('hashchange', handleHashChange)
+  }, [onClose])
   useLayoutEffect(() => {
     const saved = positions.current.get(id)
     scroll.current.scrollTop = saved?.top ?? 0
