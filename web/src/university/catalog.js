@@ -335,6 +335,7 @@ export function parseCardDeepLink(hash = '') {
   const raw = String(hash || '').replace(/^#\//, '')
   const [viewPart, queryPart = ''] = raw.split('?')
   if (!queryPart) return null
+  if (viewPart && viewPart !== 'university' && viewPart !== 'university/experiments') return null
   const params = new URLSearchParams(queryPart)
   const rawCardId = params.get('cardId') || params.get('card')
   if (!rawCardId) return null

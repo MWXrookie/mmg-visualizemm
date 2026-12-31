@@ -34,10 +34,27 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       output: {
-        // Keep the math renderer separate from application code. Besides
-        // improving caching, this avoids esbuild's >1 MiB temporary-input path
-        // that fails with Access is denied on this Windows environment.
-        manualChunks: { 'math-renderer': ['katex'] },
+        // Split heavy leaf modules into acyclic chunks so every bundle stays well
+        // below Vite's 500 kB warning and esbuild's 1 MiB Windows temp-input limit
+        // (even after merging with the secondary workbench).
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/')
+          if (normalized.includes('node_modules/katex')) return 'math-renderer'
+          if (normalized.includes('node_modules/')) return 'vendor'
+          if (normalized.includes('/src/university/cards-rich/')) return 'university-rich-cards'
+          if (/\/src\/university\/(ExtraUniversityLabs\.jsx|extraLabsMath\.js|extra-labs\.css)$/.test(normalized)) {
+            return 'university-labs-extra'
+          }
+          if (/\/src\/university\/(Batch2UniversityLabs\.jsx|batch2LabsMath\.js|batch2-labs\.css)$/.test(normalized)) {
+            return 'university-labs-batch2'
+          }
+          if (/\/src\/university\/(Batch3UniversityLabs\.jsx|batch3LabsMath\.js|batch3-labs\.css)$/.test(normalized)) {
+            return 'university-labs-batch3'
+          }
+          if (/\/src\/university\/(Batch4UniversityLabs\.jsx|batch4LabsMath\.js|batch4-labs\.css)$/.test(normalized)) {
+            return 'university-labs-batch4'
+          }
+        },
       },
     },
   },

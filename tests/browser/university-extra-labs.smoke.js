@@ -43,7 +43,7 @@ test.afterAll(async () => {
     await exited
   }
   if (dataDir && path.dirname(dataDir) === path.resolve(tmpdir()) && path.basename(dataDir).startsWith('mmg-xl-')) {
-    await rm(dataDir, { recursive: true, force: true })
+    await rm(dataDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 120 })
   }
 })
 
