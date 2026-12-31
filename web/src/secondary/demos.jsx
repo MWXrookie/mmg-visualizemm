@@ -1,27 +1,155 @@
 import React, { useState } from 'react'
 import { RatioScaleDemo, SampleBiasDemo, OptimizationTradeoffDemo, PeriodicPhaseDemo } from './demos-v5.jsx'
 import { DEMO_KEYS, PERIOD_SAMPLES, PERIOD_STEP_HOURS, PERIOD_FIRST_MARK, observedPeaks, describeSecondMark, TIERED, tieredCost, GROWTH, linearValue, exponentialValue } from './demos.js'
+import { SketchGrid, LuminousPoint, CalloutPill, CrosshairOverlay, useSvgPointer, clamp } from './sketches/SketchKit.jsx'
+import './sketches/sketches.css'
 
-// 中学互动示例组件。每个组件接收 { card, option, value, view, setView }：
+// 中学互动示例组件（Live Sketches 2.0）。每个组件接收 { card, option, value, view, setView }：
 // - option：选项按钮当前选中的下标（卡片有 options 时）
 // - value：滑块当前值（卡片有 control 时）
 // - view / setView：示例自己的附加状态（如周期卡的曲线类型），「恢复初始状态」会把它清回 {}
 
+const fmtNum = (value) => String(Math.round(value * 100) / 100)
+
+function niceTicks(maxVal, count = 4) {
+  if (maxVal <= 0) return [0, 1]
+  const raw = maxVal / count
+  const pow = Math.pow(10, Math.floor(Math.log10(raw)))
+  const norm = raw / pow
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 2.5 ? 2.5 : norm <= 5 ? 5 : 10) * pow
+  const ticks = []
+  for (let v = 0; v <= maxVal + step * 0.01; v += step) {
+    ticks.push(Math.round(v * 1000) / 1000)
+  }
+  return ticks
+}
+
+// ---------- 1 / 3 / 9：数值对比与阈值判断 SVG 互动图 ----------
 function Comparison({ result, referenceMax }) {
   const { labels, values, unit, answer, threshold } = result
-  const max = Math.max(referenceMax, threshold ?? 0)
+  const rawMax = Math.max(referenceMax, threshold ?? 0, ...values, 1)
+  const ticks = niceTicks(rawMax, 4)
+  const axisMax = Math.max(rawMax, ticks[ticks.length - 1] || rawMax)
+
+  const viewW = 420
+  const rowH = 40
+  const topY = 34
+  const bottomPad = 36
+  const viewH = topY + labels.length * rowH + bottomPad
+  const x0 = 112
+  const x1 = 384
+  const y0 = topY - 6
+  const y1 = topY + labels.length * rowH - 4
+  const px = (v) => x0 + clamp(v / axisMax, 0, 1) * (x1 - x0)
+
+  const { svgRef, hover, handlers } = useSvgPointer(viewW, viewH, { x0: 12, x1: viewW - 12, y0: y0, y1: y1 })
+  const hoveredIdx = hover
+    ? clamp(Math.floor((hover.sy - topY) / rowH), 0, labels.length - 1)
+    : -1
+
   return <div className="secondary-comparison">
-    {labels.map((label, index) => (
-      <div key={label}>
-        <span>{label} <b>{values[index]} {unit}</b></span>
-        <div className="secondary-meter" aria-hidden="true">
-          <i style={{ width: values[index] / max * 100 + '%' }} />
-          {threshold && <em style={{ left: threshold / max * 100 + '%' }} />}
-        </div>
-      </div>
-    ))}
+    <svg
+      ref={svgRef}
+      viewBox={'0 0 ' + viewW + ' ' + viewH}
+      className="demo-svg sk-interactive"
+      role="img"
+      aria-label={labels.map((l, i) => l + ' ' + values[i] + ' ' + unit).join('，') + (threshold ? '，界线 ' + threshold + ' ' + unit : '')}
+      {...handlers}
+    >
+      <SketchGrid
+        x0={x0} x1={x1} y0={y0} y1={y1}
+        majorX={ticks.map(px)}
+      />
+      <line x1={x0} x2={x0} y1={y0} y2={y1} className="sk-axis" />
+      <line x1={x0} x2={x1} y1={y1} y2={y1} className="sk-axis" />
+      {ticks.map((t) => (
+        <text key={t} x={px(t)} y={y1 + 16} textAnchor="middle" className="kc-plot-label sk-tick-label">{t}</text>
+      ))}
+      <text x={x1} y={viewH - 6} textAnchor="end" className="sk-axis-title">单位：{unit}</text>
+      <text x={x0} y="16" className="kc-plot-label sk-axis-title">对比项读数</text>
+
+      {labels.map((label, index) => {
+        const val = values[index]
+        const cy = topY + index * rowH + rowH / 2 - 4
+        const barH = 18
+        const barW = Math.max(3, px(val) - x0)
+        const isAlt = index % 2 === 1
+        const isHovered = hoveredIdx === index
+        return (
+          <g key={label}>
+            {isHovered && (
+              <rect x={8} y={cy - barH / 2 - 6} width={viewW - 16} height={barH + 12} rx="7" className="sk-bar-row-hover" />
+            )}
+            <text x={x0 - 10} y={cy + 4} textAnchor="end" className="kc-plot-label">{label}</text>
+            <rect x={x0} y={cy - barH / 2} width={x1 - x0} height={barH} rx="5" className="sk-bar-track" />
+            <rect
+              x={x0}
+              y={cy - barH / 2}
+              width={barW}
+              height={barH}
+              rx="5"
+              className={(isAlt ? 'sk-bar-fill-alt' : 'sk-bar-fill') + ' sk-anim'}
+            />
+            <text
+              x={Math.min(x0 + barW + 7, x1 - 4)}
+              y={cy + 4}
+              textAnchor={x0 + barW + 52 > x1 ? 'end' : 'start'}
+              className="kc-plot-label sk-halo-label"
+            >
+              {fmtNum(val)} {unit}
+            </text>
+          </g>
+        )
+      })}
+
+      {threshold != null && (
+        <g>
+          <line x1={px(threshold)} x2={px(threshold)} y1={y0} y2={y1} className="sk-threshold-glow sk-anim" />
+          <line x1={px(threshold)} x2={px(threshold)} y1={y0} y2={y1} className="sk-threshold-line sk-anim" />
+          <text
+            x={clamp(px(threshold), x0 + 48, x1 - 48)}
+            y="16"
+            textAnchor="middle"
+            className="sk-badge-signal sk-halo-label"
+          >
+            界线 {fmtNum(threshold)} {unit}
+          </text>
+        </g>
+      )}
+
+      {hoveredIdx >= 0 && (() => {
+        const val = values[hoveredIdx]
+        const cy = topY + hoveredIdx * rowH + rowH / 2 - 4
+        const lines = ['读数：' + fmtNum(val) + ' ' + unit]
+        if (threshold != null) {
+          const diff = val - threshold
+          lines.push('与界线差：' + (diff >= 0 ? '+' : '') + fmtNum(diff) + ' ' + unit)
+        } else if (values.length === 2) {
+          const other = values[1 - hoveredIdx]
+          const diff = val - other
+          lines.push('较另一项：' + (diff >= 0 ? '+' : '') + fmtNum(diff) + ' ' + unit)
+        }
+        return (
+          <CrosshairOverlay
+            x={px(val)}
+            y={cy}
+            bounds={{ x0, x1, y0, y1 }}
+            viewW={viewW}
+            viewH={viewH}
+            title={labels[hoveredIdx]}
+            lines={lines}
+            dots={[{ x: px(val), y: cy, variant: hoveredIdx % 2 === 1 ? 'series-b' : 'primary' }]}
+            showHorizontal={false}
+          />
+        )
+      })()}
+    </svg>
     <p role="status">{answer}</p>
-    {threshold && <p className="secondary-legend"><i aria-hidden="true" />虚线：题设界线 {threshold} {unit}</p>}
+    {threshold != null && (
+      <ul className="secondary-legend secondary-line-legend" aria-label="图例">
+        <li><i className="secondary-v5-key secondary-v5-key-curpeak" aria-hidden="true" />虚线：题设界线 {threshold} {unit}</li>
+      </ul>
+    )}
   </div>
 }
 
@@ -32,25 +160,84 @@ function ComparisonDemo({ card, option }) {
   return <Comparison result={result} referenceMax={referenceMax} />
 }
 
+// ---------- 2：一次函数与图像交点（采购总价） ----------
 function PurchaseGraph({ quantity }) {
-  const x = (amount) => 42 + amount * 5.5
-  const y = (price) => 182 - price * 0.57
+  const viewW = 420
+  const viewH = 248
+  const bounds = { x0: 48, x1: 388, y0: 30, y1: 196 }
+  const x = (amount) => bounds.x0 + (amount / 50) * (bounds.x1 - bounds.x0)
+  const y = (price) => bounds.y1 - (price / 210) * (bounds.y1 - bounds.y0)
+  const invX = (sx) => clamp(Math.round(((sx - bounds.x0) / (bounds.x1 - bounds.x0)) * 50), 0, 50)
+
   const quotes = [4 * quantity, 3 * quantity + 30]
+  const { svgRef, hover, handlers } = useSvgPointer(viewW, viewH, bounds)
+  const hoverQ = hover ? invX(hover.sx) : null
+  const hoverA = hoverQ !== null ? 4 * hoverQ : null
+  const hoverB = hoverQ !== null ? 3 * hoverQ + 30 : null
+
   return <>
-    <svg viewBox="0 0 360 222" className="demo-svg" role="img"
-      aria-label={'采购 ' + quantity + ' 斤，甲 ' + quotes[0] + ' 元，乙 ' + quotes[1] + ' 元'}>
-      <path d="M 42 32 V 182 H 332" className="kc-plot-axis" />
-      <text x="43" y="22" className="kc-plot-label">总价 / 元</text>
-      <text x="332" y="216" textAnchor="end" className="kc-plot-label">采购量 / 斤</text>
-      {[0, 10, 20, 30, 40, 50].map((amount) => <text key={amount} x={x(amount)} y="200" textAnchor="middle" className="kc-plot-label">{amount}</text>)}
-      {[0, 100, 200].map((price) => <text key={price} x="35" y={y(price) + 4} textAnchor="end" className="kc-plot-label">{price}</text>)}
+    <svg
+      ref={svgRef}
+      viewBox={'0 0 ' + viewW + ' ' + viewH}
+      className="demo-svg sk-interactive"
+      role="img"
+      aria-label={'采购 ' + quantity + ' 斤，甲 ' + quotes[0] + ' 元，乙 ' + quotes[1] + ' 元'}
+      {...handlers}
+    >
+      <SketchGrid
+        x0={bounds.x0} x1={bounds.x1} y0={bounds.y0} y1={bounds.y1}
+        majorX={[0, 10, 20, 30, 40, 50].map(x)}
+        minorX={[5, 15, 25, 35, 45].map(x)}
+        majorY={[0, 50, 100, 150, 200].map(y)}
+        minorY={[25, 75, 125, 175].map(y)}
+      />
+      <path d={'M ' + bounds.x0 + ' ' + bounds.y0 + ' V ' + bounds.y1 + ' H ' + bounds.x1} className="kc-plot-axis sk-axis" />
+      <text x={bounds.x0} y="19" className="kc-plot-label sk-axis-title">总价 / 元</text>
+      <text x={bounds.x1} y="236" textAnchor="end" className="kc-plot-label sk-axis-title">采购量 / 斤</text>
+      {[0, 10, 20, 30, 40, 50].map((amount) => (
+        <text key={amount} x={x(amount)} y="216" textAnchor="middle" className="kc-plot-label sk-tick-label">{amount}</text>
+      ))}
+      {[0, 50, 100, 150, 200].map((price) => (
+        <text key={price} x={bounds.x0 - 8} y={y(price) + 4} textAnchor="end" className="kc-plot-label sk-tick-label">{price}</text>
+      ))}
+
+      {/* 发光底层 + 一次函数曲线 */}
+      <path d={'M ' + x(0) + ' ' + y(0) + ' L ' + x(50) + ' ' + y(200)} className="sk-curve-glow" />
+      <path d={'M ' + x(0) + ' ' + y(30) + ' L ' + x(50) + ' ' + y(180)} className="sk-curve-glow-b" />
       <line x1={x(0)} y1={y(0)} x2={x(50)} y2={y(200)} className="kc-plot-goal" />
-      <line x1={x(0)} y1={y(30)} x2={x(50)} y2={y(180)} className="kc-plot-series" />
-      <line x1={x(quantity)} y1="42" x2={x(quantity)} y2="182" className="kc-plot-guide" />
-      <circle cx={x(quantity)} cy={y(quotes[0])} r="5" className="kc-plot-point" />
-      <rect x={x(quantity) - 4} y={y(quotes[1]) - 4} width="8" height="8" className="kc-plot-hollow" />
-      <text x="323" y={y(200) - 5} className="kc-plot-label">甲</text>
-      <text x="323" y={y(180) + 8} className="kc-plot-label">乙</text>
+      <line x1={x(0)} y1={y(30)} x2={x(50)} y2={y(180)} className="sk-series-b" />
+
+      {/* 固定交点 (30, 120) 标记 */}
+      <LuminousPoint cx={x(30)} cy={y(120)} r={4.5} variant="signal" />
+      <text x={x(30) - 8} y={y(120) - 10} textAnchor="end" className="sk-badge-signal sk-halo-label">交点 (30, 120)</text>
+
+      {/* 当前滑块位置引导线与双点 */}
+      <line x1={x(quantity)} y1={bounds.y0} x2={x(quantity)} y2={bounds.y1} className="kc-plot-guide sk-anim" />
+      <LuminousPoint cx={x(quantity)} cy={y(quotes[0])} r={5} variant="primary" />
+      <rect x={x(quantity) - 4.5} y={y(quotes[1]) - 4.5} width="9" height="9" rx="1.5" className="sk-point-b sk-anim" />
+
+      <text x={x(50) + 6} y={y(200) + 4} className="kc-plot-label sk-halo-label">甲</text>
+      <text x={x(50) + 6} y={y(180) + 4} className="kc-plot-label sk-halo-label">乙</text>
+
+      {hoverQ !== null && (
+        <CrosshairOverlay
+          x={x(hoverQ)}
+          y={y(hoverA)}
+          bounds={bounds}
+          viewW={viewW}
+          viewH={viewH}
+          title={'采购量 x = ' + hoverQ + ' 斤'}
+          lines={[
+            '甲：' + hoverA + ' 元',
+            '乙：' + hoverB + ' 元',
+            hoverA === hoverB ? '两家相等（交点）' : '差价：' + Math.abs(hoverA - hoverB) + ' 元',
+          ]}
+          dots={[
+            { x: x(hoverQ), y: y(hoverA), variant: 'primary', r: 4 },
+            { x: x(hoverQ), y: y(hoverB), variant: 'series-b', r: 4 },
+          ]}
+        />
+      )}
     </svg>
     <p className="demo-note" role="status">买 {quantity} 斤，甲 {quotes[0]} 元，乙 {quotes[1]} 元。{quotes[0] === quotes[1] ? '两家总价相同。' : quotes[0] < quotes[1] ? '甲总价更低。' : '乙总价更低。'}</p>
     <ul className="secondary-legend secondary-line-legend" aria-label="线型图例">
@@ -60,32 +247,142 @@ function PurchaseGraph({ quantity }) {
   </>
 }
 
+// ---------- 7：约束与可行解（预算与最低数量双约束） ----------
 function BudgetComparison({ budget }) {
   const plans = [
     { name: '甲', quantity: 26, price: 95 },
     { name: '乙', quantity: 30, price: 110 },
     { name: '丙', quantity: 36, price: 135 },
   ]
+  const viewW = 420
+  const viewH = 196
+  const x0 = 114
+  const x1 = 388
+  const y0 = 30
+  const y1 = 152
+  const rowH = 38
+  const maxPrice = 160
+  const px = (p) => x0 + clamp(p / maxPrice, 0, 1) * (x1 - x0)
+
+  const { svgRef, hover, handlers } = useSvgPointer(viewW, viewH, { x0: 10, x1: viewW - 10, y0, y1 })
+  const hoveredIdx = hover ? clamp(Math.floor((hover.sy - y0 - 4) / rowH), 0, plans.length - 1) : -1
+
   return <div className="secondary-comparison">
-    {plans.map(({ name, quantity, price }) => {
-      const conditions = [quantity >= 30, price <= budget]
-      return <div key={name}>
-        <span>{name} · {quantity} 份 · {price} 元 <b>{conditions.every(Boolean) ? '可行' : !conditions[0] ? '数量不足' : '超预算'}</b></span>
-        <div className="secondary-meter" aria-hidden="true"><i style={{ width: price / 160 * 100 + '%' }} /><em style={{ left: budget / 160 * 100 + '%' }} /></div>
-      </div>
-    })}
-    <p className="demo-note" role="status">预算 {budget} 元。数量至少为 30 的方案才可行。</p>
+    <svg
+      ref={svgRef}
+      viewBox={'0 0 ' + viewW + ' ' + viewH}
+      className="demo-svg sk-interactive"
+      role="img"
+      aria-label={'预算上限 ' + budget + ' 元，甲 26 份 95 元，乙 30 份 110 元，丙 36 份 135 元。'}
+      {...handlers}
+    >
+      {/* 可行预算区域柔和底色 */}
+      <rect x={x0} y={y0} width={Math.max(0, px(budget) - x0)} height={y1 - y0} className="sk-zone-tint sk-anim" />
+      <SketchGrid
+        x0={x0} x1={x1} y0={y0} y1={y1}
+        majorX={[0, 40, 80, 120, 160].map(px)}
+        minorX={[20, 60, 100, 140].map(px)}
+      />
+      <line x1={x0} x2={x0} y1={y0} y2={y1} className="sk-axis" />
+      <line x1={x0} x2={x1} y1={y1} y2={y1} className="sk-axis" />
+      {[0, 40, 80, 120, 160].map((v) => (
+        <text key={v} x={px(v)} y={y1 + 17} textAnchor="middle" className="kc-plot-label sk-tick-label">{v}</text>
+      ))}
+      <text x={x0} y="18" className="kc-plot-label sk-axis-title">方案（需 ≥ 30 份且 ≤ 预算）</text>
+      <text x={x1} y={viewH - 6} textAnchor="end" className="sk-axis-title">总价 / 元</text>
+
+      {plans.map(({ name, quantity, price }, idx) => {
+        const qtyOk = quantity >= 30
+        const priceOk = price <= budget
+        const feasible = qtyOk && priceOk
+        const status = feasible ? '可行' : !qtyOk ? '数量不足' : '超预算'
+        const cy = y0 + 22 + idx * rowH
+        const barH = 18
+        const barW = Math.max(4, px(price) - x0)
+        const fillClass = feasible ? 'sk-bar-fill' : !qtyOk ? 'sk-bar-fill-warn' : 'sk-bar-fill-err'
+        return (
+          <g key={name}>
+            {hoveredIdx === idx && (
+              <rect x={8} y={cy - barH / 2 - 5} width={viewW - 16} height={barH + 10} rx="7" className="sk-bar-row-hover" />
+            )}
+            <text x={x0 - 10} y={cy + 4} textAnchor="end" className="kc-plot-label">{name} · {quantity} 份</text>
+            <rect x={x0} y={cy - barH / 2} width={x1 - x0} height={barH} rx="5" className="sk-bar-track" />
+            <rect x={x0} y={cy - barH / 2} width={barW} height={barH} rx="5" className={fillClass + ' sk-anim'} />
+            <text
+              x={Math.min(x0 + barW + 7, x1 - 4)}
+              y={cy + 4}
+              textAnchor={x0 + barW + 74 > x1 ? 'end' : 'start'}
+              className="kc-plot-label sk-halo-label"
+            >
+              {price} 元 · {status}
+            </text>
+          </g>
+        )
+      })}
+
+      {/* 发光预算上限线 */}
+      <line x1={px(budget)} x2={px(budget)} y1={y0} y2={y1} className="sk-threshold-glow sk-anim" />
+      <line x1={px(budget)} x2={px(budget)} y1={y0} y2={y1} className="sk-threshold-line sk-anim" />
+      <text x={clamp(px(budget), x0 + 48, x1 - 48)} y="18" textAnchor="middle" className="sk-badge-signal sk-halo-label">
+        预算 {budget} 元
+      </text>
+
+      {hoveredIdx >= 0 && (() => {
+        const p = plans[hoveredIdx]
+        const cy = y0 + 22 + hoveredIdx * rowH
+        const qtyDiff = p.quantity - 30
+        const budgetDiff = budget - p.price
+        return (
+          <CrosshairOverlay
+            x={px(p.price)}
+            y={cy}
+            bounds={{ x0, x1, y0, y1 }}
+            viewW={viewW}
+            viewH={viewH}
+            title={'方案' + p.name + '（' + p.quantity + ' 份 / ' + p.price + ' 元）'}
+            lines={[
+              '数量约束：' + (qtyDiff >= 0 ? '满足（+' + qtyDiff + ' 份）' : '不足（少 ' + Math.abs(qtyDiff) + ' 份）'),
+              '预算约束：' + (budgetDiff >= 0 ? '满足（余 ' + budgetDiff + ' 元）' : '超支 ' + Math.abs(budgetDiff) + ' 元'),
+            ]}
+            dots={[{ x: px(p.price), y: cy, variant: p.quantity >= 30 && p.price <= budget ? 'primary' : 'signal' }]}
+            showHorizontal={false}
+          />
+        )
+      })()}
+    </svg>
+    <p className="demo-note" role="status">
+      预算 {budget} 元。数量至少为 30 的方案才可行：
+      {plans.map(({ name, quantity, price }) => name + '（' + (quantity >= 30 && price <= budget ? '可行' : quantity < 30 ? '数量不足' : '超预算') + '）').join('、')}。
+    </p>
     <p className="secondary-legend"><i aria-hidden="true" />虚线：当前预算上限 {budget} 元</p>
   </div>
 }
 
+// ---------- 8：周期和周期性 ----------
 function PeriodGraph({ interval, regular, onRegularChange }) {
   const heights = regular ? PERIOD_SAMPLES.regular : PERIOD_SAMPLES.irregular
   const peaks = observedPeaks(heights)
-  const peakText = '峰值在第 ' + peaks.join('、').replace(/、(\d+)$/, ' 和第 $1') + ' 小时'
-  const x = (hour) => 36 + hour * 18
-  const y = (height) => 164 - (height - 1) * 73
+  const peakText = '峰值在第 ' + peaks.join('、').replace(/、(d+)$/, ' 和第 $1') + ' 小时'
+
+  const viewW = 420
+  const viewH = 232
+  const bounds = { x0: 44, x1: 388, y0: 34, y1: 180 }
+  const x = (hour) => bounds.x0 + (hour / 16) * (bounds.x1 - bounds.x0)
+  const y = (height) => bounds.y1 - ((height - 1) / 2.2) * (bounds.y1 - bounds.y0)
   const secondMark = PERIOD_FIRST_MARK + interval
+
+  const polyPoints = heights.map((height, index) => x(index * PERIOD_STEP_HOURS) + ',' + y(height)).join(' ')
+  const { svgRef, hover, handlers } = useSvgPointer(viewW, viewH, bounds)
+
+  let hoverHour = null
+  let hoverHeight = null
+  if (hover) {
+    const rawHour = clamp(((hover.sx - bounds.x0) / (bounds.x1 - bounds.x0)) * 16, 0, 16)
+    const snappedIdx = clamp(Math.round(rawHour / PERIOD_STEP_HOURS), 0, heights.length - 1)
+    hoverHour = snappedIdx * PERIOD_STEP_HOURS
+    hoverHeight = heights[snappedIdx]
+  }
+
   return <>
     <div className="demo-controls" role="group" aria-label="选择变化规律">
       <button type="button" className={'btn btn-sm ' + (regular ? 'btn-primary' : 'btn-ghost')}
@@ -93,22 +390,92 @@ function PeriodGraph({ interval, regular, onRegularChange }) {
       <button type="button" className={'btn btn-sm ' + (!regular ? 'btn-primary' : 'btn-ghost')}
         aria-pressed={!regular} onClick={() => onRegularChange(false)}>不等间隔起伏</button>
     </div>
-    <svg viewBox="0 0 360 208" className="demo-svg" role="img"
-      aria-label={'模拟水位折线，' + peakText + '。标线相隔 ' + interval + ' 小时。'}>
-      <path d="M 36 24 V 164 H 330" className="kc-plot-axis" />
-      <text x="36" y="17" className="kc-plot-label">水位 / 米</text>
-      <text x="330" y="202" textAnchor="end" className="kc-plot-label">时间 / 小时</text>
-      {[1, 2, 3].map((height) => <text key={height} x="30" y={y(height) + 4} textAnchor="end" className="kc-plot-label">{height}</text>)}
-      <polyline points={heights.map((height, index) => x(index * PERIOD_STEP_HOURS) + ',' + y(height)).join(' ')} className="kc-plot-goal" />
-      {heights.map((height, index) => <g key={index}>
-        <circle cx={x(index * PERIOD_STEP_HOURS)} cy={y(height)} r="4" className="kc-plot-point" />
-        <text x={x(index * PERIOD_STEP_HOURS)} y="185" textAnchor="middle" className="kc-plot-label">{index * PERIOD_STEP_HOURS}</text>
-      </g>)}
-      {[PERIOD_FIRST_MARK, secondMark].map((time) => <line key={time} x1={x(time)} x2={x(time)} y1="24" y2="164" className="kc-plot-guide" />)}
+    <svg
+      ref={svgRef}
+      viewBox={'0 0 ' + viewW + ' ' + viewH}
+      className="demo-svg sk-interactive"
+      role="img"
+      aria-label={'模拟水位折线，' + peakText + '。标线相隔 ' + interval + ' 小时。'}
+      {...handlers}
+    >
+      <SketchGrid
+        x0={bounds.x0} x1={bounds.x1} y0={bounds.y0} y1={bounds.y1}
+        majorX={[0, 4, 8, 12, 16].map(x)}
+        minorX={[2, 6, 10, 14].map(x)}
+        majorY={[1, 2, 3].map(y)}
+        minorY={[1.5, 2.5].map(y)}
+      />
+      {/* 两条标线间的周期跨度柔和区段 */}
+      <rect
+        x={x(PERIOD_FIRST_MARK)}
+        y={bounds.y0}
+        width={Math.max(0, x(secondMark) - x(PERIOD_FIRST_MARK))}
+        height={bounds.y1 - bounds.y0}
+        className="sk-zone-signal sk-anim"
+      />
+      <path d={'M ' + bounds.x0 + ' ' + bounds.y0 + ' V ' + bounds.y1 + ' H ' + bounds.x1} className="kc-plot-axis sk-axis" />
+      <text x={bounds.x0} y="19" className="kc-plot-label sk-axis-title">水位 / 米</text>
+      <text x={bounds.x1} y="222" textAnchor="end" className="kc-plot-label sk-axis-title">时间 / 小时</text>
+      {[1, 2, 3].map((height) => (
+        <text key={height} x={bounds.x0 - 8} y={y(height) + 4} textAnchor="end" className="kc-plot-label sk-tick-label">{height}</text>
+      ))}
+
+      {/* 发光底层 + 折线 */}
+      <polyline points={polyPoints} className="sk-curve-glow" />
+      <polyline points={polyPoints} className="kc-plot-goal" />
+
+      {/* 标线与跨度标签 */}
+      <line x1={x(PERIOD_FIRST_MARK)} x2={x(PERIOD_FIRST_MARK)} y1={bounds.y0} y2={bounds.y1} className="kc-plot-guide" />
+      <line x1={x(secondMark)} x2={x(secondMark)} y1={bounds.y0} y2={bounds.y1} className="sk-threshold-glow sk-anim" />
+      <line x1={x(secondMark)} x2={x(secondMark)} y1={bounds.y0} y2={bounds.y1} className="sk-threshold-line sk-anim" />
+      <text
+        x={(x(PERIOD_FIRST_MARK) + x(secondMark)) / 2}
+        y={bounds.y0 - 8}
+        textAnchor="middle"
+        className="sk-badge-signal sk-halo-label"
+      >
+        间隔 Δt = {interval} 小时
+      </text>
+
+      {heights.map((height, index) => {
+        const hour = index * PERIOD_STEP_HOURS
+        const isPeak = peaks.includes(hour)
+        return (
+          <g key={index}>
+            {isPeak ? (
+              <LuminousPoint cx={x(hour)} cy={y(height)} r={4.5} variant="signal" />
+            ) : (
+              <circle cx={x(hour)} cy={y(height)} r="3.8" className="kc-plot-point" />
+            )}
+            <text x={x(hour)} y="201" textAnchor="middle" className="kc-plot-label sk-tick-label">{hour}</text>
+          </g>
+        )
+      })}
+
+      {hoverHour !== null && (
+        <CrosshairOverlay
+          x={x(hoverHour)}
+          y={y(hoverHeight)}
+          bounds={bounds}
+          viewW={viewW}
+          viewH={viewH}
+          title={'第 ' + hoverHour + ' 小时'}
+          lines={[
+            '水位：' + fmtNum(hoverHeight) + ' 米',
+            peaks.includes(hoverHour) ? '当前为观测峰值' : '距首峰：' + (hoverHour - PERIOD_FIRST_MARK) + ' 小时',
+          ]}
+          dots={[{ x: x(hoverHour), y: y(hoverHeight), variant: peaks.includes(hoverHour) ? 'signal' : 'primary', r: 4.5 }]}
+        />
+      )}
     </svg>
     <p className="demo-note" role="status">标线相隔 {interval} 小时。{regular
       ? interval === 8 ? '两条标线对齐相邻的两个观测峰。' : '第二条标线尚未对齐下一个观测峰。'
       : describeSecondMark(heights, secondMark)}</p>
+    <ul className="secondary-legend secondary-line-legend" aria-label="图例">
+      <li><i className="secondary-line-solid" aria-hidden="true" />实线：模拟水位变化</li>
+      <li><i className="secondary-v5-key secondary-v5-key-picked" aria-hidden="true" />橙色点：观测波峰</li>
+      <li><i className="secondary-v5-key secondary-v5-key-curpeak" aria-hidden="true" />橙色虚线：第二条标线（第 {secondMark} 时）</li>
+    </ul>
   </>
 }
 
@@ -117,51 +484,165 @@ function PeriodDemo({ value, view, setView }) {
   return <PeriodGraph interval={value} regular={regular} onRegularChange={(next) => setView({ ...view, regular: next })} />
 }
 
-
-const fmtNum = (value) => String(Math.round(value * 100) / 100)
-
+// ---------- 4：分段计费与转折点 ----------
 function TieredPricingDemo({ value }) {
   const cost = tieredCost(value)
-  const x = (usage) => 40 + usage * 7.2
-  const y = (price) => 176 - price * 1.15
+  const viewW = 420
+  const viewH = 240
+  const bounds = { x0: 48, x1: 390, y0: 28, y1: 192 }
+  const x = (usage) => bounds.x0 + (usage / 40) * (bounds.x1 - bounds.x0)
+  const y = (price) => bounds.y1 - (price / 160) * (bounds.y1 - bounds.y0)
   const points = [0, TIERED.breakPoint, 40].map((usage) => x(usage) + ',' + y(tieredCost(usage).total)).join(' ')
+  const breakCost = tieredCost(TIERED.breakPoint).total
+
+  const { svgRef, hover, handlers } = useSvgPointer(viewW, viewH, bounds)
+  const hoverUsage = hover ? clamp(Math.round(((hover.sx - bounds.x0) / (bounds.x1 - bounds.x0)) * 40), 0, 40) : null
+  const hoverCost = hoverUsage !== null ? tieredCost(hoverUsage) : null
+
   return <>
-    <svg viewBox="0 0 360 210" className="demo-svg" role="img"
-      aria-label={'用水量 ' + value + ' 吨，总价 ' + fmtNum(cost.total) + ' 元。转折点在 20 吨。'}>
-      <path d="M 40 20 V 176 H 340" className="kc-plot-axis" />
-      <text x="40" y="14" className="kc-plot-label">总价 / 元</text>
-      <text x="340" y="204" textAnchor="end" className="kc-plot-label">用水量 / 吨</text>
-      {[0, 10, 20, 30, 40].map((usage) => <text key={usage} x={x(usage)} y="194" textAnchor="middle" className="kc-plot-label">{usage}</text>)}
-      {[0, 50, 100, 150].map((price) => <text key={price} x="34" y={y(price) + 4} textAnchor="end" className="kc-plot-label">{price}</text>)}
-      <line x1={x(TIERED.breakPoint)} x2={x(TIERED.breakPoint)} y1="24" y2="176" className="kc-plot-guide" />
-      <text x={x(TIERED.breakPoint) + 4} y="34" className="kc-plot-label">转折点 20 吨</text>
+    <svg
+      ref={svgRef}
+      viewBox={'0 0 ' + viewW + ' ' + viewH}
+      className="demo-svg sk-interactive"
+      role="img"
+      aria-label={'用水量 ' + value + ' 吨，总价 ' + fmtNum(cost.total) + ' 元。转折点在 20 吨。'}
+      {...handlers}
+    >
+      {/* 第二档计费区间柔和着色 */}
+      <rect
+        x={x(TIERED.breakPoint)}
+        y={bounds.y0}
+        width={x(40) - x(TIERED.breakPoint)}
+        height={bounds.y1 - bounds.y0}
+        className="sk-zone-signal"
+      />
+      <SketchGrid
+        x0={bounds.x0} x1={bounds.x1} y0={bounds.y0} y1={bounds.y1}
+        majorX={[0, 10, 20, 30, 40].map(x)}
+        minorX={[5, 15, 25, 35].map(x)}
+        majorY={[0, 50, 100, 150].map(y)}
+        minorY={[25, 75, 125].map(y)}
+      />
+      <path d={'M ' + bounds.x0 + ' ' + bounds.y0 + ' V ' + bounds.y1 + ' H ' + bounds.x1} className="kc-plot-axis sk-axis" />
+      <text x={bounds.x0} y="18" className="kc-plot-label sk-axis-title">总价 / 元</text>
+      <text x={bounds.x1} y="230" textAnchor="end" className="kc-plot-label sk-axis-title">用水量 / 吨</text>
+      {[0, 10, 20, 30, 40].map((usage) => (
+        <text key={usage} x={x(usage)} y="211" textAnchor="middle" className="kc-plot-label sk-tick-label">{usage}</text>
+      ))}
+      {[0, 50, 100, 150].map((price) => (
+        <text key={price} x={bounds.x0 - 8} y={y(price) + 4} textAnchor="end" className="kc-plot-label sk-tick-label">{price}</text>
+      ))}
+
+      {/* 转折点引导线与标记 */}
+      <line x1={x(TIERED.breakPoint)} x2={x(TIERED.breakPoint)} y1={bounds.y0} y2={bounds.y1} className="sk-threshold-glow" />
+      <line x1={x(TIERED.breakPoint)} x2={x(TIERED.breakPoint)} y1={bounds.y0} y2={bounds.y1} className="sk-threshold-line" />
+      <text x={x(TIERED.breakPoint) + 6} y={bounds.y0 + 14} className="sk-badge-signal sk-halo-label">转折点 20 吨（第二档起）</text>
+
+      {/* 发光底层 + 分段折线 */}
+      <polyline points={points} className="sk-curve-glow" />
       <polyline points={points} className="kc-plot-goal" />
-      <circle cx={x(value)} cy={y(cost.total)} r="5" className="kc-plot-point" />
+      <LuminousPoint cx={x(TIERED.breakPoint)} cy={y(breakCost)} r={4.2} variant="signal" />
+      <LuminousPoint cx={x(value)} cy={y(cost.total)} r={5.2} variant="primary" />
+
+      {hoverUsage !== null && hoverCost && (
+        <CrosshairOverlay
+          x={x(hoverUsage)}
+          y={y(hoverCost.total)}
+          bounds={bounds}
+          viewW={viewW}
+          viewH={viewH}
+          title={'用水量 ' + hoverUsage + ' 吨'}
+          lines={[
+            '总价：' + fmtNum(hoverCost.total) + ' 元',
+            hoverUsage <= TIERED.breakPoint
+              ? '一档单价：' + TIERED.firstPrice + ' 元/吨'
+              : '超出 ' + fmtNum(hoverCost.later) + ' 吨按 ' + TIERED.laterPrice + ' 元/吨',
+          ]}
+          dots={[{ x: x(hoverUsage), y: y(hoverCost.total), variant: 'primary', r: 4.5 }]}
+        />
+      )}
     </svg>
     <p className="demo-note" role="status">用水 {value} 吨：前 {fmtNum(cost.first)} 吨 × {TIERED.firstPrice} 元 = {fmtNum(cost.firstCost)} 元{cost.later > 0 ? '，超出的 ' + fmtNum(cost.later) + ' 吨 × ' + TIERED.laterPrice + ' 元 = ' + fmtNum(cost.laterCost) + ' 元' : ''}，总价 {fmtNum(cost.total)} 元。</p>
+    <ul className="secondary-legend secondary-line-legend" aria-label="图例">
+      <li><i className="secondary-line-solid" aria-hidden="true" />折线：分段总价曲线</li>
+      <li><i className="secondary-v5-key secondary-v5-key-curpeak" aria-hidden="true" />虚线：20 吨单价转折点</li>
+    </ul>
   </>
 }
 
+// ---------- 10：线性增长与指数增长 ----------
 function GrowthCompareDemo({ value }) {
-  const x = (month) => 40 + month * 12
-  const y = (amount) => 180 - amount * 0.05
+  const viewW = 420
+  const viewH = 242
+  const bounds = { x0: 52, x1: 392, y0: 28, y1: 196 }
+  const x = (month) => bounds.x0 + (month / 24) * (bounds.x1 - bounds.x0)
+  const y = (amount) => bounds.y1 - (amount / 3200) * (bounds.y1 - bounds.y0)
   const months = Array.from({ length: 25 }, (_, i) => i)
   const line = (fn) => months.map((m) => x(m) + ',' + y(fn(m))).join(' ')
   const linear = linearValue(value)
   const exponential = exponentialValue(value)
+
+  const { svgRef, hover, handlers } = useSvgPointer(viewW, viewH, bounds)
+  const hoverMonth = hover ? clamp(Math.round(((hover.sx - bounds.x0) / (bounds.x1 - bounds.x0)) * 24), 0, 24) : null
+  const hoverLin = hoverMonth !== null ? linearValue(hoverMonth) : null
+  const hoverExp = hoverMonth !== null ? exponentialValue(hoverMonth) : null
+
   return <>
-    <svg viewBox="0 0 360 214" className="demo-svg" role="img"
-      aria-label={'第 ' + value + ' 个月，线性增长 ' + fmtNum(linear) + '，指数增长 ' + fmtNum(exponential) + '。'}>
-      <path d="M 40 20 V 180 H 340" className="kc-plot-axis" />
-      <text x="40" y="14" className="kc-plot-label">数量</text>
-      <text x="340" y="208" textAnchor="end" className="kc-plot-label">时间 / 月</text>
-      {[0, 6, 12, 18, 24].map((m) => <text key={m} x={x(m)} y="198" textAnchor="middle" className="kc-plot-label">{m}</text>)}
-      {[0, 1000, 2000, 3000].map((v) => <text key={v} x="34" y={y(v) + 4} textAnchor="end" className="kc-plot-label">{v}</text>)}
+    <svg
+      ref={svgRef}
+      viewBox={'0 0 ' + viewW + ' ' + viewH}
+      className="demo-svg sk-interactive"
+      role="img"
+      aria-label={'第 ' + value + ' 个月，线性增长 ' + fmtNum(linear) + '，指数增长 ' + fmtNum(exponential) + '。'}
+      {...handlers}
+    >
+      <SketchGrid
+        x0={bounds.x0} x1={bounds.x1} y0={bounds.y0} y1={bounds.y1}
+        majorX={[0, 6, 12, 18, 24].map(x)}
+        minorX={[3, 9, 15, 21].map(x)}
+        majorY={[0, 1000, 2000, 3000].map(y)}
+        minorY={[500, 1500, 2500].map(y)}
+      />
+      <path d={'M ' + bounds.x0 + ' ' + bounds.y0 + ' V ' + bounds.y1 + ' H ' + bounds.x1} className="kc-plot-axis sk-axis" />
+      <text x={bounds.x0} y="18" className="kc-plot-label sk-axis-title">数量</text>
+      <text x={bounds.x1} y="232" textAnchor="end" className="kc-plot-label sk-axis-title">时间 / 月</text>
+      {[0, 6, 12, 18, 24].map((m) => (
+        <text key={m} x={x(m)} y="214" textAnchor="middle" className="kc-plot-label sk-tick-label">{m}</text>
+      ))}
+      {[0, 1000, 2000, 3000].map((v) => (
+        <text key={v} x={bounds.x0 - 8} y={y(v) + 4} textAnchor="end" className="kc-plot-label sk-tick-label">{v}</text>
+      ))}
+
+      {/* 发光底层 + 双增长曲线 */}
+      <polyline points={line(linearValue)} className="sk-curve-glow" />
       <polyline points={line(linearValue)} className="kc-plot-goal" />
-      <polyline points={line(exponentialValue)} className="kc-plot-series" />
-      <line x1={x(value)} x2={x(value)} y1="20" y2="180" className="kc-plot-guide" />
-      <circle cx={x(value)} cy={y(linear)} r="5" className="kc-plot-point" />
-      <rect x={x(value) - 4} y={y(exponential) - 4} width="8" height="8" className="kc-plot-hollow" />
+      <polyline points={line(exponentialValue)} className="sk-curve-glow-b" />
+      <polyline points={line(exponentialValue)} className="sk-series-b" />
+
+      {/* 当前滑块引导线与双点 */}
+      <line x1={x(value)} x2={x(value)} y1={bounds.y0} y2={bounds.y1} className="kc-plot-guide sk-anim" />
+      <LuminousPoint cx={x(value)} cy={y(linear)} r={5} variant="primary" />
+      <rect x={x(value) - 4.5} y={y(exponential) - 4.5} width="9" height="9" rx="1.5" className="sk-point-b sk-anim" />
+
+      {hoverMonth !== null && (
+        <CrosshairOverlay
+          x={x(hoverMonth)}
+          y={y(hoverExp)}
+          bounds={bounds}
+          viewW={viewW}
+          viewH={viewH}
+          title={'第 ' + hoverMonth + ' 个月'}
+          lines={[
+            '方案甲（线性）：' + fmtNum(hoverLin),
+            '方案乙（指数）：' + fmtNum(hoverExp),
+            '乙减甲：' + (hoverExp - hoverLin >= 0 ? '+' : '') + fmtNum(hoverExp - hoverLin),
+          ]}
+          dots={[
+            { x: x(hoverMonth), y: y(hoverLin), variant: 'primary', r: 4 },
+            { x: x(hoverMonth), y: y(hoverExp), variant: 'series-b', r: 4 },
+          ]}
+        />
+      )}
     </svg>
     <ul className="secondary-legend secondary-line-legend" aria-label="线型图例">
       <li><i className="secondary-line-solid" aria-hidden="true" />实线：方案甲，线性增长（圆点）</li>
@@ -185,48 +666,6 @@ export const DEMO_COMPONENTS = {
   'periodic-phase': PeriodicPhaseDemo,
 }
 
-
-// v5 新卡的局部样式。颜色只用主题变量，随深浅色主题切换。
-const V5_STYLE = `
-.secondary-v5-svg .secondary-v5-gridline { stroke: var(--border-strong); stroke-width: 1; fill: none; }
-.secondary-v5-svg .secondary-v5-small { fill: var(--muted); font-size: 11.5px; }
-.secondary-v5-scaled { stroke: var(--primary-strong); stroke-width: 2.5; fill-opacity: 1; }
-.secondary-v5-original { fill: color-mix(in srgb, var(--signal) 14%, transparent); stroke: var(--signal); stroke-width: 2; stroke-dasharray: 6 4; }
-.secondary-v5-door { stroke: var(--surface); stroke-width: 4; }
-.secondary-v5-bar-length { fill: var(--primary-strong); }
-.secondary-v5-bar-area { fill: var(--signal); }
-.secondary-v5-swatch { border-top: 2.5px solid var(--primary-strong) !important; }
-.secondary-v5-walk { fill: color-mix(in srgb, var(--primary) 22%, var(--surface)); stroke: var(--primary); stroke-width: 1; }
-.secondary-v5-walk-dot { fill: var(--primary-strong); }
-.secondary-v5-other { fill: var(--surface-2); stroke: var(--border-strong); stroke-width: 1; }
-.secondary-v5-picked { fill: none; stroke: var(--signal); stroke-width: 2.5; }
-.secondary-v5-key { width: 14px !important; height: 14px !important; border-radius: 4px; border: 1px solid var(--border-strong); }
-.secondary-v5-key-walk { background: color-mix(in srgb, var(--primary) 35%, var(--surface)); }
-.secondary-v5-key-other { background: var(--surface-2); }
-.secondary-v5-key-picked { background: transparent; border: 2.5px solid var(--signal) !important; }
-.secondary-v5-key-feasible { background: color-mix(in srgb, var(--primary) 18%, var(--surface)); }
-.secondary-v5-key-objective { border-top: 2.5px solid var(--signal) !important; height: 0 !important; border-radius: 0; width: 26px !important; }
-.secondary-v5-key-overlay { border-top: 2.5px dotted var(--fg) !important; height: 0 !important; border-radius: 0; width: 26px !important; }
-.secondary-v5-feasible { fill: color-mix(in srgb, var(--primary) 14%, var(--surface)); stroke: none; }
-.secondary-v5-hatch { stroke: color-mix(in srgb, var(--primary) 35%, transparent); stroke-width: 1.2; }
-.secondary-v5-constraint-a { stroke: var(--muted); stroke-width: 1.6; }
-.secondary-v5-constraint-b { stroke: var(--muted); stroke-width: 1.6; stroke-dasharray: 6 4; }
-.secondary-v5-pareto { fill: none; stroke: var(--primary-strong); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
-.secondary-v5-objective { stroke: var(--signal); stroke-width: 2.5; }
-.secondary-v5-best { fill: var(--signal); stroke: var(--surface); stroke-width: 2; }
-.secondary-v5-infeasible { stroke: var(--err); stroke-width: 2.5; fill: none; }
-.secondary-v5-overlay { fill: none; stroke: var(--fg); stroke-width: 2; stroke-dasharray: 2 4; }
-.secondary-v5-key-refpeak { border-left: 2px dashed var(--muted) !important; border-top: 0 !important; width: 0 !important; border-radius: 0; }
-.secondary-v5-key-curpeak { border-left: 2px dashed var(--signal) !important; border-top: 0 !important; width: 0 !important; border-radius: 0; }
-.secondary-v5-peak-guide { stroke: var(--signal); stroke-width: 1.6; stroke-dasharray: 4 4; }
-.secondary-v5-table-wrap { margin-top: 10px; overflow-x: auto; }
-.secondary-v5-table { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--fg); font-variant-numeric: tabular-nums; }
-.secondary-v5-table caption { text-align: left; color: var(--muted); font-size: 12.5px; margin-bottom: 4px; }
-.secondary-v5-table th, .secondary-v5-table td { border-bottom: 1px solid var(--border); padding: 5px 8px; text-align: left; font-weight: 500; }
-.secondary-v5-table thead th { color: var(--muted); font-weight: 600; }
-.secondary-v5-controls b { min-width: 44px; }
-`
-
 export function CardExample({ card }) {
   const [option, setOption] = useState(0)
   const [value, setValue] = useState(card.control?.initial)
@@ -240,7 +679,6 @@ export function CardExample({ card }) {
     setView({})
   }
   return <div className="demo secondary-demo" data-demo={card.demo}>
-    {V5_STYLE && card.demo && ['ratio-scale', 'sample-bias', 'optimization-tradeoff', 'periodic-phase'].includes(card.demo) && <style>{V5_STYLE}</style>}
     {card.options && <div className="demo-controls" role="group" aria-label={card.activity}>
       {card.options.map((label, index) => (
         <button key={label} type="button" aria-pressed={option === index}
