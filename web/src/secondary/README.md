@@ -1,9 +1,10 @@
 # 中学知识卡模块说明（给组员）
 
-中学板块目前有 8 张互动知识卡（初中 4 张、高中 4 张）和 2 个课堂案例（初中「班级秋游水果采购」、高中「港口潮汐与赶海活动」）。
+中学板块目前有 8 张互动知识卡（初中 4 张、高中 4 张）和 4 个课堂案例（初中「班级秋游水果采购」「阶梯水费与家庭节水方案」，高中「港口潮汐与赶海活动」「校园科普推文阅读量增长预测」）。
 
 - 知识卡目录：`#/secondary`；单张卡：`#/secondary/<卡片 id>`
 - 课堂案例列表：`#/secondary/cases`；单个案例：`#/secondary/cases/<案例 id>?step=<1–5>`
+- 任务链接：`#/secondary/cases/<案例 id>?v=<版本>&step=<1–5>`，打开后照常恢复学生本机已有的草稿；版本不同时给出提示，不清空草稿。
 - 案例右侧「关联知识卡」可直接展开阅读；仍可打开完整知识卡。高中潮汐案例在第 2 步直接展示原始观测，第 3 步可按需展开。
 
 从案例打开的知识卡：`#/secondary/<卡片 id>?from=case:<案例 id>&step=<n>`，阅读页会显示「返回课堂案例」
@@ -109,3 +110,15 @@ MMG_BROWSER_CHANNEL=chrome npx playwright test --config playwright.config.js \
 ```
 
 `tests/secondary-catalog.test.js` 检查：id 唯一且格式合法、学段只能是 junior / senior、必填字段非空、互动配置完整、每张卡的 demo 已登记且没有无人使用的示例、组件表与登记表一致、不含「猜一猜」「猜测」、周期卡不等间隔反馈不替学生下结论、收藏与「上次看到」在存储抛错或不可用时安全退化。
+
+## v4：可选 AI 追问、课堂工具与两个新案例
+
+- `web/src/secondary/workbench/aiScaffold.js`：可选 AI 追问的纯函数部分。模式开关存在 `mmg_secondary_ai_scaffold_v1`，默认「只用静态提示」，不会自动调用模型。`buildFollowUpPayload` 只组织当前环节、已审核的任务摘要和学生确认发送的摘录（最多 200 字）；`validateAiFollowUp` 在展示前检查回复，只接受 1–2 条简短的引导问题或核验建议，直接代答、给出计算结果或结论的回复会被拦下；`resolveFollowUpResult` 在未配置模型、超时、请求失败或回复被拦下时回退到本步静态提示并说明原因。
+- `web/src/secondary/workbench/AiFollowUp.jsx`：每个环节下方的提示方式切换、发送前确认和只读结果。请求走现有 `/api/chat` 与「模型设置」中的 BYOK 配置。AI 输出不写入学生草稿，不改变参数和计算，也不影响完成状态。
+- `web/src/secondary/workbench/taskLink.js`：任务链接的生成、完整地址和版本比较。
+- `web/src/secondary/workbench/PrintWorksheet.jsx`：可打印的 A4 课堂任务单，包含情境、案例条件、原始数据、按初始参数绘制的图和五个环节的书写框。只在打印时挂载（点击「打印任务单」或浏览器触发打印），打印样式在 `workbench.css` 的 `@media print` 中。
+- 投屏模式：案例页顶部「投屏模式」，放大字号、图表和数据表，隐藏侧栏和右侧案例条件；按 Esc 或点击「退出投屏」恢复。
+- 新案例 `junior-water`（初中·阶梯水费与家庭节水方案）：三档阶梯水价，6 个月家庭用水量，5 月、6 月留作对照；分段水费图标出 18 吨、30 吨转折点、当前用水量和节水后用水量；读数给出各阶梯用量、月水费、平均每吨水费和所在阶梯单价。关联「分段计费与转折点」「一次函数与图像交点」「变量与单位」。
+- 新案例 `senior-growth`（高中·校园科普推文阅读量增长预测）：0–10 小时共 6 个累计阅读量记录，第 8、10 小时留作检验；同时绘制线性模型与指数模型，列出两个模型的「预测减观测」，查看时刻超出 10 小时时标为外推。关联「线性增长与指数增长」「估计值、实测值与误差」「误差与阈值判断」。
+- 两个新案例都带原始数据展示、五个环节静态提示、修订记录和课堂小报告读数。案例数据里的 `version` 用于任务链接。
+- 检查：`node --test tests/secondary-v4.test.js`；浏览器测试 `tests/browser/secondary-v4.smoke.js`。`tests/secondary-workbench.test.js` 与 `tests/browser/secondary-v3.smoke.js` 中案例数量的断言分别由初高中各 1 个改为各 2 个、由 2 个改为 4 个，原因是 v4 新增了两个案例。

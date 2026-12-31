@@ -29,13 +29,13 @@ function throwingStorage() {
   return { getItem: fail, setItem: fail, removeItem: fail }
 }
 
-test('课堂案例 id 唯一，初中与高中各一个，五个环节与设计稿一致', () => {
+test('课堂案例 id 唯一，初中与高中各两个（v4 新增两个案例），五个环节与设计稿一致', () => {
   const ids = SECONDARY_CASES.map((item) => item.id)
   assert.equal(new Set(ids).size, ids.length)
   for (const id of ids) assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/)
   for (const item of SECONDARY_CASES) assert.ok(['junior', 'senior'].includes(item.level), item.id)
-  assert.equal(SECONDARY_CASES.filter((item) => item.level === 'junior').length, 1)
-  assert.equal(SECONDARY_CASES.filter((item) => item.level === 'senior').length, 1)
+  assert.equal(SECONDARY_CASES.filter((item) => item.level === 'junior').length, 2)
+  assert.equal(SECONDARY_CASES.filter((item) => item.level === 'senior').length, 2)
   assert.deepEqual(CASE_STEPS.map((step) => step.title), ['实际问题', '抽象成数学问题', '建立模型', '模型求解', '回到实际'])
   assert.equal(findSecondaryCase('missing'), null)
 })

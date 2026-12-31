@@ -16,6 +16,6 @@ export default function SecondarySection() {
     }
   }, [])
   if (route.kind === 'case-list') return <CaseList />
-  if (route.kind === 'case') return <CaseWorkbench key={route.caseId} caseId={route.caseId} stepFromHash={route.step} />
+  if (route.kind === 'case') return <CaseWorkbench key={route.caseId} caseId={route.caseId} stepFromHash={route.step} versionFromHash={route.version} />
   return <SecondaryCards />
 }

@@ -1,19 +1,34 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { SECONDARY_CASES, CASE_STEPS, findSecondaryCase } from './cases.js'
 import { caseDraftProgress, draftKey, loadCaseDraft, saveCaseDraft, clearCaseDraft, emptyDraft, buildCaseReport, readStoredCaseDraft, parseStoredCaseDraft, sameCaseContent } from './draft.js'
-import { PurchaseChart, PurchaseReadings, TideChart, TideReadings } from './charts.jsx'
+import { PurchaseChart, PurchaseReadings, TideChart, TideReadings, WaterChart, WaterReadings, GrowthChart, GrowthReadings } from './charts.jsx'
 import { findSecondaryCard, levelLabel } from '../catalog.js'
 import RevisionHistory from './RevisionHistory.jsx'
 import CaseObservations from './CaseObservations.jsx'
 import { InitialParameters, PreviousAnalysis } from './ModelPreparation.jsx'
 import { applyDraftPatch, reviewChanges, upstreamSnapshot } from './revisions.js'
 import { CASE_STEP_HINTS } from './stepHints.js'
+import AiFollowUp from './AiFollowUp.jsx'
+import PrintWorksheet from './PrintWorksheet.jsx'
+import { absoluteTaskLink, caseVersion, taskLinkVersionStatus } from './taskLink.js'
 import './workbench.css'
+
+export const CASE_CHARTS = {
+  purchase: { Chart: PurchaseChart, Readings: PurchaseReadings },
+  tide: { Chart: TideChart, Readings: TideReadings },
+  water: { Chart: WaterChart, Readings: WaterReadings },
+  growth: { Chart: GrowthChart, Readings: GrowthReadings },
+}
 
 const fmt = (value) => (Number.isFinite(value) ? String(Math.round(value * 100) / 100) : '—')
 
-export function caseHref(caseId, step) {
-  return '#/secondary/cases/' + caseId + (Number.isInteger(step) ? '?step=' + (step + 1) : '')
+export function caseHref(caseId, step, version) {
+  const params = new URLSearchParams()
+  if (version) params.set('v', version)
+  if (Number.isInteger(step)) params.set('step', String(step + 1))
+  const query = params.toString()
+  return '#/secondary/cases/' + caseId + (query ? '?' + query : '')
 }
 
 export function cardFromCaseHref(cardId, caseId, step) {
@@ -65,14 +80,14 @@ export function CaseList() {
   </section>
 }
 
-function ManualCalculation({ value, onChange, tide }) {
+function ManualCalculation({ value, onChange, tide, placeholder }) {
   const [open, setOpen] = useState(() => Boolean(value))
   return <details className="scw-manual" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
     <summary>手算与读图记录（选填）</summary>
     <label className="scw-field">
       <span className="scw-manual-label">我的计算过程或读图说明</span>
       <textarea rows={4} value={value || ''} onChange={(e) => onChange(e.target.value)}
-        placeholder={tide ? '写下代入的参数和时刻、计算过程，以及从图中读到的内容。' : '写下所用的采购数量、计算过程，以及计算结果与预算的比较。'} />
+        placeholder={placeholder || (tide ? '写下代入的参数和时刻、计算过程，以及从图中读到的内容。' : '写下所用的采购数量、计算过程，以及计算结果与预算的比较。')} />
     </label>
     <p className="scw-source">这里记录你自己的计算过程，会保存在本机草稿和课堂小报告中。</p>
   </details>
@@ -110,7 +125,7 @@ function toggle(list, id) {
   return list.includes(id) ? list.filter((item) => item !== id) : [...list, id]
 }
 
-export function CaseWorkbench({ caseId, stepFromHash }) {
+export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null }) {
   const caseData = findSecondaryCase(caseId)
   const [draft, setDraft] = useState(() => (caseData ? loadCaseDraft(caseData) : null))
   const [saved, setSaved] = useState(true)
@@ -119,6 +134,9 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
   const [conflict, setConflict] = useState(null)
   const [confirmChoice, setConfirmChoice] = useState(null)
   const [externalVersion, setExternalVersion] = useState(0)
+  const [projection, setProjection] = useState(false)
+  const [linkNotice, setLinkNotice] = useState('')
+  const [printPreview, setPrintPreview] = useState(false)
   const loadedCase = useRef(caseId)
   const heading = useRef(null)
   const sync = useRef(null)
@@ -269,13 +287,41 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
 
   const report = useMemo(() => (caseData && draft ? buildCaseReport(caseData, { ...draft, step }) : ''), [caseData, draft, step])
 
+  // 通过浏览器菜单或快捷键打印时，同样在打印前挂载任务单，打印结束后移除。
+  useEffect(() => {
+    const before = () => flushSync(() => setPrintPreview(true))
+    const after = () => setPrintPreview(false)
+    addEventListener('beforeprint', before)
+    addEventListener('afterprint', after)
+    return () => {
+      removeEventListener('beforeprint', before)
+      removeEventListener('afterprint', after)
+    }
+  }, [])
+
+  // 投屏模式：给页面根节点加标记以隐藏侧栏等次要界面；Esc 退出。离开案例页时恢复。
+  useEffect(() => {
+    const root = document.documentElement
+    if (projection) root.setAttribute('data-scw-projection', 'on')
+    else root.removeAttribute('data-scw-projection')
+    if (!projection) return undefined
+    const onKey = (event) => {
+      if (event.key === 'Escape') setProjection(false)
+    }
+    addEventListener('keydown', onKey)
+    return () => {
+      removeEventListener('keydown', onKey)
+      root.removeAttribute('data-scw-projection')
+    }
+  }, [projection])
+
   if (!caseData) return <CaseList />
 
   const update = (patch) => setDraft((current) => applyDraftPatch(current, patch))
   const goStep = (next) => {
     setStep(next)
     update({ step: next })
-    history.replaceState(history.state, '', caseHref(caseData.id, next))
+    history.replaceState(history.state, '', caseHref(caseData.id, next, versionFromHash))
   }
   const setParam = (id, value) => setDraft((current) => applyDraftPatch(current, { params: { ...current.params, [id]: value } }))
   const pendingReview = reviewChanges(caseData, draft)
@@ -319,7 +365,7 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
       setDraft(external)
       setStep(nextStep)
       setExternalVersion((value) => value + 1)
-      history.replaceState(history.state, '', caseHref(caseData.id, nextStep))
+      history.replaceState(history.state, '', caseHref(caseData.id, nextStep, versionFromHash))
       setSaved(true)
       setNotice('已载入另一个页面保存的草稿。')
     } else {
@@ -353,17 +399,48 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
     setStep(0)
     setConfirmClear(false)
     setNotice('本案草稿已清空。')
-    history.replaceState(history.state, '', caseHref(caseData.id, 0))
+    history.replaceState(history.state, '', caseHref(caseData.id, 0, versionFromHash))
   }
 
   const stepInfo = CASE_STEPS[step]
-  const Chart = caseData.chart === 'purchase' ? PurchaseChart : TideChart
-  const Readings = caseData.chart === 'purchase' ? PurchaseReadings : TideReadings
 
-  return <section className="scw" aria-labelledby="scw-title">
+  const { Chart, Readings } = CASE_CHARTS[caseData.chart] || CASE_CHARTS.tide
+  const versionStatus = taskLinkVersionStatus(caseData, versionFromHash)
+
+  async function copyTaskLink() {
+    const url = absoluteTaskLink(caseData, step)
+    try {
+      await navigator.clipboard.writeText(url)
+      setLinkNotice('任务链接已复制：' + url)
+    } catch {
+      setLinkNotice('浏览器没有允许复制，可以手动复制这个任务链接：' + url)
+    }
+  }
+
+  function printWorksheet() {
+    // 任务单只在打印时挂载，平时不进入页面，避免与工作台中的同名元素重复。
+    flushSync(() => setPrintPreview(true))
+    try {
+      window.print()
+    } finally {
+      setPrintPreview(false)
+    }
+  }
+
+  return <>
+  <section className={'scw' + (projection ? ' is-projection' : '')} aria-labelledby="scw-title">
+    {projection && <div className="scw-projection-bar" role="status">
+      <span>投屏模式 · 第 {step + 1} 步 · {stepInfo.title}</span>
+      <button type="button" className="btn btn-sm" onClick={() => setProjection(false)}>退出投屏（Esc）</button>
+    </div>}
     <div className="scw-top">
       <a className="btn btn-ghost" href="#/secondary/cases">← 全部课堂案例</a>
       <span className="scw-save" role="status">{conflict ? '草稿保存已暂停' : saved ? '草稿已暂存在本机' : '本机存储不可用，草稿只保留在当前页面'}</span>
+      <div className="scw-class-tools" role="group" aria-label="课堂工具">
+        <button type="button" className="btn btn-sm btn-ghost" aria-pressed={projection} onClick={() => setProjection((value) => !value)}>{projection ? '退出投屏' : '投屏模式'}</button>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={printWorksheet}>打印任务单</button>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={copyTaskLink}>复制任务链接</button>
+      </div>
       {confirmClear ? <span className="scw-confirm">
         清空后本案填写的内容和修订记录都会删除。
         <button type="button" className="btn btn-sm btn-ghost" onClick={clearDraft}>确认清空</button>
@@ -385,8 +462,10 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirmChoice('keep')}>保留当前页面的内容</button>
       </div>}
     </div>}
+    {linkNotice && <p className="scw-notice scw-link-notice" role="status">{linkNotice}</p>}
+    {versionStatus === 'mismatch' && <p className="scw-notice" role="status">任务链接中的案例版本（{versionFromHash}）与当前版本（{caseVersion(caseData)}）不同，已打开当前版本的案例，并保留你本机已有的草稿。</p>}
     <header className="scw-header">
-      <p className="scw-eyebrow">{levelLabel(caseData.level)} · 课堂案例</p>
+      <p className="scw-eyebrow">{levelLabel(caseData.level)} · 课堂案例 · 版本 {caseVersion(caseData)}</p>
       <h2 id="scw-title">{caseData.title}</h2>
       <p>{caseData.scenario}</p>
       <p className="scw-source">{caseData.source}</p>
@@ -405,6 +484,7 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
           <summary>查看本步提示</summary>
           <ul>{CASE_STEP_HINTS[caseData.id][stepInfo.id].map((hint) => <li key={hint}>{hint}</li>)}</ul>
         </details>}
+        <AiFollowUp caseData={caseData} step={step} stepInfo={stepInfo} draft={draft} staticHints={CASE_STEP_HINTS[caseData.id]?.[stepInfo.id]} />
 
         {pendingReview.length > 0 && <div className="scw-review" role="status">
           <p>写出检验依据或结论后，以下内容有变化：{pendingReview.join('、')}。原有的检验依据和结论仍保留，可以复核后再修改或保留。</p>
@@ -445,7 +525,7 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
           <CaseObservations key="model" caseData={caseData} initialOpen={false} />
           <label className="scw-field">我的模型
             <textarea rows={3} value={draft.model} onChange={(e) => update({ model: e.target.value })}
-              placeholder={caseData.chart === 'tide' ? '例如写出 h(t) 与 t 的关系式，并说明每个参数的含义。' : '例如写出每家总价与采购量的关系。'} />
+              placeholder={caseData.modelPlaceholder || (caseData.chart === 'tide' ? '例如写出 h(t) 与 t 的关系式，并说明每个参数的含义。' : '例如写出每家总价与采购量的关系。')} />
           </label>
           <InitialParameters key={externalVersion} caseData={caseData} params={draft.params} onChange={setParam} />
           <label className="scw-field">为什么选用这个模型，参数或规则怎样确定
@@ -454,7 +534,7 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
         </>}
 
         {step === 3 && <>
-          <ManualCalculation value={draft.manualCalculation} onChange={(manualCalculation) => update({ manualCalculation })} tide={caseData.chart === 'tide'} />
+          <ManualCalculation value={draft.manualCalculation} onChange={(manualCalculation) => update({ manualCalculation })} tide={caseData.chart === 'tide'} placeholder={caseData.manualPlaceholder} />
           <div className="scw-controls">
             {caseData.controls.map((control) => <label key={control.id}>
               <span>{control.label}</span>
@@ -538,4 +618,6 @@ export function CaseWorkbench({ caseId, stepFromHash }) {
       </aside>
     </div>
   </section>
+  {printPreview && <PrintWorksheet caseData={caseData} Chart={Chart} />}
+  </>
 }

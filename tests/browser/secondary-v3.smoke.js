@@ -45,7 +45,7 @@ test('从中学目录进入课堂案例工作台，可切换初中与高中案�
   await page.getByRole('link', { name: /进入课堂案例/ }).click()
   await expect(page).toHaveURL(/#\/secondary\/cases$/)
   await expect(page.getByRole('heading', { name: '课堂案例工作台' })).toBeVisible()
-  await expect(page.locator('.scw-case-card')).toHaveCount(2)
+  await expect(page.locator('.scw-case-card')).toHaveCount(4) // v4 新增两个案例，初中、高中各两个
   await page.getByRole('link', { name: /班级秋游水果采购/ }).click()
   await expect(page.getByRole('heading', { name: '班级秋游水果采购', level: 2 })).toBeVisible()
   await expect(stepHeading(page)).toHaveText('第 1 步 · 实际问题')

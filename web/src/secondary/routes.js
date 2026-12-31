@@ -19,7 +19,12 @@ export function parseSecondaryHash(hash = location.hash) {
     const caseId = parts[2]
     if (parts.length === 3 && SECONDARY_CASES.some((item) => item.id === caseId)) {
       const step = Number(params.get('step'))
-      return { kind: 'case', caseId, step: Number.isInteger(step) && step >= 1 && step <= 5 ? step - 1 : null }
+      const version = params.get('v')
+      return {
+        kind: 'case', caseId, step: Number.isInteger(step) && step >= 1 && step <= 5 ? step - 1 : null,
+        // 任务链接可带案例版本 ?v=<版本>；只用于提示，不影响打开案例和恢复本机草稿。
+        ...(version && /^[A-Za-z0-9._-]{1,32}$/.test(version) ? { version } : {}),
+      }
     }
     return { kind: 'case-list', unknown: true }
   }

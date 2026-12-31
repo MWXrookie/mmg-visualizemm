@@ -180,6 +180,28 @@ function readingLines(caseData, params) {
   if (caseData.chart === 'purchase') {
     return result.plans.map((plan) => '- ' + plan.name + '：总价 ' + fmt(plan.cost) + ' 元' + (plan.overBudget ? '（高于预算上限 ' + fmt(params.budget) + ' 元）' : '（不高于预算上限 ' + fmt(params.budget) + ' 元）'))
   }
+  if (caseData.chart === 'water') {
+    const bill = result.current
+    const lines = (bill?.parts || []).map((part) => '- ' + part.name + '（' + part.range + '，每吨 ' + fmt(part.price) + ' 元）：' + fmt(part.amount) + ' 吨，' + fmt(part.cost) + ' 元')
+    return [
+      '月用水量 ' + fmt(params.usage) + ' 吨：',
+      ...lines,
+      '- 月水费合计：' + fmt(bill?.total) + ' 元；平均每吨 ' + (bill && bill.average !== null ? fmt(bill.average) : '—') + ' 元',
+      '- 每月节约 ' + fmt(params.saving) + ' 吨后：月用水量 ' + fmt(result.savedUsage) + ' 吨，月水费 ' + fmt(result.saved?.total) + ' 元',
+      ...result.months.map((row) => '- ' + row.t + ' 月：用水量 ' + fmt(row.h) + ' 吨，月水费 ' + fmt(row.total) + ' 元' + (row.holdout ? '（留作对照）' : '')),
+    ]
+  }
+  if (caseData.chart === 'growth') {
+    const lines = result.rows.map((row) => '| ' + row.t + ' | ' + fmt(row.h) + ' | ' + fmt(row.linear) + ' | ' + fmt(row.linearDiff) + ' | ' + fmt(row.exponential) + ' | ' + fmt(row.exponentialDiff) + ' | ' + (row.holdout ? '留作检验' : '可用于调整参数') + ' |')
+    const f = result.forecast
+    return [
+      '| 时间（小时） | 记录（次） | 线性预测（次） | 线性：预测减观测（次） | 指数预测（次） | 指数：预测减观测（次） | 用途 |',
+      '| --- | --- | --- | --- | --- | --- | --- |',
+      ...lines,
+      '',
+      '发布后 ' + fmt(f.t) + ' 小时：线性模型 ' + fmt(f.linear) + ' 次，指数模型 ' + fmt(f.exponential) + ' 次。' + (f.extrapolated ? '这个时刻在已有记录范围之外，属于外推。' : ''),
+    ]
+  }
   const lines = result.rows.map((row) => '| ' + row.t + ' | ' + fmt(row.h) + ' | ' + fmt(row.predicted) + ' | ' + fmt(row.diff) + ' | ' + (row.holdout ? '留作检验' : '可用于调整参数') + ' |')
   return [
     '| 时刻（时） | 观测（米） | 预测（米） | 预测减观测（米） | 用途 |',
