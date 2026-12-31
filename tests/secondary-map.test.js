@@ -33,14 +33,14 @@ describe('secondary map route parsing', () => {
 })
 
 describe('secondary concept graph construction', () => {
-  it('dynamically builds nodes for all 12 cards, all cases, and explorer without overlap', () => {
+  it('dynamically builds nodes for all 24 cards, all cases, and explorer without overlap', () => {
     const graph = buildConceptGraph()
     const cardNodes = graph.nodes.filter((n) => n.kind === 'card')
     const caseNodes = graph.nodes.filter((n) => n.kind === 'case')
     const explorerNodes = graph.nodes.filter((n) => n.kind === 'explorer')
 
     assert.equal(cardNodes.length, SECONDARY_CARDS.length)
-    assert.equal(cardNodes.length, 12)
+    assert.equal(cardNodes.length, 24)
     assert.equal(caseNodes.length, SECONDARY_CASES.length)
     assert.equal(explorerNodes.length, 1)
     assert.equal(explorerNodes[0].id, EXPLORER_NODE_ID)
@@ -222,7 +222,7 @@ describe('secondary concept map next-step recommendation', () => {
   it('recommends 3 starter nodes on an empty record, deterministically', async () => {
     const { recommendNextPath } = await import('../web/src/secondary/map/nextPath.js')
     const graph = buildConceptGraph({ progress: readSecondaryProgress(makeMemoryStorage()) })
-    assert.equal(graph.nodes.length, 19)
+    assert.equal(graph.nodes.length, 31)
     const a = recommendNextPath(graph)
     const b = recommendNextPath(graph)
     assert.deepEqual(a.recommendedIds, b.recommendedIds)
@@ -273,7 +273,7 @@ describe('secondary concept map next-step recommendation', () => {
     }
     const allDone = recommendNextPath(buildConceptGraph({ progress: doneProgress }))
     assert.equal(allDone.allDone, true)
-    assert.equal(allDone.completedCount, 19)
+    assert.equal(allDone.completedCount, 31)
     assert.deepEqual(allDone.recommendations, [])
   })
 })

@@ -621,6 +621,30 @@
   }
 }
 
+/* 窄屏（≤900px）：主工作区改为单列纵向堆叠，图谱画布占满整行宽度，详情面板排在画布下方；顶部统计卡改为 2 列。 */
+@media (max-width: 900px) {
+  .scm-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scm-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .scm-canvas-card {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .scm-svg {
+    width: 100%;
+    min-height: 420px;
+  }
+  .scm-detail {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .scm-edge,
   .scm-node,

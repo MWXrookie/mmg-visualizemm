@@ -15,7 +15,7 @@ import {
 // 中学知识卡目录与互动示例的契约检查，由 npm run check 中的 npm run test 自动执行。
 
 const REQUIRED_TEXT = ['id', 'demo', 'level', 'title', 'topic', 'definition', 'applications', 'boundary', 'example', 'activity', 'context']
-const BANNED_WORDING = ['猜一猜', '猜测']
+const BANNED_WORDING = ['猜一猜', '猜测', '你真聪明', '是不是很神奇', '太棒了', '一目了然', '真棒', '好厉害', '轻而易举', '毫无疑问', '显而易见']
 const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 function memoryStorage(initial = {}) {
@@ -37,10 +37,14 @@ function throwingStorage() {
 test('中学卡片 id 唯一、格式合法，地址可用', () => {
   assert.equal(new Set(SECONDARY_CARD_IDS).size, SECONDARY_CARD_IDS.length)
   for (const id of SECONDARY_CARD_IDS) assert.match(id, ID_PATTERN)
-  // v1 已发布的 6 张卡片 id 与相对顺序保持不变；v3 在各学段末尾各加 1 张；v5 在各学段末尾再各加 2 张
+  // v1-v5 已发布的 12 张基础卡片 id 与相对顺序保持不变；扩展批次追加 12 张（初中 6 + 高中 6），共 24 张
   assert.deepEqual(SECONDARY_CARD_IDS, [
     'purchase-variables', 'purchase-graph', 'water-check', 'tiered-pricing', 'ratio-scale', 'sample-bias',
     'budget-constraints', 'tide-cycle', 'tide-check', 'growth-compare', 'optimization-tradeoff', 'periodic-phase',
+    'central-tendency-outliers', 'range-and-spread', 'unit-dimensional-check', 'ordered-enumeration',
+    'frequency-probability-estimate', 'quadratic-domain-extremum',
+    'linear-trend-and-residual', 'extrapolation-boundary', 'conditional-probability-base-rate',
+    'expected-value-vs-risk', 'correlation-not-causation', 'discrete-vs-continuous-rounding',
   ])
 })
 
@@ -49,8 +53,8 @@ test('中学卡片学段只能是 junior / senior，并有对应的中文显示'
   assert.equal(levelLabel('junior'), '初中')
   assert.equal(levelLabel('senior'), '高中')
   for (const card of SECONDARY_CARDS) assert.ok(['junior', 'senior'].includes(card.level), card.id + ' 学段无效：' + card.level)
-  assert.equal(SECONDARY_CARDS.filter((card) => card.level === 'junior').length, 6)
-  assert.equal(SECONDARY_CARDS.filter((card) => card.level === 'senior').length, 6)
+  assert.equal(SECONDARY_CARDS.filter((card) => card.level === 'junior').length, 12)
+  assert.equal(SECONDARY_CARDS.filter((card) => card.level === 'senior').length, 12)
 })
 
 test('中学卡片必填字段非空，互动控件配置完整', () => {
@@ -96,7 +100,22 @@ test('demos.jsx 的组件表与 DEMO_KEYS 一致', () => {
   assert.deepEqual(keys.sort(), [...DEMO_KEYS].sort())
 })
 
-test('中学卡片与互动示例文字不含「猜一猜」「猜测」等幼稚化措辞', () => {
+test('既有公式卡片包含显式符号含义、单位/量纲与方向约定', () => {
+  const checks = [
+    ['purchase-graph', ['y = k·x + b', '斜率', '单位', 'k > 0']],
+    ['tiered-pricing', ['y = 3x', '4.5', '单位：吨', '单位：元', 'x > 20']],
+    ['growth-compare', ['y = y₀ + d·t', 'y = y₀·rᵗ', '无量纲', 'd > 0', 'r > 1']],
+    ['periodic-phase', ['y = A·sin(2π(t − φ) / T)', '单位', '无量纲弧度', 'φ > 0', 'φ < 0']],
+  ]
+  for (const [id, tokens] of checks) {
+    const card = findSecondaryCard(id)
+    assert.ok(card, '找不到卡片 ' + id)
+    const body = card.definition + ' ' + card.context
+    for (const token of tokens) assert.ok(body.includes(token), id + ' 缺少公式/量纲/方向说明：' + token)
+  }
+})
+
+test('中学卡片与互动示例文字不含幼稚化、空洞夸奖或武断措辞', () => {
   const texts = [JSON.stringify(SECONDARY_CARDS), JSON.stringify(lessons)]
   for (const file of ['demos.js', 'demos.jsx']) texts.push(readFileSync(new URL('../web/src/secondary/' + file, import.meta.url), 'utf8'))
   for (const word of BANNED_WORDING) {

@@ -942,7 +942,7 @@ test('中学迁移练习与窄屏布局', async ({ page }) => {
   }
   await page.goto(baseURL + '/#/secondary')
   await page.getByRole('button', { name: '高中', exact: true }).click()
-  await expect(page.locator('.lesson-cover')).toHaveCount(6)
+  await expect(page.locator('.lesson-cover')).toHaveCount(12)
   await capture('catalog')
   await page.getByRole('button', { name: /出现两次相同的高度/ }).click()
   const check = page.locator('.lesson-check:visible')

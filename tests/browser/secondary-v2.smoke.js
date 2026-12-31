@@ -46,7 +46,7 @@ const CARDS = [
   ['tide-check', '误差与阈值判断', '高中', 'tide-check'],
 ]
 
-test('模块化后 6 张卡片都能按地址打开，学段、正文与对应互动示例完整', async ({ page }) => {
+test('模块化后原有 6 张卡片都能按地址打开，学段、正文与对应互动示例完整', async ({ page }) => {
   const errors = []
   page.on('pageerror', (error) => errors.push(String(error)))
   for (const [id, title, level, demo] of CARDS) {
@@ -62,9 +62,9 @@ test('模块化后 6 张卡片都能按地址打开，学段、正文与对应�
     await expect(page.getByRole('navigation', { name: '相邻卡片' })).toBeVisible()
   }
   await page.goto(baseURL + '/#/secondary')
-  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(6)
+  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(12)
   await page.getByRole('button', { name: '高中', exact: true }).click()
-  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(6)
+  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(12)
   expect(errors).toEqual([])
 })
 
@@ -141,16 +141,16 @@ test('存储不可用或记录损坏时，目录照常显示且不出现「上�
     Object.defineProperty(window, 'localStorage', { configurable: true, get: fail })
   })
   await page.goto(baseURL + '/#/secondary')
-  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(6)
+  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(12)
   await page.getByRole('button', { name: /变量与单位/ }).click()
   await expect(readerTitle(page)).toHaveText('变量与单位')
   await page.getByRole('button', { name: '收藏卡片' }).click()
   await expect(page.getByRole('button', { name: '已收藏' })).toBeVisible()
   await page.getByRole('button', { name: /返回卡片/ }).click()
-  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(6)
+  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(12)
   // 存储写不进去时，本次打开期间仍可用内存中的记录标示；刷新后记录消失，页面不报错。
   await page.reload()
-  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(6)
+  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(12)
   await expect(page.locator('.secondary-last-viewed')).toHaveCount(0)
   expect(errors).toEqual([])
 })
@@ -159,7 +159,7 @@ test('记录指向不存在的卡片时不显示「上次看到」', async ({ pa
   await page.goto(baseURL + '/#/secondary')
   await page.evaluate(() => localStorage.setItem('mmg_secondary_last_viewed_v1', 'deleted-card'))
   await page.reload()
-  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(6)
+  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(12)
   await expect(page.locator('.secondary-last-viewed')).toHaveCount(0)
 })
 

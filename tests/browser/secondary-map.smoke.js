@@ -58,8 +58,8 @@ test('从中学首页进入知识图谱、渲染全部节点与连线、筛选�
   expect(text).not.toContain('猜一猜')
   expect(text).not.toContain('猜测')
 
-  // 12 张知识卡 + 6 个案例 + 1 个探索工坊 = 19 个节点，连线数 > 15
-  await expect(page.locator('.scm-node')).toHaveCount(19)
+  // 24 张知识卡 + 6 个案例 + 1 个探索工坊 = 31 个节点，连线数 > 15
+  await expect(page.locator('.scm-node')).toHaveCount(31)
   const edgeCount = await page.locator('.scm-edge').count()
   expect(edgeCount).toBeGreaterThan(15)
 
@@ -68,15 +68,15 @@ test('从中学首页进入知识图谱、渲染全部节点与连线、筛选�
   await expect(page.locator('.scm-filter-pill[data-filter="junior"]')).toHaveAttribute('aria-pressed', 'true')
   const juniorCount = await page.locator('.scm-node').count()
   expect(juniorCount).toBeGreaterThan(5)
-  expect(juniorCount).toBeLessThan(17)
+  expect(juniorCount).toBeLessThan(25)
 
   await page.locator('.scm-filter-pill[data-filter="senior"]').click()
   const seniorCount = await page.locator('.scm-node').count()
   expect(seniorCount).toBeGreaterThan(5)
-  expect(seniorCount).toBeLessThan(17)
+  expect(seniorCount).toBeLessThan(25)
 
   await page.locator('.scm-filter-pill[data-filter="all"]').click()
-  await expect(page.locator('.scm-node')).toHaveCount(19)
+  await expect(page.locator('.scm-node')).toHaveCount(31)
 
   // 点击知识卡节点，检查高亮与右侧详情面板
   await page.locator('.scm-node[data-node-id="purchase-graph"]').click()
@@ -209,5 +209,45 @@ test('知识图谱：高亮推荐下一步路径开关、推荐条与一键前�
   await expect(page).toHaveURL(/#\/secondary\/purchase-variables/)
 
   await toggle.count()
+  expect(errors).toEqual([])
+})
+
+test('390×844 窄屏下知识图谱单列堆叠，SVG 画布清晰可用且零横向溢出', async ({ page }) => {
+  const errors = collectErrors(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(baseURL + '/#/secondary/map')
+  await expect(page.locator('#scm-title')).toBeVisible()
+  const svg = page.locator('svg.scm-svg')
+  await expect(svg).toBeVisible()
+  await svg.scrollIntoViewIfNeeded()
+
+  const box = await svg.boundingBox()
+  expect(box.width, '390px 下图谱 SVG 宽度').toBeGreaterThanOrEqual(300)
+  expect(box.height, '390px 下图谱 SVG 高度').toBeGreaterThanOrEqual(200)
+
+  // 主工作区单列：详情面板位于画布下方，而不是挤在右侧
+  const layout = await page.evaluate(() => {
+    const canvas = document.querySelector('.scm-canvas-card').getBoundingClientRect()
+    const detail = document.querySelector('.scm-detail').getBoundingClientRect()
+    const stats = getComputedStyle(document.querySelector('.scm-stats')).gridTemplateColumns.split(' ').length
+    return { canvasBottom: canvas.bottom, detailTop: detail.top, statsColumns: stats }
+  })
+  expect(layout.detailTop).toBeGreaterThanOrEqual(layout.canvasBottom - 1)
+  expect(layout.statsColumns).toBe(2)
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  expect(overflow, '390px 下页面横向溢出').toBeLessThanOrEqual(0)
+
+  // 窄屏下节点仍可点击并联动详情面板
+  await page.locator('.scm-node').first().click()
+  await expect(page.locator('.scm-detail')).toBeVisible()
+
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark' })
+  await page.waitForTimeout(120)
+  const darkBox = await svg.boundingBox()
+  expect(darkBox.width).toBeGreaterThanOrEqual(300)
+  expect(darkBox.height).toBeGreaterThanOrEqual(200)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+
   expect(errors).toEqual([])
 })

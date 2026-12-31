@@ -2,13 +2,15 @@
 // level 使用 junior（初中）/ senior（高中）；界面显示文字见 LEVEL_LABELS。
 // 卡片地址为 #/secondary/<id>，id 一经发布不要更改。
 
+import { mergeExtendedSecondaryCatalog } from './cards-extended/index.js'
+
 export const LEVEL_LABELS = { junior: '初中', senior: '高中' }
 
 export function levelLabel(level) {
   return LEVEL_LABELS[level] || level
 }
 
-export const SECONDARY_CARDS = [
+export const BASE_SECONDARY_CARDS = [
   {
     id: 'purchase-variables', demo: 'comparison', level: 'junior', title: '变量与单位', topic: '描述数量',
     definition: '变量是在不同情况下可以取不同数值的量。说清变量的含义和单位，才能知道这些数值在描述什么。',
@@ -25,13 +27,13 @@ export const SECONDARY_CARDS = [
   },
   {
     id: 'purchase-graph', demo: 'purchase-graph', level: 'junior', title: '一次函数与图像交点', topic: '理解关系',
-    definition: '一个量每增加 1，另一个量总增加同样多或减少同样多，这种关系可以用直线表示。两条线相交时，在同一个横坐标上对应的纵坐标相等。',
+    definition: '一个量每增加 1，另一个量总增加同样多或减少同样多，这种关系可写作一次函数 y = k·x + b：x 为自变量，y 为因变量，斜率 k 表示 x 每增加 1 个单位时 y 的变化量（单位为「y 的单位/x 的单位」，k > 0 表示上升、k < 0 表示下降），截距 b 为 x = 0 时的起始值（单位与 y 相同）。两条直线相交时，在同一横坐标 x 上对应的纵坐标 y 相等。',
     applications: '每分钟匀速注水、按固定速度行驶、按固定单价计费，都可以在各自适用的范围内用直线描述。',
     boundary: '速度或单价分段变化时，要分段画图。图上的交点也要落在两个关系都适用的范围内，才有实际含义。',
     example: '同一个输入，两条直线',
     activity: '移动横坐标，比较两个标记点的高度。经过交点时，它们的高度相同。',
     control: { label: '采购量', unit: '斤', min: 10, max: 50, initial: 20 },
-    context: '采购示例中，甲每斤 4 元，乙每斤 3 元另加 30 元配送费。在同一采购量下比较总价。',
+    context: '采购示例中，设采购量 x（单位：斤，x ≥ 0），总价 y（单位：元）。甲：y = 4x（单价 4 元/斤，免配送费）；乙：y = 3x + 30（单价 3 元/斤，配送费 30 元）。在同一采购量 x 下比较总价 y。',
   },
   {
     id: 'water-check', demo: 'comparison', level: 'junior', title: '估计值、实测值与误差', topic: '比较结果',
@@ -49,13 +51,13 @@ export const SECONDARY_CARDS = [
   },
   {
     id: 'tiered-pricing', demo: 'tiered-pricing', level: 'junior', title: '分段计费与转折点', topic: '分段关系',
-    definition: '分段计费把用量分成几段，每一段按各自的单价计算。分段点就是计费规则改变的转折点，总价随用量变化的图像在这里改变倾斜程度。',
+    definition: '分段计费把用量 x（如吨、千瓦时，x ≥ 0）按阈值 x₀ 分成几段，每段按各自单价 k₁、k₂（单位：元/用量单位）计算总价 y（单位：元）：当 0 ≤ x ≤ x₀ 时 y = k₁·x；当 x > x₀ 时 y = k₁·x₀ + k₂·(x − x₀)。分段点 x₀ 即转折点，超出量 (x − x₀) 仅在 x > x₀ 时生效，图像在此处改变斜率。',
     applications: '居民阶梯电价、出租车分段计价、超过一定数量后的批发折扣，都可以用分段计费描述。',
     boundary: '超过转折点后，新的单价只适用于超出的那一部分，不是全部用量都按新单价计算。比较两段的单价时，要说清每一段从哪里开始、到哪里结束。',
     example: '两段计价的用水量',
     activity: '拖动用水量，观察总价在转折点前后怎样变化，以及超出部分单独算了多少钱。',
     control: { label: '用水量', unit: '吨', min: 0, max: 40, initial: 15 },
-    context: '某地居民用水：每月 20 吨以内每吨 3 元，超过 20 吨的部分每吨 4.5 元。',
+    context: '某地居民用水，设月用水量 x（单位：吨，x ≥ 0），总水费 y（单位：元）：0 ≤ x ≤ 20 时 y = 3x；x > 20 时 y = 60 + 4.5·(x − 20)（转折点 x₀ = 20 吨，两段单价分别为 3 元/吨与 4.5 元/吨）。',
   },
   {
     id: 'ratio-scale', demo: 'ratio-scale', level: 'junior', title: '比例缩放与地图尺', topic: '比例与缩放',
@@ -113,13 +115,13 @@ export const SECONDARY_CARDS = [
   },
   {
     id: 'growth-compare', demo: 'growth-compare', level: 'senior', title: '线性增长与指数增长', topic: '比较增长方式',
-    definition: '线性增长每经过相同时间增加相同的数量；指数增长每经过相同时间乘以相同的倍数。两者起点相同时，前期的大小关系不一定保持到后期。',
+    definition: '设时间 t（如月、年，t ≥ 0），初始值 y₀（与结果 y 同单位）：线性增长写作 y = y₀ + d·t，其中 d 为每单位时间的固定增量（单位：y 的单位/时间单位，d > 0 表示匀速增加、d < 0 表示匀速减少）；指数增长写作 y = y₀·rᵗ，其中 r 为每单位时间的增长倍数（无量纲，r > 1 表示加速增长、0 < r < 1 表示衰减）。两者起点相同时，前期的大小关系不一定保持到后期。',
     applications: '固定存款利息与按比例增长的利息、匀速增加的产量与按百分比增长的数量，都可以用来比较这两种增长方式。',
     boundary: '判断增长方式要看「增加多少」还是「乘以多少」。短期内看起来接近的两组数据，时间拉长后差距可能迅速变大。',
     example: '同样起点的两种增长',
     activity: '拖动时间，比较两种增长在各个时刻的数值，并记录两者大小关系发生变化的位置。',
     control: { label: '时间', unit: '月', min: 0, max: 24, initial: 6 },
-    context: '方案甲：起始 100，每月增加 25。方案乙：起始 100，每月变为原来的 1.15 倍。',
+    context: '设时间 t（单位：月，t ≥ 0），两方案初始值均为 y₀ = 100：方案甲（线性）y = 100 + 25t（每月增加 d = 25）；方案乙（指数）y = 100 × 1.15ᵗ（每月乘以无量纲倍数 r = 1.15）。',
   },
   {
     id: 'optimization-tradeoff', demo: 'optimization-tradeoff', level: 'senior', title: '双目标权衡与可行域', topic: '权衡与优化',
@@ -133,7 +135,7 @@ export const SECONDARY_CARDS = [
   },
   {
     id: 'periodic-phase', demo: 'periodic-phase', level: 'senior', title: '相位平移与叠加波动', topic: '描述周期变化',
-    definition: '正弦型曲线 y = A·sin(2π(t − φ) / T) 中，A 是振幅，表示偏离中线的最大距离；T 是周期，表示重复一次所需的时间；φ 是相位平移，表示曲线沿时间轴向右移动的时间。',
+    definition: '正弦型曲线 y = A·sin(2π(t − φ) / T) 中：t 为时间（单位与 T、φ 一致，如小时），y 为偏离中线的位移或高度（与振幅 A 同单位，如米）；A > 0 是振幅，表示偏离中线的最大距离；T > 0 是周期，表示完整重复一次所需时间；2π(t − φ) / T 为无量纲弧度；φ 是相位平移，约定 φ > 0 表示曲线沿时间轴向右平移（波峰延后 φ），φ < 0 表示向左平移（波峰提前 |φ|）。',
     applications: '潮高随时间的起伏、简谐振动的位移、交流电的变化，都可以用振幅、周期和相位平移描述。两个周期相同的波动叠加后，结果仍是同一周期的波动。',
     boundary: '相位平移只改变波峰出现的时刻，不改变振幅和周期。两条周期不同的曲线，相邻波峰的时间差会随时间改变，不能只用一个平移量描述。叠加时要在同一时刻把两个数值相加。',
     example: '参照波与平移后的波',
@@ -143,14 +145,8 @@ export const SECONDARY_CARDS = [
   },
 ]
 
-export const SECONDARY_CARD_IDS = SECONDARY_CARDS.map((card) => card.id)
-
-export function findSecondaryCard(id) {
-  return SECONDARY_CARDS.find((card) => card.id === id) || null
-}
-
-// 目录卡片上的引导问题、换情境练习与推理过程。
-export const lessons = {
+// 目录卡片上的引导问题、换情境练习与推理过程（基础 12 卡）。
+export const BASE_SECONDARY_LESSONS = {
   'purchase-variables': {
     task: '初中', prompt: '同样写着 12，为什么不能直接相加？',
     question: '12 盒铅笔，每盒 6 支，另有 12 支散装。一共多少支？',
@@ -158,8 +154,8 @@ export const lessons = {
   },
   'purchase-graph': {
     task: '初中', prompt: '从哪一个数量起，另一种报价更省？',
-    question: '两条价格线在 30 件处相交。买第 31 件时，该看哪一个数？',
-    answer: '在交点处总价相同。若报价规则不变，斜率较小的一方每多一件涨得更少，因而更便宜。',
+    question: '两条价格线在 30 斤处相交。买第 31 斤时，该看哪一个数？',
+    answer: '在交点处总价相同。若报价规则不变，斜率较小的一方每多一斤涨得更少，因而更便宜。',
   },
   'water-check': {
     task: '初中', prompt: '差了 2 升，算不算估得准？',
@@ -211,4 +207,14 @@ export const lessons = {
     question: '参照波周期 12 小时，波峰在第 3 小时。另一条曲线振幅和周期相同，波峰在第 5 小时。它的相位平移是多少？',
     answer: '波峰向右移动了 5 − 3 = 2 小时，相位平移 φ = 2 小时。振幅和周期都没有改变，改变的只是波峰出现的时刻。',
   },
+}
+
+const MERGED_SECONDARY_CATALOG = mergeExtendedSecondaryCatalog(BASE_SECONDARY_CARDS, BASE_SECONDARY_LESSONS)
+
+export const SECONDARY_CARDS = MERGED_SECONDARY_CATALOG.cards
+export const lessons = MERGED_SECONDARY_CATALOG.lessons
+export const SECONDARY_CARD_IDS = SECONDARY_CARDS.map((card) => card.id)
+
+export function findSecondaryCard(id) {
+  return SECONDARY_CARDS.find((card) => card.id === id) || null
 }

@@ -84,23 +84,33 @@ test('上一张 / 下一张按学段顺序切换，首尾不越界，后退回�
   await page.getByRole('button', { name: /变量与单位/ }).click()
   const pager = page.getByRole('navigation', { name: '相邻卡片' })
   await expect(pager.locator('.secondary-pager-prev')).toHaveCount(0)
-  await expect(pager).toContainText('初中 1 / 6')
+  await expect(pager).toContainText('初中 1 / 12')
   await pager.getByRole('button', { name: /下一张：一次函数与图像交点/ }).click()
   await expect(readerTitle(page)).toHaveText('一次函数与图像交点')
   await expect(readerTitle(page)).toBeFocused()
   await expect(page).toHaveURL(/#\/secondary\/purchase-graph$/)
   await pager.getByRole('button', { name: /下一张：估计值、实测值与误差/ }).click()
   await expect(readerTitle(page)).toHaveText('估计值、实测值与误差')
-  await expect(pager).toContainText('初中 3 / 6')
+  await expect(pager).toContainText('初中 3 / 12')
   await pager.getByRole('button', { name: /下一张：分段计费与转折点/ }).click()
   await expect(readerTitle(page)).toHaveText('分段计费与转折点')
-  await expect(pager).toContainText('初中 4 / 6')
+  await expect(pager).toContainText('初中 4 / 12')
   await pager.getByRole('button', { name: /下一张：比例缩放与地图尺/ }).click()
   await expect(readerTitle(page)).toHaveText('比例缩放与地图尺')
   await pager.getByRole('button', { name: /下一张：抽样方式与样本偏差/ }).click()
   await expect(readerTitle(page)).toHaveText('抽样方式与样本偏差')
+  // 扩编后每学段 12 张：第 6 张之后仍有下一张，直到第 12 张才到学段末尾。
+  await expect(pager).toContainText('初中 6 / 12')
+  for (const title of ['平均数、中位数与众数的选型', '极差与数据波动', '比例、换算率与量纲一致性校验', '有序分类与不重不漏枚举', '频率稳定性与概率估计', '二次函数最值与现实定义域约束']) {
+    await pager.getByRole('button', { name: '下一张：' + title }).click()
+    await expect(readerTitle(page)).toHaveText(title)
+  }
   await expect(pager.locator('.secondary-pager-next')).toHaveCount(0)
-  await expect(pager).toContainText('初中 6 / 6')
+  await expect(pager).toContainText('初中 12 / 12')
+  for (const title of ['频率稳定性与概率估计', '有序分类与不重不漏枚举', '比例、换算率与量纲一致性校验', '极差与数据波动', '平均数、中位数与众数的选型', '抽样方式与样本偏差']) {
+    await pager.getByRole('button', { name: '上一张：' + title }).click()
+    await expect(readerTitle(page)).toHaveText(title)
+  }
   await pager.getByRole('button', { name: /上一张：比例缩放与地图尺/ }).click()
   await expect(readerTitle(page)).toHaveText('比例缩放与地图尺')
   await pager.getByRole('button', { name: /上一张：分段计费与转折点/ }).click()
@@ -184,7 +194,7 @@ for (const width of [1440, 768, 390]) {
   test(`中学卡片在 ${width}px 下无横向溢出，导航与控件可用`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
     await page.goto(baseURL + '/#/secondary')
-    await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(6)
+    await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(12)
     expect(await noOverflow(page)).toBe(true)
     for (const id of ['purchase-variables', 'purchase-graph', 'water-check', 'budget-constraints', 'tide-cycle', 'tide-check']) {
       await page.goto(baseURL + '/#/secondary/' + id)

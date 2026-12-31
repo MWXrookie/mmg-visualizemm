@@ -53,15 +53,15 @@ function collectErrors(page) {
 
 const noOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
-test('目录按学段各显示 6 张卡片，包含 4 张新卡', async ({ page }) => {
+test('目录按学段各显示 12 张卡片，包含 4 张新卡', async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto(baseURL + '/#/secondary')
-  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(6)
+  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(12)
   await expect(page.locator('.secondary-card-list')).toContainText('比例缩放与地图尺')
   await expect(page.locator('.secondary-card-list')).toContainText('抽样方式与样本偏差')
   await expect(page.locator('.secondary-card-list .lesson-cover svg path').first()).toBeVisible()
   await page.getByRole('button', { name: '高中', exact: true }).click()
-  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(6)
+  await expect(page.locator('.secondary-card-list .kl-entry')).toHaveCount(12)
   await expect(page.locator('.secondary-card-list')).toContainText('双目标权衡与可行域')
   await expect(page.locator('.secondary-card-list')).toContainText('相位平移与叠加波动')
   expect(await page.locator('.secondary-card-list .lesson-cover svg').evaluateAll((svgs) => svgs.every((svg) => svg.querySelector('path')))).toBe(true)

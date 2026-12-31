@@ -5,13 +5,13 @@ import { SECONDARY_CASES } from '../web/src/secondary/workbench/cases.js'
 import { LAB_DEFINITIONS } from '../web/src/secondary/labs/labsMath.js'
 import { SECONDARY_SURFACES, buildSecondaryQuickOpenItems, filterQuickOpenItems } from '../web/src/components/secondaryQuickOpen.js'
 
-test('quick open: 动态索引 8 个中学功能页、6 个原理微实验、12 张知识卡与 6 个课堂案例', () => {
+test('quick open: 动态索引 8 个中学功能页、6 个原理微实验、24 张知识卡与 6 个课堂案例', () => {
   assert.equal(SECONDARY_SURFACES.length, 8)
-  assert.equal(SECONDARY_CARDS.length, 12)
+  assert.equal(SECONDARY_CARDS.length, 24)
   assert.equal(SECONDARY_CASES.length, 6)
   const items = buildSecondaryQuickOpenItems()
   assert.equal(LAB_DEFINITIONS.length, 6)
-  assert.equal(items.length, 32)
+  assert.equal(items.length, 44)
   const ids = items.map((item) => item.id)
   assert.equal(new Set(ids).size, ids.length, '索引 id 不应重复')
   for (const surface of ['secondary', 'secondary/cases', 'secondary/teacher', 'secondary/explorer', 'secondary/labs', 'secondary/map', 'secondary/compare', 'secondary/portfolio']) {
@@ -59,7 +59,10 @@ test('quick open: 中文关键词检索能把目标排在首位', () => {
   assert.equal(first('排队'), 'secondary/labs/queueing')
   assert.equal(first('最短路'), 'secondary/labs/network-flow')
   assert.equal(first('辛普森'), 'secondary/labs/simpson')
-  assert.equal(filterQuickOpenItems(items, '  ').length, 32)
+  assert.equal(first('量纲'), 'secondary/unit-dimensional-check')
+  assert.equal(first('外推'), 'secondary/extrapolation-boundary')
+  assert.equal(first('基率'), 'secondary/conditional-probability-base-rate')
+  assert.equal(filterQuickOpenItems(items, '  ').length, 44)
   assert.equal(filterQuickOpenItems(items, '不存在的关键词xyz').length, 0)
 })
 
