@@ -231,6 +231,25 @@ export const cards = rows.map(([chapter, id, level, title, question, when, cauti
     exp,
   }
 })
+export const PROBLEM_TRAITS = [
+  { id: 'data-test', label: '数据整理与检验', chapters: [0, 1, 2, 3, 4] },
+  { id: 'predict-fit', label: '预测与拟合', chapters: [5, 7] },
+  { id: 'classify-cluster', label: '分类与聚类', chapters: [6] },
+  { id: 'optimize-decide', label: '优化与决策', chapters: [9] },
+  { id: 'evaluate-rank', label: '评价与排序', chapters: [8] },
+  { id: 'evolve-simulate', label: '演化与模拟', chapters: [10, 11] },
+]
+const TRAIT_BY_CHAPTER = new Map(
+  PROBLEM_TRAITS.flatMap((trait) => trait.chapters.map((chapterIndex) => [chapterIndex, trait])),
+)
+export function getCardTrait(card) {
+  const c = typeof card === 'string' ? CARD_BY_ID.get(card) : card
+  return c ? TRAIT_BY_CHAPTER.get(c.chapter) || null : null
+}
+export function matchesProblemTrait(card, traitId) {
+  if (!traitId) return true
+  return getCardTrait(card)?.id === traitId
+}
 export const CARD_BY_ID = new Map(cards.map((c) => [c.id, c]))
 export const archivedTitles = legacy
 export const companion = {

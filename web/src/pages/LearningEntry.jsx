@@ -54,7 +54,8 @@ function PersonalSpace({ experiments, studyTarget }) {
       <InlineErrorBoundary resetKey={mode} title="知识卡片目录加载失败">
         <React.Suspense fallback={<p>正在打开目录…</p>}>
           <KnowledgeLibrary scope={mode} query={queries[mode] || ''} studyTarget={studyTarget}
-            onSearchMethods={() => setQueries(current => ({...current, study:current.experiment || ''}))}/>
+            onSearchMethods={() => setQueries(current => ({...current, study:current.experiment || ''}))}
+            onClearQuery={() => setQueries(current => ({...current, [mode]: ''}))}/>
         </React.Suspense>
       </InlineErrorBoundary>
     </div>

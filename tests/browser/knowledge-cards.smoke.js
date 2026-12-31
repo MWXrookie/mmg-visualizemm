@@ -959,3 +959,75 @@ test('中学迁移练习与窄屏布局', async ({ page }) => {
   await capture('night')
   await page.getByRole('button', { name: '切换浅色' }).click()
 })
+
+test('大学 v3：按问题特征筛方法、Ctrl+K 全量检索、AI 面板鼠标拖拽调宽与深色模式零溢出', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto(baseURL + '/#/university')
+
+  // 1. Starter ribbon updated subtitle + trait filter bar
+  await expect(page.locator('.u-starter-sub')).toContainText('可按此顺序入门，四张卡相互独立，按题目需要选用')
+  const traitBar = page.locator('.u-trait-bar')
+  await expect(traitBar).toBeVisible()
+  await expect(page.locator('.u-count-meta')).toContainText('已匹配 76 / 76 项')
+
+  // Filter by 优化与决策 (chapter 9 -> 8 cards)
+  await traitBar.getByRole('button', { name: /优化与决策/ }).click()
+  await expect(page.locator('.u-count-meta')).toContainText('已匹配 8 / 76 项')
+  await expect(page.getByRole('navigation', { name: '知识卡片目录' }).getByRole('button')).toHaveCount(8)
+  await expect(page.locator('.u-starter-ribbon')).toHaveCount(0)
+
+  // 1-click reset restores all 76 cards and starter ribbon
+  await page.getByRole('button', { name: '重置筛选' }).click()
+  await expect(page.locator('.u-count-meta')).toContainText('已匹配 76 / 76 项')
+  await expect(page.getByRole('navigation', { name: '知识卡片目录' }).getByRole('button')).toHaveCount(76)
+  await expect(page.locator('.u-starter-ribbon')).toBeVisible()
+
+  // 2. Ctrl+K QuickOpen from Workbench searches by chapter & opens university card directly
+  await page.goto(baseURL + '/#/workbench')
+  await page.keyboard.press('Control+k')
+  const quickInput = page.getByRole('combobox', { name: /查找页面/ })
+  await quickInput.fill('时间序列与预测')
+  await expect(page.locator('#quick-options [role=option]').first()).toBeVisible()
+  await expect(page.locator('#quick-options .quick-meta').first()).toContainText('时间序列与预测')
+  await quickInput.press('Enter')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // 3. ResizeHandle mouse drag on Workbench .ai-panel (regression check: never snap to 320px)
+  const panel = page.locator('.ai-panel')
+  const handle = page.locator('.ai-panel .resize-handle')
+  await expect(handle).toBeVisible()
+  const handleLeft = await handle.evaluate((el) => getComputedStyle(el).left)
+  expect(handleLeft).toBe('0px')
+  const beforeBox = await panel.boundingBox()
+  const handleBox = await handle.boundingBox()
+  expect(beforeBox && handleBox).toBeTruthy()
+  const startX = handleBox.x + handleBox.width / 2
+  const startY = handleBox.y + handleBox.height / 2
+  await page.mouse.move(startX, startY)
+  await page.mouse.down()
+  await page.mouse.move(startX - 80, startY, { steps: 6 })
+  await page.mouse.up()
+  const afterBox = await panel.boundingBox()
+  expect(afterBox.width).toBeGreaterThan(beforeBox.width + 40)
+
+  // 4. Coding page Ctrl+Enter shortcut hint visible
+  await page.goto(baseURL + '/#/coding')
+  await expect(page.locator('.coding-kbd')).toContainText('Ctrl+Enter')
+
+  // 5. Dark mode zero horizontal overflow at 1440x900 & 1280x800 across #/university and #/workbench
+  const themeBtn = page.getByRole('button', { name: /深色模式|切换深色/ })
+  await themeBtn.click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+  for (const vp of [
+    { width: 1440, height: 900 },
+    { width: 1280, height: 800 },
+  ]) {
+    await page.setViewportSize(vp)
+    for (const hash of ['/#/university', '/#/workbench', '/#/coding']) {
+      await page.goto(baseURL + hash)
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)
+      expect(overflow, `horizontal overflow at ${vp.width}x${vp.height} on ${hash}`).toBe(false)
+    }
+  }
+})

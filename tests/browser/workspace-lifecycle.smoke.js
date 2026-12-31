@@ -777,7 +777,7 @@ test('桌面读题可调整精读面板，旧宽度不会挤没正文，表格�
     await handle.focus()
     await page.keyboard.press('Home')
     await expect.poll(async () => (await reading.locator('.ai-panel').boundingBox()).width).toBeCloseTo(320, 0)
-    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowLeft')
     await expect.poll(async () => (await reading.locator('.ai-panel').boundingBox()).width).toBeCloseTo(336, 0)
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.reload()

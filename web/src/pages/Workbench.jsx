@@ -786,7 +786,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
                   </div>
                 )}
               </div>
-              <button className="btn btn-primary btn-sm" onClick={() => { location.hash = '#/modeling' }}>去思路树 →</button>
+              <button className="btn btn-primary btn-sm" onClick={() => { location.hash = '#/modeling' }}>去梳理思路 →</button>
             </div>
           )}
         </div>
@@ -1117,7 +1117,7 @@ export default function Workbench({ settings, ws, patchWs, patchWsAt, ensureWork
                       {deposited.has(i) ? (
                         <>
                           <span className="role-deposited">已加入思路树</span>
-                          <button type="button" className="role-action-link" onClick={() => { location.hash = '#/modeling' }}>去思路树 →</button>
+                          <button type="button" className="role-action-link" onClick={() => { location.hash = '#/modeling' }}>去梳理思路 →</button>
                         </>
                       ) : (
                         <button type="button" className="role-action-link" onClick={() => openDeposit(selResult, i)}>

@@ -1,6 +1,15 @@
 import React, { useLayoutEffect, useRef, useState } from 'react'
-import { cards } from '../university/catalog.js'
+import { cards, getCardTrait } from '../university/catalog.js'
+import { chapters } from '../university/guide.js'
 import { IconSearch, IconClose } from './Icons.jsx'
+
+function matchRank(item, value) {
+  const label = item.label.toLowerCase()
+  if (label === value) return 3
+  if (label.startsWith(value)) return 2
+  if (label.includes(value)) return 1
+  return 0
+}
 
 export default function QuickOpen({ pages, workspaces, select, close }) {
   const dialog = useRef(null)
@@ -10,14 +19,19 @@ export default function QuickOpen({ pages, workspaces, select, close }) {
   const list = [
     ...pages.map((p) => ({ ...p, type: '导航' })),
     ...workspaces.map((w) => ({ type: '工作区', label: w.title || '未命名题目', id: w.id })),
-    ...cards.map((c) => ({
-      type: c.learning ? '探索实验' : '大学方法',
-      label: c.title,
-      keywords: [c.question, ...c.terms].join(' '),
-      id: c.id,
-    })),
+    ...cards.map((c) => {
+      const chapterTitle = chapters[c.chapter]?.title || c.tag || ''
+      const traitLabel = getCardTrait(c)?.label || ''
+      return {
+        type: c.learning ? '探索实验' : '大学方法',
+        label: c.title,
+        meta: [chapterTitle, c.question].filter(Boolean).join(' · '),
+        keywords: [chapterTitle, traitLabel, c.question, ...(c.terms || [])].filter(Boolean).join(' '),
+        id: c.id,
+      }
+    }),
   ].filter((item) => !value || (item.label + ' ' + (item.keywords || '')).toLowerCase().includes(value))
-  if (value) list.sort((a, b) => Number(b.label.toLowerCase() === value) - Number(a.label.toLowerCase() === value))
+  if (value) list.sort((a, b) => matchRank(b, value) - matchRank(a, value))
   const active = Math.min(list.length - 1, index)
   useLayoutEffect(() => {
     const el = dialog.current
@@ -46,7 +60,7 @@ export default function QuickOpen({ pages, workspaces, select, close }) {
             aria-controls="quick-options"
             aria-expanded="true"
             aria-label="查找页面、工作区或大学方法"
-            placeholder="查找页面、工作区或大学方法"
+            placeholder="查找页面、工作区或 76 张大学方法（标题 / 章节 / 问题）"
             aria-activedescendant={active >= 0 ? 'result-' + active : undefined}
             value={term}
             onChange={(e) => {
@@ -80,7 +94,10 @@ export default function QuickOpen({ pages, workspaces, select, close }) {
               aria-selected={i === active}
               onClick={() => select(item)}
             >
-              <span>{item.label}</span>
+              <span className="quick-option-main">
+                <span className="quick-option-title">{item.label}</span>
+                {item.meta && <span className="quick-meta">{item.meta}</span>}
+              </span>
               <small>{item.type}</small>
             </button>
           ))}

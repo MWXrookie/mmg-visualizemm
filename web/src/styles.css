@@ -390,10 +390,10 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 
 .bookmarks { position: relative; background: var(--surface); border-left: 1px solid var(--border); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; padding: 14px 0; gap: 10px; }
 /* 拖拽调整 AI 面板宽度 */
-.resize-handle { position: absolute; left: -3px; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 20; appearance: none; border: none; background: transparent; padding: 0; }
+.resize-handle { position: absolute; left: 0; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 20; appearance: none; border: none; background: transparent; padding: 0; }
 .resize-handle::after { content: ''; position: absolute; left: 2px; top: calc(50% - 20px); height: 40px; width: 3px; border-radius: 3px; background: var(--scroll-thumb); transition: background var(--motion-fast); }
 .resize-handle:hover::after, body.resizing .resize-handle::after { background: var(--primary); }
-.resize-handle:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.resize-handle:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 body.resizing { cursor: col-resize !important; user-select: none; }
 body.resizing * { cursor: col-resize !important; }
 .bookmark-item { writing-mode: vertical-rl; font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 10px 6px; border-radius: 8px; cursor: pointer; border: none; background: transparent; letter-spacing: .06em; }
@@ -2733,11 +2733,39 @@ dialog.quick-open {
 .quick-field input { background:none; padding:6px 0; border:none; outline:none; flex:1; min-width:0; font-size:16px; color:var(--fg); }
 .quick-open button { background:none; border:none; color:var(--fg); border-radius:8px; cursor:pointer; padding:8px; }
 .quick-open [role=listbox] { overflow:auto; max-height:52dvh; padding:6px; }
-.quick-open [role=option] { width:100%; padding:10px 12px; text-align:left; justify-content:space-between; font-size:14px; }
-.quick-open [role=option] span { overflow-wrap:anywhere; }
+.quick-open [role=option] { width:100%; padding:10px 12px; text-align:left; justify-content:space-between; align-items:flex-start; gap:12px; font-size:14px; }
+.quick-open .quick-option-main { display:flex; flex-direction:column; gap:2px; min-width:0; flex:1; }
+.quick-open .quick-option-title { font-weight:500; overflow-wrap:anywhere; }
+.quick-open .quick-meta { font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .quick-open [role=option]:hover { background:var(--surface-2); }
 .quick-open button[aria-selected=true] { background:var(--accent-soft); color:var(--primary); }
-.quick-open small { color:var(--muted); flex:none; }
+.quick-open button[aria-selected=true] .quick-meta { color:var(--fg); opacity:.85; }
+.quick-open small { color:var(--muted); flex:none; padding-top:2px; }
+.coding-kbd {
+  display:inline-flex; align-items:center;
+  margin-left:4px; padding:1px 5px; border-radius:4px;
+  font-family:var(--mono); font-size:10.5px; font-weight:600; line-height:1.3;
+  letter-spacing:.01em;
+  border:1px solid currentColor; opacity:.78;
+}
+:root[data-theme='dark'] .reading-guidance-strip {
+  border-color: color-mix(in srgb, var(--reading, var(--primary)) 34%, var(--border-strong));
+  background: color-mix(in srgb, var(--reading, var(--primary)) 10%, var(--surface));
+}
+:root[data-theme='dark'] .ai-panel {
+  border-left-color: var(--border-strong);
+}
+:root[data-theme='dark'] .ai-panel-tabs {
+  border-bottom-color: var(--border-strong);
+}
+:root[data-theme='dark'] .code-empty-card {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-raised);
+}
+:root[data-theme='dark'] dialog.quick-open {
+  border-color: var(--border-strong);
+  box-shadow: 0 24px 72px rgb(0 0 0 / 55%);
+}
 .quick-help,.quick-open p { color:var(--muted); font-size:12px; padding:12px 18px; }
 .quick-help { border-top:1px solid var(--border); }
 @media(prefers-reduced-motion:no-preference) {

@@ -227,7 +227,7 @@ test('读题台加入思路树自动带入类型、归属小问并精简步骤�
     steps: [],
   })
 
-  await page.locator('.role-card').getByRole('button', { name: '去思路树 →', exact: true }).click()
+  await page.locator('.role-card').getByRole('button', { name: '去梳理思路 →', exact: true }).click()
   const modeling = page.locator('.page-view.active .mdl')
   await expect(modeling.locator('.thought-card[data-kind="evidence"]')).toHaveCount(1)
   await modeling.getByRole('button', { name: '梳理 问题 1', exact: true }).click()

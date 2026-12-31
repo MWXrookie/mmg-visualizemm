@@ -624,7 +624,8 @@ export default function Coding({ settings, ws, patchWsAt, askMo, active = true, 
   const [error, setError] = useState('')
   const [genOpen, setGenOpen] = useState(false)
   const genDismiss = useModalDismiss(genOpen && active, () => setGenOpen(false))
-  const [moreOpen, setMoreOpen] = useState(false) // 工具栏「更多」菜单
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [editorFocused, setEditorFocused] = useState(false) // 工具栏「更多」菜单
   const moreMenuRef = useRef(null)
   useEffect(() => {
     if (!moreOpen) return
@@ -895,11 +896,12 @@ export default function Coding({ settings, ws, patchWsAt, askMo, active = true, 
 
   async function doRun(overrides = {}) {
     if (running) return
-    setBusyAction('运行')
-    if (!code.trim()) {
+    const currentCode = codeRef.current
+    if (!currentCode.trim()) {
       setError('先输入代码，再点运行')
       return
     }
+    setBusyAction('运行')
     const P = { ...params, ...overrides }
     const request = ++runRequest.current
     const sourceWsId = wsIdRef.current
@@ -1399,7 +1401,7 @@ export default function Coding({ settings, ws, patchWsAt, askMo, active = true, 
               )}
             </div>
             <button className={`btn btn-sm ${hasCode ? 'btn-primary' : 'btn-ghost'}`} onClick={() => doRun()} disabled={running || !hasCode}
-              aria-keyshortcuts="Control+Enter Meta+Enter" title="运行（Ctrl/Cmd + Enter）">{running && busyAction === '运行' ? '运行中…' : <><IconPlay size={13} /> 运行</>}</button>
+              aria-keyshortcuts="Control+Enter Meta+Enter" title="运行（Ctrl/Cmd + Enter）">{running && busyAction === '运行' ? '运行中…' : <><IconPlay size={13} /> 运行<kbd className="coding-kbd" aria-hidden="true">Ctrl+Enter</kbd></>}</button>
           </div>
         </div>
 
@@ -1437,6 +1439,8 @@ export default function Coding({ settings, ws, patchWsAt, askMo, active = true, 
                 onInput={onEditInput}
                 onKeyDown={onKeyDownCode}
                 onPaste={onPasteCode}
+                onFocus={() => setEditorFocused(true)}
+                onBlur={() => setEditorFocused(false)}
               />
               </div>
               {activeCodeLine && (
@@ -1447,12 +1451,12 @@ export default function Coding({ settings, ws, patchWsAt, askMo, active = true, 
                 />
               )}
             </div>
-            {!hasCode && (
+            {!hasCode && !editorFocused && (
               <div className="code-empty-card">
                 <p className="code-empty-lead">AI 帮你看懂题，建模与代码始终由你主导</p>
                 <div className="code-empty-actions">
-                  <button type="button" className="btn btn-primary btn-sm code-empty-btn" onClick={() => editRef.current?.focus()}>自己先写代码</button>
-                  <button type="button" className="btn btn-ghost btn-sm code-empty-btn" disabled={running} onClick={() => setGenOpen(true)}>✦ AI 生成初版代码</button>
+                  <button type="button" className="btn btn-primary btn-sm code-empty-btn" onClick={() => { setEditorFocused(true); editRef.current?.focus() }}>自己先写代码</button>
+                  <button type="button" className="btn btn-ghost btn-sm code-empty-btn" disabled={running} onClick={() => setGenOpen(true)}><IconSparkles size={13} /> AI 生成初版代码</button>
                 </div>
               </div>
             )}

@@ -878,10 +878,11 @@ dialog.u-dialog {
   gap: 10px;
   margin-top: 12px;
 }
-.u-starter-card {
+.u-studio .u-starter-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: flex-start;
   gap: 4px;
   padding: 12px 14px;
   border-radius: 10px;
@@ -931,4 +932,86 @@ dialog.u-dialog {
   .u-starter-grid {
     grid-template-columns: 1fr;
   }
+}
+
+.u-count-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.u-studio .u-reset-btn {
+  padding: 3px 10px;
+  min-height: 28px;
+  border-radius: 999px;
+  border: 1px solid var(--u-rule-strong);
+  background: var(--u-paper);
+  color: var(--u-ink);
+  font-size: 12px;
+  font-weight: 500;
+}
+.u-trait-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--u-rule);
+  background: var(--u-bench-bg);
+}
+.u-trait-label {
+  flex: none;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted);
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+.u-trait-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.u-studio .u-trait-pill {
+  padding: 4px 11px;
+  min-height: 30px;
+  border-radius: 999px;
+  border: 1px solid var(--u-rule-strong);
+  background: var(--u-paper);
+  color: var(--u-ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  gap: 5px;
+}
+.u-trait-count {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.u-studio .u-trait-pills button.u-trait-pill[aria-pressed='true']:not(:disabled),
+.u-studio .u-trait-pills button.u-trait-pill[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--u-teal);
+  border-color: var(--u-teal);
+  color: var(--u-on-teal);
+}
+.u-studio .u-trait-pills button.u-trait-pill[aria-pressed='true'] .u-trait-count {
+  color: var(--u-on-teal);
+  opacity: .92;
+}
+:root[data-theme='dark'] .u-starter-ribbon,
+:root[data-theme='dark'] .u-trait-bar {
+  border-color: var(--u-rule-strong);
+}
+:root[data-theme='dark'] .u-starter-card {
+  border-color: var(--u-rule-strong);
+  background: var(--surface);
+}
+:root[data-theme='dark'] .u-starter-badge {
+  background: color-mix(in srgb, var(--u-teal) 18%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--u-teal) 32%, transparent);
 }

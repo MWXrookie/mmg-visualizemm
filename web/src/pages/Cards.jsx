@@ -6,7 +6,7 @@ import { IconStar, IconPlus, IconRefresh } from '../components/Icons.jsx'
 import { InlineErrorBoundary } from '../components/ErrorBoundary.jsx'
 import { loadFavorites, saveFavorites } from '../store.js'
 import { chapters, sources } from '../university/guide.js'
-import { cards, CARD_STARTER_IDS, EXPERIMENT_DEPTHS, CARD_BY_ID, archivedTitles, companion } from '../university/catalog.js'
+import { cards, CARD_STARTER_IDS, EXPERIMENT_DEPTHS, CARD_BY_ID, PROBLEM_TRAITS, matchesProblemTrait, archivedTitles, companion } from '../university/catalog.js'
 import { labs } from '../university/Lab.jsx'
 import { dispatchExperiment } from '../lib/moExperiment.js'
 import '../university/studio.css'
@@ -554,10 +554,15 @@ const STARTER_PATH_STEPS = [
   { id: 'linear-programming', step: '04', subtitle: '在约束条件下求最优方案' },
 ]
 
+const TRAIT_COUNTS = new Map(
+  PROBLEM_TRAITS.map((item) => [item.id, cards.filter((c) => matchesProblemTrait(c, item.id)).length]),
+)
+
 export function KnowledgeLibrary({
   scope = 'workbench',
   studyTarget,
   onSearchMethods,
+  onClearQuery,
   query = '',
   onAddToBreakdown,
   onPlaceMethod,
@@ -568,6 +573,7 @@ export function KnowledgeLibrary({
   const [selected, setTab] = useState(tabs[0]),
     tab = scope === 'experiment' ? '实验' : selected,
     [chapter, setChapter] = useState(''),
+    [trait, setTrait] = useState(''),
     [depth, setDepth] = useState(''),
     [active, open] = useState(null),
     [starterOpen, setStarterOpen] = useState(true)
@@ -582,12 +588,33 @@ export function KnowledgeLibrary({
       (c) =>
         (!inCollection || starSet.has(c.id)) &&
         (tab !== '全部方法' || !chapter || String(c.chapter) === chapter) &&
+        (tab !== '全部方法' || !trait || matchesProblemTrait(c, trait)) &&
         (!experimentsOnly || !depth || c.learning?.depth === depth) &&
         (!term || CARD_SEARCH_HAYSTACK.get(c.id)?.includes(term)),
     )
     if (term) filtered.sort((a, b) => Number(b.title.toLowerCase() === term) - Number(a.title.toLowerCase() === term))
     return filtered
-  }, [experimentsOnly, inCollection, starSet, tab, chapter, depth, term])
+  }, [experimentsOnly, inCollection, starSet, tab, chapter, trait, depth, term])
+  const hasFilter = tab === '全部方法' && Boolean(trait || chapter || (term && onClearQuery))
+  function resetFilters() {
+    setTrait('')
+    setChapter('')
+    onClearQuery?.()
+  }
+  function pickTrait(nextTrait) {
+    setTrait(nextTrait)
+    if (nextTrait && chapter) {
+      const target = PROBLEM_TRAITS.find((item) => item.id === nextTrait)
+      if (target && !target.chapters.includes(Number(chapter))) setChapter('')
+    }
+  }
+  function pickChapter(nextChapter) {
+    setChapter(nextChapter)
+    if (nextChapter && trait) {
+      const target = PROBLEM_TRAITS.find((item) => item.id === trait)
+      if (target && !target.chapters.includes(Number(nextChapter))) setTrait('')
+    }
+  }
   const old = useMemo(
     () =>
       stars.filter(
@@ -609,6 +636,7 @@ export function KnowledgeLibrary({
             onClick={() => {
               setTab(t)
               setChapter('')
+              setTrait('')
             }}
           >
             {t === '实验' && term ? '搜索结果' : t}
@@ -626,7 +654,7 @@ export function KnowledgeLibrary({
             ))}
           </select>
         ) : tab === '全部方法' ? (
-          <select aria-label="按章节筛选" value={chapter} onChange={(ev) => setChapter(ev.target.value)}>
+          <select aria-label="按章节筛选" value={chapter} onChange={(ev) => pickChapter(ev.target.value)}>
             <option value="">全部章节</option>
             {chapters.map((c, i) => (
               <option key={c.title} value={i}>
@@ -637,15 +665,52 @@ export function KnowledgeLibrary({
         ) : (
           <span>{term ? '搜索结果' : '已收藏方法'}</span>
         )}
-        <span aria-live="polite">{visible.length} 项</span>
+        <div className="u-count-meta">
+          <span aria-live="polite">
+            {tab === '全部方法' ? `已匹配 ${visible.length} / ${cards.length} 项` : `${visible.length} 项`}
+          </span>
+          {hasFilter && (
+            <button type="button" className="u-reset-btn" onClick={resetFilters}>
+              重置筛选
+            </button>
+          )}
+        </div>
       </div>
-      {scope === 'study' && tab === '全部方法' && !term && !chapter && (
+      {scope === 'study' && tab === '全部方法' && (
+        <section className="u-trait-bar" aria-label="按问题特征筛方法">
+          <span className="u-trait-label">按问题特征筛方法</span>
+          <div className="u-trait-pills" role="group" aria-label="按建模目标筛选方法">
+            <button
+              type="button"
+              className="u-trait-pill"
+              aria-pressed={!trait}
+              onClick={() => pickTrait('')}
+            >
+              <span>全部</span>
+              <span className="u-trait-count">{cards.length}</span>
+            </button>
+            {PROBLEM_TRAITS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="u-trait-pill"
+                aria-pressed={trait === item.id}
+                onClick={() => pickTrait(trait === item.id ? '' : item.id)}
+              >
+                <span>{item.label}</span>
+                <span className="u-trait-count">{TRAIT_COUNTS.get(item.id)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {scope === 'study' && tab === '全部方法' && !term && !chapter && !trait && (
         <section className="u-starter-ribbon" aria-label="新手 4 步起步路径">
           <div className="u-starter-head">
             <div className="u-starter-title-wrap">
               <span className="u-starter-badge">新手路径</span>
               <h2 className="u-starter-title">新手从这里开始 · 4 步核心路径</h2>
-              <span className="u-starter-sub">先走通数据整理 → 统计描述 → 关系拟合 → 约束优化，再按需查阅其余方法</span>
+              <span className="u-starter-sub">可按此顺序入门，四张卡相互独立，按题目需要选用</span>
             </div>
             <button
               type="button"
@@ -658,7 +723,7 @@ export function KnowledgeLibrary({
           </div>
           {starterOpen && (
             <div className="u-starter-grid">
-              {STARTER_PATH_STEPS.map((item) => {
+              {STARTER_PATH_STEPS.map((item, idx) => {
                 const c = CARD_BY_ID.get(item.id)
                 if (!c) return null
                 return (
@@ -668,7 +733,7 @@ export function KnowledgeLibrary({
                     className="u-starter-card"
                     onClick={() => open(item.id)}
                   >
-                    <span className="u-starter-step">STEP {item.step}</span>
+                    <span className="u-starter-step">第 {idx + 1} 步</span>
                     <strong>{c.title}</strong>
                     <span className="u-starter-desc">{item.subtitle}</span>
                     <span className="u-starter-go" aria-hidden="true">打开卡片 ↗</span>

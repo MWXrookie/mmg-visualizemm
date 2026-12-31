@@ -30,7 +30,8 @@ export default function ResizeHandle({ minPx = 320, maxRatio = 0.46, value = '',
     document.body.classList.add('resizing')
     const move = (ev) => {
       const right = workspace()?.getBoundingClientRect().right || window.innerWidth
-      const bookmarkWidth = handleRef.current?.parentElement?.getBoundingClientRect().width || 40
+      const parent = handleRef.current?.parentElement
+      const bookmarkWidth = parent?.classList.contains('bookmarks') ? parent.getBoundingClientRect().width : 0
       apply(right - ev.clientX - bookmarkWidth)
     }
     const up = () => {
@@ -47,8 +48,8 @@ export default function ResizeHandle({ minPx = 320, maxRatio = 0.46, value = '',
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
     e.preventDefault()
     const cur = currentPx()
-    if (e.key === 'ArrowLeft') apply(cur - step)
-    else if (e.key === 'ArrowRight') apply(cur + step)
+    if (e.key === 'ArrowLeft') apply(cur + step)
+    else if (e.key === 'ArrowRight') apply(cur - step)
     else if (e.key === 'Home') apply(minPx)
     else if (e.key === 'End') apply(availableWidth() * maxRatio)
   }

@@ -9,6 +9,9 @@ import {
   experiments,
   EXPERIMENT_DEPTHS,
   CARD_BY_ID,
+  PROBLEM_TRAITS,
+  getCardTrait,
+  matchesProblemTrait,
   findConcepts,
   methodThinkingPrompt,
   getCardWorkflow,
@@ -170,4 +173,27 @@ test('线性规划最优边、灵敏度临界点、遗传算法可行性与精�
       assert.ok(population.every((p) => p.weight <= 12 && p.value <= bestPack))
       assert.ok(history.every((v, i) => !i || v >= history[i - 1]))
     }
+})
+
+test('按问题特征筛方法确定性覆盖全部 12 章与 76 张大学卡片且互不重叠', () => {
+  const seenChapters = new Set()
+  let totalMatched = 0
+  for (const trait of PROBLEM_TRAITS) {
+    assert.ok(trait.id && trait.label && trait.chapters.length > 0)
+    for (const ch of trait.chapters) {
+      assert.equal(seenChapters.has(ch), false, `chapter ${ch} duplicated`)
+      seenChapters.add(ch)
+    }
+    const matched = cards.filter((c) => matchesProblemTrait(c, trait.id))
+    assert.ok(matched.length > 0)
+    totalMatched += matched.length
+  }
+  assert.equal(seenChapters.size, 12)
+  assert.equal(totalMatched, 76)
+  for (const card of cards) {
+    const trait = getCardTrait(card)
+    assert.ok(trait, `card ${card.id} missing trait`)
+    assert.equal(matchesProblemTrait(card, trait.id), true)
+    assert.equal(matchesProblemTrait(card, ''), true)
+  }
 })
