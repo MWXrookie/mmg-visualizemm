@@ -30,9 +30,9 @@ function caseReturnFromHash(hash = location.hash) {
 }
 
 function isSecondaryHash(hash = location.hash) {
-  // 课堂案例地址由 SecondarySection 接管，这里不处理。
-  if (/^#\/secondary\/cases(\/|\?|$)/.test(hash)) return false
-  return hash === LIST_HASH || hash.startsWith(LIST_HASH + '/')
+  // 课堂案例与教师备课台等子路由由 SecondarySection 接管，这里只处理知识卡目录与单卡页。
+  const kind = parseSecondaryHash(hash).kind
+  return kind === 'cards' || kind === 'card'
 }
 
 export default function SecondaryCards() {

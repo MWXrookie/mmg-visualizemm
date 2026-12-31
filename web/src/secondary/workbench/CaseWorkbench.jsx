@@ -125,7 +125,7 @@ function toggle(list, id) {
   return list.includes(id) ? list.filter((item) => item !== id) : [...list, id]
 }
 
-export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null }) {
+export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, projectionFromHash = false }) {
   const caseData = findSecondaryCase(caseId)
   const [draft, setDraft] = useState(() => (caseData ? loadCaseDraft(caseData) : null))
   const [saved, setSaved] = useState(true)
@@ -134,7 +134,8 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null }) 
   const [conflict, setConflict] = useState(null)
   const [confirmChoice, setConfirmChoice] = useState(null)
   const [externalVersion, setExternalVersion] = useState(0)
-  const [projection, setProjection] = useState(false)
+  const [projection, setProjection] = useState(() => Boolean(projectionFromHash))
+  useEffect(() => { if (projectionFromHash) setProjection(true) }, [projectionFromHash])
   const [linkNotice, setLinkNotice] = useState('')
   const [printPreview, setPrintPreview] = useState(false)
   const loadedCase = useRef(caseId)

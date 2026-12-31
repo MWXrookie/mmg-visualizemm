@@ -3,7 +3,9 @@
 //   #/secondary/<卡片 id>               打开一张知识卡
 //   #/secondary/<卡片 id>?from=case:<案例 id>&step=<n>   从课堂案例跳来的知识卡
 //   #/secondary/cases                   课堂案例列表
-//   #/secondary/cases/<案例 id>?step=<n> 打开一个课堂案例的第 n 个环节
+//   #/secondary/cases/<案例 id>?step=<n> 打开一个课堂案例的第 n 个环节（可带 projection=1 直接进入投屏）
+//   #/secondary/teacher                 教师备课与试课台
+//   #/secondary/teacher/<案例 id>       打开指定案例的 45 分钟教案与核对算例
 import { SECONDARY_CARD_IDS } from './catalog.js'
 import { SECONDARY_CASES } from './workbench/cases.js'
 
@@ -14,16 +16,26 @@ export function parseSecondaryHash(hash = location.hash) {
   const params = new URLSearchParams(query)
   if (parts[0] !== 'secondary') return { kind: 'other' }
   if (parts.length === 1) return { kind: 'cards' }
+  if (parts[1] === 'teacher') {
+    if (parts.length === 2) return { kind: 'teacher', caseId: null }
+    const caseId = parts[2]
+    if (parts.length === 3 && SECONDARY_CASES.some((item) => item.id === caseId)) {
+      return { kind: 'teacher', caseId }
+    }
+    return { kind: 'teacher', caseId: null, unknown: true }
+  }
   if (parts[1] === 'cases') {
     if (parts.length === 2) return { kind: 'case-list' }
     const caseId = parts[2]
     if (parts.length === 3 && SECONDARY_CASES.some((item) => item.id === caseId)) {
       const step = Number(params.get('step'))
       const version = params.get('v')
+      const projection = params.get('projection') === '1'
       return {
         kind: 'case', caseId, step: Number.isInteger(step) && step >= 1 && step <= 5 ? step - 1 : null,
         // 任务链接可带案例版本 ?v=<版本>；只用于提示，不影响打开案例和恢复本机草稿。
         ...(version && /^[A-Za-z0-9._-]{1,32}$/.test(version) ? { version } : {}),
+        ...(projection ? { projection: true } : {}),
       }
     }
     return { kind: 'case-list', unknown: true }
