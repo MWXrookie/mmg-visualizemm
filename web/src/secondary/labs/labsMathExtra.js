@@ -332,7 +332,9 @@ export function evaluateQueueingState(rawParams = {}) {
 
   let status = { code: 'calm', label: '平峰顺畅（ρ < 75%）', tone: 'good' }
   if (!metrics.stable) {
-    status = { code: 'overload', label: '过载失稳（ρ ≥ 100%，队列持续积压）', tone: 'danger' }
+    status = Math.abs(metrics.rho - 1) < 1e-6
+      ? { code: 'critical', label: '临界状态（ρ = 100%，长期无稳定平均队长，队列会随机起伏）', tone: 'danger' }
+      : { code: 'overload', label: '过载失稳（ρ > 100%，队列持续积压）', tone: 'danger' }
   } else if (metrics.rho >= 0.85) {
     status = { code: 'knee', label: '临界拐点区（ρ ≥ 85%，微增客流即排队暴涨）', tone: 'warn' }
   } else if (metrics.rho >= 0.75) {

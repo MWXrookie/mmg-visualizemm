@@ -753,7 +753,7 @@ function getPrimaryMetricConfig(caseData, options = {}) {
     return {
       label: '牛顿冷却检验点平均绝对残差（MAE）',
       unit: '℃',
-      note: '30 min 与 40 min 留出检验点 |预测 − 观测| 均值，仅作客观离散对照',
+      note: '30、38、45 min 留出检验点 |预测 − 观测| 均值，仅作客观离散对照',
       extract: (item) => item.newtonHoldout?.meanAbs,
     }
   }

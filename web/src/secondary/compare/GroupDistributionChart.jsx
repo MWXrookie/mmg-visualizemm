@@ -208,6 +208,14 @@ export default function GroupDistributionChart({
                   />
                 )}
                 <circle
+                  className="sgc-dist-dot-hit"
+                  cx={dot.cx}
+                  cy={cy}
+                  r={16}
+                  fill="transparent"
+                  aria-hidden="true"
+                />
+                <circle
                   className="sgc-dist-dot"
                   cx={dot.cx}
                   cy={cy}

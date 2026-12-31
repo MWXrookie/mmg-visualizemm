@@ -155,7 +155,7 @@ test('课堂多组对比台 2.0：一键载入 6 组演示样例、分布 SVG �
   await expect(page.locator('.sgc-dist-median-pill')).toBeVisible()
 
   // 点击第 2 个分布圆点 -> 同步高亮下方对照表对应列 + 出现选中快捷聚焦条
-  await page.locator('.sgc-dist-dot-group').nth(1).click()
+  await page.locator('.sgc-dist-dot-group').nth(1).locator('.sgc-dist-dot').click()
   await expect(page.locator('.sgc-dist-selected-bar')).toBeVisible()
   await expect(page.locator('.sgc-table th.is-col-active')).toHaveCount(1)
 

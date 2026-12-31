@@ -140,7 +140,7 @@ export function MonteCarloLab({ SliderField, LabGuidanceSection }) {
         </div>
 
         <div className="sml-banner is-info" data-testid="mc-law-banner">
-          <strong>反直觉收敛律（误差减半需 4 倍样本）</strong>
+          <strong>理论 95% 误差半宽减半约需 4 倍样本（单次试验误差仍会随机起伏）</strong>
           <span>
             当前 N = {state.params.n} 时理论 95% 半宽为 ±{fmtVal(state.ciHalfWidth)}{unitLabel}；若要把理论误差半宽压缩到一半，样本量需增至 4N = {state.quadrupleN}。
           </span>
@@ -491,6 +491,7 @@ export function QueueingLab({ SliderField, LabGuidanceSection }) {
   const [hoverMin, setHoverMin] = useState(null)
 
   const state = useMemo(() => evaluateQueueingState(params), [params])
+  const isCritical = Math.abs(state.rho - 1) < 1e-6
   const snapState = useMemo(() => (snapshot ? evaluateQueueingState(snapshot) : null), [snapshot])
 
   // 上图：曲棍球棒曲线 Wq vs ρ
@@ -562,14 +563,14 @@ export function QueueingLab({ SliderField, LabGuidanceSection }) {
           <div className="sml-callout">
             <span className="sml-callout-label">平均排队等待 Wq</span>
             <span className="sml-callout-val" data-testid="queue-wq">
-              {state.stable ? `${state.wq} 分钟` : '持续发散'}
+              {state.stable ? `${state.wq} 分钟` : isCritical ? '无稳定均值' : '持续发散'}
             </span>
             <span className="sml-callout-sub">
-              {state.stable ? `含打饭总耗时 ${state.w} 分钟` : `每分钟净积压 +${state.driftPerMin} 人`}
+              {state.stable ? `含打饭总耗时 ${state.w} 分钟` : isCritical ? '长期无稳定平均等待时间' : `每分钟净积压 +${state.driftPerMin} 人`}
             </span>
           </div>
           <div className="sml-callout">
-            <span className="sml-callout-label">平均排队人数 Lq</span>
+            <span className="sml-callout-label">{state.stable ? '平均排队人数 Lq' : '排队人数仿真峰值'}</span>
             <span className="sml-callout-val" data-testid="queue-lq">
               {state.stable ? `${state.lq} 人` : `峰值 ${state.simSummary.peakQueue} 人`}
             </span>
@@ -586,9 +587,11 @@ export function QueueingLab({ SliderField, LabGuidanceSection }) {
           <strong>{state.status.label}</strong>
           <span>
             {!state.stable
-              ? `当前到达率 λ=${state.params.lambda} ≥ 总运力 c·μ=${state.capacity}，突破稳态临界值 ρ=100%，60 分钟末积压 ${state.simSummary.endQueue} 人。`
+              ? isCritical
+                ? `当前到达率 λ=${state.params.lambda} = 总运力 c·μ=${state.capacity}，60 分钟末排队 ${state.simSummary.endQueue} 人。`
+                : `当前到达率 λ=${state.params.lambda} > 总运力 c·μ=${state.capacity}，突破稳态临界值 ρ=100%，60 分钟末积压 ${state.simSummary.endQueue} 人。`
               : state.plusOneWq !== null
-                ? `若在同等客流下增开 1 个窗口（c=${state.params.c + 1}），利用率将降至 ${state.plusOneRhoPct}%，平均等待 Wq 降至 ${state.plusOneWq} 分钟。`
+                ? '增开 1 个窗口后，Wq 变为多少？'
                 : `当前已开满 4 个窗口，总运力 ${state.capacity} 人/分钟。`}
           </span>
         </div>
@@ -733,8 +736,8 @@ export function QueueingLab({ SliderField, LabGuidanceSection }) {
             ) : (
               <g>
                 <circle cx={xRho(1.0)} cy={pad1.top + 16} r="7" fill="#dc2626" stroke="var(--surface)" strokeWidth="2.2" />
-                <text x={xRho(1.0) - 12} y={pad1.top + 20} textAnchor="end" className="sml-point-label" fill="#dc2626">
-                  ρ={state.rhoPct}% 突破稳态壁垒！
+                <text x={xRho(0.85) - 8} y={pad1.top + 20} textAnchor="end" className="sml-point-label" fill="#dc2626">
+                  ρ={state.rhoPct}% {isCritical ? '临界状态（无稳态）' : '突破稳态壁垒！'}
                 </text>
               </g>
             )}
@@ -835,6 +838,12 @@ export function QueueingLab({ SliderField, LabGuidanceSection }) {
               </g>
             )}
           </svg>
+          {state.stable && state.lq <= maxQ && (
+            <div className="sml-legend-item" style={{ marginTop: 6, fontSize: 12, color: 'var(--muted)' }} data-testid="queue-lq-legend">
+              <i className="sml-swatch-dashed" style={{ borderTopColor: 'var(--primary)', opacity: 0.7 }} />
+              稳态平均排队人数 Lq（长期平均，单次 60 分钟曲线不必贴近）
+            </div>
+          )}
         </div>
 
         <div className="sml-legend-row">
@@ -1013,7 +1022,7 @@ export function NetworkFlowLab({ LabGuidanceSection }) {
             <span className="sml-callout-sub">
               {state.bottleneck
                 ? state.bottleneck.disconnects
-                  ? '若封闭将直接导致全网断联'
+                  ? '若封闭，起点与终点之间将无路可达'
                   : `若封闭将额外绕行 +${state.bottleneck.penalty} 分钟`
                 : '请恢复部分封闭路段'}
             </span>

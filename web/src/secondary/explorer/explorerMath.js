@@ -245,6 +245,14 @@ function fitSimpleOls(pairs) {
 
 // 严格仅基于调参区（!row.holdout）数据点执行确定性拟合，返回 { ok, params, trainingCount, reason? }
 export function fitModelToTrainingRows(familyId, rows) {
+  const result = fitModelCore(familyId, rows)
+  if (familyId !== 'exponential' && familyId !== 'power') return result
+  const train = (Array.isArray(rows) ? rows : []).filter((r) => r && !r.holdout && Number.isFinite(r.x) && Number.isFinite(r.y))
+  const usedCount = train.filter((r) => r.y > 0 && (familyId !== 'power' || r.x > 0)).length
+  return { ...result, usedCount, excludedCount: train.length - usedCount }
+}
+
+function fitModelCore(familyId, rows) {
   const train = (Array.isArray(rows) ? rows : [])
     .filter((r) => r && !r.holdout && Number.isFinite(r.x) && Number.isFinite(r.y))
     .sort((a, b) => a.x - b.x)
@@ -448,14 +456,20 @@ export function fitModelsToTrainingRows(modelIds, rows, currentParams = {}) {
 
 // ---------- 调参区 / 留作外推检验区 末端分割工具 ----------
 
-export function getMaxTailHoldout(rows) {
+export function getMaxTailHoldout(rows, modelIds = []) {
   const n = Array.isArray(rows) ? rows.length : 0
-  return Math.max(0, Math.min(MAX_TAIL_HOLDOUT, n - 2))
+  const ids = Array.isArray(modelIds) ? modelIds : [modelIds]
+  const minTrain = ids.reduce((min, id) => {
+    if (id === 'piecewise') return Math.max(min, 4)
+    if (id === 'quadratic') return Math.max(min, 3)
+    return min
+  }, 2)
+  return Math.max(0, Math.min(MAX_TAIL_HOLDOUT, n - minTrain))
 }
 
-export function applyTailHoldoutSplit(rows, holdoutCount) {
+export function applyTailHoldoutSplit(rows, holdoutCount, modelIds = []) {
   const safeRows = Array.isArray(rows) ? rows : []
-  const maxK = getMaxTailHoldout(safeRows)
+  const maxK = getMaxTailHoldout(safeRows, modelIds)
   const k = Math.max(0, Math.min(maxK, Math.round(Number(holdoutCount) || 0)))
   // 按 x 升序确定末端 k 个点（保持原数组顺序，仅更新 holdout 标记）
   const indexed = safeRows.map((row, idx) => ({ idx, x: Number(row.x) }))
@@ -467,11 +481,11 @@ export function applyTailHoldoutSplit(rows, holdoutCount) {
   }))
 }
 
-export function computeHoldoutSplitInfo(rows) {
+export function computeHoldoutSplitInfo(rows, modelIds = []) {
   const safeRows = (Array.isArray(rows) ? rows : []).filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y))
   const train = safeRows.filter((r) => !r.holdout)
   const hold = safeRows.filter((r) => r.holdout)
-  const maxTail = getMaxTailHoldout(safeRows)
+  const maxTail = getMaxTailHoldout(safeRows, modelIds)
 
   if (hold.length === 0 || train.length === 0) {
     return {

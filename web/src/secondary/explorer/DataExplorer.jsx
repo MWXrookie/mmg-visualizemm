@@ -68,7 +68,10 @@ export default function DataExplorer() {
     [state.rows, state.queryX, state.activeModels, state.modelParams]
   )
 
-  const holdoutSplit = useMemo(() => computeHoldoutSplitInfo(state.rows), [state.rows])
+  const holdoutSplit = useMemo(
+    () => computeHoldoutSplitInfo(state.rows, [state.primaryModel, state.compareModel]),
+    [state.rows, state.primaryModel, state.compareModel]
+  )
 
   const complexityNote = useMemo(
     () => buildComplexityNote(state.primaryModel, state.compareModel, evaluation, queryInfo),
@@ -118,12 +121,12 @@ export default function DataExplorer() {
         (id) => id !== prev.primaryModel && id !== prev.compareModel && id !== nextPrimary && id !== nextCompare
       )
       const nextActive = [nextPrimary, ...(nextCompare !== 'none' ? [nextCompare] : []), ...extras]
-      return {
+      return clampSplitForSelection({
         ...prev,
         primaryModel: nextPrimary,
         compareModel: nextCompare,
         activeModels: nextActive,
-      }
+      })
     })
     setSweepModelId(nextPrimary)
     setSweepParamKey(MODEL_FAMILY_MAP[nextPrimary]?.params[0]?.key || 'a')
@@ -142,11 +145,11 @@ export default function DataExplorer() {
         ...(resolvedCompare !== 'none' ? [resolvedCompare] : []),
         ...extras,
       ]
-      return {
+      return clampSplitForSelection({
         ...prev,
         compareModel: resolvedCompare,
         activeModels: [...new Set(nextActive)],
-      }
+      })
     })
   }
 
@@ -164,7 +167,7 @@ export default function DataExplorer() {
     for (const id of modelsToFit) {
       const fam = MODEL_FAMILY_MAP[id]
       const note = fitNotes[id]
-      if (note?.ok) fittedNames.push(fam.name)
+      if (note?.ok) fittedNames.push(note.excludedCount > 0 ? fam.name + '（已排除 ' + note.excludedCount + ' 个 x≤0 或 y≤0 的点）' : fam.name)
       else if (note?.reason) warnings.push(`${fam.name}：${note.reason}`)
     }
 
@@ -174,17 +177,29 @@ export default function DataExplorer() {
       modelParams: nextParams,
     }))
     const trainCount = targetRows.filter((r) => !r.holdout).length
+    const hasExcluded = modelsToFit.some((id) => fitNotes[id]?.ok && fitNotes[id].usedCount < trainCount)
     setFitFeedback({
       ok: warnings.length === 0,
       message: fittedNames.length
-        ? `已严格按调参区 ${trainCount} 个观测点拟合：${fittedNames.join('、')}（留作检验点未参与拟合）。`
+        ? hasExcluded
+          ? `已严格按调参区有效观测点拟合：${fittedNames.join('、')}（留作检验点未参与拟合）。`
+          : `已严格按调参区 ${trainCount} 个观测点拟合：${fittedNames.join('、')}（留作检验点未参与拟合）。`
         : '',
       warnings,
     })
   }
 
+  function clampSplitForSelection(next) {
+    const models = [next.primaryModel, next.compareModel]
+    const info = computeHoldoutSplitInfo(next.rows, models)
+    if (info.isTailSplit && info.holdoutCount > info.maxTailHoldout) {
+      return { ...next, rows: applyTailHoldoutSplit(next.rows, info.maxTailHoldout, models) }
+    }
+    return next
+  }
+
   function handleTailHoldoutChange(rawCount) {
-    const nextRows = applyTailHoldoutSplit(state.rows, rawCount)
+    const nextRows = applyTailHoldoutSplit(state.rows, rawCount, [state.primaryModel, state.compareModel])
     handleFitPrimaryAndCompare(nextRows)
   }
 
@@ -205,12 +220,12 @@ export default function DataExplorer() {
       } else if (!exists && nextCompare === 'none' && modelId !== nextPrimary) {
         nextCompare = modelId
       }
-      return {
+      return clampSplitForSelection({
         ...prev,
         activeModels: nextModels,
         primaryModel: nextPrimary,
         compareModel: nextCompare,
-      }
+      })
     })
   }
 
@@ -840,6 +855,12 @@ export default function DataExplorer() {
               </div>
             </div>
 
+            {[state.primaryModel, state.compareModel].some((id) => id === 'exponential' || id === 'power') && (
+              <p className="sde-studio-notice" data-testid="log-fit-note">
+                指数增长与幂函数拟合采用对数坐标最小二乘，非原尺度直接 OLS（指数：对 y 取对数；幂函数：对 x、y 取对数）。
+              </p>
+            )}
+
             {fitFeedback && (
               <div className={`sde-studio-notice ${fitFeedback.ok ? 'is-ok' : 'is-warn'}`} role="status">
                 {fitFeedback.message && <span>{fitFeedback.message}</span>}
@@ -884,7 +905,7 @@ export default function DataExplorer() {
                         </div>
                       </div>
                       <div className="sde-metric-group is-holdout">
-                        <span className="sde-metric-group-label">留作外推检验区（{primarySummary.holdoutCount} 点）</span>
+                        <span className="sde-metric-group-label">{holdoutSplit.isTailSplit ? '留作外推检验区' : '留作留出检验区'}（{primarySummary.holdoutCount} 点）</span>
                         <div className="sde-metric-stats">
                           <div><small>MAE</small><strong>{formatNumber(primarySummary.holdoutMad, 3)}</strong></div>
                           <div><small>RMSE</small><strong>{formatNumber(primarySummary.holdoutRmse, 3)}</strong></div>
@@ -915,7 +936,7 @@ export default function DataExplorer() {
                         </div>
                       </div>
                       <div className="sde-metric-group is-holdout">
-                        <span className="sde-metric-group-label">留作外推检验区（{compareSummary.holdoutCount} 点）</span>
+                        <span className="sde-metric-group-label">{holdoutSplit.isTailSplit ? '留作外推检验区' : '留作留出检验区'}（{compareSummary.holdoutCount} 点）</span>
                         <div className="sde-metric-stats">
                           <div><small>MAE</small><strong>{formatNumber(compareSummary.holdoutMad, 3)}</strong></div>
                           <div><small>RMSE</small><strong>{formatNumber(compareSummary.holdoutRmse, 3)}</strong></div>
