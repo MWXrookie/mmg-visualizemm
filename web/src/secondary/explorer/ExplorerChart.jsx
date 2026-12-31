@@ -2,11 +2,34 @@ import React, { useId, useMemo } from 'react'
 import { niceTicks } from '../charts/scale.js'
 import { MODEL_FAMILIES, evaluateModel, formatNumber } from './explorerMath.js'
 
-const W = 680
-const H = 370
-const PAD = { left: 60, right: 26, top: 26, bottom: 48 }
-const PLOT_W = W - PAD.left - PAD.right
-const PLOT_H = H - PAD.top - PAD.bottom
+export const CHART_W = 680
+export const CHART_H = 370
+export const CHART_PAD = { left: 60, right: 26, top: 26, bottom: 48 }
+export const CHART_PLOT_W = CHART_W - CHART_PAD.left - CHART_PAD.right
+export const CHART_PLOT_H = CHART_H - CHART_PAD.top - CHART_PAD.bottom
+
+export function computeSharedXLayout(rows, queryInfo) {
+  const xs = (rows || []).map((r) => r.x).filter(Number.isFinite)
+  const obsMinX = xs.length ? Math.min(...xs) : 0
+  const obsMaxX = xs.length ? Math.max(...xs) : 10
+  let rawMinX = obsMinX
+  let rawMaxX = obsMaxX
+  if (queryInfo?.x !== null && Number.isFinite(queryInfo?.x)) {
+    rawMinX = Math.min(rawMinX, queryInfo.x)
+    rawMaxX = Math.max(rawMaxX, queryInfo.x)
+  }
+  const xPad = Math.max((rawMaxX - rawMinX) * 0.08, 0.5)
+  const xTicksInfo = niceTicks(rawMinX - xPad, rawMaxX + xPad, 6)
+  const xDomain = xTicksInfo.domain
+  const sx = (x) => CHART_PAD.left + ((x - xDomain[0]) / Math.max(xDomain[1] - xDomain[0], 1e-9)) * CHART_PLOT_W
+  return {
+    obsMinX,
+    obsMaxX,
+    xDomain,
+    xTicks: xTicksInfo.ticks,
+    sx,
+  }
+}
 
 function buildCurvePath(familyId, params, xDomain, sx, sy, yDomain) {
   const [x0, x1] = xDomain
@@ -46,26 +69,16 @@ export default function ExplorerChart({
   activeModels,
   modelParams,
   queryInfo,
+  xLayout: externalXLayout,
+  svgRef,
 }) {
   const clipId = useId().replace(/:/g, '')
 
   const layout = useMemo(() => {
-    const xs = rows.map((r) => r.x).filter(Number.isFinite)
+    const sharedX = externalXLayout || computeSharedXLayout(rows, queryInfo)
     const ys = rows.map((r) => r.y).filter(Number.isFinite)
-    const obsMinX = xs.length ? Math.min(...xs) : 0
-    const obsMaxX = xs.length ? Math.max(...xs) : 10
     const obsMinY = ys.length ? Math.min(...ys) : 0
     const obsMaxY = ys.length ? Math.max(...ys) : 10
-
-    let rawMinX = obsMinX
-    let rawMaxX = obsMaxX
-    if (queryInfo?.x !== null && Number.isFinite(queryInfo?.x)) {
-      rawMinX = Math.min(rawMinX, queryInfo.x)
-      rawMaxX = Math.max(rawMaxX, queryInfo.x)
-    }
-    const xPad = Math.max((rawMaxX - rawMinX) * 0.08, 0.5)
-    const xTicksInfo = niceTicks(rawMinX - xPad, rawMaxX + xPad, 6)
-    const xDomain = xTicksInfo.domain
 
     // Y 轴以观测数据为主，适度纳入查询点预测值，防止指数爆炸把散点压扁
     let rawMinY = obsMinY
@@ -86,36 +99,31 @@ export default function ExplorerChart({
     const yTicksInfo = niceTicks(rawMinY - yPad, rawMaxY + yPad, 5)
     const yDomain = yTicksInfo.domain
 
-    const sx = (x) => PAD.left + ((x - xDomain[0]) / Math.max(xDomain[1] - xDomain[0], 1e-9)) * PLOT_W
-    const sy = (y) => PAD.top + PLOT_H - ((y - yDomain[0]) / Math.max(yDomain[1] - yDomain[0], 1e-9)) * PLOT_H
+    const sy = (y) => CHART_PAD.top + CHART_PLOT_H - ((y - yDomain[0]) / Math.max(yDomain[1] - yDomain[0], 1e-9)) * CHART_PLOT_H
 
     const curves = activeModels.map((id) => {
       const fam = MODEL_FAMILIES.find((m) => m.id === id)
       return {
         id,
         fam,
-        d: buildCurvePath(id, modelParams[id], xDomain, sx, sy, yDomain),
+        d: buildCurvePath(id, modelParams[id], sharedX.xDomain, sharedX.sx, sy, yDomain),
       }
     })
 
     return {
-      obsMinX,
-      obsMaxX,
-      xDomain,
+      ...sharedX,
       yDomain,
-      xTicks: xTicksInfo.ticks,
       yTicks: yTicksInfo.ticks,
-      sx,
       sy,
       curves,
     }
-  }, [rows, activeModels, modelParams, queryInfo])
+  }, [rows, activeModels, modelParams, queryInfo, externalXLayout])
 
   const { obsMinX, obsMaxX, xDomain, xTicks, yTicks, sx, sy, curves } = layout
   const showExtrap = Boolean(queryInfo?.isExtrapolation && rows.length > 0)
-  const leftZoneW = showExtrap ? Math.max(0, sx(obsMinX) - PAD.left) : 0
-  const rightZoneX = showExtrap ? Math.min(PAD.left + PLOT_W, sx(obsMaxX)) : PAD.left + PLOT_W
-  const rightZoneW = showExtrap ? Math.max(0, PAD.left + PLOT_W - rightZoneX) : 0
+  const leftZoneW = showExtrap ? Math.max(0, sx(obsMinX) - CHART_PAD.left) : 0
+  const rightZoneX = showExtrap ? Math.min(CHART_PAD.left + CHART_PLOT_W, sx(obsMaxX)) : CHART_PAD.left + CHART_PLOT_W
+  const rightZoneW = showExtrap ? Math.max(0, CHART_PAD.left + CHART_PLOT_W - rightZoneX) : 0
 
   const piecewiseActive = activeModels.includes('piecewise') && Number.isFinite(Number(modelParams?.piecewise?.x0))
   const piecewiseX0 = piecewiseActive ? Number(modelParams.piecewise.x0) : null
@@ -123,31 +131,32 @@ export default function ExplorerChart({
   return (
     <div className="sde-chart-wrap">
       <svg
+        ref={svgRef}
         className="sde-chart-svg"
-        viewBox={`0 0 ${W} ${H}`}
+        viewBox={`0 0 ${CHART_W} ${CHART_H}`}
         role="img"
         aria-label={`${xLabel} 与 ${yLabel} 散点与多模型对照图`}
       >
         <defs>
           <clipPath id={clipId}>
-            <rect x={PAD.left} y={PAD.top} width={PLOT_W} height={PLOT_H} />
+            <rect x={CHART_PAD.left} y={CHART_PAD.top} width={CHART_PLOT_W} height={CHART_PLOT_H} />
           </clipPath>
         </defs>
 
         {/* 绘图底板 */}
-        <rect x={PAD.left} y={PAD.top} width={PLOT_W} height={PLOT_H} className="sde-plot-bg" />
+        <rect x={CHART_PAD.left} y={CHART_PAD.top} width={CHART_PLOT_W} height={CHART_PLOT_H} className="sde-plot-bg" />
 
         {/* 外推阴影区域（当查询点超出观测范围 [xMin, xMax] 时显示） */}
         {showExtrap && leftZoneW > 1 && (
           <g className="sde-extrap-zone">
-            <rect x={PAD.left} y={PAD.top} width={leftZoneW} height={PLOT_H} />
-            <text x={PAD.left + 8} y={PAD.top + 16} className="sde-extrap-label">外推区间</text>
+            <rect x={CHART_PAD.left} y={CHART_PAD.top} width={leftZoneW} height={CHART_PLOT_H} />
+            <text x={CHART_PAD.left + 8} y={CHART_PAD.top + 16} className="sde-extrap-label">外推区间</text>
           </g>
         )}
         {showExtrap && rightZoneW > 1 && (
           <g className="sde-extrap-zone">
-            <rect x={rightZoneX} y={PAD.top} width={rightZoneW} height={PLOT_H} />
-            <text x={Math.min(rightZoneX + 8, PAD.left + PLOT_W - 56)} y={PAD.top + 16} className="sde-extrap-label">外推区间</text>
+            <rect x={rightZoneX} y={CHART_PAD.top} width={rightZoneW} height={CHART_PLOT_H} />
+            <text x={Math.min(rightZoneX + 8, CHART_PAD.left + CHART_PLOT_W - 56)} y={CHART_PAD.top + 16} className="sde-extrap-label">外推区间</text>
           </g>
         )}
 
@@ -156,8 +165,8 @@ export default function ExplorerChart({
           const y = sy(tick)
           return (
             <g key={'y-' + tick}>
-              <line x1={PAD.left} y1={y} x2={PAD.left + PLOT_W} y2={y} className="sde-grid" />
-              <text x={PAD.left - 8} y={y + 4} textAnchor="end" className="sde-tick">{formatNumber(tick, 2)}</text>
+              <line x1={CHART_PAD.left} y1={y} x2={CHART_PAD.left + CHART_PLOT_W} y2={y} className="sde-grid" />
+              <text x={CHART_PAD.left - 8} y={y + 4} textAnchor="end" className="sde-tick">{formatNumber(tick, 2)}</text>
             </g>
           )
         })}
@@ -165,21 +174,21 @@ export default function ExplorerChart({
           const x = sx(tick)
           return (
             <g key={'x-' + tick}>
-              <line x1={x} y1={PAD.top} x2={x} y2={PAD.top + PLOT_H} className="sde-grid" />
-              <text x={x} y={PAD.top + PLOT_H + 18} textAnchor="middle" className="sde-tick">{formatNumber(tick, 2)}</text>
+              <line x1={x} y1={CHART_PAD.top} x2={x} y2={CHART_PAD.top + CHART_PLOT_H} className="sde-grid" />
+              <text x={x} y={CHART_PAD.top + CHART_PLOT_H + 18} textAnchor="middle" className="sde-tick">{formatNumber(tick, 2)}</text>
             </g>
           )
         })}
 
         {/* 坐标轴 */}
-        <line x1={PAD.left} y1={PAD.top + PLOT_H} x2={PAD.left + PLOT_W} y2={PAD.top + PLOT_H} className="sde-axis" />
-        <line x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={PAD.top + PLOT_H} className="sde-axis" />
-        <text x={PAD.left + PLOT_W / 2} y={H - 8} textAnchor="middle" className="sde-axis-label">{xLabel}</text>
+        <line x1={CHART_PAD.left} y1={CHART_PAD.top + CHART_PLOT_H} x2={CHART_PAD.left + CHART_PLOT_W} y2={CHART_PAD.top + CHART_PLOT_H} className="sde-axis" />
+        <line x1={CHART_PAD.left} y1={CHART_PAD.top} x2={CHART_PAD.left} y2={CHART_PAD.top + CHART_PLOT_H} className="sde-axis" />
+        <text x={CHART_PAD.left + CHART_PLOT_W / 2} y={CHART_H - 8} textAnchor="middle" className="sde-axis-label">{xLabel}</text>
         <text
           x={16}
-          y={PAD.top + PLOT_H / 2}
+          y={CHART_PAD.top + CHART_PLOT_H / 2}
           textAnchor="middle"
-          transform={`rotate(-90 16 ${PAD.top + PLOT_H / 2})`}
+          transform={`rotate(-90 16 ${CHART_PAD.top + CHART_PLOT_H / 2})`}
           className="sde-axis-label"
         >
           {yLabel}
@@ -187,29 +196,26 @@ export default function ExplorerChart({
 
         {/* 裁剪区内的曲线与参考线 */}
         <g clipPath={`url(#${clipId})`}>
-          {/* 分段折线转折点参考线 */}
           {piecewiseActive && piecewiseX0 >= xDomain[0] && piecewiseX0 <= xDomain[1] && (
             <line
               x1={sx(piecewiseX0)}
-              y1={PAD.top}
+              y1={CHART_PAD.top}
               x2={sx(piecewiseX0)}
-              y2={PAD.top + PLOT_H}
+              y2={CHART_PAD.top + CHART_PLOT_H}
               className="sde-turn-guide"
             />
           )}
 
-          {/* 查询点参考线 */}
           {queryInfo?.x !== null && (
             <line
               x1={sx(queryInfo.x)}
-              y1={PAD.top}
+              y1={CHART_PAD.top}
               x2={sx(queryInfo.x)}
-              y2={PAD.top + PLOT_H}
+              y2={CHART_PAD.top + CHART_PLOT_H}
               className={`sde-query-guide ${queryInfo.isExtrapolation ? 'is-extrap' : ''}`}
             />
           )}
 
-          {/* 模型曲线 */}
           {curves.map(({ id, fam, d }) =>
             d ? (
               <path
@@ -222,7 +228,6 @@ export default function ExplorerChart({
             ) : null
           )}
 
-          {/* 查询点在各曲线上的预测标记 */}
           {queryInfo?.x !== null &&
             activeModels.map((id) => {
               const fam = MODEL_FAMILIES.find((m) => m.id === id)
@@ -230,7 +235,7 @@ export default function ExplorerChart({
               if (!fam || !Number.isFinite(pred)) return null
               const cx = sx(queryInfo.x)
               const cy = sy(pred)
-              if (cy < PAD.top - 10 || cy > PAD.top + PLOT_H + 10) return null
+              if (cy < CHART_PAD.top - 10 || cy > CHART_PAD.top + CHART_PLOT_H + 10) return null
               return (
                 <circle key={'q-' + id} cx={cx} cy={cy} r={4.5} className={`sde-query-dot ${fam.strokeClass}`}>
                   <title>{`${fam.name} 在 x=${formatNumber(queryInfo.x, 2)} 处预测：${formatNumber(pred, 2)}`}</title>

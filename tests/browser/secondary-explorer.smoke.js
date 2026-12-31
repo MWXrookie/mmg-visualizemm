@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
-// 中学小数据探索与模型对照工坊（桌面端 1440px）：
-// 覆盖导航、教学数据集切换、CSV 粘贴导入、留作检验切换、多模型滑块调节、Markdown 导出、深色模式与零报错。
+// 中学小数据探索与模型对照工坊 2.0（桌面端 1440px & 1280px）：
+// 覆盖 6 组教学数据集、同步残差茎叶图、±20% 参数敏感性扫描、本地 CSV 上传、SVG 图表导出、深色模式与零报错。
 let processHandle, dataDir, baseURL
 test.beforeAll(async () => {
   const socket = createServer()
@@ -44,32 +44,71 @@ function collectErrors(page) {
   return errors
 }
 
-test('从中学目录导航进入工坊、切换教学数据集、调节多模型并导出 Markdown', async ({ page }) => {
+test('从中学目录导航进入工坊、6 组教学数据集、残差茎叶图、敏感性扫描、SVG 与 Markdown 导出', async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto(baseURL + '/#/secondary')
   await page.locator('.secondary-hub-link', { hasText: '小数据探索工坊' }).click()
   await expect(page).toHaveURL(/#\/secondary\/explorer$/)
   await expect(page.locator('#sde-title')).toHaveText('小数据探索与模型对照工坊')
 
-  // 不得出现「猜一猜」
+  // 应有 6 组教学数据集按钮，且不得出现「猜一猜」/「猜测」
+  await expect(page.locator('.sde-ds-pill')).toHaveCount(6)
   const bodyText = await page.locator('.sde-page').innerText()
   expect(bodyText).not.toContain('猜一猜')
+  expect(bodyText).not.toContain('猜测')
+
+  // 切换到新增数据集「校园食堂窗口排队等待时间」
+  await page.locator('.sde-ds-pill', { hasText: '校园食堂窗口排队等待时间' }).click()
+  await expect(page.locator('#sde-chart-heading')).toContainText('校园食堂窗口排队等待时间')
 
   // 切换到「快递重量与运费」教学数据集
   await page.locator('.sde-ds-pill', { hasText: '快递重量与运费' }).click()
   await expect(page.locator('#sde-chart-heading')).toContainText('快递重量与运费')
-  // 默认 queryX = 12 超出 [0.5, 10]，应显示外推阴影区
   await expect(page.locator('.sde-extrap-zone')).toHaveCount(2)
   await expect(page.locator('.sde-range-pill.is-extrap')).toContainText('外推')
+
+  // 残差茎叶图渲染，并区分留作检验点（空心橙圈）
+  const residualPlot = page.locator('[data-testid="residual-stem-plot"]')
+  await expect(residualPlot).toBeVisible()
+  const holdoutStems = residualPlot.locator('.sde-stem-group[data-holdout="true"]')
+  expect(await holdoutStems.count()).toBeGreaterThanOrEqual(2)
+  const firstStemLine = residualPlot.locator('.sde-stem-line.sde-line-linear').first()
+  const y2Before = await firstStemLine.getAttribute('y2')
+
+  // 调节一次线性斜率，残差茎叶图应实时更新
+  const slopeInput = page.locator('input[aria-label="一次线性 斜率 a 数值"]')
+  await slopeInput.fill('3.8')
+  await expect(page.locator('.sde-param-card.sde-line-linear .sde-eq')).toContainText('3.8x')
+  const y2After = await firstStemLine.getAttribute('y2')
+  expect(y2After).not.toBe(y2Before)
+
+  // 参数敏感性扫描渲染 9 个扫描点，切换参数后曲线更新
+  const sweepSection = page.locator('[data-testid="sensitivity-sweep"]')
+  await expect(sweepSection).toBeVisible()
+  await expect(sweepSection.locator('.sde-sweep-pt')).toHaveCount(9)
+  const calCurve = sweepSection.locator('.sde-sweep-curve-cal')
+  const calPathBefore = await calCurve.getAttribute('d')
+  await sweepSection.locator('select[aria-label="敏感性扫描参数"]').selectOption('b')
+  const calPathAfter = await calCurve.getAttribute('d')
+  expect(calPathAfter).not.toBe(calPathBefore)
+
+  // 一键导出 SVG 图表
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: '导出 SVG 图表' }).click(),
+  ])
+  expect(download.suggestedFilename()).toMatch(/\.svg$/)
+  const svgPath = await download.path()
+  if (svgPath) {
+    const svgText = await readFile(svgPath, 'utf8')
+    expect(svgText).toContain('<svg')
+    expect(svgText).toContain('http://www.w3.org/2000/svg')
+  }
+  await expect(page.locator('.sde-chart-export-status')).toContainText('已导出')
 
   // 开启 3 个模型同屏对比（一次线性、分段折线、二次函数）
   await page.locator('.sde-model-chip', { hasText: '二次函数' }).click()
   await expect(page.locator('.sde-curve')).toHaveCount(3)
-
-  // 调节一次线性斜率滑块
-  const slopeInput = page.locator('input[aria-label="一次线性 斜率 a 数值"]')
-  await slopeInput.fill('3.4')
-  await expect(page.locator('.sde-param-card.sde-line-linear .sde-eq')).toContainText('3.4x')
 
   // 切换第 3 行的留作检验状态
   const holdoutBox = page.locator('input[aria-label="第 3 行留作检验"]')
@@ -87,17 +126,35 @@ test('从中学目录导航进入工坊、切换教学数据集、调节多模�
   expect(copied).toContain('预测减观测')
   expect(copied).toContain('5 kg 之后续重单价下降')
 
-  // 无横向溢出、零报错
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(overflow).toBeLessThanOrEqual(1)
   expect(errors).toEqual([])
 })
 
-test('粘贴自定义 CSV 数据（含错误校验与正常载入）并支持深色模式', async ({ page }) => {
+test('粘贴与本地上传 CSV 数据、深色模式与 1280px 视口零溢出零报错', async ({ page }) => {
   const errors = collectErrors(page)
+  await page.setViewportSize({ width: 1280, height: 860 })
   await page.addInitScript(() => localStorage.setItem('mmg_theme_v1', 'dark'))
   await page.goto(baseURL + '/#/secondary/explorer')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+
+  // 本地上传 CSV 文件
+  const csvPayload = [
+    '时长(分),心率(次/分),留作检验',
+    '1,88,0',
+    '3,104,0',
+    '5,118,1',
+    '7,129,0',
+    '9,138,1',
+  ].join('\n')
+  await page.locator('input[type="file"][aria-label="上传 CSV 或 TSV 文件"]').setInputFiles({
+    name: 'campus-run.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(csvPayload, 'utf8'),
+  })
+  await expect(page.locator('.sde-upload-feedback.is-ok')).toContainText('已从「campus-run.csv」导入 5 行数据')
+  await expect(page.locator('.sde-point-holdout')).toHaveCount(2)
+  await expect(page.locator('.sde-point-obs')).toHaveCount(3)
 
   // 打开粘贴面板，先输入坏数据检查报错不崩溃
   await page.getByRole('button', { name: '粘贴 CSV / TSV 数据' }).click()
@@ -120,9 +177,10 @@ test('粘贴自定义 CSV 数据（含错误校验与正常载入）并支持深
   await expect(page.locator('.sde-point-holdout')).toHaveCount(2)
   await expect(page.locator('.sde-point-obs')).toHaveCount(4)
 
-  // 开启指数增长模型与一次线性同屏对比
-  await page.locator('.sde-model-chip', { hasText: '指数增长' }).click()
-  await expect(page.locator('.sde-curve.sde-line-exponential')).toHaveCount(1)
+  // 切换到「社区共享单车逐月骑行量」验证深色模式残差图与敏感性图
+  await page.locator('.sde-ds-pill', { hasText: '社区共享单车逐月骑行量' }).click()
+  await expect(page.locator('[data-testid="residual-stem-plot"]')).toBeVisible()
+  await expect(page.locator('[data-testid="sensitivity-sweep"]')).toBeVisible()
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(overflow).toBeLessThanOrEqual(1)

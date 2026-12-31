@@ -910,3 +910,333 @@
   .sde-ds-pill { transition: none; }
   .sde-ds-pill:hover { transform: none; }
 }
+
+
+/* ========== Explorer 2.0: 6 datasets, SVG export, Residual Stem Plot & ±20% Sensitivity Sweep ========== */
+
+.sde-hidden-file {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.sde-ds-pill {
+  padding: 8px 12px;
+}
+
+.sde-upload-feedback {
+  margin: 0 0 12px;
+}
+
+.sde-chart-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sde-svg-export-btn {
+  white-space: nowrap;
+  font-size: 13px;
+  padding: 6px 12px;
+}
+
+.sde-chart-export-status {
+  margin: -4px 0 8px;
+  font-size: 12.5px;
+  color: var(--primary);
+}
+
+.sde-residual-divider {
+  margin: 14px 0 12px;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.sde-residual-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sde-residual-empty {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.sde-subchart-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.sde-subchart-head strong {
+  font-size: 14px;
+  color: var(--fg);
+  margin-right: 8px;
+}
+
+.sde-subchart-hint {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.sde-subchart-badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sde-svg-stage {
+  position: relative;
+  width: 100%;
+}
+
+.sde-residual-svg,
+.sde-sweep-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.sde-residual-zero {
+  stroke: var(--fg);
+  stroke-opacity: 0.65;
+  stroke-width: 1.4;
+  stroke-dasharray: 5 4;
+}
+
+.sde-stem-group {
+  cursor: pointer;
+  outline: none;
+}
+
+.sde-stem-line {
+  stroke-width: 2;
+  opacity: 0.85;
+  transition: stroke-width 0.12s, opacity 0.12s;
+}
+
+.sde-stem-group.is-hovered .sde-stem-line,
+.sde-stem-group:focus .sde-stem-line {
+  stroke-width: 3;
+  opacity: 1;
+}
+
+.sde-stem-dot.sde-line-linear { fill: var(--sde-linear); }
+.sde-stem-dot.sde-line-piecewise { fill: var(--sde-piecewise); }
+.sde-stem-dot.sde-line-quadratic { fill: var(--sde-quadratic); }
+.sde-stem-dot.sde-line-exponential { fill: var(--sde-exponential); }
+
+.sde-stem-holdout-ring {
+  fill: var(--surface);
+  stroke: var(--sde-holdout);
+  stroke-width: 2.2;
+}
+
+.sde-stem-hit {
+  fill: transparent;
+  stroke: none;
+}
+
+/* 浮动交互提示卡 */
+.sde-chart-tooltip {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  z-index: 12;
+  min-width: 196px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
+  font-size: 12px;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.sde-tt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.sde-tt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px 10px;
+  color: var(--muted);
+}
+
+.sde-tt-grid strong {
+  color: var(--fg);
+}
+
+.sde-legend-compact {
+  margin-top: 4px;
+  font-size: 12px;
+}
+
+.sde-leg-zero {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  border-top: 2px dashed var(--fg);
+  opacity: 0.65;
+  vertical-align: middle;
+  margin-right: 5px;
+}
+
+.sde-leg-holdout-ring {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2.2px solid var(--sde-holdout);
+  background: var(--surface);
+  vertical-align: middle;
+  margin-right: 5px;
+  box-sizing: border-box;
+}
+
+/* 参数敏感性扫描小图 */
+.sde-sweep-head {
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+
+.sde-sweep-controls {
+  display: flex;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.sde-select-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.sde-select-label select {
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: var(--paper);
+  color: var(--fg);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.sde-tick-sub {
+  fill: var(--muted);
+  font-size: 10.5px;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.sde-sweep-current-line {
+  stroke: var(--primary);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  opacity: 0.85;
+}
+
+.sde-sweep-current-label {
+  fill: var(--primary);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sde-sweep-curve-cal {
+  stroke: var(--sde-linear);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sde-sweep-curve-hold {
+  stroke: var(--sde-holdout);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sde-sweep-dot-cal {
+  fill: var(--sde-linear);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+.sde-sweep-dot-hold {
+  fill: var(--surface);
+  stroke: var(--sde-holdout);
+  stroke-width: 2;
+}
+
+.sde-sweep-pt.is-hovered .sde-sweep-dot-cal,
+.sde-sweep-pt.is-hovered .sde-sweep-dot-hold {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(1.25);
+}
+
+.sde-leg-sweep-cal {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  border-top: 2.4px solid var(--sde-linear);
+  vertical-align: middle;
+  margin-right: 5px;
+}
+
+.sde-leg-sweep-hold {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+  border-top: 2.2px dashed var(--sde-holdout);
+  vertical-align: middle;
+  margin-right: 5px;
+}
+
+.sde-leg-sweep-cur {
+  display: inline-block;
+  width: 0;
+  height: 12px;
+  border-left: 2px dashed var(--primary);
+  vertical-align: middle;
+  margin-right: 5px;
+}
+
+.sde-sweep-note {
+  color: var(--muted);
+  font-style: italic;
+}
+
+:root[data-theme='dark'] .sde-chart-tooltip {
+  background: color-mix(in srgb, var(--surface) 95%, #000);
+  border-color: rgb(255 255 255 / 16%);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+:root[data-theme='dark'] .sde-select-label select {
+  background: color-mix(in srgb, var(--bg) 70%, var(--surface));
+  border-color: rgb(255 255 255 / 14%);
+}

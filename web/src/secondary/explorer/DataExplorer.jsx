@@ -1,5 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react'
-import ExplorerChart from './ExplorerChart.jsx'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import ExplorerChart, { computeSharedXLayout } from './ExplorerChart.jsx'
+import ExplorerResidualChart from './ExplorerResidualChart.jsx'
+import ExplorerSensitivityChart from './ExplorerSensitivityChart.jsx'
+import { downloadExplorerSvg } from './explorerSvgExport.js'
 import {
   EXPLORER_DATASETS,
   MAX_ROWS,
@@ -27,10 +30,24 @@ export default function DataExplorer() {
   const [pasteOpen, setPasteOpen] = useState(false)
   const [pasteText, setPasteText] = useState('')
   const [pasteFeedback, setPasteFeedback] = useState(null)
+  const [uploadFeedback, setUploadFeedback] = useState(null)
   const [rowError, setRowError] = useState('')
   const [newX, setNewX] = useState('')
   const [newY, setNewY] = useState('')
   const [exportStatus, setExportStatus] = useState('')
+  const [chartExportStatus, setChartExportStatus] = useState('')
+  const [sweepModelId, setSweepModelId] = useState(() => {
+    const initial = loadExplorerState()
+    return initial.activeModels[0] || 'linear'
+  })
+  const [sweepParamKey, setSweepParamKey] = useState(() => {
+    const initial = loadExplorerState()
+    const firstModel = initial.activeModels[0] || 'linear'
+    return MODEL_FAMILY_MAP[firstModel]?.params[0]?.key || 'a'
+  })
+
+  const chartSvgRef = useRef(null)
+  const fileInputRef = useRef(null)
 
   useEffect(() => {
     saveExplorerState(state)
@@ -46,15 +63,25 @@ export default function DataExplorer() {
     [state.rows, state.queryX, state.activeModels, state.modelParams]
   )
 
+  const sharedXLayout = useMemo(
+    () => computeSharedXLayout(state.rows, queryInfo),
+    [state.rows, queryInfo]
+  )
+
   const paramRanges = useMemo(() => deriveParameterRanges(state.rows), [state.rows])
 
   function selectDataset(datasetId) {
     const next = createInitialExplorerState(datasetId)
     setState(next)
+    const firstModel = next.activeModels[0] || 'linear'
+    setSweepModelId(firstModel)
+    setSweepParamKey(MODEL_FAMILY_MAP[firstModel]?.params[0]?.key || 'a')
     setPasteOpen(false)
     setPasteFeedback(null)
+    setUploadFeedback(null)
     setRowError('')
     setExportStatus('')
+    setChartExportStatus('')
   }
 
   function resetCurrentDataset() {
@@ -164,6 +191,26 @@ export default function DataExplorer() {
     setPasteOpen((open) => !open)
   }
 
+  function applyImportedRows(parsed, titleLabel = '自定义小数据') {
+    const nextXLabel = parsed.xLabel || state.xLabel || 'x'
+    const nextYLabel = parsed.yLabel || state.yLabel || 'y'
+    const xs = parsed.rows.map((r) => r.x)
+    const nextQueryX = Math.round((Math.max(...xs) + Math.max((Math.max(...xs) - Math.min(...xs)) * 0.15, 1)) * 100) / 100
+
+    setState((prev) => ({
+      ...prev,
+      datasetId: 'custom',
+      datasetTitle: titleLabel,
+      isBuiltIn: false,
+      xLabel: nextXLabel,
+      yLabel: nextYLabel,
+      rows: parsed.rows,
+      modelParams: initialParamsForRows(parsed.rows),
+      queryX: nextQueryX,
+    }))
+    setRowError('')
+  }
+
   function applyPastedData() {
     const parsed = parseDelimitedData(pasteText, { maxRows: MAX_ROWS })
     if (parsed.rows.length < 2 || parsed.errors.length > 0) {
@@ -174,28 +221,51 @@ export default function DataExplorer() {
       })
       return
     }
-    const nextXLabel = parsed.xLabel || state.xLabel || 'x'
-    const nextYLabel = parsed.yLabel || state.yLabel || 'y'
-    const xs = parsed.rows.map((r) => r.x)
-    const nextQueryX = Math.round((Math.max(...xs) + Math.max((Math.max(...xs) - Math.min(...xs)) * 0.15, 1)) * 100) / 100
-
-    setState((prev) => ({
-      ...prev,
-      datasetId: 'custom',
-      datasetTitle: '自定义小数据',
-      isBuiltIn: false,
-      xLabel: nextXLabel,
-      yLabel: nextYLabel,
-      rows: parsed.rows,
-      modelParams: initialParamsForRows(parsed.rows),
-      queryX: nextQueryX,
-    }))
+    applyImportedRows(parsed, '自定义小数据')
+    setUploadFeedback(null)
     setPasteFeedback({
       ok: true,
       message: `已导入 ${parsed.rows.length} 行数据。`,
       warnings: parsed.warnings,
     })
-    setRowError('')
+  }
+
+  async function handleFileUpload(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    try {
+      const text = await file.text()
+      const parsed = parseDelimitedData(text, { maxRows: MAX_ROWS })
+      if (parsed.rows.length < 2 || parsed.errors.length > 0) {
+        setUploadFeedback({
+          ok: false,
+          errors: parsed.errors.length ? parsed.errors : ['文件至少需要包含 2 行有效数值。'],
+          warnings: parsed.warnings,
+        })
+        return
+      }
+      const cleanName = file.name.replace(/\.(csv|tsv|txt)$/i, '').slice(0, 28) || '上传数据'
+      applyImportedRows(parsed, cleanName)
+      setPasteOpen(false)
+      setPasteFeedback(null)
+      setUploadFeedback({
+        ok: true,
+        message: `已从「${file.name}」导入 ${parsed.rows.length} 行数据。`,
+        warnings: parsed.warnings,
+      })
+    } catch {
+      setUploadFeedback({
+        ok: false,
+        errors: ['读取本地文件失败，请确认文件为 UTF-8 编码的 CSV 或 TSV 文本。'],
+        warnings: [],
+      })
+    }
+  }
+
+  function handleDownloadSvg() {
+    const ok = downloadExplorerSvg(chartSvgRef.current, `mmg-explorer-${state.datasetId || 'custom'}-chart.svg`)
+    setChartExportStatus(ok ? '已导出高清 SVG 图表（.svg）。' : '当前图表尚未就绪，未能导出 SVG。')
   }
 
   async function handleCopyMarkdown() {
@@ -235,7 +305,7 @@ export default function DataExplorer() {
           <p className="sde-eyebrow">中学小数据工坊 · 离线可用</p>
           <h2 id="sde-title">小数据探索与模型对照工坊</h2>
           <p className="sde-subtitle">
-            导入或编辑生活小数据，把部分观测点标记为「留作检验」，手动调节最多 4 类模型参数并同屏对比偏差与外推表现。系统只提供客观读数，取舍与理由由你决定。
+            导入或编辑生活小数据，把部分观测点标记为「留作检验」，手动调节最多 4 类模型参数，同屏观察散点曲线、有符号残差茎叶图与 ±20% 参数敏感性扫描。系统只提供客观读数，取舍与理由由你决定。
           </p>
         </div>
         <div className="sde-header-actions">
@@ -244,7 +314,7 @@ export default function DataExplorer() {
         </div>
       </header>
 
-      {/* 数据集选择条 */}
+      {/* 数据集选择条（6 组教学数据集 + 本地上传/粘贴） */}
       <div className="sde-dataset-bar" role="region" aria-label="教学数据集与导入">
         <div className="sde-dataset-list">
           {EXPLORER_DATASETS.map((ds) => {
@@ -265,6 +335,21 @@ export default function DataExplorer() {
           })}
         </div>
         <div className="sde-dataset-tools">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain"
+            className="sde-hidden-file"
+            aria-label="上传 CSV 或 TSV 文件"
+            onChange={handleFileUpload}
+          />
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            上传 CSV/TSV
+          </button>
           <button
             type="button"
             className={`btn ${pasteOpen ? 'btn-primary' : 'btn-ghost'}`}
@@ -278,6 +363,14 @@ export default function DataExplorer() {
           </button>
         </div>
       </div>
+
+      {uploadFeedback && (
+        <div className={`sde-feedback sde-upload-feedback ${uploadFeedback.ok ? 'is-ok' : 'is-err'}`} role="status">
+          {uploadFeedback.message && <p>{uploadFeedback.message}</p>}
+          {uploadFeedback.errors?.map((err, i) => <p key={'ue' + i}>{err}</p>)}
+          {uploadFeedback.warnings?.map((warn, i) => <p key={'uw' + i}>{warn}</p>)}
+        </div>
+      )}
 
       {currentBuiltIn && (
         <p className="sde-dataset-desc">
@@ -319,7 +412,7 @@ export default function DataExplorer() {
         </div>
       )}
 
-      {/* 主双栏布局：左列数据与模型滑块，右列交互图、客观读数与导出 */}
+      {/* 主双栏布局：左列数据与模型滑块，右列交互图、残差茎叶图、敏感性扫描与客观读数 */}
       <div className="sde-workspace">
         <div className="sde-col-left">
           {/* 1. 数据表编辑器 */}
@@ -442,7 +535,7 @@ export default function DataExplorer() {
             <div className="sde-card-head">
               <div>
                 <h3 id="sde-models-heading">多模型同屏开关与手动调参</h3>
-                <p className="sde-card-meta">可同时勾选最多 4 类模型，手动拖动滑块或输入数值观察曲线变化。</p>
+                <p className="sde-card-meta">可同时勾选最多 4 类模型，手动拖动滑块或输入数值观察曲线与残差变化。</p>
               </div>
               <button type="button" className="btn btn-ghost" onClick={resetParamsToData}>
                 重置参数
@@ -522,7 +615,7 @@ export default function DataExplorer() {
         </div>
 
         <div className="sde-col-right">
-          {/* 3. 交互式散点与多模型对照图 */}
+          {/* 3. 交互式散点与多模型对照图 + 同步残差茎叶图 */}
           <section className="sde-card" aria-labelledby="sde-chart-heading">
             <div className="sde-card-head">
               <div>
@@ -531,7 +624,19 @@ export default function DataExplorer() {
                   实心圆为建模观测点，空心方框为「留作检验」点；查询横坐标超出观测范围时会标出外推阴影区。
                 </p>
               </div>
+              <div className="sde-chart-head-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost sde-svg-export-btn"
+                  onClick={handleDownloadSvg}
+                >
+                  导出 SVG 图表
+                </button>
+              </div>
             </div>
+            {chartExportStatus && (
+              <p className="sde-chart-export-status" role="status">{chartExportStatus}</p>
+            )}
 
             <ExplorerChart
               rows={state.rows}
@@ -540,6 +645,8 @@ export default function DataExplorer() {
               activeModels={state.activeModels}
               modelParams={state.modelParams}
               queryInfo={queryInfo}
+              xLayout={sharedXLayout}
+              svgRef={chartSvgRef}
             />
 
             {/* 查询 / 外推检验条 */}
@@ -576,7 +683,29 @@ export default function DataExplorer() {
                 })}
               </div>
             </div>
+
+            {/* 同步有符号残差茎叶图（直接位于主图正下方） */}
+            <div className="sde-residual-divider" />
+            <ExplorerResidualChart
+              rows={state.rows}
+              xLabel={state.xLabel || 'x'}
+              activeModels={state.activeModels}
+              modelParams={state.modelParams}
+              queryInfo={queryInfo}
+              xLayout={sharedXLayout}
+            />
           </section>
+
+          {/* 3.5 确定性 ±20% 参数敏感性扫描小图 */}
+          <ExplorerSensitivityChart
+            rows={state.rows}
+            activeModels={state.activeModels}
+            modelParams={state.modelParams}
+            selectedModelId={sweepModelId}
+            selectedParamKey={sweepParamKey}
+            onSelectModel={setSweepModelId}
+            onSelectParam={setSweepParamKey}
+          />
 
           {/* 4. 建模点 vs 留作检验点：客观平均绝对偏差对照 */}
           <section className="sde-card" aria-labelledby="sde-summary-heading">

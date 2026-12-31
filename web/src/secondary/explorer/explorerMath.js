@@ -1,3 +1,6 @@
+import { EXPLORER_DATASETS, findDataset } from './explorerData.js'
+export { EXPLORER_DATASETS, findDataset }
+
 // 中学小数据探索与多模型对照工坊：纯前端离线计算核心（无 DOM 依赖）
 // 所有计算只提供客观读数（预测值、预测减观测、平均绝对偏差与外推标记），绝不自动判定「最佳模型」。
 
@@ -63,102 +66,6 @@ export const MODEL_FAMILIES = [
 ]
 
 export const MODEL_FAMILY_MAP = Object.fromEntries(MODEL_FAMILIES.map((m) => [m.id, m]))
-
-// 3 组中学生活教学数据集（明确标注为教学数据集）
-export const EXPLORER_DATASETS = [
-  {
-    id: 'temperature',
-    title: '一天气温变化',
-    badge: '教学数据集',
-    gradeHint: '初中 / 高中通用',
-    description: '某晴日每隔 2 小时记录的气温变化（教学数据集），适合对比二次函数、分段折线与一次线性在上升段与回落段的表现。',
-    xLabel: '时刻 (小时)',
-    yLabel: '气温 (°C)',
-    defaultQueryX: 15,
-    defaultActiveModels: ['quadratic', 'piecewise'],
-    defaultParams: {
-      linear: { a: 0.35, b: 14.5 },
-      piecewise: { x0: 14, y0: 26.0, k1: 1.4, k2: -1.3 },
-      quadratic: { a: -0.14, h: 14, c: 26.0 },
-      exponential: { y0: 14.0, r: 0.02 },
-    },
-    rows: [
-      { id: 't1', x: 0, y: 14.2, holdout: false },
-      { id: 't2', x: 2, y: 13.0, holdout: false },
-      { id: 't3', x: 4, y: 12.1, holdout: false },
-      { id: 't4', x: 6, y: 12.8, holdout: false },
-      { id: 't5', x: 8, y: 16.5, holdout: false },
-      { id: 't6', x: 10, y: 20.8, holdout: false },
-      { id: 't7', x: 12, y: 24.4, holdout: false },
-      { id: 't8', x: 14, y: 26.2, holdout: true },
-      { id: 't9', x: 16, y: 25.1, holdout: false },
-      { id: 't10', x: 18, y: 22.0, holdout: false },
-      { id: 't11', x: 20, y: 18.6, holdout: true },
-      { id: 't12', x: 22, y: 16.0, holdout: false },
-    ],
-  },
-  {
-    id: 'express',
-    title: '快递重量与运费',
-    badge: '教学数据集',
-    gradeHint: '初中 · 分段计费对照',
-    description: '同省快递不同包裹重量对应的计费记录（教学数据集），在 5 kg 附近存在续重单价变化，适合对照分段折线与一次线性。',
-    xLabel: '重量 (kg)',
-    yLabel: '运费 (元)',
-    defaultQueryX: 12,
-    defaultActiveModels: ['linear', 'piecewise'],
-    defaultParams: {
-      linear: { a: 3.1, b: 8.5 },
-      piecewise: { x0: 5, y0: 26.0, k1: 4.0, k2: 2.5 },
-      quadratic: { a: -0.1, h: 12, c: 39.0 },
-      exponential: { y0: 10.0, r: 0.15 },
-    },
-    rows: [
-      { id: 'e1', x: 0.5, y: 10.0, holdout: false },
-      { id: 'e2', x: 1.0, y: 10.0, holdout: false },
-      { id: 'e3', x: 1.5, y: 12.0, holdout: false },
-      { id: 'e4', x: 2.0, y: 14.0, holdout: false },
-      { id: 'e5', x: 3.0, y: 18.0, holdout: false },
-      { id: 'e6', x: 4.0, y: 22.0, holdout: false },
-      { id: 'e7', x: 5.0, y: 26.0, holdout: false },
-      { id: 'e8', x: 6.0, y: 28.5, holdout: true },
-      { id: 'e9', x: 7.5, y: 32.5, holdout: false },
-      { id: 'e10', x: 9.0, y: 36.0, holdout: true },
-      { id: 'e11', x: 10.0, y: 38.5, holdout: false },
-    ],
-  },
-  {
-    id: 'spring',
-    title: '弹簧挂重与伸长',
-    badge: '教学数据集',
-    gradeHint: '初中 / 高中 · 线性边界与检验',
-    description: '轻质弹簧悬挂不同质量砝码后的总长度记录（教学数据集），后两个较重砝码留作检验，可观察超出弹性限度后的偏离。',
-    xLabel: '质量 (g)',
-    yLabel: '长度 (cm)',
-    defaultQueryX: 400,
-    defaultActiveModels: ['linear', 'quadratic'],
-    defaultParams: {
-      linear: { a: 0.02, b: 12.0 },
-      piecewise: { x0: 250, y0: 17.0, k1: 0.02, k2: 0.048 },
-      quadratic: { a: 0.00005, h: 0, c: 12.0 },
-      exponential: { y0: 12.0, r: 0.0015 },
-    },
-    rows: [
-      { id: 's1', x: 0, y: 12.0, holdout: false },
-      { id: 's2', x: 50, y: 13.0, holdout: false },
-      { id: 's3', x: 100, y: 14.1, holdout: false },
-      { id: 's4', x: 150, y: 15.0, holdout: false },
-      { id: 's5', x: 200, y: 16.1, holdout: false },
-      { id: 's6', x: 250, y: 17.0, holdout: false },
-      { id: 's7', x: 300, y: 18.9, holdout: true },
-      { id: 's8', x: 350, y: 21.8, holdout: true },
-    ],
-  },
-]
-
-export function findDataset(id) {
-  return EXPLORER_DATASETS.find((d) => d.id === id) || EXPLORER_DATASETS[0]
-}
 
 export function cleanNumber(value, digits = 4) {
   if (!Number.isFinite(value)) return null
@@ -673,5 +580,93 @@ export function saveExplorerState(state, storage = typeof localStorage !== 'unde
     return true
   } catch {
     return false
+  }
+}
+
+// 残差茎叶图数据：逐点有符号残差（预测减观测）与对称纵轴尺度
+export function computeResidualSeries(rows, activeModels, modelParams) {
+  const evaluation = computeModelEvaluation(rows, activeModels, modelParams)
+  let maxAbsResidual = 0
+  let hasAny = false
+  for (const pt of evaluation.points) {
+    for (const modelId of activeModels || []) {
+      const res = pt.residuals?.[modelId]
+      if (Number.isFinite(res)) {
+        hasAny = true
+        const abs = Math.abs(res)
+        if (abs > maxAbsResidual) maxAbsResidual = abs
+      }
+    }
+  }
+  return {
+    points: evaluation.points,
+    summary: evaluation.summary,
+    maxAbsResidual,
+    hasAny,
+  }
+}
+
+export const SWEEP_RATIOS = [-0.2, -0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15, 0.2]
+
+// 确定性 ±20% 单参数敏感性扫描（9 个等距点）：
+// 仅客观展示拟合点与留作检验点平均绝对偏差的变化曲线，绝不自动推荐或判定「最优参数」。
+export function computeParameterSensitivitySweep(rows, modelId, paramKey, modelParams) {
+  const fam = MODEL_FAMILY_MAP[modelId]
+  if (!fam || !fam.params.some((p) => p.key === paramKey)) {
+    return { modelId, paramKey, baseValue: null, usedFallbackSpan: false, points: [] }
+  }
+  const currentParams = modelParams?.[modelId] || {}
+  const baseValue = Number(currentParams[paramKey])
+  if (!Number.isFinite(baseValue)) {
+    return { modelId, paramKey, baseValue: null, usedFallbackSpan: false, points: [] }
+  }
+
+  const usedFallbackSpan = Math.abs(baseValue) < 1e-12
+  let fallbackHalfSpan = 1
+  if (usedFallbackSpan) {
+    const ranges = deriveParameterRanges(rows)
+    const r = ranges?.[modelId]?.[paramKey]
+    if (r && Number.isFinite(r.max) && Number.isFinite(r.min) && r.max > r.min) {
+      fallbackHalfSpan = Math.max((r.max - r.min) * 0.25, r.step * 4 || 0.1)
+    }
+  }
+
+  const points = SWEEP_RATIOS.map((ratio, index) => {
+    const rawVal = usedFallbackSpan
+      ? baseValue + (ratio / 0.2) * fallbackHalfSpan
+      : baseValue * (1 + ratio)
+    const value = cleanNumber(rawVal, 6)
+    const perturbed = {
+      ...currentParams,
+      [paramKey]: value,
+    }
+    const evalRes = computeModelEvaluation(rows, [modelId], { [modelId]: perturbed })
+    const summary = evalRes.summary[modelId] || {
+      calibrationCount: 0,
+      calibrationMad: null,
+      holdoutCount: 0,
+      holdoutMad: null,
+    }
+    const pct = Math.round(ratio * 100)
+    return {
+      index,
+      ratio,
+      pct,
+      pctLabel: pct === 0 ? '0%' : (pct > 0 ? '+' + pct + '%' : pct + '%'),
+      value,
+      isCurrent: ratio === 0,
+      calibrationMad: summary.calibrationMad,
+      holdoutMad: summary.holdoutMad,
+      calibrationCount: summary.calibrationCount,
+      holdoutCount: summary.holdoutCount,
+    }
+  })
+
+  return {
+    modelId,
+    paramKey,
+    baseValue,
+    usedFallbackSpan,
+    points,
   }
 }
