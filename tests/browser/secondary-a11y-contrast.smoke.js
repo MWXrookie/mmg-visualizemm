@@ -142,10 +142,11 @@ test('中学学生工作台、知识卡与微实验在浅/深双主题下均满�
     for (const { hash, sel } of routes) {
       await page.goto(`${baseURL}/${hash}`)
       await page.evaluate((t) => {
-        localStorage.setItem('mmg_theme', t)
+        localStorage.setItem('mmg_theme_v1', t)
         document.documentElement.setAttribute('data-theme', t)
       }, theme)
       await page.reload()
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
       await expect(page.locator(sel)).toBeVisible()
       await page.waitForTimeout(250)
       const res = await auditWcagContrast(page, sel)
