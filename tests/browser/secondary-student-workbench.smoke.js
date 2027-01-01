@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { createServer as createHttpServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
@@ -163,4 +164,98 @@ test('教师外置教案入口隔离与超课标微实验过滤', async ({ page 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(overflow).toBeLessThanOrEqual(2)
   expect(errors).toEqual([])
+})
+
+test('学生专用发布包（web/dist-student）交付门禁：静态资产与浏览器直访教师路由/历史深链均零泄漏', async ({ page }) => {
+  const distStudentDir = path.resolve('web/dist-student')
+  test.skip(!existsSync(path.join(distStudentDir, 'index.html')), '尚未运行 npm run build:student')
+
+  const assetsDir = path.join(distStudentDir, 'assets')
+  const assetFiles = readdirSync(assetsDir)
+  const stubChunks = assetFiles.filter((f) => /^_mmg-student-only-teacher-stub/i.test(f))
+  for (const stub of stubChunks) {
+    const size = statSync(path.join(assetsDir, stub)).size
+    expect(size, `空桩 ${stub} 体积应小于 160 字节`).toBeLessThan(160)
+  }
+  const forbiddenChunks = assetFiles
+    .filter((f) => !/^_mmg-student-only-teacher-stub/i.test(f))
+    .filter((f) => /teacher|groupcompare|classroom|lessonplans|comparedemopacks/i.test(f))
+  expect(forbiddenChunks, '学生专用发布包不得包含教师或讲评 chunk').toEqual([])
+
+  const allJs = assetFiles
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => readFileSync(path.join(assetsDir, f), 'utf8'))
+    .join('\n')
+  for (const leak of ['45 分钟课堂节奏', '教师备课台', '多组对比台', '参考答案包', 'compareDemoPacks']) {
+    expect(allJs.includes(leak), `学生专用发布包 JS 不得包含敏感串：${leak}`).toBe(false)
+  }
+
+  const mimeMap = {
+    '.html': 'text/html; charset=utf-8',
+    '.js': 'application/javascript; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.svg': 'image/svg+xml',
+    '.json': 'application/json; charset=utf-8',
+    '.woff2': 'font/woff2',
+    '.woff': 'font/woff',
+    '.ttf': 'font/ttf',
+    '.png': 'image/png',
+  }
+
+  const staticServer = createHttpServer((req, res) => {
+    const cleanPath = (req.url || '/').split('?')[0]
+    if (cleanPath === '/favicon.ico') {
+      res.writeHead(204)
+      res.end()
+      return
+    }
+    if (cleanPath.startsWith('/api/')) {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
+      res.end(JSON.stringify({ ok: true, workspaces: [] }))
+      return
+    }
+    const target = path.join(distStudentDir, cleanPath === '/' ? 'index.html' : cleanPath)
+    if (target.startsWith(distStudentDir) && existsSync(target) && statSync(target).isFile()) {
+      const ext = path.extname(target).toLowerCase()
+      res.writeHead(200, { 'Content-Type': mimeMap[ext] || 'application/octet-stream' })
+      res.end(readFileSync(target))
+      return
+    }
+    res.writeHead(404)
+    res.end('Not found')
+  })
+
+  await new Promise((resolve) => staticServer.listen(0, '127.0.0.1', resolve))
+  const staticPort = staticServer.address().port
+  const staticURL = `http://127.0.0.1:${staticPort}`
+
+  try {
+    const errors = collectErrors(page)
+
+    // 1. 学生默认工作台正常可用
+    await page.goto(`${staticURL}/#/secondary`)
+    await expect(page.getByRole('button', { name: '+ 新建我的建模问题' })).toBeVisible()
+
+    // 2. 直访教师路由及 ?mode=teacher 深链均不能加载教案或参考答案
+    for (const hash of ['#/secondary/teacher', '#/secondary/teacher?mode=teacher', '#/secondary/compare', '#/secondary/compare?mode=teacher']) {
+      await page.goto(`${staticURL}/${hash}`)
+      await expect(page.locator('body')).not.toContainText('45 分钟课堂节奏')
+      await expect(page.locator('body')).not.toContainText('参考答案包')
+    }
+
+    // 3. 超课标历史微实验深链不显示帕累托/排队/网络流，仅留 3 个课标内实验
+    await page.goto(`${staticURL}/#/secondary/labs/pareto`)
+    await expect(page.locator('.sml-switch-card')).toHaveCount(3)
+    await expect(page.locator('.sml-switcher')).not.toContainText('帕累托')
+
+    // 4. 初中改名后的知识卡直达正常
+    await page.goto(`${staticURL}/#/secondary/unit-dimensional-check`)
+    await expect(page.getByRole('heading', { name: '比例、换算率与单位一致性检查' })).toBeVisible()
+    await page.goto(`${staticURL}/#/secondary/quadratic-domain-extremum`)
+    await expect(page.getByRole('heading', { name: '二次函数最值与现实取值范围约束' })).toBeVisible()
+
+    expect(errors).toEqual([])
+  } finally {
+    await new Promise((resolve) => staticServer.close(resolve))
+  }
 })

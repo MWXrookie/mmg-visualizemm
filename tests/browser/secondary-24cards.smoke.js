@@ -33,7 +33,11 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   processHandle?.kill()
-  if (dataDir) await rm(dataDir, { recursive: true, force: true })
+  if (dataDir) {
+    try {
+      await rm(dataDir, { recursive: true, force: true, maxRetries: 6, retryDelay: 120 })
+    } catch {}
+  }
 })
 
 function collectErrors(page) {
@@ -47,8 +51,8 @@ test('全部 24 张中学知识卡在浅色与深色主题、窄屏下均可打�
   const errors = collectErrors(page)
   await page.setViewportSize({ width: 1280, height: 860 })
 
-  // 1. 中学首页列表展示全部 24 张卡，且支持搜索筛选
-  await page.goto(baseURL + '/#/secondary')
+  // 1. 中学知识卡目录页展示全部 24 张卡，且支持搜索筛选
+  await page.goto(baseURL + '/#/secondary/cards')
   // 默认学段下展示 12 张卡（初中 12 张），切换学段或「全部」展示全部 24 张
   await expect(page.locator('svg.lesson-art')).toHaveCount(12)
   await expect(page.locator('svg.lesson-art').first()).toBeVisible()

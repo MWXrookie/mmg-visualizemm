@@ -55,7 +55,7 @@ test('quick open: 中文关键词检索能把目标排在首位，且屏蔽教�
   assert.equal(first('随机模拟与大数收敛'), 'secondary/labs/monte-carlo')
   assert.equal(first('蒙特卡洛'), 'secondary/labs/monte-carlo')
   assert.equal(first('辛普森'), 'secondary/labs/simpson')
-  assert.equal(first('量纲'), 'secondary/unit-dimensional-check')
+  assert.equal(first('单位一致性'), 'secondary/unit-dimensional-check')
   assert.equal(first('外推'), 'secondary/extrapolation-boundary')
   assert.equal(first('基率'), 'secondary/conditional-probability-base-rate')
   assert.equal(filterQuickOpenItems(items, '备课').length, 0)

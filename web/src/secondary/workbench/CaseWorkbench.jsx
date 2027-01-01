@@ -420,7 +420,7 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, pr
     link.click()
     link.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    setNotice('已导出小组 JSON 方案包，可在「课堂多组对比台」导入叠加讲评。')
+    setNotice('已导出小组 JSON 方案包，可保存提交或用于小组汇报交流。')
   }
 
   function resolveConflict(choice) {

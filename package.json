@@ -11,7 +11,7 @@
     "dev:web": "vite --config web/vite.config.js",
     "dev:server": "node --use-system-ca server/index.js",
     "build": "vite build --config web/vite.config.js",
-    "build:student": "node --input-type=module -e \"import { rmSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; rmSync('web/dist-student', { recursive: true, force: true }); execFileSync(process.execPath, ['scripts/generate/public-examples.mjs'], { stdio: 'inherit' }); execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.js'], { stdio: 'inherit', env: { ...process.env, MMG_STUDENT_ONLY: '1' } })\"",
+    "build:student": "node --input-type=module -e \"import { rmSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; rmSync('web/dist-student', { recursive: true, force: true, maxRetries: 6, retryDelay: 100 }); execFileSync(process.execPath, ['scripts/generate/public-examples.mjs'], { stdio: 'inherit' }); execFileSync(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--config', 'web/vite.config.js'], { stdio: 'inherit', env: { ...process.env, MMG_STUDENT_ONLY: '1' } })\"",
     "prebuild": "node scripts/generate/public-examples.mjs",
     "generate:examples": "node scripts/generate/public-examples.mjs",
     "test": "node --test \"tests/**/*.test.js\"",

@@ -101,13 +101,13 @@ test('上一张 / 下一张按学段顺序切换，首尾不越界，后退回�
   await expect(readerTitle(page)).toHaveText('抽样方式与样本偏差')
   // 扩编后每学段 12 张：第 6 张之后仍有下一张，直到第 12 张才到学段末尾。
   await expect(pager).toContainText('初中 6 / 12')
-  for (const title of ['平均数、中位数与众数的选型', '极差与数据波动', '比例、换算率与量纲一致性校验', '有序分类与不重不漏枚举', '频率稳定性与概率估计', '二次函数最值与现实定义域约束']) {
+  for (const title of ['平均数、中位数与众数的选型', '极差与数据波动', '比例、换算率与单位一致性检查', '有序分类与不重不漏枚举', '频率稳定性与概率估计', '二次函数最值与现实取值范围约束']) {
     await pager.getByRole('button', { name: '下一张：' + title }).click()
     await expect(readerTitle(page)).toHaveText(title)
   }
   await expect(pager.locator('.secondary-pager-next')).toHaveCount(0)
   await expect(pager).toContainText('初中 12 / 12')
-  for (const title of ['频率稳定性与概率估计', '有序分类与不重不漏枚举', '比例、换算率与量纲一致性校验', '极差与数据波动', '平均数、中位数与众数的选型', '抽样方式与样本偏差']) {
+  for (const title of ['频率稳定性与概率估计', '有序分类与不重不漏枚举', '比例、换算率与单位一致性检查', '极差与数据波动', '平均数、中位数与众数的选型', '抽样方式与样本偏差']) {
     await pager.getByRole('button', { name: '上一张：' + title }).click()
     await expect(readerTitle(page)).toHaveText(title)
   }
