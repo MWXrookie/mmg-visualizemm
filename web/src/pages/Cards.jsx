@@ -652,16 +652,27 @@ function ReaderArticle({ card, active, label, heading, scope, migratedNotice = f
           onReturnToCard: (anchor) => onSwitchView?.('card', { anchor: typeof anchor === 'string' ? anchor : '#rich-formula' }),
           onUseConclusion,
         })
-      ) : inLegacyCard ? (
-        <RichCardBody
-          card={card}
-          rich={rich}
-          visit={visit}
-          hasLab={true}
-          labTitle={card.title + ' · 建模实验室'}
-          practice={card.practice}
-          onEnterLab={() => onSwitchView?.('lab')}
-        />
+      ) : legacyDual ? (
+        <>
+          {inLegacyCard && (
+            <RichCardBody
+              card={card}
+              rich={rich}
+              visit={visit}
+              hasLab={true}
+              labTitle={card.title + ' · 建模实验室'}
+              practice={card.practice}
+              onEnterLab={() => onSwitchView?.('lab')}
+            />
+          )}
+          <div hidden={inLegacyCard}>
+            {card.lesson ? (
+              <ExploreLesson card={card} scope={scope} onClose={onClose} active={active && !inLegacyCard} onUseConclusion={onUseConclusion}/>
+            ) : e ? (
+              <Experiment card={card} scope={scope} onUseConclusion={onUseConclusion}/>
+            ) : null}
+          </div>
+        </>
       ) : isInlineConceptCard ? (
         <>
           {rich ? (

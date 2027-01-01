@@ -169,40 +169,27 @@ test('Distill 风格「公式 ↔ 符号表」双向交互高亮在真实浏览�
   expect(errors).toEqual([])
 })
 
-test('TensorFlow Playground 风格实验室 URL 状态序列化：一键生成复现链接并在新标签精准还原参数', async ({ page, context }) => {
+test('全局设计总纲 §1：存量双视图实验室（variance / significance）切回知识卡片查公式再返回后保留滑块参数', async ({ page }) => {
   const errors = collectErrors(page)
-  await page.goto(`${baseURL}/#/university/experiments?cardId=ridge`)
-  const dialog = page.locator('dialog.u-dialog')
-  await expect(dialog.locator('.xl-snapshot-panel')).toBeVisible()
+  for (const labId of ['variance', 'significance']) {
+    await page.goto(`${baseURL}/#/university/experiments?cardId=${labId}`)
+    const dialog = page.locator('dialog.u-dialog')
+    await expect(dialog).toBeVisible()
+    const slider = dialog.locator('input[type="range"]').first()
+    await expect(slider).toBeVisible()
+    const targetVal = await slider.evaluate((el) => String(Number(el.value) + Number(el.step || 1)))
+    await slider.fill(targetVal)
+    await slider.dispatchEvent('input')
+    await expect(slider).toHaveValue(targetVal)
 
-  // 切换到病态共线性反例预设（改变默认参数）
-  const presetBtn = dialog.getByRole('button', { name: /病态共线性爆炸反例/ })
-  await presetBtn.click()
-  await expect(presetBtn).toHaveAttribute('aria-pressed', 'true')
+    await dialog.locator('.u-dual-view-btn', { hasText: '完整知识卡片' }).click()
+    await expect(dialog.locator('.u-rich-body')).toBeVisible()
 
-  const shareBtn = dialog.getByRole('button', { name: '复制复现链接' })
-  await expect(shareBtn).toBeVisible()
-  await shareBtn.click()
-  await expect(dialog.getByRole('button', { name: '✓ 已复制复现链接' })).toBeVisible()
-
-  const shareUrl = await dialog.locator('.xl-share-btn').getAttribute('data-share-url')
-  expect(shareUrl).toContain('#/university/experiments?cardId=ridge&lp=')
-
-  // 在全新隔离页面中打开分享链接，确认预设/参数被精确还原
-  const freshPage = await context.newPage()
-  const freshErrors = collectErrors(freshPage)
-  await freshPage.goto(shareUrl)
-  const freshDialog = freshPage.locator('dialog.u-dialog')
-  await expect(freshDialog.locator('.xl-snapshot-panel')).toBeVisible()
-  await expect(freshDialog.getByRole('button', { name: /病态共线性爆炸反例/ })).toHaveAttribute('aria-pressed', 'true')
-
-  // 畸形 lp 参数安全降级不崩溃
-  await freshPage.goto(`${baseURL}/#/university/experiments?cardId=ridge&lp=!!!corrupted!!!`)
-  await expect(freshPage.locator('dialog.u-dialog .xl-snapshot-panel')).toBeVisible()
-  await freshPage.close()
-
+    await dialog.locator('.u-dual-view-btn', { hasText: '建模实验室' }).click()
+    await expect(slider).toBeVisible()
+    await expect(slider).toHaveValue(targetVal)
+  }
   expect(errors).toEqual([])
-  expect(freshErrors).toEqual([])
 })
 
 test('PhET A11y 门禁：大学旗舰富卡与实验室在浅色与深色双主题下关键控件满足 WCAG AA 对比度', async ({ page }) => {

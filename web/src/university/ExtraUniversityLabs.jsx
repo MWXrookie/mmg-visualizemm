@@ -19,7 +19,6 @@ import {
   simulateMarkovTrajectories,
   computeSteadyState,
 } from './extraLabsMath.js'
-import { readLabStateFromHash, buildLabShareUrl } from './labShareState.js'
 import './extra-labs.css'
 
 /* =========================================================================
@@ -69,16 +68,7 @@ function usePrefersReducedMotion() {
 }
 
 function usePersistedLabState(labId, initialFactory) {
-  const [state, setState] = useState(() => {
-    const defaults = initialFactory()
-    const fromUrl = readLabStateFromHash(labId, defaults)
-    if (fromUrl) {
-      const merged = { ...defaults, ...fromUrl }
-      setLabSessionState(labId, merged)
-      return merged
-    }
-    return getLabSessionState(labId, () => defaults)
-  })
+  const [state, setState] = useState(() => getLabSessionState(labId, initialFactory))
   const [undoDepth, setUndoDepth] = useState(() => (labUndoStacks.get(labId) || []).length)
 
   const update = (updater, options = {}) => {
@@ -117,25 +107,7 @@ function usePersistedLabState(labId, initialFactory) {
     setState(fresh)
   }
 
-  const copyShareUrl = () => {
-    const url = buildLabShareUrl(labId, state, initialFactory())
-    if (typeof window !== 'undefined') {
-      try {
-        const hashIdx = url.indexOf('#')
-        if (hashIdx >= 0 && window.history?.replaceState) {
-          window.history.replaceState(null, '', url.slice(hashIdx))
-        }
-      } catch { /* ignore history restrictions */ }
-      try {
-        if (navigator?.clipboard?.writeText) {
-          navigator.clipboard.writeText(url).catch(() => {})
-        }
-      } catch { /* ignore clipboard permission */ }
-    }
-    return url
-  }
-
-  return [state, update, reset, undo, undoDepth > 0, copyShareUrl]
+  return [state, update, reset, undo, undoDepth > 0]
 }
 
 function fmtPct(v, digits = 1) {
@@ -166,18 +138,9 @@ function LabSnapshotPanel({
   onReverify,
   onToggleCompare,
   onDelete,
-  onShareUrl,
 }) {
-  const [copiedUrl, setCopiedUrl] = useState('')
   const compared = snapshots.find((s) => s.id === compareId) || null
   const staleCount = snapshots.filter((s) => s.paramKey !== currentParamKey).length
-
-  const handleCopyShare = () => {
-    if (!onShareUrl) return
-    const url = onShareUrl()
-    setCopiedUrl(url || 'ok')
-    setTimeout(() => setCopiedUrl(''), 2200)
-  }
 
   return (
     <section className="xl-snapshot-panel" aria-label="观察记录与参数回溯对照">
@@ -199,16 +162,6 @@ function LabSnapshotPanel({
           <button type="button" className="xl-btn-primary" onClick={onCapture}>
             + 记录当前观察
           </button>
-          {onShareUrl && (
-            <button
-              type="button"
-              className="xl-btn-subtle xl-share-btn"
-              onClick={handleCopyShare}
-              data-share-url={copiedUrl || undefined}
-            >
-              {copiedUrl ? '✓ 已复制复现链接' : '复制复现链接'}
-            </button>
-          )}
           <button type="button" className="xl-btn-subtle" onClick={onReset}>
             重置默认
           </button>
@@ -316,7 +269,7 @@ const BAYES_DEFAULT = () => ({
 })
 
 function BayesianLab({ onUseConclusion }) {
-  const [state, setState, reset, undo, canUndo, copyShareUrl] = usePersistedLabState('bayesian', BAYES_DEFAULT)
+  const [state, setState, reset, undo, canUndo] = usePersistedLabState('bayesian', BAYES_DEFAULT)
   const {
     prior,
     tpr,
@@ -909,7 +862,6 @@ function BayesianLab({ onUseConclusion }) {
           if (undo()) triggerPulse()
         }}
         onReset={reset}
-        onShareUrl={copyShareUrl}
         onCapture={captureSnapshot}
         onRestore={(snap) => {
           setPlaying(false)
@@ -995,7 +947,7 @@ const REG_DEFAULT = () => ({
 })
 
 function RegularizationLab({ onUseConclusion }) {
-  const [state, setState, reset, undo, canUndo, copyShareUrl] = usePersistedLabState('ridge', REG_DEFAULT)
+  const [state, setState, reset, undo, canUndo] = usePersistedLabState('ridge', REG_DEFAULT)
   const {
     lambda,
     rho,
@@ -1438,7 +1390,6 @@ function RegularizationLab({ onUseConclusion }) {
           if (undo()) triggerPulse()
         }}
         onReset={reset}
-        onShareUrl={copyShareUrl}
         onCapture={captureSnapshot}
         onRestore={(snap) => {
           triggerPulse()
@@ -1519,7 +1470,7 @@ const MARKOV_DEFAULT = () => ({
 })
 
 function MarkovChainLab({ onUseConclusion }) {
-  const [state, setState, reset, undo, canUndo, copyShareUrl] = usePersistedLabState('markov-chain', MARKOV_DEFAULT)
+  const [state, setState, reset, undo, canUndo] = usePersistedLabState('markov-chain', MARKOV_DEFAULT)
   const {
     presetId,
     initId,
@@ -2173,7 +2124,6 @@ function MarkovChainLab({ onUseConclusion }) {
         canUndo={canUndo}
         onUndo={undo}
         onReset={reset}
-        onShareUrl={copyShareUrl}
         onCapture={captureSnapshot}
         onRestore={(snap) => {
           setPlaying(false)
