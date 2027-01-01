@@ -67,9 +67,9 @@ export const RICH_CARDS_ML_TS = {
       ]
     },
     "coreCase": {
-      "title": "区域供暖能耗与室外温差、建筑面积的关系建模",
-      "setup": "采集 60 栋教学楼在冬季同一周的日均供暖能耗 y（kWh）、室内外温差 x_1（℃）与建筑面积 x_2（千平方米）。单看温差时斜率看似偏大，但把建筑面积一起放入多元回归后，可分别读出“同面积下每降温 1℃ 多耗多少电”与“同温差下每增千平方米多耗多少电”。",
-      "takeaway": "截距 β_0 对应 x_1 = 0, x_2 = 0 时的外推值，在实际物理范围之外不应硬给业务解释；真正决定模型是否可靠的，是拟合后的残差图与样本外预测表现，而不是单纯追求训练集 R² 接近 1。",
+      "title": "5 名学生 1–5 小时学习时长与成绩拟合（与建模实验室同源）",
+      "setup": "（与建模实验室同源）记录 5 名学生学习 1–5 小时的成绩 y = [52, 58, 65, 69, 76] 分，最小二乘拟合得斜率 a = 5.9 分/小时、截距 b = 46.3 分（最小残差平方和 SSE = 1.90）。若将第 5 位（5 小时）成绩抬高至 91 分，最优斜率立刻被拉升至 8.9 分/小时、SSE 增至 97.90。在多元拓展场景中（如用温差与建筑面积共同解释供暖能耗），则可进一步控制混杂因素、分离各变量的净边际斜率。",
+      "takeaway": "过样本中心的直线有无数条能让正负残差之和为零，唯有最小化残差平方和才能确定唯一拟合直线；端点单点变动会剧烈撬动斜率，且 6 小时预测已超出观测范围属于外推，不能仅凭样本内拟合保证个体成绩。",
       "caseKind": "teaching-example"
     },
     "pitfalls": [
@@ -367,8 +367,8 @@ export const RICH_CARDS_ML_TS = {
     },
     "boundaries": {
       "useWhen": [
-        "需要比较多个候选模型结构、选择超参数（如正则化 λ、树深度）或估计样本外泛化误差",
-        "样本量有限，既想充分利用数据训练，又希望比单次随机切分更稳健地评估表现"
+        "候选模型超过 2 个或需调优超参数（如正则化 λ、树深 max_depth），样本相互独立时用分层 K 折（常规 K = 5 或 10；n < 50 可考虑留一法）",
+        "样本量有限（如 n 在百至数千量级），单次 7:3 切分波动过大，需通过 K 折均值 ± 标准差稳健评估样本外泛化误差"
       ],
       "avoidWhen": [
         "数据带有明确时间先后且目标是预测未来——随机 K 折会让“未来数据”混进训练集预测“过去”，必须改用时间滚动回测",
@@ -532,14 +532,14 @@ export const RICH_CARDS_ML_TS = {
         {
           "targetId": "validation",
           "targetName": "训练、验证、测试与交叉验证",
-          "diff": "随机森林虽自带袋外（OOB）误差估计，梯度提升树则高度依赖独立验证折配合早停来防止轮数过多导致过拟合。"
+          "diff": "单棵树靠剪枝与验证曲线选深；若需在回归任务（如共享单车小时租车量预测）中进一步降方差或降偏差，可用并行投票的随机森林（配合袋外 OOB 评估）或串行拟合残差的梯度提升 GBDT（配合小学习率与验证集早停）。"
         }
       ]
     },
     "coreCase": {
-      "title": "单棵深树、随机森林与梯度提升在共享单车需求预测中的分工",
-      "setup": "利用气温、湿度、是否工作日、小时段预测每小时租车量。单棵未剪枝回归树在训练集 R² = 0.99，但验证集 R² 跌至 0.68；改用 200 棵随机森林后验证集升至 0.85，且对超参数不敏感；进一步改用小学习率（η = 0.05）梯度提升配合早停，验证集升至 0.89，但当测试期出现高于历史所有记录的极端高温时，三类树模型均无法外推出更高的峰值。",
-      "takeaway": "随机森林核心在“并行降方差”，几乎不因树变多而过拟合；梯度提升核心在“串行降偏差”，上限更高但必须管好学习率、树深与早停。",
+      "title": "共享单车高峰/平峰二分类深度剪枝（与建模实验室同源）",
+      "setup": "（与建模实验室同源）以气温指标 x₁ 与湿度/时段适宜度 x₂ 判别共享单车高峰与平峰需求（混入约 15% 现实天气与临时活动噪声），按 Gini 准则观察最大树深从 1 增至 6 的剪刀差分叉：深度 1 时训练/验证准确率分别为 72.7% / 78.9%（欠拟合）；深度 3（8 叶）时验证准确率达到峰值 83.3%（训练 87.3%）；继续放任生长至深度 5–6（18–19 叶），训练准确率攀升至 97.3%，验证准确率却回落至 82.2%（泛化差距扩大到 15.1%）。",
+      "takeaway": "未剪枝深树会为噪声样本切出碎片矩形，必须借助 max_depth、min_samples_leaf 剪枝并对照验证曲线选深；配套实验室还提供 45° 斜对角边界反例，直观暴露轴平行切分的阶梯近似局限。",
       "caseKind": "teaching-simulation"
     },
     "pitfalls": [
@@ -562,8 +562,8 @@ export const RICH_CARDS_ML_TS = {
     "entryAngle": "problem",
     "origin": {
       "title": "无标签分群：从质心迭代（K-means）到密度连通（DBSCAN）",
-      "body": "当手头没有现成类别标签、只想按相似性把对象归类时，最直观的想法是找 K 个代表中心并把每个点划给最近的中心。这一交替迭代算法最早由 Hugo Steinhaus（1956）与贝尔实验室的 Stuart Lloyd（1957 内部备忘录，1982 年正式发表）在脉冲编码量化中提出，而“k-means”一词则由 James MacQueen（1967）正式命名。然而 K-means 隐含“每个群都是球形、大小接近”的假设；1996 年，Martin Ester、Hans-Peter Kriegel、Jörg Sander 与 Xiaowei Xu 提出 DBSCAN，改按局部点密度连通来发现任意弯曲形状的簇并自动标出噪声点。",
-      "source": "Stuart P. Lloyd (1957/1982), IEEE Trans. Info. Theory；James MacQueen (1967), Proc. 5th Berkeley Symposium；Martin Ester et al. (1996), \"A Density-Based Algorithm for Discovering Clusters in Large Spatial Databases with Noise\", KDD-96"
+      "body": "无标签分群最直观的做法是交替分配样本与更新 K 个质心：该算法由 Steinhaus 与 Lloyd（1957）在量化中提出，由 MacQueen（1967）命名为 k-means。因 K-means 隐含球形等大簇假设，Ester 等人（1996）提出按局部密度连通聚类的 DBSCAN，可发现弯曲簇并识别噪声点。",
+      "source": "S. P. Lloyd (1957/1982); J. MacQueen (1967); M. Ester et al. (1996), KDD-96"
     },
     "formula": {
       "expr": "\\min_{C_1,\\dots,C_K} \\sum_{k=1}^{K}\\sum_{\\mathbf{x}_i \\in C_k} \\|\\mathbf{x}_i - \\boldsymbol{\\mu}_k\\|_2^2, \\qquad \\text{DBSCAN core: } |N_\\varepsilon(\\mathbf{x}_i)| \\ge \\mathrm{MinPts}",
@@ -611,8 +611,8 @@ export const RICH_CARDS_ML_TS = {
     },
     "coreCase": {
       "title": "购书册数与学习支出聚类：未标准化为何让纯度从 1.00 跌至 0.67？",
-      "setup": "对实验室同源的 18 组学生学习消费记录按“月购书册数（1–15 册）”与“年度学习支出（2000–10500 元）”做 K = 3 聚类（含低购书中低支出、高购书中低支出、中购书高支出三类真实群体）。由于两列量纲相差数百倍，未标准化直接算欧氏距离时，平方距离超过 99.99% 被年度支出支配，前两类购书量截然不同的群体被按支出高度横切混在一起，聚类纯度仅 0.67（12/18）；开启 Z-score 标准化后，三类群体立刻清晰分离，纯度升至 1.00（18/18）。配套实验室还内置“紧凑三群自习室记录”演示初始质心敏感性与“双月牙流形”展示非凸边界下 K-means 的硬切割失效。",
-      "takeaway": "聚类没有“标准答案标签”，每次聚类都必须交代三件事：距离度量与标准化口径、多次随机初始化（如 k-means++ 多粒种子）的 SSE 稳定性，以及每群在原始业务指标上的可解释画像。",
+      "setup": "实验室同源 18 条记录按“月购书册数（1–15 册）”与“年度学习支出（2000–10500 元）”做 K = 3 聚类。未标准化时欧氏距离被年度支出主导，纯度仅 0.67（12/18）；开启 Z-score 标准化后三群完整分离，纯度升至 1.00（18/18）。迭代步进、多种子与双月牙失效对照可在配套实验室直接操作。",
+      "takeaway": "聚类无标准答案，必须交代标准化口径、多粒种子 SSE 稳定性及各群业务画像。",
       "caseKind": "teaching-example"
     },
     "pitfalls": [
@@ -635,8 +635,8 @@ export const RICH_CARDS_ML_TS = {
     "entryAngle": "history",
     "origin": {
       "title": "从“最贴合点云的直线与平面”到正交主成分",
-      "body": "1901 年，现代统计学奠基人 Karl Pearson 在《哲学杂志》发表论文，提出一个纯几何问题：如何为高维空间中的散点云找到一条直线或一个平面，使所有点到它的垂直投影距离平方和最小？这一解法与最小二乘回归（最小化竖直距离）不同，它对称地对待所有坐标轴。1933 年，Harold Hotelling 从代数方差最大化角度独立重建了这套方法，并正式命名为“主成分分析（Principal Components Analysis）”。",
-      "source": "Karl Pearson (1901), \"On Lines and Planes of Closest Fit to Systems of Points in Space\", Philosophical Magazine, Series 6, Vol. 2, No. 11, pp. 559–572；Harold Hotelling (1933), \"Analysis of a Complex of Statistical Variables into Principal Components\", Journal of Educational Psychology, Vol. 24, pp. 417–441 & 498–520"
+      "body": "1901 年 Karl Pearson 从几何视角提出寻找使散点垂直投影距离平方和最小的直线或平面，对称对待各坐标轴；1933 年 Harold Hotelling 从代数方差最大化独立重建该方法，并命名为“主成分分析（PCA）”。",
+      "source": "Karl Pearson (1901), Philosophical Magazine; Harold Hotelling (1933), Journal of Educational Psychology"
     },
     "formula": {
       "expr": "\\mathbf{Z} = \\mathbf{X}_c \\mathbf{W}, \\qquad \\mathbf{w}_k = \\arg\\max_{\\|\\mathbf{w}\\|_2=1,\\, \\mathbf{w}\\perp \\mathbf{w}_{1:k-1}} \\mathbf{w}^\\top \\boldsymbol{\\Sigma} \\mathbf{w}, \\qquad \\boldsymbol{\\Sigma}\\mathbf{w}_k = \\lambda_k \\mathbf{w}_k",
@@ -689,8 +689,8 @@ export const RICH_CARDS_ML_TS = {
     },
     "coreCase": {
       "title": "月收入（元）与工龄（年）PCA：量纲绑架如何让第一主成分偏到 0.1°？",
-      "setup": "对实验室同源的 60 名员工样本按“月收入（元）”与“工龄（年）”做二维 PCA（两特征高度正相关，但数值尺度相差数百倍）。未标准化直接分解协方差矩阵时，第一主成分倾角仅 0.1°、载荷向量 [1.000, 0.001]、表面方差解释率高达 99.99997%，几乎完全被月收入一列绑架；切换 Z-score 标准化后，第一主成分恢复至均衡的 45.0° 联合方向（载荷 [0.707, 0.707]），方差解释率 93.06%。配套实验室还提供“身高 vs 臂展”（同量纲 44.2° 解释 97.08%）与“同心圆环”（非线性流形，PC1 仅 50.67%、直线投影失效）对照。",
-      "takeaway": "做完 PCA 后不能只报“累计方差解释率”，还必须给出标准化口径、载荷向量方向与重构误差；若后续接监督建模，务必只在训练折上拟合 PCA 投影矩阵再变换验证折。",
+      "setup": "实验室同源 60 名员工的“月收入（元）”与“工龄（年）”强相关但尺度差数百倍：未标准化时 PC1 倾角仅 0.1°、载荷 [1.000, 0.001]，被月收入绑架；Z-score 标准化后恢复为 45.0° 联合方向（载荷 [0.707, 0.707]），方差解释率 93.06%。投影旋转与环形非线性失效边界可在配套实验室直接对照。",
+      "takeaway": "汇报 PCA 须附标准化口径、载荷方向与重构误差；接监督建模时仅在训练折拟合投影矩阵。",
       "caseKind": "teaching-example"
     },
     "pitfalls": [

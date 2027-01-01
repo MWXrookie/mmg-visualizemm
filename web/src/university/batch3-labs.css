@@ -10,8 +10,8 @@
   --b3-surface: var(--u-paper);
   --b3-sub-bg: var(--u-bench-bg);
   display: grid;
-  gap: 16px;
-  margin-top: 10px;
+  gap: 10px;
+  margin-top: 6px;
 }
 
 :root[data-theme='dark'] .b3-shell {
@@ -22,49 +22,57 @@
 
 .b3-shell-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 8px 12px;
   flex-wrap: wrap;
-  padding: 14px 16px;
-  border-radius: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
   background: var(--u-wash);
   border: 1px solid color-mix(in srgb, var(--u-teal) 28%, transparent);
 }
 
 .b3-shell-meta {
-  flex: 1 1 280px;
+  flex: 1 1 320px;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
 }
 
 .b3-shell-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 9px;
+  padding: 1px 8px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 650;
   color: var(--u-teal);
   background: var(--b3-surface);
   border: 1px solid color-mix(in srgb, var(--u-teal) 30%, transparent);
+  flex: none;
 }
 
 .b3-shell-meta h3 {
-  margin: 6px 0 4px;
-  font-size: 18px;
+  margin: 0;
+  font-size: 14.5px;
   font-weight: 700;
+  line-height: 1.35;
   color: var(--u-ink);
 }
 
 .b3-shell-meta p {
   margin: 0;
-  font-size: 13px;
-  color: color-mix(in srgb, var(--u-ink) 78%, transparent);
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: color-mix(in srgb, var(--u-ink) 84%, transparent);
 }
 
 .b3-head-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
@@ -72,12 +80,13 @@
 button.b3-return-card-btn {
   flex: none;
   font-weight: 600;
+  font-size: 12.5px;
   color: var(--u-teal);
   border: 1px solid color-mix(in srgb, var(--u-teal) 42%, transparent);
   background: var(--b3-surface);
   border-radius: 8px;
-  padding: 8px 14px;
-  min-height: 38px;
+  padding: 5px 11px;
+  min-height: 32px;
   cursor: pointer;
 }
 
@@ -88,21 +97,38 @@ button.b3-return-card-btn:hover {
 
 .b3-root {
   display: grid;
-  gap: 14px;
+  gap: 10px;
+}
+
+.b3-guide-strip {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--u-teal) 7%, var(--b3-surface));
+  border: 1px solid var(--u-rule);
+  border-left: 3px solid var(--u-teal);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--u-ink);
+}
+
+.b3-guide-strip strong {
+  color: var(--u-ink);
+  font-weight: 650;
 }
 
 .b3-preset-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .b3-preset-btn,
 .b3-tool-btn {
-  font-size: 12.5px;
-  padding: 6px 11px;
-  min-height: 34px;
+  font-size: 12px;
+  padding: 4px 10px;
+  min-height: 30px;
   border-radius: 8px;
   border: 1px solid var(--u-rule-strong);
   background: var(--b3-surface);
@@ -131,18 +157,18 @@ button.b3-return-card-btn:hover {
 
 .b3-controls-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 10px 14px;
-  padding: 12px 14px;
-  border-radius: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 6px 12px;
+  padding: 8px 11px;
+  border-radius: 9px;
   background: var(--b3-sub-bg);
   border: 1px solid var(--u-rule);
 }
 
 .b3-control-item {
   display: grid;
-  gap: 4px;
-  font-size: 12.5px;
+  gap: 2px;
+  font-size: 12px;
   color: var(--u-ink);
 }
 
@@ -168,9 +194,9 @@ button.b3-return-card-btn:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  padding: 10px 14px;
-  border-radius: 10px;
+  gap: 6px 10px;
+  padding: 7px 11px;
+  border-radius: 9px;
   background: var(--b3-surface);
   border: 1px solid var(--u-rule);
 }
@@ -228,16 +254,16 @@ button.b3-return-card-btn:hover {
 .b3-kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
+  gap: 8px;
 }
 
 .b3-kpi {
-  padding: 10px 12px;
-  border-radius: 10px;
+  padding: 7px 10px;
+  border-radius: 9px;
   background: var(--b3-surface);
   border: 1px solid var(--u-rule);
   display: grid;
-  gap: 3px;
+  gap: 2px;
 }
 
 .b3-kpi.is-danger {
@@ -256,7 +282,7 @@ button.b3-return-card-btn:hover {
 }
 
 .b3-kpi-value {
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--u-ink);
   font-variant-numeric: tabular-nums;
@@ -275,16 +301,16 @@ button.b3-return-card-btn:hover {
 .b3-viz-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 14px;
+  gap: 10px;
 }
 
 .b3-card {
-  padding: 14px;
-  border-radius: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
   background: var(--b3-surface);
   border: 1px solid var(--u-rule);
   display: grid;
-  gap: 10px;
+  gap: 8px;
   align-content: start;
 }
 

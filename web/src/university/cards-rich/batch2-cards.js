@@ -20,85 +20,88 @@ export const BATCH2_RICH_CARDS = {
     "id": "variance",
     "depth": "light",
     "entryAngle": "painpoint",
-    "judgmentGoal": "在两组数据均值相近甚至相等时，能用标准差或四分位距（IQR）独立判断哪组更稳定，并依据分布是否偏态或含极端值决定该报标准差还是 IQR。",
+    "judgmentGoal": "均值相等时用标准差或 IQR 判稳健度，按偏态与极值选口径。",
     "origin": {
       "angle": "现实痛点",
-      "title": "平均等待都是 6 分钟，为何用户体验天差地别",
-      "summary": "仅看平均数会把“每人稳定等 6 分钟”和“一半人等 1 分钟、一半人等 11 分钟”混为一谈。为了量化观测值围绕中心的分散程度，Karl Pearson 在 1894 年引入“标准差（standard deviation）”一词，Ronald Fisher 在 1918 年将平方偏差的平均命名为“方差（variance）”；而在长尾或含极端值的场景中，John Tukey 推广的四分位距（IQR = Q3 − Q1）则提供了不被个别离群点拉爆的稳健离散度。",
-      "source": "Karl Pearson (1894), Philosophical Transactions of the Royal Society A, 185, 71–110; R. A. Fisher (1918), Transactions of the Royal Society of Edinburgh, 52, 399–433; John W. Tukey (1977), Exploratory Data Analysis."
+      "title": "均等 6 分钟为何体验悬殊",
+      "summary": "均值掩盖波动：Pearson（1894）提出标准差，Fisher（1918）命名方差；强偏态或含极值时，Tukey 的 IQR 更稳健。",
+      "source": "Pearson (1894); Fisher (1918); Tukey (1977)."
     },
     "formula": "s = \\sqrt{\\frac{1}{n-1}\\sum_{i=1}^{n}(x_i - \\bar{x})^2}, \\qquad \\mathrm{IQR} = Q_{0.75} - Q_{0.25}",
+    "premises": [
+      "各组同物理量纲；样本方差除 n−1（总体除 N），偏态改报 IQR。"
+    ],
     "symbols": [
       {
         "sym": "x_i, \\bar{x}",
         "latex": "x_i,\\;\\bar{x}",
-        "meaning": "第 i 个观测值与样本均值",
-        "scale": "保持原始物理量纲（如分钟、元、毫米）"
+        "meaning": "观测值与样本均值",
+        "scale": "同原物理量纲（分钟）"
       },
       {
         "sym": "n",
         "latex": "n",
-        "meaning": "样本量；样本方差分母取 n − 1（Bessel 校正）以使 s² 成为总体方差的无偏估计",
-        "scale": "正整数，至少 n ≥ 2；若掌握全部总体而非抽样则分母取 N"
+        "meaning": "样本量（n−1 校正）",
+        "scale": "正整数 n ≥ 2；总体取 N"
       },
       {
         "sym": "s, s^2",
         "latex": "s,\\;s^2",
-        "meaning": "样本标准差与样本方差",
-        "scale": "s 与原数据同量纲；s² 为原量纲的平方，跨量纲不可直接比数值"
+        "meaning": "标准差与样本方差",
+        "scale": "s 同单位；s² 为单位平方"
       },
       {
         "sym": "IQR",
         "latex": "\\mathrm{IQR}",
-        "meaning": "四分位距，覆盖排序后中间 50% 观测的跨度",
-        "scale": "与原数据同量纲，崩溃点 25%，对单侧极端长尾高度稳健"
+        "meaning": "中间 50% 跨度",
+        "scale": "同原单位，抗单侧极值"
       }
     ],
     "boundaries": {
       "useWhen": [
-        "数据近似对称且无严重离群值时，配合均值报告标准差 s，便于后续接入正态近似、置信区间与方差分解。",
-        "数据明显右偏（如等待时间、收入、理赔额）或含未确认极端值时，配合中位数报告 IQR。"
+        "对称无极值时配均值报标准差 s。",
+        "右偏或含极值时配中位数报 IQR。"
       ],
       "avoidWhen": [
-        "仅用变异系数 CV = s / x̄ 比较稳定性，却忽略均值接近 0 或可取负值（如摄氏温度、净收益率）——分母趋近零会导致 CV 爆炸失真。",
-        "数据呈明显双峰（两类异质群体混在一起），单一标准差或 IQR 都会掩盖“组内集中、组间分裂”的结构。"
+        "均值近 0 或可负时硬算 CV=s/x̄。",
+        "双峰混合群体仅报单一标准差。"
       ],
       "compareWith": [
         {
           "id": "quantile",
-          "title": "均值、中位数与分位数",
-          "diff": "分位数与均值回答“典型水平或尾部阈值在哪”，方差、标准差与 IQR 回答“数据围绕中心散得有多开”。"
+          "title": "分位数",
+          "diff": "分位数看位置与尾部，标准差与 IQR 看离散程度。"
         },
         {
           "id": "outliers",
-          "title": "稳健异常检测 IQR / MAD",
-          "diff": "本卡用标准差与 IQR 总结整体离散程度；异常检测进一步以 IQR 或 MAD 为标尺筛查可疑极端点。"
+          "title": "异常检测",
+          "diff": "本卡总结整体离散度，异常检测以 IQR/MAD 筛极值。"
         }
       ]
     },
     "coreCase": {
-      "title": "同为平均等待 6 分钟的两支窗口队列（与建模实验室同源）",
-      "scenario": "窗口甲 5 位顾客的等待时间均为 6 分钟（[6, 6, 6, 6, 6]）；窗口乙 5 位顾客的等待时间为 [2, 5, 6, 7, 10] 分钟。两队样本均值完全相同，均为 6 分钟。",
-      "slice": "窗口甲的总体标准差为 0 分钟；窗口乙两端向两侧拉开后，偏差平方和增大，总体标准差升至约 2.61 分钟（样本标准差约 2.92 分钟），说明乙队体验波动明显更大。",
-      "takeaway": "均值只决定“总耗时的平均摊派”，标准差与 IQR 才决定排队体验是否可预期；如果把单位从分钟换成秒，标准差放大 60 倍而方差放大 3600 倍，因此汇报离散度必须附带单位。"
+      "title": "同均等 6 分钟两队对照（同源）",
+      "scenario": "甲队均等 6 分钟（[6,6,6,6,6]，σ=0）；实验室默认乙队 [3,5,6,7,9]，拉大对照 [2,5,6,7,10]。",
+      "slice": "默认乙队总体标准差 σ=2.00（方差 4.00）；拉大两端后 σ 升至 2.61，波动显著加剧。",
+      "takeaway": "均值相同不代表稳定；分钟换秒时标准差×60、方差×3600，必附单位。"
     },
     "pitfalls": [
       {
-        "title": "直接拿方差数值与均值加减",
-        "detail": "方差的单位是原单位的平方（如分钟²），不能写“6 ± 方差”，只有开方后的标准差才能与均值同量纲比较。"
+        "title": "方差与均值直接加减",
+        "detail": "方差为原单位平方，仅标准差能与均值同量纲比较。"
       },
       {
-        "title": "在严重右偏数据中只报“均值 ± 标准差”",
-        "detail": "当标准差大于均值时，按正态直觉画出的“均值 − 2s”会出现负等待时间或负收入，此时应改报中位数与 IQR。"
+        "title": "右偏硬报均值±2s",
+        "detail": "s > x̄ 时下界成负耗时，应改报中位数与 IQR。"
       }
     ],
     "transferPractice": {
       "skippable": true,
-      "scenario": "某校园快递站记录某时段 6 件包裹的取件耗时（单位：分钟）：[2, 3, 3, 4, 4, 32]，其中 32 分钟源于货架扫码枪临时故障。",
-      "question": "如果要向同学说明“平时取件一般波动多大”，应该优先报告标准差还是 IQR？如果把单位换算成秒，两者各如何变化？",
+      "scenario": "6 件包裹耗时 [2,3,3,4,4,32] 分钟（32 为设备故障）。",
+      "question": "常态波动报标准差还是 IQR？换秒变几倍？",
       "reasoningCollapsedByDefault": true,
-      "reasoning": "排序后 Q1 = 3、Q3 = 4，IQR = 1 分钟，准确刻画了正常取件的集中波动；而样本标准差约为 11.78 分钟，几乎完全被 32 分钟这一故障点主导。单位从分钟换为秒后，IQR 变为 60 秒、标准差放大 60 倍，两者均为线性尺度变换。",
-      "failureCase": "若不加核查直接删掉 32 分钟并宣称“取件耗时绝不超过 4 分钟”，则会掩盖设备故障风险；更严谨的做法是同时保留故障记录、分别汇报正常态（中位数与 IQR）与故障态尾部耗时。"
+      "reasoning": "IQR=1 分钟准确刻画常态，标准差 11.78 被故障拉爆；换秒均×60。",
+      "failureCase": "直接删 32 分钟会掩盖故障风险，应并列报告常态与故障尾部。"
     },
     "hasLab": true
   },
@@ -106,79 +109,82 @@ export const BATCH2_RICH_CARDS = {
     "id": "contingency",
     "depth": "light",
     "entryAngle": "counterexample",
-    "judgmentGoal": "在阅读分类交叉表时，能区分行比例、列比例与联合比例的分母，并能通过分层交叉表识别混杂变量引发的辛普森悖论。",
+    "judgmentGoal": "区分交叉表行/列比例分母，并借分层表识别辛普森悖论。",
     "origin": {
-      "angle": "反直觉反例",
-      "title": "大多数院系女生录取率持平或更高，全校汇总为何反而更低",
-      "summary": "1973 年加州大学伯克利分校研究生录取数据汇总显示，男性总体录取率约 44%、女性约 35%；但按院系拆开交叉表后，绝大多数院系女性录取率与男性持平甚至略高。原因在于女性更多申请了录取率极低的热门院系，院系构成了强烈的混杂变量。这种“分层结论与合并结论方向相反”的现象，由 Edward H. Simpson（1951）与更早的 Karl Pearson（1899）、Udny Yule（1903）系统阐述，被称为辛普森悖论。",
-      "source": "P. J. Bickel, E. A. Hammel, & J. W. O'Connell (1975), \"Sex Bias in Graduate Admissions: Data from Berkeley\", Science, 187(4175), 398–404; E. H. Simpson (1951), JRSS-B, 13(2), 238–241."
+      "angle": "反例切入",
+      "title": "分院系持平为何全校更低",
+      "summary": "1973 年伯克利录取汇总男 44% 高于女 35%，按院系拆层后各院系女生多持平或略高：院系混杂引发辛普森（1951）悖论。",
+      "source": "Bickel et al. (1975); Simpson (1951)."
     },
     "formula": "P(A \\mid B) = \\frac{n_{AB}}{n_B} = \\sum_{k=1}^{K} P(A \\mid B, C_k)\\, P(C_k \\mid B)",
+    "premises": [
+      "个体独立且互斥归格，报百分比必附分母 n_B；构成悬殊须先分层。"
+    ],
     "symbols": [
       {
         "sym": "n_{AB}, n_B",
         "latex": "n_{AB},\\;n_B",
-        "meaning": "同时落入类别 A 与 B 的频数，以及条件群体 B 的边际频数",
-        "scale": "非负整数计数；汇报百分比时必须同步给出分母 n_B"
+        "meaning": "联合与条件边际频数",
+        "scale": "非负整数；报比例附分母"
       },
       {
         "sym": "P(A \\mid B)",
         "latex": "P(A \\mid B)",
-        "meaning": "在给定 B 条件下事件 A 发生的条件比例",
-        "scale": "无量纲，取值区间 [0, 1]；一般不等于 P(B | A)"
+        "meaning": "给定 B 下 A 的条件比例",
+        "scale": "无量纲 [0,1]；≠P(B|A)"
       },
       {
         "sym": "C_k",
         "latex": "C_k",
-        "meaning": "第 k 个分层变量类别（潜在混杂因素，如院系、病情轻重）",
-        "scale": "互斥且完备的分类层；合并比例是各层条件比例按层占比 P(C_k | B) 的加权平均"
+        "meaning": "第 k 个互斥混杂分层",
+        "scale": "总比例即各层加权平均"
       }
     ],
     "boundaries": {
       "useWhen": [
-        "两个或多个变量均为分类/离散型（如教学方案 × 是否达标、渠道 × 复购等级），需要呈现频数分布与条件转化率。",
-        "怀疑总体汇总比例受人群构成差异扭曲，需要按关键背景变量拆层核查。"
+        "多分类变量需呈现频数与条件转化率。",
+        "人群构成悬殊时拆层排查汇总扭曲。"
       ],
       "avoidWhen": [
-        "把连续变量随意切成两三段塞进交叉表，会损失大量信息且切点不同可能得出相反结论。",
-        "仅凭列联表观察到辛普森翻转就机械断定“必须看分层”或“必须看合并”——究竟该用分层还是合并结论，取决于变量间的因果结构（混杂变量应分层，中介变量则不应盲目分层）。"
+        "连续变量硬切两三段进表，结果随切点漂移。",
+        "不看因果盲目分层：混杂应分，中介不可乱分。"
       ],
       "compareWith": [
         {
           "id": "hypothesis-test",
-          "title": "卡方独立性与 Fisher 精确检验",
-          "diff": "本卡负责把频数与条件比例算对、看清分层结构；卡方/Fisher 检验进一步判断行列差异是否超出随机抽样波动。"
+          "title": "卡方与 Fisher",
+          "diff": "本卡算准条件比例与分层；卡方检验差异是否超随机波动。"
         },
         {
           "id": "bayesian",
-          "title": "条件概率与贝叶斯更新",
-          "diff": "交叉表的行列条件比例互换对应 P(A|B) 与 P(B|A) 的区分，贝叶斯公式给出在已知边际先验时两者的精确换算。"
+          "title": "贝叶斯更新",
+          "diff": "行列互换即 P(A|B) 与 P(B|A)，贝叶斯给出精确换算。"
         }
       ]
     },
     "coreCase": {
-      "title": "两家诊所的总体治愈率与分病情治愈率",
-      "scenario": "教学模拟数据：诊所甲接诊 100 名重症（治愈 70 人，70%）与 20 名轻症（治愈 19 人，95%），总治愈率 89/120 ≈ 74.2%；诊所乙接诊 20 名重症（治愈 12 人，60%）与 100 名轻症（治愈 90 人，90%），总治愈率 102/120 = 85.0%。",
-      "slice": "无论重症组（70% vs 60%）还是轻症组（95% vs 90%），诊所甲的治愈率都高出 5–10 个百分点；但汇总表里诊所乙反而高出 10.8 个百分点，因为乙接诊了更大比例的轻症患者。",
-      "takeaway": "总体比例是各层比例按样本构成的加权平均；只要各组人群构成悬殊，直接拿汇总表排名就会得出与每层事实完全相反的判断。"
+      "title": "两诊所治愈率汇总与分层反转",
+      "scenario": "甲重症 70/100(70%)、轻症 19/20(95%)，总计 74.2%；乙重症 12/20(60%)、轻症 90/100(90%)，总计 85.0%。",
+      "slice": "甲两层均高 5–10 百分点，因重症占比高，汇总反而落后乙 10.8 百分点。",
+      "takeaway": "总体比例是各层加权平均；构成悬殊时汇总排名可与每层相反。"
     },
     "pitfalls": [
       {
-        "title": "混淆 P(达标 | 使用新方法) 与 P(使用新方法 | 达标)",
-        "detail": "在 2×2 表中把行百分比和列百分比看反是最常见的口径错误，制表时应在表头显式写清“分母 = 行合计”或“分母 = 列合计”。"
+        "title": "看反行与列百分比",
+        "detail": "易混 P(达标|新法) 与 P(新法|达标)，表头须明写分母。"
       },
       {
-        "title": "只报百分比、隐藏频数分母",
-        "detail": "“提升至 100%”在分母为 2 人时毫无说服力；任何交叉表都应同时给出频数与比例。"
+        "title": "只报比例隐藏分母",
+        "detail": "分母仅 2 人时 100% 无说服力，须同步给出原始频数。"
       }
     ],
     "transferPractice": {
       "skippable": true,
-      "scenario": "某网课平台对比两套练习系统：系统 A 在“零基础学员”中完课率 50%（100/200）、在“有基础学员”中 80%（40/50）；系统 B 在零基础中 45%（18/40）、在有基础中 75%（150/200）。",
-      "question": "计算两套系统的总体完课率，判断是否发生辛普森悖论；如果要向教研组汇报哪套系统更有效，应该展示哪一层数据？",
+      "scenario": "系统 A 零基础 100/200、有基础 40/50；B 为 18/40 与 150/200。",
+      "question": "算总体完课率，判是否翻转及应报哪层？",
       "reasoningCollapsedByDefault": true,
-      "reasoning": "系统 A 总体完课率 = (100+40)/250 = 56%，系统 B 总体完课率 = (18+150)/240 = 70%。尽管系统 A 在两个分层中都高出 5 个百分点，总体却落后 14 个百分点，构成典型辛普森悖论。因为“学员原有基础”是分配前已存在的混杂变量，应按基础分层比较（或按统一标准人群加权）。",
-      "failureCase": "若平台后续查明“基础分类”并非入学前测得，而是根据使用系统后第一周的得分划分的，那么按它分层反而会把系统的前期效果切碎（错误控制中介变量），此时分层对比同样会失真。"
+      "reasoning": "总计 A 56% < B 70%，但 A 两层均高 5 百分点属辛普森悖论，应按基础分层。",
+      "failureCase": "若基础系用系统后划分，盲目分层会错控中介变量致失真。"
     },
     "hasLab": false
   },
@@ -194,6 +200,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "Karl Pearson (1895), Proceedings of the Royal Society of London, 58, 240–242; Charles Spearman (1904), American Journal of Psychology, 15(1), 72–101; F. J. Anscombe (1973), The American Statistician, 27(1), 17–21."
     },
     "formula": "r = \\frac{\\sum_{i=1}^{n}(x_i - \\bar{x})(y_i - \\bar{y})}{\\sqrt{\\sum_{i=1}^{n}(x_i - \\bar{x})^2 \\sum_{i=1}^{n}(y_i - \\bar{y})^2}}, \\qquad \\rho_S = r\\big(\\mathrm{rank}(x),\\, \\mathrm{rank}(y)\\big)",
+    "premises": [
+      "成对观测 (x_i, y_i) 须对应同一对象与时刻，且两列方差均非零。",
+      "Pearson 要求近似线性且无高杠杆极值；Spearman 仅要求单调关系。"
+    ],
     "symbols": [
       {
         "sym": "r",
@@ -279,6 +289,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "Abraham de Moivre (1733), Approximatio ad Summam Terminorum Binomii (a+b)^n in Seriem Expansi; P.-S. Laplace (1812), Théorie analytique des probabilités; George Pólya (1920), Mathematische Zeitschrift, 8, 171–181."
     },
     "formula": "\\frac{\\bar{X}_n - \\mu}{\\sigma / \\sqrt{n}} \\xrightarrow{d} \\mathcal{N}(0, 1) \\quad (n \\to \\infty),\\qquad \\text{前提：}X_1,\\dots,X_n\\text{ 独立同分布且 }0 < \\sigma^2 < \\infty",
+    "premises": [
+      "随机变量 X_1,…,X_n 须独立同分布且总体方差有限（0 < σ² < ∞）。",
+      "CLT 仅近似样本均值或总量的抽样分布，不改变单个观测本身形态。"
+    ],
     "symbols": [
       {
         "sym": "\\bar{X}_n",
@@ -360,6 +374,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "S.-D. Poisson (1837), Recherches sur la probabilité des jugements; L. von Bortkiewicz (1898), Das Gesetz der kleinen Zahlen."
     },
     "formula": "P(N = k) = \\frac{\\lambda^k e^{-\\lambda}}{k!} \\quad (k = 0,1,2,\\dots), \\qquad f_T(t) = \\mu e^{-\\mu t} \\quad (t \\ge 0,\\; \\lambda = \\mu \\Delta t)",
+    "premises": [
+      "事件在连续时间或空间内独立、平稳随机发生，极短窗口内不同时到达。",
+      "理论方差等于均值；若观测方差远大于均值（过离散）则泊松假设失效。"
+    ],
     "symbols": [
       {
         "sym": "N, k",
@@ -441,6 +459,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "R. A. Fisher (1925), Statistical Methods for Research Workers; J. Neyman & E. S. Pearson (1933), Phil. Trans. R. Soc. A, 231, 289–337; R. L. Wasserstein & N. A. Lazar (2016), The American Statistician, 70(2), 129–133."
     },
     "formula": "z = \\frac{\\bar{x} - \\mu_0}{\\sigma / \\sqrt{n}}, \\qquad p = 2\\,\\Phi(-|z|) = P\\big(|Z| \\ge |z_{\\mathrm{obs}}| \\mid H_0\\big)",
+    "premises": [
+      "采样前须锁定零假设 H₀、显著性水平 α 与最小重要效应，且样本相互独立。",
+      "双侧 z 检验要求总体 σ 已知且近似正态（或大样本）；σ 未知改用 t 检验。"
+    ],
     "symbols": [
       {
         "sym": "\\mu_0",
@@ -522,6 +544,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "J. Neyman & E. S. Pearson (1933); Jacob Cohen (1962), Journal of Abnormal and Social Psychology, 65(3), 145–153; Jacob Cohen (1988), Statistical Power Analysis for the Behavioral Sciences (2nd ed.)."
     },
     "formula": "\\text{Power} = 1 - \\beta = P(\\text{拒绝 } H_0 \\mid H_1 \\text{ 为真}), \\qquad n_{\\text{每组}} \\approx \\frac{2\\,(z_{1-\\alpha/2} + z_{1-\\beta})^2\\,\\sigma^2}{\\delta^2}",
+    "premises": [
+      "须在采样前基于业务容忍度与历史数据预估最小重要效应 δ 与标准差 σ。",
+      "近似样本量公式假设两组独立、方差相近且满足大样本正态近似。"
+    ],
     "symbols": [
       {
         "sym": "\\alpha, \\beta",
@@ -602,6 +628,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "S. Holm (1979), Scandinavian Journal of Statistics, 6(2), 65–70; Y. Benjamini & Y. Hochberg (1995), Journal of the Royal Statistical Society: Series B, 57(1), 289–300."
     },
     "formula": "\\mathrm{FWER} = 1 - (1 - \\alpha)^m \\quad (\\text{独立}), \\qquad \\alpha_{\\mathrm{Bonf}} = \\frac{\\alpha}{m}, \\qquad p_{(k)} \\le \\frac{k}{m} q \\;\\; (\\mathrm{BH\\text{-}FDR})",
+    "premises": [
+      "校正总数 m 必须计入同一分析中全部实际执行过的检验（含未报告项）。",
+      "Bonferroni 不依赖检验独立；BH-FDR 要求检验独立或满足正回归依赖。"
+    ],
     "symbols": [
       {
         "sym": "m",
@@ -682,6 +712,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "Student [W. S. Gosset] (1908), \"The Probable Error of a Mean\", Biometrika, 6(1), 1–25."
     },
     "formula": "d_i = y_i - x_i, \\qquad t = \\frac{\\bar{d} - \\mu_{d,0}}{s_d / \\sqrt{n}} \\sim t_{n-1} \\quad (\\text{在 } H_0:\\,\\mu_d = \\mu_{d,0} \\text{ 下})",
+    "premises": [
+      "两列观测须来自同一对象前后测或事前精准配对（n 为配对数，自由度 n−1）。",
+      "正态假设作用于配对差值 d_i 而非前后测原值，且差值间相互独立。"
+    ],
     "symbols": [
       {
         "sym": "d_i",
@@ -763,6 +797,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "Karl Pearson (1900), Philosophical Magazine Series 5, 50(302), 157–175; R. A. Fisher (1935), The Design of Experiments."
     },
     "formula": "\\chi^2 = \\sum_{i=1}^{R}\\sum_{j=1}^{C} \\frac{(O_{ij} - E_{ij})^2}{E_{ij}}, \\qquad E_{ij} = \\frac{R_i C_j}{N}, \\qquad \\mathrm{df} = (R-1)(C-1)",
+    "premises": [
+      "各观测个体相互独立且落入唯一格，公式须代入原始计数 O_ij 而非百分比。",
+      "Pearson 卡方近似常规要求期望频数 E_ij ≥ 5；小样本须改用 Fisher 精确检验。"
+    ],
     "symbols": [
       {
         "sym": "O_{ij}, E_{ij}",
@@ -844,6 +882,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "R. A. Fisher (1925), Statistical Methods for Research Workers; George W. Snedecor (1934), Calculation and Interpretation of Analysis of Variance and Covariance (以 F 命名致敬 Fisher)."
     },
     "formula": "F = \\frac{\\mathrm{MSB}}{\\mathrm{MSW}} = \\frac{\\sum_{j=1}^{k} n_j (\\bar{y}_j - \\bar{y})^2 / (k - 1)}{\\sum_{j=1}^{k}\\sum_{i=1}^{n_j} (y_{ij} - \\bar{y}_j)^2 / (N - k)} \\sim F_{k-1,\\,N-k}",
+    "premises": [
+      "k ≥ 3 组观测相互独立，且组内残差近似正态、各组方差大致齐性。",
+      "方差悬殊且样本量不均改用 Welch ANOVA；严重偏态改用 Kruskal–Wallis 检验。"
+    ],
     "symbols": [
       {
         "sym": "k, n_j, N",
@@ -925,6 +967,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "C. Cortes & V. Vapnik (1995), \"Support-Vector Networks\", Machine Learning, 20(3), 273–297; D. E. Rumelhart, G. E. Hinton, & R. J. Williams (1986), Nature, 323, 533–536."
     },
     "formula": "\\min_{w,\\,b,\\,\\xi} \\; \\frac{1}{2}\\|w\\|_2^2 + C \\sum_{i=1}^{n}\\xi_i \\quad \\text{s.t.}\\;\\; y_i(w^\\top \\phi(x_i) + b) \\ge 1 - \\xi_i,\\;\\; \\xi_i \\ge 0",
+    "premises": [
+      "训练前必须仅在训练集上完成连续特征标准化，防止大尺度特征主导内积与间隔。",
+      "惩罚系数 C 与核参数 γ 须通过交叉验证在对数网格上联合调优。"
+    ],
     "symbols": [
       {
         "sym": "w, b",
@@ -1006,6 +1052,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "L. J. Tashman (2000), \"Out-of-sample tests of forecasting accuracy: an analysis and review\", International Journal of Forecasting, 16(4), 437–450; R. J. Hyndman & A. B. Koehler (2006), IJF, 22(4), 679–688."
     },
     "formula": "\\mathrm{MAE} = \\frac{1}{H}\\sum_{t=1}^{H}|y_t - \\hat{y}_t|, \\qquad \\mathrm{RMSE} = \\sqrt{\\frac{1}{H}\\sum_{t=1}^{H}(y_t - \\hat{y}_t)^2}, \\qquad \\mathrm{sMAPE} = \\frac{100\\%}{H}\\sum_{t=1}^{H}\\frac{2|y_t - \\hat{y}_t|}{|y_t| + |\\hat{y}_t|}",
+    "premises": [
+      "训练与评估切分必须严格沿时间单向推进，禁止随机打乱或用全期统计量缩放。",
+      "跨多预测原点评估时须固定预测步长 H，并以季节朴素法为最低基线。"
+    ],
     "symbols": [
       {
         "sym": "y_t, \\hat{y}_t",
@@ -1079,79 +1129,82 @@ export const BATCH2_RICH_CARDS = {
     "id": "indicator-system",
     "depth": "light",
     "entryAngle": "definition",
-    "judgmentGoal": "在动手给候选方案打分排名之前，能先用硬约束筛掉不可行方案，再按“不重、不漏、可独立计量”原则搭建层级清晰的评价指标体系。",
+    "judgmentGoal": "先用硬约束筛不可行方案，再按不重不漏原则搭建指标体系。",
     "origin": {
-      "angle": "直接定义速查",
-      "title": "先定“淘汰线”，再搭“计分板”",
-      "summary": "多准则决策（MCDA）与系统工程评价中，Ralph Keeney 与 Howard Raiffa（1976）在《多目标决策：偏好与价值权衡》中确立了评价属性体系的五项经典准则：完备性（覆盖核心关切）、可操作性（可观测可量化）、可分解性、非冗余性（避免同一因素重复计分）与最小规模性。同样关键的是先区分“不可补偿的硬约束（一票否决）”与“可权衡的软指标（综合打分）”。",
-      "source": "R. L. Keeney & H. Raiffa (1976), Decisions with Multiple Objectives: Preferences and Value Tradeoffs, Wiley."
+      "angle": "定义速查",
+      "title": "先定淘汰线，再搭计分板",
+      "summary": "Keeney 与 Raiffa（1976）确立评价五原则：完备、可操作、可分解、非冗余、最小规模；须先区分硬约束与软打分。",
+      "source": "Keeney & Raiffa (1976)."
     },
     "formula": "\\mathcal{F} = \\big\\{ a \\in \\mathcal{A} \\mid g_m(a) \\le b_m,\\;\\forall m=1,\\dots,M \\big\\}, \\qquad \\text{仅在 } \\mathcal{F} \\text{ 内构造评价向量 } \\mathbf{x}(a) = \\big(x_1(a),\\dots,x_p(a)\\big)",
+    "premises": [
+      "安全与法规红线须先一票否决筛选，评价指标须方向明确且不重复。"
+    ],
     "symbols": [
       {
         "sym": "\\mathcal{A}, \\mathcal{F}",
         "latex": "\\mathcal{A},\\;\\mathcal{F}",
-        "meaning": "全部候选方案集合与通过所有硬约束后的可行方案子集",
-        "scale": "离散方案集合；硬约束（如预算上限、安全国标、合规红线）不可用其他维度高分抵消"
+        "meaning": "候选集与可行方案集",
+        "scale": "离散集合；硬约束不可抵消"
       },
       {
         "sym": "g_m(a) \\le b_m",
         "latex": "g_m(a) \\le b_m",
-        "meaning": "第 m 条可行性硬约束及其允许阈值",
-        "scale": "各自保持原物理或法规单位（如排放 ≤ 50 mg/m³、总价 ≤ 200 万元）"
+        "meaning": "第 m 条可行性硬约束",
+        "scale": "保持原物理或法规单位"
       },
       {
         "sym": "x_j(a)",
         "latex": "x_j(a)",
-        "meaning": "可行方案 a 在第 j 个评价指标上的观测值",
-        "scale": "须标明指标方向（极大型/极小型/区间型）、单位与数据来源，避免重复计量同一本质因素"
+        "meaning": "方案第 j 项评价指标值",
+        "scale": "明示方向与单位并去冗余"
       }
     ],
     "boundaries": {
       "useWhen": [
-        "选址、供应商准入、方案评优、区域综合发展评估等需要综合多个异质维度做排序或分级的建模起步阶段。",
-        "指标动辄二三十个且高度重叠时，需要做结构化梳理与降维瘦身。"
+        "选址、评优等多维异质排序起步阶段。",
+        "指标超 10 项且重叠时做去冗余瘦身。"
       ],
       "avoidWhen": [
-        "存在明确的单一货币目标与硬约束（如总成本最小化）——直接建优化模型求解即可，没必要强行拼凑打分体系。",
-        "把“是否满足安全底线”做成权重 10% 的普通打分项——这会允许一个严重超标的不安全方案靠“价格极便宜”拿到总分第一。"
+        "单一货币目标与硬约束（直接优化勿拼打分）。",
+        "把安全红线塞进加权和让低价违规者胜出。"
       ],
       "compareWith": [
         {
           "id": "weighted",
-          "title": "同向化、归一化与加权和",
-          "diff": "本卡解决“筛掉谁、选哪几个指标、怎么分层不重复”；下一卡解决“选好指标后怎么去量纲、怎么定权合成总分”。"
+          "title": "加权和",
+          "diff": "本卡筛方案定指标；下一卡去量纲并加权合成总分。"
         },
         {
           "id": "ahp",
-          "title": "层次分析法 AHP",
-          "diff": "指标体系搭建好“目标—准则—指标”骨架后，若缺少客观标签需主观赋权，可衔接 AHP；若有充足样本波动数据可衔接熵权法或 TOPSIS。"
+          "title": "AHP",
+          "diff": "骨架定好后，缺标签接 AHP 主观赋权，有数据接熵权。"
         }
       ]
     },
     "coreCase": {
-      "title": "校园共享单车投放点选址：先筛可行性再建指标",
-      "scenario": "教学模拟：备选 12 个校园点位，需挑出最适合新建停车区的 3 处。硬约束为“不得占用消防通道”且“改造费用 ≤ 5 万元”。",
-      "slice": "先做可行性筛选，直接淘汰 2 处占道点位与 1 处超预算点位；在剩余 9 个可行点位上，围绕“需求覆盖（日均停放量）”“通达便利（距教学楼步行秒数）”“运维成本（年维护费）”3 个独立维度建指标，剔除与“日均停放量”高度重复的“周边宿舍人数”。",
-      "takeaway": "不先做可行性淘汰，便宜但占消防通道的点位可能凭高性价比排第一；不剔除重复指标，相当于暗中把需求维度权重翻了倍。"
+      "title": "停车点选址：先筛红线再建指标",
+      "scenario": "12 个备选点选 3 处，硬约束为不占消防通道且改造费 ≤ 5 万元。",
+      "slice": "先淘汰 3 处违约点；余下 9 处按日停放量、步行秒数、维护费建表，剔除重复的宿舍人数。",
+      "takeaway": "不先淘汰红线会让违约低价点登顶；不剔重复项等于暗中翻倍权重。"
     },
     "pitfalls": [
       {
-        "title": "把高度共线的派生指标同时塞进评价表（隐性重复加权）",
-        "detail": "同时放入“总营收”“净利润”“人均营收”三个高度相关指标并等权相加，实质上让规模维度暗中拿走了 3 倍权重。"
+        "title": "塞入高度共线派生指标",
+        "detail": "同放营收、利润、人均营收等权相加，暗中放大规模权重。"
       },
       {
-        "title": "“数据好拿就放进去，关键维度难测就假装不存在”",
-        "detail": "受限于可得性只放易获取指标，会让评价体系系统性偏向表面量化的次要因素，必须在局限性中显式说明缺失维度。"
+        "title": "只放好拿数据漏关键项",
+        "detail": "迁就数据可得性会系统偏斜结论，须明示缺失维度。"
       }
     ],
     "transferPractice": {
       "skippable": true,
-      "scenario": "某小组评价 8 家冷链物流供应商，初步列了 5 个指标：1) 冷藏车温控达标率（法规要求 ≥ 99%）；2) 单吨运费；3) 每公里运费；4) 准点率；5) 历史货损率。",
-      "question": "这份指标清单存在哪两处结构性隐患？应该如何修订？",
+      "scenario": "评 8 家冷链商：温控 ≥ 99%、单吨运费、每公里运费、准点率。",
+      "question": "清单有哪两处结构隐患？怎么改？",
       "reasoningCollapsedByDefault": true,
-      "reasoning": "隐患一：“温控达标率 ≥ 99%”属于法规与食品安全硬红线，应移出加权打分表改为前置可行性筛选，一票否决不达标者。隐患二：“单吨运费”与“每公里运费”在相同线路上高度重叠，会暗中把成本权重放大一倍，应合并为统一口径的“单吨·公里综合运费”。",
-      "failureCase": "若把温控红线留在加权和里并仅赋权 15%，一家温控仅 92% 但运费极低的供应商就可能综合排名第一，直接引发冷链变质事故。"
+      "reasoning": "温控 ≥ 99% 属红线应前置淘汰；单吨与每公里运费重叠，应合并为单吨·公里运费。",
+      "failureCase": "若温控仅占 15% 权重，温控 92% 的低价商可能排第一致变质。"
     },
     "hasLab": false
   },
@@ -1159,80 +1212,82 @@ export const BATCH2_RICH_CARDS = {
     "id": "weighted",
     "depth": "light",
     "entryAngle": "counterexample",
-    "judgmentGoal": "能正确处理极大型、极小型与区间型指标的同向化，并理解极差归一化、向量归一化与 Z-score 标准化会如何改变综合排序，懂得做方法稳健性对照。",
+    "judgmentGoal": "正确同向化三类指标，并核查极差归一化导致的排名翻转。",
     "origin": {
-      "angle": "反直觉反例",
-      "title": "同样的原始数据、同样的权重，换一种归一化排名竟然翻转了",
-      "summary": "把“万元”“小时”“百分比”等不同量纲指标合成一个总分之前，必须先同向化（统一为越大越好）再去量纲（归一化）。然而多属性决策研究表明：极差归一化（Min-Max）受单个极值点强烈拉扯，Z-score 受整体方差影响，且在新增或删除一个非最优候选方案时，极差归一化可能改变原有方案的相对间距，引发著名的“排名翻转（Rank Reversal）”。",
-      "source": "C.-L. Hwang & K. Yoon (1981), Multiple Attribute Decision Making: Methods and Applications, Springer; E. Triantaphyllou (2000), Multi-Criteria Decision Making Methods: A Comparative Study."
+      "angle": "反例切入",
+      "title": "同数据同权重为何换归一化翻盘",
+      "summary": "多指标合成前须先同向化再去量纲；但极差归一化受极值拉扯，增删无关劣势方案即可改写相对间距并引发排名翻转。",
+      "source": "Hwang & Yoon (1981); Triantaphyllou (2000)."
     },
     "formula": "x'_{ij} = \\frac{x_{ij} - \\min_i x_{ij}}{\\max_i x_{ij} - \\min_i x_{ij}} \\;\\;(\\text{极大型}), \\qquad x'_{ij} = \\frac{\\max_i x_{ij} - x_{ij}}{\\max_i x_{ij} - \\min_i x_{ij}} \\;\\;(\\text{极小型}), \\qquad S_i = \\sum_{j=1}^{p} w_j x'_{ij}",
+    "premises": [
+      "异向指标须先同向化且 max > min，权重满足 w_j ≥ 0, Σw_j = 1。"
+    ],
     "symbols": [
       {
         "sym": "x'_{ij}",
         "latex": "x'_{ij}",
-        "meaning": "第 i 个方案在第 j 个指标上同向化并极差归一化后的得分",
-        "scale": "无量纲，取值 [0, 1]；若某指标所有方案取值相同（max = min），分母为 0 须剔除该无区分度指标"
+        "meaning": "同向化并极差归一化得分",
+        "scale": "[0,1]；max=min 须剔除"
       },
       {
         "sym": "w_j",
         "latex": "w_j",
-        "meaning": "第 j 个指标的综合权重，满足 w_j ≥ 0 且 Σ w_j = 1",
-        "scale": "无量纲比例；权重反映的是“单位归一化跨度”的交换率，而非原始物理单位的交换率"
+        "meaning": "指标权重（非负且和为 1）",
+        "scale": "无量纲；绑归一化跨度"
       },
       {
         "sym": "S_i",
         "latex": "S_i",
-        "meaning": "第 i 个方案的线性加权综合得分（默认各指标间可线性相互补偿）",
-        "scale": "无量纲；仅在当前归一化口径与权重设定下具有相对排序意义"
+        "meaning": "方案线性加权综合总分",
+        "scale": "无量纲；仅当前池可比"
       }
     ],
     "boundaries": {
       "useWhen": [
-        "指标间允许线性补偿（一项略弱可用另一项更强弥补），且所有方案在同一评价池中横向比较。",
-        "配合多种归一化口径（如极差 vs 向量归一化）与权重扰动检查排名是否稳定。"
+        "指标允许线性补偿且同池横向排序。",
+        "配合极差与向量归一化对照核查稳健性。"
       ],
       "avoidWhen": [
-        "某指标存在极端离群方案（如 9 家公司成本在 10–15 万，第 10 家为 200 万）——极差归一化会把前 9 家全挤在 [0.97, 1.00] 的狭小缝隙里，彻底丧失区分度。",
-        "存在区间型指标（如水温 24–26℃ 最佳、过高过低都差）却直接按极大型或极小型处理。",
-        "把“权重 0.5”解读为“该指标本身重要度占 50%”，忽略极差归一化下权重其实取决于样本极差（max − min）。"
+        "单点极值（如 200 万 vs 10–15 万）把其余全挤进狭缝。",
+        "区间型指标（如水温 24–26℃ 最佳）硬按极大型处理。"
       ],
       "compareWith": [
         {
           "id": "topsis",
-          "title": "TOPSIS 优劣解距离法",
-          "diff": "加权和直接按线性求和排序；TOPSIS 基于向量归一化与欧氏距离同时衡量距正理想解与负理想解的相对贴近度。"
+          "title": "TOPSIS",
+          "diff": "加权和线性累加；TOPSIS 用欧氏距离衡距正负理想解贴近度。"
         },
         {
           "id": "sensitivity",
-          "title": "帕累托支配与敏感性分析",
-          "diff": "加权和给出一组特定权重下的唯一排序；敏感性分析进一步检验“权重在多大范围内变动时，第一名依然不变”。"
+          "title": "敏感性分析",
+          "diff": "加权和给单组权重排序；敏感性分析反求不翻转的安全权重区间。"
         }
       ]
     },
     "coreCase": {
-      "title": "加入一个无关垫底方案，导致原本前两名互换位置",
-      "scenario": "教学模拟：两项极大型指标等权（各 0.5）。原方案甲 (90, 60)、乙 (80, 75)。在极差归一化下甲得 (1+0)/2 = 0.50、乙得 (0+1)/2 = 0.50（打平）。",
-      "slice": "现在池中新增一个极差垫底方案丙 (10, 58)。重新算极差归一化：指标 1 跨度拉大到 [10, 90]，甲乙变为 1.00 与 0.875；指标 2 跨度为 [58, 75]，甲乙变为 0.118 与 1.00。结果甲总分 0.559、乙总分 0.938，乙瞬间大幅反超甲！",
-      "takeaway": "极差归一化的尺度由当前候选池的 min 和 max 决定，增删无关方案就可能改写权重实际效力；因此汇报综合排名时，必须固定基准标尺或报告跨归一化方法的排序一致性。"
+      "title": "加入垫底方案致前两名排名反转",
+      "scenario": "两极大型指标等权：甲 (90,60)、乙 (80,75)，极差归一化下两者均得 0.50 打平。",
+      "slice": "新增垫底丙 (10,58) 后，指标 1 跨度拉宽，重算得分变为 0.559 vs 0.938，乙反超甲。",
+      "takeaway": "极差归一化受候选池极值支配，增删无关方案即改写权重效力，须固定标尺。"
     },
     "pitfalls": [
       {
-        "title": "忘记把成本型（越小越好）指标先正向化就直接加权",
-        "detail": "把“价格（元，越小越好）”和“评分（分，越大越好）”同向相加，会把最贵的方案捧上第一。"
+        "title": "成本型指标未正向化",
+        "detail": "价格（越小越好）与评分直接相加，会把最贵方案捧上第一。"
       },
       {
-        "title": "用 0–1 极差归一化后对 0 值取对数或算几何平均",
-        "detail": "极差归一化必然在每列产生精确的 0，后续若接入熵权法（需算 p ln p）或几何加权，会直接触发 log(0) 或整体归零。"
+        "title": "极差归零后取对数",
+        "detail": "极差归一化必生 0 值，直接进熵权法或几何平均会报错归零。"
       }
     ],
     "transferPractice": {
       "skippable": true,
-      "scenario": "评价室内舒适度包含指标“室温 T（℃）”，最佳区间为 [22, 26]℃，低于 16℃ 或高于 32℃ 均极度不适。三个教室实测温度为：A 24℃、B 19℃、C 30℃。",
-      "question": "应如何把室温 T 同向化为 [0, 1] 区间内的正向得分？三间教室的得分分别是多少？",
+      "scenario": "室温最佳 [22,26]℃、界 [16,32]℃（M=6℃），三教室 A 24、B 19、C 30℃。",
+      "question": "如何正向化为 [0,1]？三教室各得几分？",
       "reasoningCollapsedByDefault": true,
-      "reasoning": "区间型指标常用分段线性正向化：落在 [22, 26] 内得 1 分；低于 22℃ 按 1 − (22 − T)/M 扣分，高于 26℃ 按 1 − (T − 26)/M 扣分，其中最大容忍偏离 M = max(22−16, 32−26) = 6℃。于是 A(24℃) 得 1.00 分，B(19℃) 得 1 − 3/6 = 0.50 分，C(30℃) 得 1 − 4/6 ≈ 0.33 分。",
-      "failureCase": "若偷懒把室温当成“越低越省电”的极小型指标处理，16℃ 冻人的教室反而会拿到满分 1.00。"
+      "reasoning": "区间内得 1，偏离按 1 − 偏离/6 扣分：A=1.00、B=0.50、C=0.33。",
+      "failureCase": "若误把室温当极小型指标，16℃ 冻人教室反而拿满分 1.00。"
     },
     "hasLab": false
   },
@@ -1248,6 +1303,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "Vilfredo Pareto (1906), Manuale di economia politica; E. Triantaphyllou & A. Sánchez (1997), Decision Sciences, 28(1), 151–194; A. Saltelli et al. (2008), Global Sensitivity Analysis: The Primer, Wiley."
     },
     "formula": "S_A(w) = w\\,a_1 + (1-w)\\,a_2, \\qquad S_B(w) = w\\,b_1 + (1-w)\\,b_2, \\qquad w^* = \\frac{b_2 - a_2}{(a_1 - b_1) + (b_2 - a_2)}",
+    "premises": [
+      "比较前须先剔除被帕累托支配的劣势方案，并对各指标完成同向规范化。",
+      "临界权重 w* 仅在其余评分固定时成立；多参数联动须做联合敏感性分析。"
+    ],
     "symbols": [
       {
         "sym": "w, 1-w",
@@ -1328,6 +1387,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "L. V. Kantorovich (1939), Mathematical Methods of Organizing and Planning Production; G. B. Dantzig (1963), Linear Programming and Extensions, Princeton University Press (simplex method formulated 1947)."
     },
     "formula": "\\max_{x \\in \\mathbb{R}^n} \\; c^\\top x \\quad \\text{s.t.}\\;\\; A x \\le b,\\;\\; x \\ge 0 \\qquad \\Longleftrightarrow \\qquad \\min_{y \\in \\mathbb{R}^m} \\; b^\\top y \\quad \\text{s.t.}\\;\\; A^\\top y \\ge c,\\;\\; y \\ge 0",
+    "premises": [
+      "决策变量连续非负，目标函数与所有约束均严格满足线性比例与可加性。",
+      "对偶影子价格仅在最优基不变的右端项容许区间内有效。"
+    ],
     "symbols": [
       {
         "sym": "x",
@@ -1409,6 +1472,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "John H. Holland (1975), Adaptation in Natural and Artificial Systems, University of Michigan Press; David E. Goldberg (1989), Genetic Algorithms in Search, Optimization, and Machine Learning."
     },
     "formula": "P_{\\text{select}}(i) = \\frac{f(x_i)}{\\sum_{j=1}^{M} f(x_j)}, \\qquad f_{\\text{pen}}(x) = f(x) - \\lambda \\max\\big(0,\\, g(x) - B\\big)",
+    "premises": [
+      "候选解须具备合法编码与快速可行性修复或罚函数机制，并固定评估预算 M × G。",
+      "属随机启发式搜索，无法证明全局最优，须多种子复验并与精确解或下界对照。"
+    ],
     "symbols": [
       {
         "sym": "M, G",
@@ -1490,6 +1557,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "G. B. Dantzig & J. H. Ramser (1959), \"The Truck Dispatching Problem\", Management Science, 6(1), 80–91; S. Lin (1965), Bell System Technical Journal, 44(10), 2245–2269 (k-opt)."
     },
     "formula": "\\min \\sum_{k=1}^{K}\\sum_{i \\neq j} c_{ij} x_{ijk} \\quad \\text{s.t.}\\;\\; \\sum_{k}\\sum_{i} x_{ijk} = 1,\\;\\; \\sum_{j} d_j \\sum_{i} x_{ijk} \\le Q_k,\\;\\; \\text{消除子回路 (SECs)}",
+    "premises": [
+      "成本矩阵 c_ij 须与真实路网一致，且单点需求不超过单车上限（d_j ≤ Q_k）。",
+      "整数规划建模须加入子回路消除约束（SECs），并报告相对数学下界的间隙。"
+    ],
     "symbols": [
       {
         "sym": "x_{ijk}",
@@ -1571,6 +1642,10 @@ export const BATCH2_RICH_CARDS = {
       "source": "G. B. Dantzig (1955), Management Science, 1(3–4), 197–206; A. Ben-Tal & A. Nemirovski (1998), Mathematics of Operations Research, 23(4), 769–805; D. Bertsimas & M. Sim (2004), Operations Research, 52(1), 35–53."
     },
     "formula": "\\text{随机规划：}\\min_{x} \\; c^\\top x + \\mathbb{E}_{\\xi}[Q(x, \\xi)], \\qquad \\text{稳健优化：}\\min_{x} \\; c^\\top x \\;\\; \\text{s.t.}\\;\\; a_i^\\top x \\le b_i,\\;\\forall a_i \\in \\mathcal{U}_i(\\Gamma)",
+    "premises": [
+      "两阶段随机规划要求已知情景概率分布或充足代表性历史情景。",
+      "稳健优化要求不确定集 U_i(Γ) 贴合实际波动，避免盒式极值过保守致无解。"
+    ],
     "symbols": [
       {
         "sym": "x",

@@ -128,6 +128,11 @@ function RidgePrologue({ onEnterLab }) {
               </button>
             )}
           </div>
+          {onEnterLab && (
+            <p className="u-prologue-lab-hint">
+              <strong>口径提示：</strong>实验室默认打开与卡片正文一致的常规对照（<code>ρ = 0.85, λ = 1.5</code>）；进入后点「病态共线性爆炸反例」即可直接复现本组 <code>ρ = 0.95</code> 极端数据。
+            </p>
+          )}
           {applyPenalty && (
             <p className="u-prologue-step2">
               在目标函数里加上惩罚项 <code>λ‖β‖²</code> 后，极端一正一负抵消被立刻抑制：宁可接受极小偏差，换来方差大幅下降与系数稳定，这就是岭回归与 Lasso 存在的直接原因。

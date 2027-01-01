@@ -272,6 +272,11 @@ function MonteCarloLab({ onUseConclusion, reducedMotion }) {
         </button>
       </div>
 
+      <p className="b3-guide-strip" data-lab-guide="monte-carlo">
+        <strong>先看</strong>二维抽样分布与 ±1.96σ/√N 收敛包络 → <strong>试着</strong>把样本量 N 翻 4 倍或调节相关系数与随机种子 → <strong>观察：</strong>
+        {scenario.description}
+      </p>
+
       <div className="b3-controls-grid">
         <label className="b3-control-item">
           <span className="b3-control-head">
@@ -732,6 +737,8 @@ function QueuingTheoryLab({ onUseConclusion, reducedMotion }) {
     return cmds.join(' ')
   }, [primarySim, curIdx, maxQ, state.horizon])
 
+  const activeQueuePreset = QUEUE_PRESETS.find((p) => p.id === state.presetId)
+
   return (
     <div className="b3-root">
       <div className="b3-preset-row">
@@ -760,6 +767,11 @@ function QueuingTheoryLab({ onUseConclusion, reducedMotion }) {
           恢复默认
         </button>
       </div>
+
+      <p className="b3-guide-strip" data-lab-guide="queuing-theory">
+        <strong>先看</strong>服务强度 ρ 与 8 组队长仿真波动带 → <strong>试着</strong>把到达率 λ 推近或超过 c·μ 并对比单快/双慢窗口 → <strong>观察：</strong>
+        {activeQueuePreset ? activeQueuePreset.note : '观察 ρ 越过 0.85 后平均队长非线性跃升，以及 ρ ≥ 1 时稳态发散。'}
+      </p>
 
       <div className="b3-controls-grid">
         <label className="b3-control-item">
@@ -1265,6 +1277,11 @@ function PcaLab({ onUseConclusion, reducedMotion }) {
         </button>
       </div>
 
+      <p className="b3-guide-strip" data-lab-guide="pca">
+        <strong>先看</strong>散点正交投影垂线与第一主成分载荷 v₁ → <strong>试着</strong>旋转角度 θ 或切换 Z-score 标准化 → <strong>观察：</strong>
+        {prepared.dataset.description}
+      </p>
+
       <div className="b3-controls-grid">
         <label className="b3-control-item">
           <span className="b3-control-head">
@@ -1651,7 +1668,6 @@ export function Batch3UniversityLabView({ cardId, onReturnToCard, onUseConclusio
       <header className="b3-shell-head">
         <div className="b3-shell-meta">
           <span className="b3-shell-badge">{meta.badge}</span>
-          <h3>{meta.title}</h3>
           <p>{meta.summary}</p>
         </div>
         <div className="b3-head-actions">

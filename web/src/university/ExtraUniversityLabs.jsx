@@ -466,6 +466,8 @@ function BayesianLab({ onUseConclusion }) {
 
   const shouldShowStaticTable = reducedMotion || showStaticTable
 
+  const activePreset = BAYES_PRESETS.find((p) => p.id === presetId)
+
   return (
     <div className="xl-root" data-extra-lab="bayesian">
       <div className="xl-preset-row" role="group" aria-label="典型筛查预设">
@@ -484,6 +486,11 @@ function BayesianLab({ onUseConclusion }) {
           重置参数
         </button>
       </div>
+
+      <p className="xl-guide-strip" data-lab-guide="bayesian">
+        <strong>先看</strong> 1000 人自然频数四格中的假阳性占比 → <strong>试着</strong>拖动先验 p₀ / FPR 或逐步追加独立阳性 → <strong>观察：</strong>
+        {activePreset ? activePreset.desc : '对比首检阳性后验与连检收敛曲线，以及小样本与大样本下先验权重的变化。'}
+      </p>
 
       <div className="xl-inplace-bar" role="region" aria-label="就地参数调节栏">
         <div className="xl-controls-grid cols-3">
@@ -1075,6 +1082,8 @@ function RegularizationLab({ onUseConclusion }) {
     )
   }
 
+  const activeRegPreset = REG_PRESETS.find((p) => p.id === presetId)
+
   return (
     <div className="xl-root" data-extra-lab="ridge">
       <div className="xl-preset-row" role="group" aria-label="正则化典型场景预设">
@@ -1098,6 +1107,11 @@ function RegularizationLab({ onUseConclusion }) {
           重置参数
         </button>
       </div>
+
+      <p className="xl-guide-strip" data-lab-guide="ridge">
+        <strong>先看</strong> 2D 约束域里 OLS 与真值 β* 的偏离 → <strong>试着</strong>拖动 λ、ρ、σ 或切入病态反例 → <strong>观察：</strong>
+        {activeRegPreset ? activeRegPreset.desc : '对比 L2 圆形连续收缩、L1 菱形顶点归零与验证 MSE 的 U 形拐点。'}
+      </p>
 
       <div className="xl-inplace-bar" role="region" aria-label="正则化就地参数调节栏">
         <div className="xl-controls-grid cols-3">
@@ -1672,6 +1686,8 @@ function MarkovChainLab({ onUseConclusion }) {
   const shouldShowStaticTable = reducedMotion || showStaticTable
   const milestoneSteps = [0, 1, 5, 10, 25]
 
+  const activeMarkovPreset = MARKOV_PRESETS.find((p) => p.id === presetId)
+
   return (
     <div className="xl-root" data-extra-lab="markov-chain">
       <div className="xl-preset-row" role="group" aria-label="马尔可夫链预设场景">
@@ -1690,6 +1706,11 @@ function MarkovChainLab({ onUseConclusion }) {
           重置矩阵
         </button>
       </div>
+
+      <p className="xl-guide-strip" data-lab-guide="markov-chain">
+        <strong>先看</strong> 3 状态转移图与 25 步分布曲线 → <strong>试着</strong>播放时间步、换种子重演或调节转移概率 → <strong>观察：</strong>
+        {activeMarkovPreset ? activeMarkovPreset.desc : '对比单条随机轨迹、N 组经验频率与理论平稳分布 π* 的收敛或发散。'}
+      </p>
 
       <div className="xl-inplace-bar" role="region" aria-label="马尔可夫链就地逐步控制栏">
         <div className="xl-inplace-controls">
@@ -2240,7 +2261,6 @@ export function ExtraUniversityLabView({ cardId, onReturnToCard, onUseConclusion
       <header className="xl-shell-head">
         <div className="xl-shell-meta">
           <span className="xl-shell-badge">{meta.badge}</span>
-          <h3>{meta.title}</h3>
           <p>{meta.summary}</p>
         </div>
         {onReturnToCard && (

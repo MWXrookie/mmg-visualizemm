@@ -406,8 +406,8 @@ export const RICH_CARDS_OPT_SIM = {
     "entryAngle": "history",
     "origin": {
       "title": "咖啡馆二十分钟构思出的 3 页经典论文",
-      "body": "1956 年，荷兰计算机科学家 Edsger W. Dijkstra 为了向公众演示新计算机 ARMAC 的能力，在阿姆斯特丹一家咖啡馆与未婚妻喝咖啡的约 20 分钟内，构想出求荷兰城市间最短路线的算法，并于 1959 年发表在《Numerische Mathematik》（全文仅 3 页，题为《A Note on Two Problems in Connexion with Graphs》）。几乎同期，L. R. Ford Jr. 与 D. R. Fulkerson（1956）建立最大流—最小割定理，奠定了网络优化“路—流—费”三大支柱。",
-      "source": "Edsger W. Dijkstra (1959), \"A Note on Two Problems in Connexion with Graphs\", Numerische Mathematik, Vol. 1, pp. 269–271; L. R. Ford Jr. & D. R. Fulkerson (1956), \"Maximal Flow Through a Network\", Canadian Journal of Mathematics, Vol. 8, pp. 399–404."
+      "body": "1956 年，荷兰学者 Edsger W. Dijkstra 在咖啡馆构想出城市间最短路算法，并于 1959 年发表在仅 3 页的经典论文中。同期 Ford 与 Fulkerson（1956）建立最大流—最小割定理，共同奠定了网络优化“路—流—费”三大支柱。",
+      "source": "E. W. Dijkstra (1959), Numerische Mathematik; L. R. Ford & D. R. Fulkerson (1956), Canadian Journal of Mathematics."
     },
     "formula": {
       "expr": "\\text{最短路: } d(v) = \\min_{(u,v)\\in E}\\{d(u)+c_{uv}\\};\\quad \\text{流守恒: } \\sum_{v} f_{uv} - \\sum_{v} f_{vu} = b_u,\\; 0 \\le f_{uv} \\le u_{uv}",
@@ -461,8 +461,8 @@ export const RICH_CARDS_OPT_SIM = {
     },
     "coreCase": {
       "title": "5 节点有向路网含负权边反例：Dijkstra 为何错报 6 而真实最优是 4？",
-      "setup": "在实验室同源的 5 节点有向路网（S、A、B、C、T）中，边权为 S→A(4)、S→B(5)、B→A(−3)、A→T(2)、B→C(2)、C→T(6)。Dijkstra 从 S 出发，先弹出当前距离最小的 A（dist = 4）并将其永久锁死，由此经 A→T 报告最短路 S→A→T = 6；而 Bellman-Ford 对全部边松弛 |V|−1 = 4 轮后，发现经负权边 B→A(−3) 反超的路径 S→B→A→T = 5 + (−3) + 2 = 4，真实最优比 Dijkstra 少 2。实验室同时提供正权标准路网（S→B→A→T = 6）、负权环不可解与目标不可达边界供对照。",
-      "takeaway": "只要存在负权边，Dijkstra“出队即锁死”的贪心前提即告失效，必须改用 Bellman-Ford 或 SPFA 并检验负权环；在更大图建模场景中，还需先区分最短路、最大流与最小费用流三类结构。",
+      "setup": "实验室同源 5 节点路网含负权边 B→A(−3)。Dijkstra 先将 A（距离 4）永久锁死，错报 S→A→T = 6；Bellman-Ford 全边松弛发现经负边反超的路径 S→B→A→T = 4，比 Dijkstra 少 2。逐步松弛、负权环与不可达边界可在配套实验室直接演示。",
+      "takeaway": "只要存在负权边，Dijkstra“出队即锁死”前提即破，须改用 Bellman-Ford 并检测负权环；网络建模还需区分最短路、最大流与最小费用流。",
       "caseKind": "teaching-example"
     },
     "pitfalls": [
@@ -787,8 +787,8 @@ export const RICH_CARDS_OPT_SIM = {
     "entryAngle": "history",
     "origin": {
       "title": "病床上的纸牌游戏与洛斯阿拉莫斯的秘密代号",
-      "body": "1946 年，数学家 Stanislaw Ulam 在病后休养玩单人纸牌（Solitaire）时想到：与其费力用组合公式硬算赢牌概率，不如直接玩一百局统计胜率——这个念头很快被他和 John von Neumann、Nicholas Metropolis 用来在早期电子计算机 ENIAC 上模拟核反应中的中子随机扩散。因为项目涉密，Metropolis 借 Ulam 叔叔常去的摩纳哥蒙特卡洛赌场为其起代号，并于 1949 年与 Ulam 在《Journal of the American Statistical Association》联名发表奠基论文《The Monte Carlo Method》。",
-      "source": "Nicholas Metropolis & Stanislaw Ulam (1949), \"The Monte Carlo Method\", Journal of the American Statistical Association, Vol. 44, No. 247, pp. 335–341."
+      "body": "1946 年 Stanislaw Ulam 玩单人纸牌时想到：用大量随机试验统计胜率比硬算组合公式更直接。他与 von Neumann、Metropolis 将此法用于 ENIAC 模拟中子扩散，借蒙特卡洛赌场命名，并于 1949 年正式发表奠基论文。",
+      "source": "N. Metropolis & S. Ulam (1949), \"The Monte Carlo Method\", JASA."
     },
     "formula": {
       "expr": "\\hat{\\mu}_N = \\frac{1}{N}\\sum_{k=1}^N g(X^{(k)}),\\qquad \\mathrm{SE}(\\hat{\\mu}_N) = \\frac{s_g}{\\sqrt{N}},\\qquad \\hat{p}_N = \\frac{1}{N}\\sum_{k=1}^N \\mathbf{1}\\{g(X^{(k)}) > \\tau\\}",
@@ -842,8 +842,8 @@ export const RICH_CARDS_OPT_SIM = {
     },
     "coreCase": {
       "title": "结构抗力-荷载超限风险 P(R < S)：相关性假设如何改写尾部失效率？",
-      "setup": "在实验室同源的工程可靠性场景中，结构抗力 R ~ N(100, 12²) 与外部荷载 S ~ N(80, 10²) 联合抽样，评估失效率 P(R < S)。若错误假设二者独立（r = 0），真实超限概率约为 10.02%；若二者呈同向正相关（默认 r = 0.55，如强荷载区同步采用加强设计），抗力与荷载差值方差收窄，失效率降至 2.94%；反之若呈负相关（r = −0.50，极端环境下荷载升高伴随抗力退化），失效率飙升至 14.73%。实验室同时以“单位圆面积估计 π/4 ≈ 0.7854”展示多组随机种子的 ±1.96σ/√N 收敛包络。",
-      "takeaway": "蒙特卡洛的可信度不仅取决于样本量 N，更取决于输入联合分布与相关性假设是否贴合实际；每次报告必须同时写清样本量 N、随机种子、多组运行均值±标准差与模拟误差带。",
+      "setup": "实验室同源场景中，抗力 R ~ N(100, 12²) 与荷载 S ~ N(80, 10²) 联合抽样评估失效率 P(R < S)：错误假设独立（r = 0）得 10.02%，正相关（r = 0.55）降至 2.94%，负相关（r = −0.50）则飙升至 14.73%。多种子 1/√N 包络收敛可在配套实验室直接观察。",
+      "takeaway": "蒙特卡洛可信度既看样本量 N，更取决于联合分布与相关性假设；报告须附 N、随机种子与多组标准误。",
       "caseKind": "teaching-simulation"
     },
     "pitfalls": [
@@ -866,8 +866,8 @@ export const RICH_CARDS_OPT_SIM = {
     "entryAngle": "problem",
     "origin": {
       "title": "哥本哈根电话交换机：排队为什么会在 85% 利用率附近突然爆炸？",
-      "body": "1909 年，丹麦数学家 Agner Krarup Erlang 在哥本哈根电话公司工作期间，为回答“一条中继线配多少部交换机才不会让通话频繁占线”，发表论文《The Theory of Probabilities and Telephone Conversations》，首次证明随机呼入服从泊松分布并创立排队论。半个世纪后，John D. C. Little 在 1961 年《Operations Research》中给出跨越分布假设的普适恒等式 L = λW（Little 定律），成为所有服务系统排班与容量规划的基石。",
-      "source": "Agner Krarup Erlang (1909), \"The Theory of Probabilities and Telephone Conversations\", Nyt Tidsskrift for Matematik; John D. C. Little (1961), \"A Proof for the Queuing Formula: L = λW\", Operations Research, Vol. 9, No. 3, pp. 383–387."
+      "body": "1909 年丹麦数学家 A. K. Erlang 为规划电话交换机容量，证明随机呼入服从泊松过程并创立排队论；1961 年 John D. C. Little 严格证明跨分布普适恒等式 L = λW，成为所有服务系统排班与容量规划的基石。",
+      "source": "A. K. Erlang (1909), Nyt Tidsskrift for Matematik; J. D. C. Little (1961), Operations Research."
     },
     "formula": {
       "expr": "L = \\lambda W,\\quad L_q = \\lambda W_q,\\quad W = W_q + \\frac{1}{\\mu};\\qquad \\text{M/M/1 稳态}(\\rho=\\tfrac{\\lambda}{\\mu}<1):\\; W_q = \\frac{\\rho}{\\mu(1 - \\rho)}",
@@ -921,8 +921,8 @@ export const RICH_CARDS_OPT_SIM = {
     },
     "coreCase": {
       "title": "食堂窗口利用率从 70% 升到 92%，排队时间为何飙升近 5 倍？",
-      "setup": "在实验室同源的单窗口食堂场景中，服务率 μ = 20 人/小时（c = 1）。常规时段到达率 λ = 14 人/小时（ρ = 0.70）时，M/M/1 平均排队等待时间 W_q = 0.117 小时（7.0 分钟）、平均排队人数 L_q = 1.63 人、系统总人数 L = 2.33 人；午高峰来客仅增至 λ = 18.4 人/小时（ρ = 0.92），平均等待时间瞬间飙升至 W_q = 0.575 小时（34.5 分钟，约为常规的 4.93 倍！），平均排队人数跃至 10.58 人（系统总人数 11.50 人）。若进一步超载至 ρ = 1.10，稳态公式发散、队列持续积压。",
-      "takeaway": "排队系统的核心反直觉规律是 1/(1 − ρ) 非线性拐点：利用率一旦越过 80%–85%，哪怕客流只增加一点点，等待时间也会剧烈放大；分析时务必把“排队中（L_q, W_q）”和“在系统中（L, W）”分开记账，并在 ρ ≥ 1 时停止套用稳态公式。",
+      "setup": "实验室同源单窗口（μ = 20 人/小时）：常规 λ = 14（ρ = 0.70）时平均排队 W_q = 7.0 分钟、L_q = 1.63 人；午高峰增至 λ = 18.4（ρ = 0.92），W_q 跃升至 34.5 分钟（近 5 倍）、L_q = 10.58 人；若超载 ρ = 1.10 则稳态发散。临界曲线与单快/双慢窗口对照可在配套实验室直接操作。",
+      "takeaway": "排队核心规律是 1/(1 − ρ) 非线性拐点：越过 80%–85% 后等待剧烈放大；须区分排队量 (L_q, W_q) 与在系统量 (L, W)，并在 ρ ≥ 1 时停止套用稳态公式。",
       "caseKind": "teaching-example"
     },
     "pitfalls": [

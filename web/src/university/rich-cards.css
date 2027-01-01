@@ -723,6 +723,25 @@
   border-top: 1px dashed var(--u-rule);
 }
 
+.u-prologue-lab-hint {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--u-ink);
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--u-bench-bg);
+  border-left: 3px solid var(--u-teal);
+}
+
+.u-prologue-lab-hint code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--u-wash);
+  color: var(--u-teal);
+}
+
 /* 公式 ↔ 符号表双向交互高亮（借鉴 Distill.pub / BetterExplained + KaTeX \htmlClass） */
 .u-rich-equation .u-f-sym {
   border-radius: 4px;

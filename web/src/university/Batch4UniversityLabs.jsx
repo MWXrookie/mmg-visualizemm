@@ -225,9 +225,9 @@ function IntegerProgrammingLab({ onUseConclusion, reducedMotion }) {
           </button>
         ))}
       </div>
-      <p className="b4-preset-note">
-        目标：max {state.c1}x₁ + {state.c2}x₂，受限于 {state.a11}x₁ + {state.a12}x₂ ≤ {state.b1} 与{' '}
-        {state.a21}x₁ + {state.a22}x₂ ≤ {state.b2}（x₁, x₂ ∈ ℤ≥₀）。{presetObj.note}
+      <p className="b4-guide-strip" data-lab-guide="integer-programming">
+        <strong>先看</strong> LP 松弛最优与四舍五入点的可行性 → <strong>试着</strong>逐步展开分支定界或调目标/约束（max {state.c1}x₁+{state.c2}x₂，{state.a11}x₁+{state.a12}x₂≤{state.b1}，{state.a21}x₁+{state.a22}x₂≤{state.b2}）→ <strong>观察：</strong>
+        {presetObj.note}
       </p>
 
       <div className="b4-controls" aria-label="整数规划就地调参栏">
@@ -787,8 +787,8 @@ function DifferentialEquationLab({ onUseConclusion, reducedMotion }) {
           </button>
         ))}
       </div>
-      <p className="b4-preset-note">
-        dS/dt = −βSI/N，dI/dt = βSI/N − γI，dR/dt = γI（总人数 N = {state.N}，基本再生数 R₀ = β/γ = {fmt(comp.r0, 2)}）。
+      <p className="b4-guide-strip" data-lab-guide="differential-equation">
+        <strong>先看</strong> RK4 精确曲线与显式欧拉虚线的偏离（N={state.N}, R₀=β/γ={fmt(comp.r0, 2)}）→ <strong>试着</strong>调大步长 Δt 或压低 β 使 R₀&lt;1 → <strong>观察：</strong>
         {presetObj.note}
       </p>
 
@@ -946,7 +946,7 @@ function DifferentialEquationLab({ onUseConclusion, reducedMotion }) {
       <div className="b4-grid-2">
         <section className="b4-card" aria-label="SIR 显式欧拉与 RK4 轨迹对照图">
           <div className="b4-card-head">
-            <h4>S(t)、I(t)、R(t) 演化：RK4 精确曲线 vs 显式欧拉</h4>
+            <h4>SIR 传播 S(t)、I(t)、R(t) 演化：RK4 精确曲线 vs 显式欧拉</h4>
             <span className="b4-card-sub">Δt = {fmt(state.dt, 2)} 天</span>
           </div>
           <svg viewBox={'0 0 ' + W + ' ' + H} className="b4-svg" role="img" aria-label="SIR 数值积分对照图">
@@ -1233,9 +1233,9 @@ function DiscreteEventsLab({ onUseConclusion, reducedMotion }) {
           </button>
         ))}
       </div>
-      <p className="b4-preset-note">
-        两阶段串联流程：到达（λ={state.lambda} 人/h）→ 前站（{state.c1} 窗口 × {state.mu1} 人/h，ρ₁={fmt(ens.primary.rho1, 2)}）→
-        后站（{state.c2} 窗口 × {state.mu2} 人/h，ρ₂={fmt(ens.primary.rho2, 2)}）。{presetObj.note}
+      <p className="b4-guide-strip" data-lab-guide="discrete-events">
+        <strong>先看</strong>前后站队列峰值（λ={state.lambda}, ρ₁={fmt(ens.primary.rho1, 2)}, ρ₂={fmt(ens.primary.rho2, 2)}）→ <strong>试着</strong>切同时/错峰换班、急单比例或扩容前站 → <strong>观察：</strong>
+        {presetObj.note}
       </p>
 
       <div className="b4-controls" aria-label="离散事件就地调参栏">
@@ -1668,7 +1668,10 @@ function DecisionTreeLab({ onUseConclusion, reducedMotion }) {
           </button>
         ))}
       </div>
-      <p className="b4-preset-note">{dsMeta.note}</p>
+      <p className="b4-guide-strip" data-lab-guide="decision-tree">
+        <strong>先看</strong> 2D 轴平行切分与训练/验证深度曲线 → <strong>试着</strong>调最大树深、最小叶样本或切斜对角边界反例 → <strong>观察：</strong>
+        {dsMeta.note}
+      </p>
 
       <div className="b4-controls" aria-label="决策树剪枝就地调参栏">
         <div className="b4-control-item">
@@ -2124,7 +2127,6 @@ export function Batch4UniversityLabView({ cardId, onReturnToCard, onUseConclusio
       <header className="b4-shell-head">
         <div className="b4-shell-meta">
           <span className="b4-shell-badge">{meta.badge}</span>
-          <h3>{meta.title}</h3>
           <p>{meta.summary}</p>
         </div>
         <div className="b4-head-actions">

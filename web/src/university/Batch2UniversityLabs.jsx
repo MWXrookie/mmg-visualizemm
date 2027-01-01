@@ -242,7 +242,10 @@ export function KMeansLab({ onUseConclusion }) {
         </div>
       </div>
 
-      <p className="b2l-step-note">{dataset.description}</p>
+      <p className="b2l-guide-strip" data-lab-guide="kmeans">
+        <strong>先看</strong>散点分布与初始质心位置 → <strong>试着</strong>逐步播放分配/更新、点击画布微调质心或切换 Z-Score 标准化 → <strong>观察：</strong>
+        {dataset.description}
+      </p>
 
       {state.upstreamNotice && (
         <div className="b2l-alert is-warn" role="status">
@@ -639,6 +642,8 @@ export function DynamicProgrammingLab({ onUseConclusion }) {
 
   const conclusionText = `动态规划对照实验（容量 W=${dpResult.capacity}）：DP 已证明全局最优解收益 = ${dpResult.totalValue}（选中 ${dpResult.selectedItems.map((i) => i.id).join('+') || '无'}，总成本 ${dpResult.totalWeight}）；按${state.greedyStrategy === 'ratio' ? '性价比' : '单件收益'}贪心可行解收益 = ${greedyResult.totalValue}（选中 ${greedyResult.selectedItems.map((i) => i.id).join('+') || '无'}），差值 = ${gap}。`;
 
+  const activeDpPreset = DP_PRESETS[state.presetId] || DP_PRESETS.greedyTrap
+
   return (
     <div className="b2l-root" data-batch2-lab="dynamic-programming" data-reduced-motion={reducedMotion ? 'true' : 'false'}>
       <div className="b2l-toolbar">
@@ -678,6 +683,11 @@ export function DynamicProgrammingLab({ onUseConclusion }) {
           </button>
         </div>
       </div>
+
+      <p className="b2l-guide-strip" data-lab-guide="dynamic-programming">
+        <strong>先看</strong> DP 最优解与贪心可行解的收益差 → <strong>试着</strong>逐步填表或修改容量 W 与项目参数 → <strong>观察：</strong>
+        {activeDpPreset.description}
+      </p>
 
       {state.upstreamNotice && (
         <div className="b2l-alert is-warn" role="status">
@@ -983,6 +993,8 @@ export function ShortestPathLab({ onUseConclusion }) {
 
   const conclusionText = `最短路实验（${state.source}→${state.target}）：Dijkstra 输出 ${dijkstra.reachable ? dijkstra.path.join('→') + '（代价 ' + dijkstra.targetDist + '）' : '不可达'}；Bellman-Ford 核验为 ${bellmanFord.hasNegativeCycle ? '存在负权环不可解' : bellmanFord.reachable ? bellmanFord.path.join('→') + '（代价 ' + bellmanFord.targetDist + '）' : '不可达'}。${failureReason || '非负权前提下两者一致。'}`
 
+  const activeSpPreset = SP_PRESETS[state.presetId] || SP_PRESETS.negativeTrap
+
   return (
     <div className="b2l-root" data-batch2-lab="shortest-path" data-reduced-motion={reducedMotion ? 'true' : 'false'}>
       <div className="b2l-toolbar">
@@ -1023,6 +1035,11 @@ export function ShortestPathLab({ onUseConclusion }) {
           </button>
         </div>
       </div>
+
+      <p className="b2l-guide-strip" data-lab-guide="shortest-path">
+        <strong>先看</strong> Dijkstra 与 Bellman-Ford 的路径与代价对照 → <strong>试着</strong>逐步松弛或把边权拖成负数 → <strong>观察：</strong>
+        {activeSpPreset.description}
+      </p>
 
       {state.upstreamNotice && (
         <div className="b2l-alert is-warn" role="status">
@@ -1348,9 +1365,7 @@ export function Batch2UniversityLabView({ cardId, onReturnToCard, onUseConclusio
         <div className="b2l-shell-meta">
           <div className="b2l-badge-row">
             <span className="b2l-badge">{meta.badge}</span>
-            <span className="b2l-badge">{meta.approach}</span>
           </div>
-          <h3>{meta.title}</h3>
           <p>{meta.summary}</p>
         </div>
         {onReturnToCard && (
