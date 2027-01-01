@@ -200,7 +200,7 @@
 }
 
 .xl-kpi.warn strong {
-  color: var(--u-amber);
+  color: color-mix(in srgb, var(--u-amber) 70%, var(--u-ink));
 }
 
 .xl-stage-grid.cols-2 {
@@ -843,7 +843,7 @@
   font-weight: 650;
   border-radius: 8px;
   background: var(--u-teal);
-  color: #fff;
+  color: var(--u-on-teal);
   border: 1px solid var(--u-teal);
 }
 

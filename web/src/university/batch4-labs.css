@@ -421,7 +421,7 @@ button.b4-return-card-btn:hover {
 }
 
 .b4-tag.is-warn {
-  color: var(--u-amber);
+  color: color-mix(in srgb, var(--u-amber) 70%, var(--u-ink));
   border-color: color-mix(in srgb, var(--u-amber) 45%, transparent);
 }
 

@@ -508,7 +508,7 @@
 .u-studio button.u-dual-view-btn.is-active {
   background: var(--u-teal);
   border-color: var(--u-teal);
-  color: #ffffff;
+  color: var(--u-on-teal);
 }
 
 /* 三维自由度阅读形态条 + 轻量卡可折叠块 + 先遇局限因果引入（CausalPrologue） */

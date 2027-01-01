@@ -104,7 +104,7 @@ export function extractSymbolTokens(row) {
 
       tokens.add(normalized)
       // 同时生成 `\mathrm{...}` 与 `\varepsilon` <-> `\epsilon`、`\phi` <-> `\varphi` 变体
-      if (/^[A-Z]{2,6}$/.test(normalized)) {
+      if (/^[A-Za-z]{2,8}$/.test(normalized)) {
         tokens.add(`\\mathrm{${normalized}}`)
         tokens.add(`\\text{${normalized}}`)
       }
@@ -183,8 +183,9 @@ function isWordBoundaryOk(tex, start, end, token) {
       return false
     }
   }
-  // 避免单字母后面紧跟 `_` 或 `^` 导致与独立带下标变量冲突（如符号表写 `x` 而公式写 `x_i` 时尽量先让 `x_i` 匹配）
-  if (token.length === 1 && (next === '_' || prev === '_' || prev === '^')) {
+  // 避免紧跟在裸 `_` 或 `^` 后的符号被包成 `N_\htmlClass{...}{...}` 触发 KaTeX 语法回退；
+  // 同时避免单字母紧跟 `_` 抢占带下标变量（如 `x` 抢占 `x_i`）
+  if (prev === '_' || prev === '^' || (token.length === 1 && next === '_')) {
     return false
   }
 

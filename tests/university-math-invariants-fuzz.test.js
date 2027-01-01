@@ -274,12 +274,11 @@ describe('大学 13 个深度建模实验室 · 数学不变量与边界模糊�
     for (const preset of IP_PRESETS) {
       const bnb = solveBranchAndBound2D(preset, 60)
       const constraints = buildIpConstraints(preset)
-      if (bnb.bestInteger) {
-        assert.ok(Number.isInteger(bnb.bestInteger.x1) && Number.isInteger(bnb.bestInteger.x2))
-        assert.ok(isPointFeasible2D(bnb.bestInteger.x1, bnb.bestInteger.x2, constraints))
-        if (bnb.rootLp && Number.isFinite(bnb.rootLp.z)) {
-          assert.ok(bnb.bestInteger.z <= bnb.rootLp.z + 1e-5, '整数最优目标不得超过 LP 松弛上界')
-        }
+      assert.ok(bnb.incumbent, `IP 预设 ${preset.id} 必须求得整数最优解 incumbent`)
+      assert.ok(Number.isInteger(bnb.incumbent.x1) && Number.isInteger(bnb.incumbent.x2))
+      assert.ok(isPointFeasible2D(bnb.incumbent.x1, bnb.incumbent.x2, constraints))
+      if (bnb.rootLp?.feasible && Number.isFinite(bnb.rootLp.obj)) {
+        assert.ok(bnb.incumbent.obj <= bnb.rootLp.obj + 1e-5, '整数最优目标不得超过 LP 松弛上界')
       }
     }
 
@@ -302,8 +301,10 @@ describe('大学 13 个深度建模实验室 · 数学不变量与边界模糊�
       assert.ok(Number.isFinite(res.avgTotalWaitMin) && res.avgTotalWaitMin >= 0)
     }
 
-    assert.equal(computeImpurity([{ label: 1 }, { label: 1 }], 'gini'), 0)
-    assert.equal(computeImpurity([{ label: 0 }, { label: 0 }], 'entropy'), 0)
+    assert.equal(computeImpurity([{ y: 1 }, { y: 1 }], 'gini'), 0)
+    assert.equal(computeImpurity([{ y: 0 }, { y: 0 }], 'entropy'), 0)
+    assert.ok(Math.abs(computeImpurity([{ y: 0 }, { y: 1 }], 'gini') - 0.5) < 1e-12)
+    assert.ok(Math.abs(computeImpurity([{ y: 0 }, { y: 1 }], 'entropy') - 1.0) < 1e-12)
     for (const dsMeta of TREE_DATASETS) {
       const ds = generateTreeDataset(dsMeta.id, 2026)
       for (const maxDepth of [1, 2, 4]) {

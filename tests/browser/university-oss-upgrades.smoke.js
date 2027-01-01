@@ -111,7 +111,7 @@ async function auditWcagContrast(page, rootSelector, minRatio = 4.3) {
     }
 
     const root = document.querySelector(selector) || document.body
-    const nodes = root.querySelectorAll('h1, h2, h3, h4, button, a, summary, .u-rich-pill')
+    const nodes = root.querySelectorAll('h1, h2, h3, h4, button, a, summary, .u-rich-pill, .b4-tag')
     const violations = []
     let checked = 0
     for (const el of nodes) {
@@ -210,15 +210,16 @@ test('PhET A11y 门禁：大学旗舰富卡与实验室在浅色与深色双主�
   for (const theme of ['light', 'dark']) {
     await page.goto(`${baseURL}/#/university?cardId=variance`)
     await page.evaluate((t) => {
-      localStorage.setItem('mmg_theme', t)
+      localStorage.setItem('mmg_theme_v1', t)
       document.documentElement.setAttribute('data-theme', t)
     }, theme)
     await page.reload()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     const toggleBtn = page.getByRole('button', { name: /完整知识卡片|看概念/ }).first()
     if (await toggleBtn.isVisible().catch(() => false)) await toggleBtn.click()
     await expect(page.locator('.u-rich-body')).toBeVisible()
-    await page.waitForTimeout(220)
-    const cardAudit = await auditWcagContrast(page, '.u-rich-body')
+    await page.waitForTimeout(240)
+    const cardAudit = await auditWcagContrast(page, 'dialog.u-dialog')
     expect(cardAudit.checked).toBeGreaterThan(5)
     expect(cardAudit.violations, `大学富卡(${theme})出现低对比度元素`).toEqual([])
 
@@ -228,6 +229,15 @@ test('PhET A11y 门禁：大学旗舰富卡与实验室在浅色与深色双主�
     const prologueAudit = await auditWcagContrast(page, '.u-prologue')
     expect(prologueAudit.checked).toBeGreaterThan(3)
     expect(prologueAudit.violations, `旗舰因果序章(${theme})出现低对比度元素`).toEqual([])
+
+    for (const labId of ['bayesian', 'integer-programming']) {
+      await page.goto(`${baseURL}/#/university/experiments?cardId=${labId}`)
+      await expect(page.locator('dialog.u-dialog')).toBeVisible()
+      await page.waitForTimeout(240)
+      const labAudit = await auditWcagContrast(page, 'dialog.u-dialog')
+      expect(labAudit.checked).toBeGreaterThan(5)
+      expect(labAudit.violations, `大学实验室 ${labId}(${theme}) 出现低对比度元素`).toEqual([])
+    }
   }
   expect(errors).toEqual([])
 })
