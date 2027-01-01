@@ -33,7 +33,7 @@ import {
   TEACHER_CHECKLIST_STORAGE_KEY,
   loadTeacherChecks,
   saveTeacherChecks,
-} from '../teacher/lessonPlans.js'
+} from '../teacher/teacherChecklist.js'
 
 export const PORTFOLIO_SCHEMA = 'mmg_secondary_portfolio_v1'
 export const PORTFOLIO_VERSION = 1

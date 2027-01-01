@@ -90,6 +90,19 @@ test('自由实际问题五步建模完整闭环：新建问题、录入数据�
   // 第 3 步：建立模型与就地调参 + 跳中学知识卡原位返回
   await expect(page.getByRole('heading', { name: '第 3 步 · 选择与对比模型' })).toBeVisible()
   await expect(page.locator('.sow-metrics-table tbody tr')).toHaveCount(2)
+  // 校验 SVG 曲线与留出检验点在 .sow-shell 下均具备真实可见描边色（防止 --sde-* 变量缺失导致隐形）
+  const visibleColors = await page.evaluate(() => {
+    const curve = document.querySelector('svg .sde-curve')
+    const holdout = document.querySelector('svg .sde-point-holdout')
+    return {
+      curveStroke: curve ? getComputedStyle(curve).stroke : '',
+      holdoutStroke: holdout ? getComputedStyle(holdout).stroke : '',
+    }
+  })
+  expect(visibleColors.curveStroke).not.toBe('none')
+  expect(visibleColors.curveStroke).not.toBe('')
+  expect(visibleColors.holdoutStroke).not.toBe('none')
+  expect(visibleColors.holdoutStroke).not.toBe('')
   // 从右侧随步推荐打开中学知识卡，再原位返回且保留第 3 步与内容
   await page.locator('.sow-aside-link').first().click()
   await expect(page.locator('.secondary-reader')).toBeVisible()

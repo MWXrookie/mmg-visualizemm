@@ -1,4 +1,4 @@
-import { buildGroupPackage } from '../compare/compareData.js'
+import { buildGroupPackage } from './groupPackage.js'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { SECONDARY_CASES, CASE_STEPS, findSecondaryCase } from './cases.js'

@@ -1,6 +1,7 @@
 /* 中学小数据探索与模型对照工坊（桌面端 1280px–1440px 优化，兼容浅色 / 深色主题） */
 
-.sde-page {
+.sde-page,
+.sow-shell {
   --sde-linear: #07695f;
   --sde-piecewise: #c2410c;
   --sde-quadratic: #4f46e5;
@@ -8,13 +9,17 @@
   --sde-holdout: #c2410c;
   --sde-extrap-fill: rgba(180, 83, 9, 0.10);
   --sde-extrap-stroke: #b45309;
+}
+
+.sde-page {
   max-width: 1360px;
   margin: 0 auto;
   padding: 20px 24px 48px;
   color: var(--fg);
 }
 
-:root[data-theme='dark'] .sde-page {
+:root[data-theme='dark'] .sde-page,
+:root[data-theme='dark'] .sow-shell {
   --sde-linear: #2dd4bf;
   --sde-piecewise: #fb923c;
   --sde-quadratic: #818cf8;
@@ -1249,7 +1254,8 @@
 
 
 /* ========== Explorer 3.0: Multi-Model Overlay & Train/Holdout Extrapolation Studio ========== */
-.sde-page {
+.sde-page,
+.sow-shell {
   --sde-power: #0284c7;
   --sde-role-a: #07695f;
   --sde-role-b: #d97706;
@@ -1259,7 +1265,8 @@
   --sde-holdout-zone-stroke: #b45309;
 }
 
-[data-theme="dark"] .sde-page {
+[data-theme="dark"] .sde-page,
+[data-theme="dark"] .sow-shell {
   --sde-power: #38bdf8;
   --sde-role-a: #2dd4bf;
   --sde-role-b: #fbbf24;

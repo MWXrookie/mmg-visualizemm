@@ -5,6 +5,7 @@ import { SECONDARY_CASES, CASE_STEPS } from '../workbench/cases.js'
 import { caseDraftProgress, loadCaseDraft } from '../workbench/draft.js'
 import { STORAGE_KEY as EXPLORER_STORAGE_KEY, MODEL_FAMILY_MAP } from '../explorer/explorerMath.js'
 import { LAB_DEFINITIONS } from '../labs/labsMath.js'
+import { STUDENT_LAB_IDS } from '../routes.js'
 
 export const EXPLORER_NODE_ID = 'explorer-sandbox'
 export const NODE_WIDTH = 186
@@ -76,10 +77,12 @@ const CONCEPT_LINKS = [
 
 export const EXPLORER_RELATED_CARDS = ['purchase-graph', 'tiered-pricing', 'growth-compare', 'water-check']
 
-// 知识卡 → 关联原理微实验（由微实验室自身声明的 relatedCards 反向生成，新增实验时无需手工维护）。
+// 知识卡 → 关联原理微实验（仅包含符合初高中课标的学生微实验，排除超纲实验）。
+const STUDENT_LAB_SET = new Set(STUDENT_LAB_IDS)
 export const CARD_LAB_LINKS = (() => {
   const links = {}
   for (const lab of LAB_DEFINITIONS) {
+    if (!STUDENT_LAB_SET.has(lab.id)) continue
     for (const card of lab.relatedCards || []) {
       if (!links[card.id]) links[card.id] = { href: '#/secondary/labs/' + lab.id, label: '打开原理微实验：' + lab.title, labId: lab.id }
     }
@@ -319,8 +322,8 @@ export function buildConceptGraph({ cards = SECONDARY_CARDS, cases = SECONDARY_C
       summary: caseItem.summary,
       extraHint: caseItem.question || '',
       href: cp.started ? '#/secondary/cases/' + caseItem.id + '?step=' + cp.stepNumber : '#/secondary/cases/' + caseItem.id,
-      secondaryHref: '#/secondary/teacher/' + caseItem.id,
-      secondaryLabel: '查看教师教案',
+      secondaryHref: null,
+      secondaryLabel: null,
       relatedCards: Array.isArray(caseItem.relatedCards) ? caseItem.relatedCards : [],
       statusBadges,
       hasProgress: cp.started,

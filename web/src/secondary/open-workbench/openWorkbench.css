@@ -457,6 +457,63 @@
   text-align: left;
 }
 
+.sow-data-table th,
+.sow-data-table button {
+  white-space: nowrap;
+}
+
+.sow-shell .scw-ai {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  display: grid;
+  gap: 8px;
+}
+
+.sow-shell .scw-ai-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.sow-shell .scw-ai-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.sow-shell .scw-ai-modes {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.sow-shell .scw-ai-modes button {
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.sow-shell .scw-ai-modes button.is-on {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+  font-weight: 600;
+}
+
+.sow-shell .scw-source {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
 .sow-data-table input[type='number'],
 .sow-data-table input[type='text'] {
   width: 100%;

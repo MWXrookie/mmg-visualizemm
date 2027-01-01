@@ -302,7 +302,7 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
       return
     }
     updateCurrent(() => res.problem)
-    setCsvNotice({ kind: 'ok', text: `已导入 ${res.problem.rows.length} 个数据点并完成拟合。` })
+    setCsvNotice({ kind: 'ok', text: `已导入 ${res.problem.rows.length} 个数据点（第 2 步先看原始散点，第 3 步再自主选择模型）。` })
     setCsvOpen(false)
     setCsvText('')
   }

@@ -14,11 +14,16 @@ export {
   getClassroomDemoPack,
 } from './compareDemoPacks.js'
 
-export const GROUP_SCHEMA = 'mmg_secondary_group_v1'
+import {
+  GROUP_SCHEMA,
+  MAX_NAME_LEN,
+  MAX_TEXT_LEN,
+  buildGroupPackage,
+} from '../workbench/groupPackage.js'
+
+export { GROUP_SCHEMA, MAX_NAME_LEN, MAX_TEXT_LEN, buildGroupPackage }
 export const MAX_GROUPS = 6
 export const MAX_JSON_BYTES = 32768
-export const MAX_NAME_LEN = 40
-export const MAX_TEXT_LEN = 600
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
@@ -66,30 +71,7 @@ function formatSigned(value) {
   return (value > 0 ? '+' : '-') + absText
 }
 
-// 从案例草稿打包标准小组方案 JSON 对象
-export function buildGroupPackage(caseData, draft = {}, groupName = '本组方案') {
-  if (!caseData) throw new Error('缺少案例信息，无法导出小组方案包。')
-  const base = initialParams(caseData)
-  const rawParams = draft && typeof draft.params === 'object' && draft.params ? draft.params : {}
-  const params = {}
-  for (const key of Object.keys(base)) {
-    const candidate = Number(rawParams[key])
-    params[key] = Number.isFinite(candidate) ? candidate : base[key]
-  }
-  const safeName = cleanText(groupName, MAX_NAME_LEN) || '本组方案'
-  return {
-    schema: GROUP_SCHEMA,
-    exportedAt: new Date().toISOString().slice(0, 10),
-    groupName: safeName,
-    caseId: caseData.id,
-    caseVersion: caseData.version || '1',
-    params,
-    assumptions: cleanText(draft.assumptions),
-    modelDesc: cleanText(draft.model),
-    conclusion: cleanText(draft.conclusion),
-    evidence: cleanText(draft.evidence),
-  }
-}
+// buildGroupPackage 已提取至 ../workbench/groupPackage.js 并于顶部重导出，避免学生案例页拉入演示包。
 
 // 校验并规范化外部粘贴或上传的小组 JSON 方案包
 export function validateGroupPackage(rawInput, expectedCaseId = null) {

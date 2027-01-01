@@ -17,10 +17,34 @@ const pythonCore = {
   },
 }
 
+const studentOnly = process.env.MMG_STUDENT_ONLY === '1'
+const STUDENT_ONLY_STUB_ID = '\0mmg-student-only-teacher-stub'
+const studentOnlyStrip = {
+  name: 'mmg-student-only-strip',
+  enforce: 'pre',
+  resolveId(source) {
+    if (!studentOnly) return null
+    const normalized = source.replace(/\\/g, '/')
+    if (
+      normalized.endsWith('/teacher/TeacherGuide.jsx') ||
+      normalized.endsWith('/compare/GroupCompare.jsx') ||
+      normalized.endsWith('/teacher/lessonPlans.js') ||
+      normalized.endsWith('/compare/compareDemoPacks.js')
+    ) {
+      return STUDENT_ONLY_STUB_ID
+    }
+    return null
+  },
+  load(id) {
+    if (id !== STUDENT_ONLY_STUB_ID) return null
+    return 'export default function TeacherMaterialUnavailable(){return null}\n'
+  },
+}
+
 export default defineConfig({
   root: webDir,
   base: './',
-  plugins: [react(), pythonCore],
+  plugins: [studentOnlyStrip, react(), pythonCore],
   server: {
     host: '127.0.0.1',
     port: 5173,
@@ -30,7 +54,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: path.join(webDir, 'dist'),
+    outDir: path.join(webDir, studentOnly ? 'dist-student' : 'dist'),
     emptyOutDir: true,
     rollupOptions: {
       output: {
