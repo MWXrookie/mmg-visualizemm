@@ -123,12 +123,12 @@ describe('中学微实验 & 拟合引擎 · 数学不变量与边界模糊测试
 
   it('中学拟合与留出检验引擎：对退化/极端/全同/负值小数据集零崩溃且满足 RMSE ≥ MAE ≥ 0', () => {
     const edgeDatasets = [
-      [{ x: 1, y: 3, role: 'train' }, { x: 2, y: 5, role: 'train' }, { x: 3, y: 7, role: 'train' }, { x: 4, y: 9, role: 'holdout' }],
-      [{ x: 1, y: 5, role: 'train' }, { x: 2, y: 5, role: 'train' }, { x: 3, y: 5, role: 'train' }, { x: 4, y: 5, role: 'holdout' }],
-      [{ x: 2, y: 4, role: 'train' }, { x: 2, y: 6, role: 'train' }, { x: 5, y: 10, role: 'train' }],
-      [{ x: -3, y: -10, role: 'train' }, { x: 0, y: 0, role: 'train' }, { x: 3, y: 12, role: 'train' }, { x: 6, y: 20, role: 'holdout' }],
-      [{ x: 0, y: 1, role: 'train' }, { x: 10, y: 21, role: 'train' }],
-      [{ x: 1000, y: 50000, role: 'train' }, { x: 2000, y: 80000, role: 'train' }, { x: 3000, y: 110000, role: 'train' }],
+      [{ x: 1, y: 3, holdout: false }, { x: 2, y: 5, holdout: false }, { x: 3, y: 7, holdout: false }, { x: 4, y: 9, holdout: true }],
+      [{ x: 1, y: 5, holdout: false }, { x: 2, y: 5, holdout: false }, { x: 3, y: 5, holdout: false }, { x: 4, y: 5, holdout: true }],
+      [{ x: 2, y: 4, holdout: false }, { x: 2, y: 6, holdout: false }, { x: 5, y: 10, holdout: false }],
+      [{ x: -3, y: -10, holdout: false }, { x: 0, y: 0, holdout: false }, { x: 3, y: 12, holdout: false }, { x: 6, y: 20, holdout: true }],
+      [{ x: 0, y: 1, holdout: false }, { x: 10, y: 21, holdout: false }],
+      [{ x: 1000, y: 50000, holdout: false }, { x: 2000, y: 80000, holdout: false }, { x: 3000, y: 110000, holdout: false }],
     ]
 
     const familyIds = MODEL_FAMILIES.map((m) => m.id)
@@ -154,14 +154,15 @@ describe('中学微实验 & 拟合引擎 · 数学不变量与边界模糊测试
       const activeIds = Object.keys(fittedParams)
       const evalRes = computeModelEvaluation(rows, activeIds, fittedParams)
       for (const fid of activeIds) {
-        const m = evalRes[fid]
-        if (m?.train && Number.isFinite(m.train.mae) && Number.isFinite(m.train.rmse)) {
-          assert.ok(m.train.mae >= 0, `${fid} train MAE 不得为负`)
-          assert.ok(m.train.rmse + 1e-6 >= m.train.mae, `${fid} 必须满足 Cauchy-Schwarz 不等式 RMSE ≥ MAE`)
+        const m = evalRes.summary?.[fid]
+        assert.ok(m, `${fid} 评估摘要缺失`)
+        if (Number.isFinite(m.calibrationMad) && Number.isFinite(m.calibrationRmse)) {
+          assert.ok(m.calibrationMad >= 0, `${fid} calibrationMad 不得为负`)
+          assert.ok(m.calibrationRmse + 1e-6 >= m.calibrationMad, `${fid} 必须满足 Cauchy-Schwarz 不等式 RMSE ≥ MAE`)
         }
-        if (m?.holdout && Number.isFinite(m.holdout.mae) && Number.isFinite(m.holdout.rmse)) {
-          assert.ok(m.holdout.mae >= 0)
-          assert.ok(m.holdout.rmse + 1e-6 >= m.holdout.mae)
+        if (Number.isFinite(m.holdoutMad) && Number.isFinite(m.holdoutRmse)) {
+          assert.ok(m.holdoutMad >= 0)
+          assert.ok(m.holdoutRmse + 1e-6 >= m.holdoutMad)
         }
       }
     }
