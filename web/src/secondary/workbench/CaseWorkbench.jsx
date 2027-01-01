@@ -63,7 +63,7 @@ export function CaseList() {
         <h2 id="scw-list-title">课堂案例工作台</h2>
         <p>选一个案例，按五个环节走一遍：实际问题、抽象成数学问题、建立模型、模型求解、回到实际。每一步的判断都由你来写。</p>
       </div>
-      <a className="btn btn-ghost" href="#/secondary">← 返回知识卡目录</a>
+      <a className="btn btn-ghost" href="#/secondary">← 返回学生建模工作台</a>
     </div>
     <div className="scw-case-grid">
       {SECONDARY_CASES.map((caseData) => {

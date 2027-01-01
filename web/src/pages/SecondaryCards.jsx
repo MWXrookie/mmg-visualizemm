@@ -191,6 +191,55 @@ export default function SecondaryCards() {
               <h4>容易混淆的地方</h4>
               <p>{card.boundary}</p>
             </section>
+            {Array.isArray(card.formulaSpecs) && card.formulaSpecs.length > 0 && (
+              <section className="secondary-section secondary-formula-specs" aria-label="核心关系与符号说明">
+                <h4>核心公式与符号说明</h4>
+                {card.formulaSpecs.map((spec, sIdx) => (
+                  <div key={sIdx} className="secondary-formula-block">
+                    <p className="secondary-formula-expr"><code>{spec.expression}</code></p>
+                    {Array.isArray(spec.symbols) && spec.symbols.length > 0 && (
+                      <ul className="secondary-symbol-list">
+                        {spec.symbols.map((sym, i) => (
+                          <li key={i}>
+                            <strong>{sym.symbol}</strong>：{sym.meaning}{sym.unit ? `（单位：${sym.unit}）` : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {spec.domain && <p className="secondary-formula-domain">适用前提：{spec.domain}</p>}
+                  </div>
+                ))}
+              </section>
+            )}
+            {card.modelChoiceBoundary && (
+              <section className="secondary-section secondary-choice-boundary" aria-label="选用与排除边界">
+                <h4>什么时候该用 / 不该用</h4>
+                <p><strong>适合用：</strong>{card.modelChoiceBoundary.whenToUse}</p>
+                <p><strong>不适合用：</strong>{card.modelChoiceBoundary.whenNotToUse}</p>
+                {card.modelChoiceBoundary.alternative && (
+                  <p><strong>替代思路：</strong>{card.modelChoiceBoundary.alternative}</p>
+                )}
+              </section>
+            )}
+            {card.workedExample && (
+              <details className="secondary-section secondary-worked-example">
+                <summary>展开看分步算例：{card.workedExample.scenario}</summary>
+                {Array.isArray(card.workedExample.givens) && card.workedExample.givens.length > 0 && (
+                  <p><strong>已知条件：</strong>{card.workedExample.givens.join('；')}</p>
+                )}
+                <p><strong>推算过程：</strong>{card.workedExample.calculation}</p>
+                <p><strong>结论：</strong>{card.workedExample.conclusion}</p>
+              </details>
+            )}
+            {card.counterexample && (
+              <details className="secondary-section secondary-counterexample">
+                <summary>展开看易错反例：{card.counterexample.title}</summary>
+                <p><strong>情境：</strong>{card.counterexample.setup}</p>
+                <p><strong>常见误用：</strong>{card.counterexample.wrongMove}</p>
+                <p><strong>为什么会失效：</strong>{card.counterexample.whyItFails}</p>
+                <p><strong>正确做法：</strong>{card.counterexample.correction}</p>
+              </details>
+            )}
           </div>
           <section className="secondary-section lesson-lab">
             <h4>互动示例 · {card.example}</h4>
@@ -204,6 +253,27 @@ export default function SecondaryCards() {
           <span>在课堂案例里用一用</span>
           {casesUsingCard(card.id).map((item) => <a key={item.id} className="scw-chip" href={caseHref(item.id)}>{levelLabel(item.level)} · {item.title} →</a>)}
         </div>}
+        {({
+          'sample-bias': { id: 'simpson', label: '抽样偏差与分组反转（辛普森微实验）' },
+          'periodic-phase': { id: 'wave-growth', label: '波动叠加与有上限增长微实验' },
+          'growth-compare': { id: 'wave-growth', label: '波动叠加与有上限增长微实验' },
+          'frequency-probability-estimate': { id: 'monte-carlo', label: '随机模拟与频率收敛微实验' },
+          'water-check': { id: 'monte-carlo', label: '随机模拟与频率收敛微实验' },
+        }[card.id]) && (() => {
+          const targetLab = {
+            'sample-bias': { id: 'simpson', label: '抽样偏差与分组反转（辛普森微实验）' },
+            'periodic-phase': { id: 'wave-growth', label: '波动叠加与有上限增长微实验' },
+            'growth-compare': { id: 'wave-growth', label: '波动叠加与有上限增长微实验' },
+            'frequency-probability-estimate': { id: 'monte-carlo', label: '随机模拟与频率收敛微实验' },
+            'water-check': { id: 'monte-carlo', label: '随机模拟与频率收敛微实验' },
+          }[card.id]
+          return (
+            <div className="secondary-case-links">
+              <span>在课标微实验里亲手试一试</span>
+              <a className="scw-chip" href={`#/secondary/labs/${targetLab.id}`}>{targetLab.label} →</a>
+            </div>
+          )
+        })()}
         <nav className="secondary-pager" aria-label="相邻卡片">
           {previous ? <button type="button" className="btn btn-ghost secondary-pager-prev" onClick={() => openCard(previous.id, false)}>
             <span aria-hidden="true">← </span>上一张：{previous.title}

@@ -251,3 +251,59 @@
     box-shadow: none !important;
   }
 }
+
+/* 扩展 12 张中学知识卡：公式与符号说明、选型边界、可展开分步算例与易错反例 */
+.secondary-formula-block {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent, #0f766e) 6%, var(--surface, #ffffff));
+  border: 1px solid color-mix(in srgb, var(--fg, #182f30) 14%, transparent);
+  margin-top: 8px;
+}
+
+.secondary-formula-expr {
+  margin: 0 0 6px;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+
+.secondary-formula-expr code {
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  color: var(--fg, #182f30);
+  background: transparent;
+}
+
+.secondary-symbol-list {
+  margin: 0 0 6px;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.secondary-formula-domain {
+  margin: 0;
+  font-size: 12.5px;
+  color: color-mix(in srgb, var(--fg, #182f30) 76%, transparent);
+}
+
+.secondary-worked-example,
+.secondary-counterexample {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--fg, #182f30) 14%, transparent);
+  background: var(--surface, #ffffff);
+}
+
+.secondary-worked-example summary,
+.secondary-counterexample summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--fg, #182f30);
+}
+
+.secondary-worked-example p,
+.secondary-counterexample p {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+}

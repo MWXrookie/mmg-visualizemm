@@ -226,7 +226,7 @@ export function createProblemFromTemplate(templateId = 'starter-charging') {
     activeModels,
     primaryModel: tpl.primaryModel || activeModels[0],
     compareModel: activeModels[1] || '',
-    modelParams: fitted.params || baseParams,
+    modelParams: fitted.nextParams || baseParams,
     modelReason: '',
     queryX: Number.isFinite(tpl.queryX) ? tpl.queryX : '',
     verifyNote: '',
@@ -338,7 +338,7 @@ export function recommendCardsForOpenStep(stepIndex, level = 'senior', activeMod
     if (activeModels.includes('linear')) add('purchase-graph')
     if (activeModels.includes('piecewise')) add('tiered-pricing')
     if (activeModels.includes('exponential')) add('growth-compare')
-    if (activeModels.includes('quadratic')) add('quadratic-turning')
+    if (activeModels.includes('quadratic')) add('quadratic-domain-extremum')
     if (picks.length < 2) add('purchase-graph')
   } else if (stepIndex === 3) {
     add('water-check')
@@ -377,7 +377,10 @@ export function createRevisionSnapshot(problem, reasonText = '') {
 export function importCsvIntoProblem(problem, csvText) {
   const parsed = parseDelimitedData(csvText)
   if (!parsed.rows.length || parsed.rows.length < 2) {
-    return { ok: false, error: parsed.warnings?.[0] || '至少需要 2 行有效的数值数据（每行两列：x, y）。', warnings: parsed.warnings || [] }
+    const detail = (parsed.errors && parsed.errors.length > 0)
+      ? `${parsed.errors.slice(0, 2).join('；')}（提示：数字列请不要带单位，例如把 35% 写成 35）`
+      : (parsed.warnings?.[0] || '至少需要 2 行有效的数值数据（每行两列：x, y）。')
+    return { ok: false, error: detail, warnings: parsed.warnings || [] }
   }
   const rows = parsed.rows.map((r, idx) => ({
     id: makeId('r') + idx,
@@ -387,21 +390,26 @@ export function importCsvIntoProblem(problem, csvText) {
     note: r.note || '',
   }))
   // 若导入数据没有标记任何检验点且点数 >= 5，自动保留最后 1 个点为检验点方便学生体验检验
+  let autoHoldoutMarked = false
   if (rows.length >= 5 && !rows.some((r) => r.holdout)) {
     rows[rows.length - 1].holdout = true
     rows[rows.length - 1].note = rows[rows.length - 1].note || '留作检验'
+    autoHoldoutMarked = true
   }
   const baseParams = initialParamsForRows(rows)
   const fitted = fitModelsToTrainingRows(problem.activeModels || ['linear'], rows, baseParams)
+  const extraWarnings = [...(parsed.warnings || [])]
+  if (parsed.errors?.length) extraWarnings.push(`已跳过 ${parsed.errors.length} 行非数值记录：${parsed.errors[0]}`)
+  if (autoHoldoutMarked) extraWarnings.push('已默认将最后一个点标为「留作检验点」，可在表中随时改选。')
   return {
     ok: true,
-    warnings: parsed.warnings || [],
+    warnings: extraWarnings,
     problem: {
       ...problem,
       xName: parsed.xLabel || problem.xName,
       yName: parsed.yLabel || problem.yName,
       rows,
-      modelParams: fitted.params || baseParams,
+      modelParams: fitted.nextParams || baseParams,
       updatedAt: new Date().toISOString(),
     },
   }

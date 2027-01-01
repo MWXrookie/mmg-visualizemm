@@ -80,7 +80,7 @@ export default function ExplorerResidualChart({
   if (activeModels.length === 0) {
     return (
       <div className="sde-residual-empty">
-        勾选至少 1 个模型后，此处将同步显示各观测点的有符号残差茎叶图（预测减观测）。
+        勾选至少 1 个模型后，此处将同步显示各观测点的逐点误差图（预测 − 实测）。
       </div>
     )
   }
@@ -100,7 +100,7 @@ export default function ExplorerResidualChart({
     <div className="sde-residual-wrap" data-testid="residual-stem-plot">
       <div className="sde-subchart-head">
         <div>
-          <strong>有符号残差茎叶图（预测减观测）</strong>
+          <strong>逐点误差图（预测 − 实测）</strong>
           <span className="sde-subchart-hint">
             横轴与主图对齐；主模型 A（松石绿实线）与对照模型 B（暖琥珀虚线）同图对照，空心橙圈为留作检验点。
           </span>
@@ -113,7 +113,7 @@ export default function ExplorerResidualChart({
           className="sde-residual-svg"
           viewBox={`0 0 ${CHART_W} ${RES_H}`}
           role="img"
-          aria-label="有符号残差茎叶图（预测减观测）"
+          aria-label="逐点误差图（预测 − 实测）"
         >
           <rect
             x={RES_PAD.left}

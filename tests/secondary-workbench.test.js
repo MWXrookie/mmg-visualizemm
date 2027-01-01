@@ -53,7 +53,8 @@ test('案例引用的关联知识卡都存在，案例内容完整', () => {
     }
   }
   assert.ok(casesUsingCard('tiered-pricing').some((item) => item.id === 'junior-purchase'))
-  assert.ok(casesUsingCard('growth-compare').some((item) => item.id === 'senior-tide'))
+  assert.ok(casesUsingCard('periodic-phase').some((item) => item.id === 'senior-tide'))
+  assert.ok(casesUsingCard('growth-compare').some((item) => item.id === 'senior-growth'))
   assert.deepEqual(casesUsingCard('not-a-card'), [])
 })
 

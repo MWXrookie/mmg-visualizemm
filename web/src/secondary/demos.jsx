@@ -27,9 +27,22 @@ function niceTicks(maxVal, count = 4) {
 // ---------- 1 / 3 / 9：数值对比与阈值判断 SVG 互动图 ----------
 function Comparison({ result, referenceMax }) {
   const { labels, values, unit, answer, threshold } = result
+  const rawMin = Math.min(0, threshold ?? 0, ...values)
   const rawMax = Math.max(referenceMax, threshold ?? 0, ...values, 1)
-  const ticks = niceTicks(rawMax, 4)
-  const axisMax = Math.max(rawMax, ticks[ticks.length - 1] || rawMax)
+  const hasNeg = rawMin < 0
+  let axisMin = 0
+  let axisMax = rawMax
+  let ticks = niceTicks(rawMax, 4)
+  if (hasNeg) {
+    const posTicks = niceTicks(Math.max(rawMax, 1), 3)
+    const negTicks = niceTicks(Math.abs(rawMin), 3)
+    axisMax = Math.max(rawMax, posTicks[posTicks.length - 1] || rawMax)
+    axisMin = -Math.max(Math.abs(rawMin), negTicks[negTicks.length - 1] || Math.abs(rawMin))
+    ticks = [...negTicks.slice(1).reverse().map((t) => -t), 0, ...posTicks.slice(1)]
+  } else {
+    axisMax = Math.max(rawMax, ticks[ticks.length - 1] || rawMax)
+  }
+  const span = Math.max(1e-6, axisMax - axisMin)
 
   const viewW = 420
   const rowH = 40
@@ -40,7 +53,8 @@ function Comparison({ result, referenceMax }) {
   const x1 = 384
   const y0 = topY - 6
   const y1 = topY + labels.length * rowH - 4
-  const px = (v) => x0 + clamp(v / axisMax, 0, 1) * (x1 - x0)
+  const px = (v) => x0 + clamp((v - axisMin) / span, 0, 1) * (x1 - x0)
+  const zeroX = px(0)
 
   const { svgRef, hover, handlers } = useSvgPointer(viewW, viewH, { x0: 12, x1: viewW - 12, y0: y0, y1: y1 })
   const hoveredIdx = hover
@@ -53,14 +67,14 @@ function Comparison({ result, referenceMax }) {
       viewBox={'0 0 ' + viewW + ' ' + viewH}
       className="demo-svg sk-interactive"
       role="img"
-      aria-label={labels.map((l, i) => l + ' ' + values[i] + ' ' + unit).join('，') + (threshold ? '，界线 ' + threshold + ' ' + unit : '')}
+      aria-label={labels.map((l, i) => l + ' ' + values[i] + ' ' + unit).join('，') + (threshold != null ? '，界线 ' + threshold + ' ' + unit : '')}
       {...handlers}
     >
       <SketchGrid
         x0={x0} x1={x1} y0={y0} y1={y1}
         majorX={ticks.map(px)}
       />
-      <line x1={x0} x2={x0} y1={y0} y2={y1} className="sk-axis" />
+      <line x1={zeroX} x2={zeroX} y1={y0} y2={y1} className="sk-axis" />
       <line x1={x0} x2={x1} y1={y1} y2={y1} className="sk-axis" />
       {ticks.map((t) => (
         <text key={t} x={px(t)} y={y1 + 16} textAnchor="middle" className="kc-plot-label sk-tick-label">{t}</text>
@@ -72,9 +86,18 @@ function Comparison({ result, referenceMax }) {
         const val = values[index]
         const cy = topY + index * rowH + rowH / 2 - 4
         const barH = 18
-        const barW = Math.max(3, px(val) - x0)
+        const valX = px(val)
+        const barLeft = Math.min(zeroX, valX)
+        const barW = Math.max(3, Math.abs(valX - zeroX))
+        const isNeg = val < 0
         const isAlt = index % 2 === 1
         const isHovered = hoveredIdx === index
+        const labelX = isNeg
+          ? Math.max(x0 + 4, barLeft - 6)
+          : Math.min(barLeft + barW + 7, x1 - 4)
+        const labelAnchor = isNeg
+          ? (barLeft - 52 < x0 ? 'start' : 'end')
+          : (barLeft + barW + 52 > x1 ? 'end' : 'start')
         return (
           <g key={label}>
             {isHovered && (
@@ -83,17 +106,17 @@ function Comparison({ result, referenceMax }) {
             <text x={x0 - 10} y={cy + 4} textAnchor="end" className="kc-plot-label">{label}</text>
             <rect x={x0} y={cy - barH / 2} width={x1 - x0} height={barH} rx="5" className="sk-bar-track" />
             <rect
-              x={x0}
+              x={barLeft}
               y={cy - barH / 2}
               width={barW}
               height={barH}
               rx="5"
-              className={(isAlt ? 'sk-bar-fill-alt' : 'sk-bar-fill') + ' sk-anim'}
+              className={(isAlt || isNeg ? 'sk-bar-fill-alt' : 'sk-bar-fill') + ' sk-anim'}
             />
             <text
-              x={Math.min(x0 + barW + 7, x1 - 4)}
+              x={labelX}
               y={cy + 4}
-              textAnchor={x0 + barW + 52 > x1 ? 'end' : 'start'}
+              textAnchor={labelAnchor}
               className="kc-plot-label sk-halo-label"
             >
               {fmtNum(val)} {unit}

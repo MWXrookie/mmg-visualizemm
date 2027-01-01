@@ -37,6 +37,45 @@ import {
 import '../explorer/explorer.css'
 import './openWorkbench.css'
 
+function NumericCellInput({ ariaLabel, value, onCommit }) {
+  const [text, setText] = useState(String(value ?? ''))
+  const [editing, setEditing] = useState(false)
+
+  useEffect(() => {
+    if (!editing) setText(String(value ?? ''))
+  }, [value, editing])
+
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      aria-label={ariaLabel}
+      value={editing ? text : String(value ?? '')}
+      onFocus={() => {
+        setEditing(true)
+        setText(String(value ?? ''))
+      }}
+      onChange={(e) => {
+        const raw = e.target.value
+        setText(raw)
+        if (raw.trim() !== '' && raw.trim() !== '-' && raw.trim() !== '.' && raw.trim() !== '-.') {
+          const num = Number(raw)
+          if (Number.isFinite(num)) onCommit(num)
+        }
+      }}
+      onBlur={() => {
+        setEditing(false)
+        const num = Number(text)
+        if (text.trim() !== '' && Number.isFinite(num)) {
+          onCommit(num)
+        } else {
+          setText(String(value ?? ''))
+        }
+      }}
+    />
+  )
+}
+
 function downloadText(filename, content, mime = 'text/markdown;charset=utf-8') {
   const blob = new Blob([content], { type: mime })
   const url = URL.createObjectURL(blob)
@@ -302,7 +341,8 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
       return
     }
     updateCurrent(() => res.problem)
-    setCsvNotice({ kind: 'ok', text: `已导入 ${res.problem.rows.length} 个数据点（第 2 步先看原始散点，第 3 步再自主选择模型）。` })
+    const warnSuffix = res.warnings?.length ? `（${res.warnings.join('；')}）` : ''
+    setCsvNotice({ kind: 'ok', text: `已导入 ${res.problem.rows.length} 个数据点${warnSuffix}。` })
     setCsvOpen(false)
     setCsvText('')
   }
@@ -321,7 +361,7 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
         activeModels: nextActive,
         primaryModel: nextPrimary,
         compareModel: nextActive.find((id) => id !== nextPrimary) || '',
-        modelParams: { ...prev.modelParams, ...(fitted.params || {}) },
+        modelParams: { ...prev.modelParams, ...(fitted.nextParams || {}) },
       }
     })
   }
@@ -330,9 +370,19 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
     const fitted = fitModelsToTrainingRows(current.activeModels, metrics.rows, current.modelParams || initialParamsForRows(metrics.rows))
     updateCurrent((prev) => ({
       ...prev,
-      modelParams: { ...prev.modelParams, ...(fitted.params || {}) },
+      modelParams: { ...prev.modelParams, ...(fitted.nextParams || {}) },
     }))
-    setStatusMsg('已按当前「参与拟合」的数据点重新计算最优拟合参数。')
+    const failedNotes = current.activeModels
+      .map((id) => {
+        const note = fitted.fitNotes?.[id]
+        return note && !note.ok ? `${MODEL_FAMILY_MAP[id]?.name || id}：${note.reason || '当前拟合点不足或不符合取值条件'}` : null
+      })
+      .filter(Boolean)
+    setStatusMsg(
+      failedNotes.length > 0
+        ? `已完成可拟合模型的参数计算；部分模型未更新（${failedNotes.join('；')}）。`
+        : '已按当前「拟合点」重新计算各模型的最优拟合参数。',
+    )
   }
 
   function changeParam(modelId, key, value) {
@@ -379,15 +429,18 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
     id: current.id,
     title: current.title || '自建实际问题',
     level: current.level,
+    summary: current.scenario || current.title || '学生自建实际问题',
     scenario: current.scenario || '',
   }
   const aiDraftAdapter = {
     problem: `${current.title}：${current.scenario}；初步猜想：${current.initialGuess}`,
     assumptions: current.assumptions,
     modelReason: current.modelReason,
+    manualCalculation: current.verifyNote,
     solveNote: current.verifyNote,
     conclusion: current.conclusion,
   }
+  const aiStepInfo = { ...stepInfo, id: stepInfo.id === 'verify' ? 'solve' : stepInfo.id }
 
   return (
     <div className="sow-shell">
@@ -523,7 +576,7 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
 
               {csvOpen && (
                 <div className="sow-csv-box">
-                  <p>每行输入一组 `x, y`（支持逗号、制表符或空格分隔，首行可带列名）：</p>
+                  <p>每行输入一组 x, y（可直接从 Excel 或表格复制粘贴，或用逗号、空格分隔，首行可带列名；数值请不要带单位）：</p>
                   <textarea
                     rows={4}
                     value={csvText}
@@ -555,27 +608,17 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
                       <tr key={row.id} className={row.holdout ? 'is-holdout' : ''}>
                         <th scope="row">{idx + 1}</th>
                         <td data-label={xLabel}>
-                          <input
-                            type="number"
-                            step="any"
-                            aria-label={`第 ${idx + 1} 行 ${current.xName}`}
+                          <NumericCellInput
+                            ariaLabel={`第 ${idx + 1} 行 ${current.xName}`}
                             value={row.x}
-                            onChange={(e) => {
-                              const v = Number(e.target.value)
-                              if (Number.isFinite(v)) updateRow(row.id, { x: v })
-                            }}
+                            onCommit={(v) => updateRow(row.id, { x: v })}
                           />
                         </td>
                         <td data-label={yLabel}>
-                          <input
-                            type="number"
-                            step="any"
-                            aria-label={`第 ${idx + 1} 行 ${current.yName}`}
+                          <NumericCellInput
+                            ariaLabel={`第 ${idx + 1} 行 ${current.yName}`}
                             value={row.y}
-                            onChange={(e) => {
-                              const v = Number(e.target.value)
-                              if (Number.isFinite(v)) updateRow(row.id, { y: v })
-                            }}
+                            onCommit={(v) => updateRow(row.id, { y: v })}
                           />
                         </td>
                         <td data-label="留作检验点">
@@ -875,7 +918,7 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
               <AiFollowUp
                 caseData={aiCaseAdapter}
                 step={stepIndex}
-                stepInfo={stepInfo}
+                stepInfo={aiStepInfo}
                 draft={aiDraftAdapter}
                 staticHints={stepInfo.staticHints}
               />

@@ -505,7 +505,7 @@ export const SECONDARY_CASES = [
       { id: 'period', label: '周期 T', unit: '小时', role: '模型参数' },
       { id: 'peak', label: '峰值时刻 t₀', unit: '小时', role: '模型参数' },
     ],
-    relatedCards: ['tide-cycle', 'tide-check', 'growth-compare', 'water-check'],
+    relatedCards: ['tide-cycle', 'tide-check', 'periodic-phase', 'water-check'],
     controls: [
       { id: 'mean', label: '平均潮高 D', unit: '米', min: 1.5, max: 3, step: 0.05, initial: 2.2 },
       { id: 'amplitude', label: '振幅 A', unit: '米', min: 0, max: 1.5, step: 0.05, initial: 0.8 },

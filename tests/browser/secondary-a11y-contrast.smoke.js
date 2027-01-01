@@ -52,7 +52,7 @@ test.afterAll(async () => {
   }
 })
 
-async function auditWcagContrast(page, rootSelector, minRatio = 4.3) {
+async function auditWcagContrast(page, rootSelector, minRatio = 4.5) {
   return page.evaluate(({ selector, threshold }) => {
     function parseRgba(str) {
       const m = String(str || '').match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i)
@@ -109,7 +109,8 @@ async function auditWcagContrast(page, rootSelector, minRatio = 4.3) {
       const ratio = contrast(fg, bg)
       const fontSize = parseFloat(style.fontSize) || 14
       const fontWeight = parseInt(style.fontWeight, 10) || 400
-      const isLarge = fontSize >= 18.66 || (fontSize >= 14 && fontWeight >= 700)
+      // W3C WCAG 2.1 SC 1.4.3：大字为 ≥24px 普通字号（18pt）或 ≥18.67px 粗体（14pt bold），其余均要求 ≥4.5:1
+      const isLarge = fontSize >= 24 || (fontSize >= 18.67 && fontWeight >= 700)
       const needed = isLarge ? 3.0 : threshold
       checked++
       if (ratio < needed) {
