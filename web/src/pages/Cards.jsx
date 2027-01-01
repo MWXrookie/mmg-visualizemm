@@ -596,8 +596,10 @@ function ReaderArticle({ card, active, label, heading, scope, migratedNotice = f
       <div className="u-byline">
         {isInlineConceptCard
           ? '知识卡 · 内嵌微交互　/　' + chapter.title + '　·　' + { A: '基础', B: '常用', C: '专题' }[card.level]
-          : card.learning ? EXPERIMENT_DEPTHS[card.learning.depth] + '　/　' + card.learning.approach
-          : '速查　/　' + chapter.title + '　·　' + { A: '基础', B: '常用', C: '专题' }[card.level]}
+          : extraLab
+            ? '深度探索　/　' + extraLab.badge + ' · ' + extraLab.approach
+            : card.learning ? EXPERIMENT_DEPTHS[card.learning.depth] + '　/　' + card.learning.approach
+            : '速查　/　' + chapter.title + '　·　' + { A: '基础', B: '常用', C: '专题' }[card.level]}
       </div>
       {active && <h2 id={label} ref={heading} tabIndex={-1}>
         {card.title}

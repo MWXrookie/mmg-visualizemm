@@ -796,7 +796,11 @@ export function simulateTandemEvents({
   shiftDurationMin = 10,
   urgentRatio = 0,
 }) {
-  const rng = createSeededRng(seed)
+  // 采用公共随机数（CRN）拆分到达流、急单判定与两站服务流，确保同一 seed 下不同换班策略面对同一批顾客
+  const arrRng = createSeededRng(seed)
+  const urgRng = createSeededRng(seed + 10007)
+  const svc1Rng = createSeededRng(seed + 20011)
+  const svc2Rng = createSeededRng(seed + 30013)
   const cap1 = Math.max(1, Math.round(c1))
   const cap2 = Math.max(1, Math.round(c2))
   const T = Math.max(1, Number(horizon))
@@ -804,7 +808,7 @@ export function simulateTandemEvents({
   // Min-heap substitute (small active event set <= c1 + c2 + 1)
   const futureEvents = []
   let nextCustomerId = 1
-  const firstArr = sampleExp(rng, lambda)
+  const firstArr = sampleExp(arrRng, lambda)
   if (firstArr <= T) {
     futureEvents.push({ t: firstArr, type: 'ARRIVAL_S1', cid: nextCustomerId++ })
   }
@@ -882,6 +886,12 @@ export function simulateTandemEvents({
     let label = ''
     if (ev.type === 'SHIFT_DOWN') {
       activeCap1 = Math.max(0, activeCap1 - ev.delta)
+      if (activeCap1 === 0) {
+        // 全员同时交接期间窗口真正暂停服务，正在办理的剩余时长顺延 shiftDurH
+        for (const fe of futureEvents) {
+          if (fe.type === 'DEPART_S1') fe.t += shiftDurH
+        }
+      }
       label = ev.winLabel + '开始换班交接（前站可用窗口降至 ' + activeCap1 + '/' + cap1 + '）'
     } else if (ev.type === 'SHIFT_UP') {
       activeCap1 = Math.min(cap1, activeCap1 + ev.delta)
@@ -894,15 +904,15 @@ export function simulateTandemEvents({
         countWait1 += 1
         if (nextCust.urgent) urgentWaits1Min.push(w1 * 60)
         else normalWaits1Min.push(w1 * 60)
-        const s1 = sampleExp(rng, mu1)
+        const s1 = sampleExp(svc1Rng, mu1)
         futureEvents.push({ t: clock + s1, type: 'DEPART_S1', cid: nextCust.cid, arrTime: nextCust.arrTime, urgent: nextCust.urgent })
         dispatched += 1
       }
       label = ev.winLabel + '换班恢复（可用 ' + activeCap1 + '/' + cap1 + '，立即接诊 ' + dispatched + ' 人）'
     } else if (ev.type === 'ARRIVAL_S1') {
       arrived += 1
-      const isUrgent = urgentRatio > 0 && rng() < urgentRatio
-      const nextArr = clock + sampleExp(rng, lambda)
+      const isUrgent = urgentRatio > 0 && urgRng() < urgentRatio
+      const nextArr = clock + sampleExp(arrRng, lambda)
       if (nextArr <= T) {
         futureEvents.push({ t: nextArr, type: 'ARRIVAL_S1', cid: nextCustomerId++ })
       }
@@ -911,7 +921,7 @@ export function simulateTandemEvents({
         countWait1 += 1
         if (isUrgent) urgentWaits1Min.push(0)
         else normalWaits1Min.push(0)
-        const s1 = sampleExp(rng, mu1)
+        const s1 = sampleExp(svc1Rng, mu1)
         futureEvents.push({ t: clock + s1, type: 'DEPART_S1', cid: ev.cid, arrTime: clock, urgent: isUrgent })
         label = (isUrgent ? '急单 #' : '顾客 #') + ev.cid + ' 到达前站并立即受理'
       } else {
@@ -937,14 +947,14 @@ export function simulateTandemEvents({
         countWait1 += 1
         if (nextCust.urgent) urgentWaits1Min.push(w1 * 60)
         else normalWaits1Min.push(w1 * 60)
-        const s1 = sampleExp(rng, mu1)
+        const s1 = sampleExp(svc1Rng, mu1)
         futureEvents.push({ t: clock + s1, type: 'DEPART_S1', cid: nextCust.cid, arrTime: nextCust.arrTime, urgent: nextCust.urgent })
       }
       // Move departing customer to Stage 2
       if (busy2 < cap2) {
         busy2 += 1
         countWait2 += 1
-        const s2 = sampleExp(rng, mu2)
+        const s2 = sampleExp(svc2Rng, mu2)
         futureEvents.push({ t: clock + s2, type: 'DEPART_S2', cid: ev.cid, arrTime: ev.arrTime })
         label = '顾客 #' + ev.cid + ' 离开前站 → 直接进入后站服务'
       } else {
@@ -961,7 +971,7 @@ export function simulateTandemEvents({
         busy2 += 1
         totalWait2 += clock - nextCust.enterQ2
         countWait2 += 1
-        const s2 = sampleExp(rng, mu2)
+        const s2 = sampleExp(svc2Rng, mu2)
         futureEvents.push({ t: clock + s2, type: 'DEPART_S2', cid: nextCust.cid, arrTime: nextCust.arrTime })
       }
       label = '顾客 #' + ev.cid + ' 完成两站服务离开'

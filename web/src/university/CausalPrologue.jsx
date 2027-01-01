@@ -105,13 +105,13 @@ function RidgePrologue({ onEnterLab }) {
         <div className="u-prologue-reveal" role="status" aria-live="polite">
           <div className="u-prologue-metrics">
             <span>真实系数 β*：<strong>(2.20, 0.80)</strong></span>
-            <span>无惩罚 OLS：<strong>(11.00, −8.00)</strong>（β₂ 异号翻转）</span>
-            {applyPenalty && <span>加 L2 惩罚（λ=1.5）：<strong>系数回稳、验证 MSE 大降</strong></span>}
+            <span>无惩罚 OLS（模拟设定）：<strong>(11.00, −8.00)</strong>（β₂ 异号翻转）</span>
+            {applyPenalty && <span>加 L2 惩罚（λ=1.5）：<strong>(2.38, 0.14)</strong>（模拟验证 MSE 57.17 → 0.50）</span>}
           </div>
           <p>
             {picked === 'explode'
-              ? '判断准确：因为两特征几乎同步变化，OLS 用“一个大幅正拉 + 一个大幅负抵”去迎合随机噪声，训练误差看起来很小，系数却彻底失真。'
-              : '实算结果是 (11.00, −8.00)——β₂ 不仅偏离真值 0.80，还翻转成了负号！原因在于强共线性让矩阵近乎奇异，噪声被条件数 κ=39 倍放大。'}
+              ? '判断准确：因为两特征几乎同步变化，OLS 用“一个大幅正拉 + 一个大幅负抵”去迎合随机噪声，训练误差看起来很小，系数却彻底失真（数值对应本模拟设定）。'
+              : '在本模拟设定下，实算结果为 (11.00, −8.00)——β₂ 不仅偏离真值 0.80，还翻转成了负号。原因在于强共线性使 Gram 矩阵条件数 κ = 39.0、接近奇异，微小扰动被剧烈放大。'}
           </p>
           <div className="u-prologue-follow">
             <button

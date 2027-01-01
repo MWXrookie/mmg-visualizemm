@@ -972,7 +972,7 @@ function DifferentialEquationLab({ onUseConclusion, reducedMotion }) {
                 </g>
               )
             })}
-            {[yMinVal, 0, state.N / 2, state.N].map((val, idx) => (
+            {(yMinVal < 0 ? [yMinVal, 0, state.N / 2, state.N] : [0, state.N / 2, state.N]).map((val, idx) => (
               <text key={idx} x={pad.l - 8} y={ty(val) + 4} textAnchor="end" className="b4-axis-text">
                 {val}
               </text>
@@ -1471,12 +1471,16 @@ function DiscreteEventsLab({ onUseConclusion, reducedMotion }) {
           <svg viewBox={'0 0 ' + W + ' ' + H} className="b4-svg" role="img" aria-label="两阶段队列长度阶梯图">
             <line x1={pad.l} y1={H - pad.b} x2={W - pad.r} y2={H - pad.b} className="b4-axis" />
             <line x1={pad.l} y1={pad.t} x2={pad.l} y2={H - pad.b} className="b4-axis" />
-            {[0, 2, 4, 6, 8].map((h) => (
-              <g key={h}>
-                <line x1={tx(h)} y1={pad.t} x2={tx(h)} y2={H - pad.b} className="b4-grid-line" />
-                <text x={tx(h)} y={H - pad.b + 15} textAnchor="middle" className="b4-axis-text">{h}h</text>
-              </g>
-            ))}
+            {[0, 0.25, 0.5, 0.75, 1].map((f) => {
+              const h = f * state.horizon
+              const label = Number.isInteger(h) ? `${h}h` : `${h.toFixed(1)}h`
+              return (
+                <g key={f}>
+                  <line x1={tx(h)} y1={pad.t} x2={tx(h)} y2={H - pad.b} className="b4-grid-line" />
+                  <text x={tx(h)} y={H - pad.b + 15} textAnchor="middle" className="b4-axis-text">{label}</text>
+                </g>
+              )
+            })}
             {[0, Math.round(maxQPlot / 2), maxQPlot].map((q, i) => (
               <text key={i} x={pad.l - 8} y={qy(q) + 4} textAnchor="end" className="b4-axis-text">{q}</text>
             ))}
@@ -1669,8 +1673,8 @@ function DecisionTreeLab({ onUseConclusion, reducedMotion }) {
       <div className="b4-controls" aria-label="决策树剪枝就地调参栏">
         <div className="b4-control-item">
           <label htmlFor="b4-dt-depth">
-            <span>最大深度 maxDepth</span>
-            <strong>{state.maxDepth}</strong>
+            <span>最大树深</span>
+            <strong>{state.maxDepth} 层</strong>
           </label>
           <input
             id="b4-dt-depth"
@@ -1688,8 +1692,8 @@ function DecisionTreeLab({ onUseConclusion, reducedMotion }) {
         </div>
         <div className="b4-control-item">
           <label htmlFor="b4-dt-leaf">
-            <span>最小叶样本 minSamplesLeaf</span>
-            <strong>{state.minSamplesLeaf}</strong>
+            <span>叶节点最少样本</span>
+            <strong>{state.minSamplesLeaf} 条</strong>
           </label>
           <input
             id="b4-dt-leaf"

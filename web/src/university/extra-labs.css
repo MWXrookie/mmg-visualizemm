@@ -470,13 +470,15 @@
   font-weight: 600;
 }
 
-.xl-arrow-head {
+.xl-arrow-head,
+.xl-arrow-fill {
   fill: color-mix(in srgb, var(--u-ink) 62%, transparent);
 }
 
-.xl-mk-edge {
+.xl-mk-edge,
+.xl-edge-path {
   fill: none;
-  stroke: color-mix(in srgb, var(--u-ink) 45%, transparent);
+  stroke: color-mix(in srgb, var(--u-ink) 48%, transparent);
 }
 
 .xl-edge-label {
@@ -489,35 +491,48 @@
   stroke-width: 3px;
 }
 
-.xl-mk-node {
+.xl-mk-node,
+.xl-state-circle {
   stroke-width: 2.2;
 }
 
-.xl-mk-node.is-teal {
+.xl-mk-node.is-teal,
+.xl-state-node.is-teal .xl-state-circle {
   fill: color-mix(in srgb, var(--u-teal) 15%, var(--xl-surface));
   stroke: var(--u-teal);
 }
 
-.xl-mk-node.is-amber {
+.xl-mk-node.is-amber,
+.xl-state-node.is-amber .xl-state-circle {
   fill: color-mix(in srgb, var(--u-amber) 15%, var(--xl-surface));
   stroke: var(--u-amber);
 }
 
-.xl-mk-node.is-slate {
+.xl-mk-node.is-slate,
+.xl-state-node.is-slate .xl-state-circle {
   fill: color-mix(in srgb, var(--xl-slate) 16%, var(--xl-surface));
   stroke: var(--xl-slate);
 }
 
-.xl-mk-node-title {
+.xl-mk-node-title,
+.xl-state-title {
   fill: var(--u-ink);
   font-size: 11px;
   font-weight: 700;
 }
 
-.xl-mk-node-val {
+.xl-mk-node-val,
+.xl-state-prob {
   fill: var(--u-ink);
   font-size: 12px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.xl-self-label {
+  fill: color-mix(in srgb, var(--u-ink) 80%, transparent);
+  font-size: 10.5px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 

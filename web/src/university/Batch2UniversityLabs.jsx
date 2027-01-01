@@ -68,7 +68,13 @@ function usePrefersReducedMotion() {
   return [reduced, setReduced]
 }
 
-const CLUSTER_COLORS = ['#0f766e', '#d97706', '#2563eb', '#9333ea', '#dc2626']
+const CLUSTER_COLORS = [
+  'var(--b2l-accent)',
+  'var(--b2l-amber)',
+  'var(--b2l-blue)',
+  'var(--b2l-purple)',
+  'var(--b2l-rose)',
+]
 
 /* ============================================================================
  * 1. K-Means 聚类实验室（kmeans）
@@ -76,7 +82,7 @@ const CLUSTER_COLORS = ['#0f766e', '#d97706', '#2563eb', '#9333ea', '#dc2626']
 
 export function KMeansLab({ onUseConclusion }) {
   const [state, update, reset] = useBatch2PersistedState('kmeans', () => ({
-    datasetId: 'compact',
+    datasetId: 'unscaled',
     k: 3,
     initMethod: 'kmeans++',
     seed: 42,
@@ -1087,13 +1093,13 @@ export function ShortestPathLab({ onUseConclusion }) {
               const isMissed = isActive && currentStep.skippedSettledNegative
               const isBfPath = bfPathEdgeSet.has(`${e.from}->${e.to}`)
               const stroke = isMissed
-                ? '#dc2626'
+                ? 'var(--b2l-rose)'
                 : isActive
-                  ? '#d97706'
+                  ? 'var(--b2l-amber)'
                   : e.weight < 0
-                    ? '#b91c1c'
+                    ? 'var(--b2l-rose)'
                     : isBfPath
-                      ? '#15803d'
+                      ? 'var(--b2l-green)'
                       : 'currentColor'
 
               return (

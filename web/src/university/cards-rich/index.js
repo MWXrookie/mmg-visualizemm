@@ -50,3 +50,16 @@ registerRichCards(RICH_CARDS_OPT_SIM)
 registerRichCards(RICH_CARDS_BATCH3)
 registerRichCards(BATCH2_RICH_CARDS)
 delete RICH_CARD_BY_ID['simulated-annealing']
+
+// 统一同步 13 个新建深度建模实验室对应的 hasLab 元数据，防止卡片元数据与实验室注册表脱节
+const DEEP_LAB_CARD_IDS = [
+  'bayesian', 'ridge', 'markov-chain',
+  'kmeans', 'dynamic-programming', 'shortest-path',
+  'monte-carlo', 'queuing-theory', 'pca',
+  'integer-programming', 'differential-equation', 'discrete-events', 'decision-tree',
+]
+for (const id of DEEP_LAB_CARD_IDS) {
+  if (RICH_CARD_BY_ID[id] && !RICH_CARD_BY_ID[id].hasLab) {
+    RICH_CARD_BY_ID[id] = { ...RICH_CARD_BY_ID[id], hasLab: true }
+  }
+}

@@ -89,12 +89,12 @@ function fmtPct(v, digits = 1) {
  * ========================================================================= */
 
 const MC_DEFAULT = () => ({
-  scenarioId: 'quarter-circle',
+  scenarioId: 'engineering-risk',
   n: 800,
   visibleN: 800,
   seed: 101,
   numTrials: 10,
-  param: 1.0,
+  param: 0.55,
   snapshot: null,
 })
 
@@ -1148,7 +1148,7 @@ function QueuingTheoryLab({ onUseConclusion, reducedMotion }) {
  * ========================================================================= */
 
 const PCA_DEFAULT = () => ({
-  datasetId: 'correlated-body',
+  datasetId: 'scale-hijack',
   standardize: false,
   thetaDeg: 18,
   snapshot: null,
