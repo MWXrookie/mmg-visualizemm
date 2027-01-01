@@ -10,6 +10,19 @@ import { spawnSync } from 'node:child_process'
 import { evaluateSimpsonState, SIMPSON_PRESETS } from '../web/src/secondary/labs/labsMath.js'
 import { POND_EXACT_AREA_RATIO, computeMMcMetrics } from '../web/src/secondary/labs/labsMathExtra.js'
 import { MODEL_FAMILIES, fitModelToTrainingRows, computeModelEvaluation } from '../web/src/secondary/explorer/explorerMath.js'
+import {
+  SECONDARY_CASES,
+  initialParams,
+  tideHeight,
+  tieredWaterBill,
+  linearGrowth,
+  exponentialGrowth,
+  commuteOptionTime,
+  commuteIntersections,
+  newtonCooling,
+  linearCooling,
+  COMMUTE_OPTIONS,
+} from '../web/src/secondary/workbench/cases.js'
 
 function detectPythonWithNumpy() {
   for (const cmd of ['py', 'python3', 'python']) {
@@ -136,4 +149,153 @@ test('独立 Python + NumPy 跨语言数值对账：中学拟合引擎与微实�
   })
   assert.equal(run.status, 0, `Python 跨语言对账失败:\n${run.stderr}`)
   assert.match(run.stdout, /PY_ORACLE_OK/)
+})
+
+const CASES_ORACLE_PY = `
+import json, math, sys
+from fractions import Fraction
+
+data = json.loads(sys.stdin.read())
+errs = []
+
+def r2(v):
+    # JS Math.round(v * 100) / 100 (round half toward +inf)
+    return math.floor(v * 100.0 + 0.5) / 100.0
+
+def chk(name, act, exp, tol=1e-9):
+    if act is None or not (math.isfinite(act) and math.isfinite(exp)):
+        errs.append(f"{name}: non-finite actual={act} expected={exp}")
+    elif abs(act - exp) > tol:
+        errs.append(f"{name}: actual={act} expected={exp} diff={abs(act-exp):.3e}")
+
+# 1. junior-purchase: exact piecewise fractions
+for row in data["purchase"]:
+    q = Fraction(str(row["q"]))
+    ea = float(4 * q)
+    eb = float(3 * q + 30)
+    ec = float(Fraction(18, 5) * min(q, 20) + 2 * max(q - 20, 0))
+    by_id = {p["id"]: p["cost"] for p in row["res"]["plans"]}
+    chk(f"purchase.a({q})", by_id["a"], r2(ea), 1e-6)
+    chk(f"purchase.b({q})", by_id["b"], r2(eb), 1e-6)
+    chk(f"purchase.c({q})", by_id["c"], r2(ec), 1e-6)
+
+# 2. junior-water: 3-tier piecewise fractions (including 0, 18, 30 boundaries)
+for row in data["water"]:
+    u = Fraction(str(row["u"]))
+    t1 = min(u, 18)
+    t2 = max(Fraction(0), min(u, 30) - 18)
+    t3 = max(Fraction(0), u - 30)
+    tot = float(3 * t1 + Fraction(9, 2) * t2 + 6 * t3)
+    chk(f"water.total({u})", row["res"]["total"], r2(tot), 1e-6)
+    if u > 0:
+        chk(f"water.avg({u})", row["res"]["average"], r2(tot / float(u)), 1e-2)
+
+# 3. junior-commute: option times + exact pairwise intersections
+for row in data["commute"]:
+    d = Fraction(str(row["d"]))
+    w = Fraction(str(row["w"]))
+    exp_walk = float(12 * d)
+    exp_bike = float(4 + 4 * d)
+    exp_bus = float(6 + w + Fraction(5, 2) * d)
+    by_id = {o["id"]: o["total"] for o in row["options"]}
+    chk(f"commute.walk({d},{w})", by_id["walk"], r2(exp_walk), 1e-6)
+    chk(f"commute.bike({d},{w})", by_id["bike"], r2(exp_bike), 1e-6)
+    chk(f"commute.bus({d},{w})", by_id["bus"], r2(exp_bus), 1e-6)
+    # intersections: walk=bike at 0.5km, walk=bus at (6+w)/9.5, bike=bus at (2+w)/1.5
+    exp_ix = {
+        "walk-bike": float(Fraction(1, 2)),
+        "walk-bus": float((6 + w) / Fraction(19, 2)),
+        "bike-bus": float((2 + w) / Fraction(3, 2)),
+    }
+    for ix in row["intersections"]:
+        chk(f"commute.ix.{ix['id']}({w})", ix["distance"], r2(exp_ix[ix["id"]]), 1e-2)
+
+# 4. senior-tide: cosine model + holdout residuals
+for row in data["tide"]:
+    p = row["params"]
+    for obs in row["res"]["rows"]:
+        pred = p["mean"] + p["amplitude"] * math.cos(2.0 * math.pi * (obs["t"] - p["peak"]) / p["period"])
+        chk(f"tide.pred(t={obs['t']})", obs["predicted"], r2(pred), 1e-2)
+        chk(f"tide.diff(t={obs['t']})", obs["diff"], r2(pred - obs["h"]), 1e-2)
+
+# 5. senior-growth: linear + exponential + extrapolation flag
+for row in data["growth"]:
+    p = row["params"]
+    for obs in row["res"]["rows"]:
+        lin = p["y0"] + p["k"] * obs["t"]
+        expv = p["y0"] * ((1.0 + p["r"] / 100.0) ** obs["t"])
+        chk(f"growth.lin(t={obs['t']})", obs["linear"], r2(lin), 1e-2)
+        chk(f"growth.exp(t={obs['t']})", obs["exponential"], r2(expv), 1e-2)
+    fc = row["res"]["forecast"]
+    if fc["extrapolated"] != (p["forecastAt"] > 10 or p["forecastAt"] < 0):
+        errs.append(f"growth.extrapolated mismatch at {p['forecastAt']}")
+
+# 6. senior-cooling: Newton exponential cooling vs linear cooling
+for row in data["cooling"]:
+    p = row["params"]
+    t_env = p.get("tEnv", 22)
+    for obs in row["res"]["rows"]:
+        newt = t_env + (p["t0"] - t_env) * math.exp(-p["k"] * obs["t"])
+        lin = p["t0"] - p["m"] * obs["t"]
+        chk(f"cooling.newton(t={obs['t']})", obs["newton"], r2(newt), 1e-2)
+        chk(f"cooling.linear(t={obs['t']})", obs["linear"], r2(lin), 1e-2)
+
+if errs:
+    print("\\n".join(errs), file=sys.stderr)
+    sys.exit(1)
+print("CASES_ORACLE_OK")
+`
+
+test('独立 Python 分数/解析对账：中学 6 个课堂案例数值与非法输入拦截全部一致', { skip: !PY_CMD }, () => {
+  const byId = Object.fromEntries(SECONDARY_CASES.map((c) => [c.id, c]))
+  // 异常输入拦截硬断言（按《中学建模工作台首版设计》验收项）
+  assert.equal(tideHeight({ mean: 2, amplitude: 0.8, period: 0, peak: 4 }, 2), null)
+  assert.equal(tideHeight({ mean: 2, amplitude: 0.8, period: -12, peak: 4 }, 2), null)
+  assert.equal(tieredWaterBill(-1), null)
+  assert.equal(tieredWaterBill(Number.NaN), null)
+  assert.equal(exponentialGrowth({ y0: 120, r: -100 }, 2), null)
+  assert.equal(commuteOptionTime(COMMUTE_OPTIONS[0], -1, 4), null)
+  assert.equal(commuteOptionTime(COMMUTE_OPTIONS[2], 4, -2), null)
+  assert.equal(newtonCooling({ tEnv: 22, t0: 90, k: -0.01 }, 10), null)
+  assert.equal(newtonCooling({ tEnv: 22, t0: 90, k: 0.02 }, -1), null)
+  assert.equal(linearCooling({ t0: 90, m: 1.2 }, -1), null)
+
+  const payload = {
+    purchase: [0, 10, 20, 25, 40].map((q) => ({
+      q,
+      res: byId['junior-purchase'].compute({ ...initialParams(byId['junior-purchase']), quantity: q }),
+    })),
+    water: [0, 12, 18, 24, 30, 38.5].map((u) => ({ u, res: tieredWaterBill(u) })),
+    commute: [
+      { d: 0.5, w: 4 },
+      { d: 3.2, w: 6 },
+      { d: 5.5, w: 2 },
+    ].map(({ d, w }) => ({
+      d,
+      w,
+      options: COMMUTE_OPTIONS.map((o) => commuteOptionTime(o, d, w)),
+      intersections: commuteIntersections(w, 8),
+    })),
+    tide: [
+      initialParams(byId['senior-tide']),
+      { ...initialParams(byId['senior-tide']), period: 12.4, peak: 4.2, amplitude: 0.85 },
+    ].map((params) => ({ params, res: byId['senior-tide'].compute(params) })),
+    growth: [
+      initialParams(byId['senior-growth']),
+      { ...initialParams(byId['senior-growth']), forecastAt: 14, r: 22 },
+      { ...initialParams(byId['senior-growth']), forecastAt: 6, r: 18 },
+    ].map((params) => ({ params, res: byId['senior-growth'].compute(params) })),
+    cooling: [
+      initialParams(byId['senior-cooling']),
+      { ...initialParams(byId['senior-cooling']), k: 0.025, m: 1.1 },
+    ].map((params) => ({ params, res: byId['senior-cooling'].compute(params) })),
+  }
+
+  const run = spawnSync(PY_CMD, ['-c', CASES_ORACLE_PY], {
+    input: JSON.stringify(payload),
+    encoding: 'utf8',
+    timeout: 15000,
+  })
+  assert.equal(run.status, 0, `中学 6 案例 Python 对账失败:\n${run.stderr}`)
+  assert.match(run.stdout, /CASES_ORACLE_OK/)
 })
