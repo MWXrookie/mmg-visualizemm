@@ -222,3 +222,11 @@ test('75 张富卡符号表渲染后不再残留裸 LaTeX 源码', () => {
   }
   assert.deepEqual(offenders, [])
 })
+
+test('formatMathProse 将正文裸数学下标转为 Unicode 且不误伤代码/字段标识符', () => {
+  const { exports: rcbMod } = loadBundledModule('web/src/university/RichCardBody.jsx')
+  const { formatMathProse } = rcbMod
+  assert.equal(formatMathProse('截距 β_0 与残差 ε_i，e_i = y_i - ŷ_i'), '截距 β₀ 与残差 εᵢ，eᵢ = yᵢ - ŷᵢ')
+  assert.equal(formatMathProse('x_1 (°C)、x_2 (千平方米)、E_ij ≥ 5'), 'x₁ (°C)、x₂ (千平方米)、Eᵢⱼ ≥ 5')
+  assert.equal(formatMathProse('student_id, course_id, max_depth 保持原样'), 'student_id, course_id, max_depth 保持原样')
+})

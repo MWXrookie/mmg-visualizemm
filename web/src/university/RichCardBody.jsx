@@ -20,6 +20,24 @@ function renderLatex(tex, displayMode = true) {
 }
 
 const LATEX_MARK_RE = /[\\_^{}]/
+const UNICODE_SUB_MAP = {
+  0: '₀', 1: '₁', 2: '₂', 3: '₃', 4: '₄',
+  5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉',
+  i: 'ᵢ', j: 'ⱼ', k: 'ₖ', m: 'ₘ', n: 'ₙ', s: 'ₛ', t: 'ₜ', x: 'ₓ',
+}
+const MATH_PROSE_SUB_RE = /(?<![A-Za-z0-9_])([A-Za-zα-ωΑ-Ωŷ])_([0-9ijkmnstx]{1,2})(?![A-Za-z0-9_])/g
+
+export function formatMathProse(value) {
+  if (typeof value !== 'string' || !value.includes('_')) return value
+  return value.replace(MATH_PROSE_SUB_RE, (_, base, sub) => {
+    let converted = ''
+    for (const ch of sub) {
+      if (!UNICODE_SUB_MAP[ch]) return `${base}_${sub}`
+      converted += UNICODE_SUB_MAP[ch]
+    }
+    return base + converted
+  })
+}
 
 function renderSymbolCell(row) {
   const source = row?.latex || (typeof row?.sym === 'string' && LATEX_MARK_RE.test(row.sym) ? row.sym : '')
@@ -240,7 +258,7 @@ export function RichCardBody({
               <strong>显式使用前提：</strong>
               <ul>
                 {premises.map((p, idx) => (
-                  <li key={idx}>{p}</li>
+                  <li key={idx}>{formatMathProse(p)}</li>
                 ))}
               </ul>
             </div>
@@ -268,9 +286,9 @@ export function RichCardBody({
                             <code>{row.sym}</code>
                           )}
                         </td>
-                        <td>{row.meaning}</td>
+                        <td>{formatMathProse(row.meaning)}</td>
                         <td className="u-rich-scale-cell">
-                          {scaleParts.length > 0 ? scaleParts.join(' · ') : '—'}
+                          {scaleParts.length > 0 ? formatMathProse(scaleParts.join(' · ')) : '—'}
                         </td>
                       </tr>
                     )
@@ -289,18 +307,18 @@ export function RichCardBody({
             {caseKindLabel && <span className="u-rich-pill subtle u-rich-case-kind">{caseKindLabel}</span>}
             {hasLab && <span className="u-rich-pill">与建模实验室同源</span>}
           </div>
-          {coreCaseObj.scenario && <p>{coreCaseObj.scenario}</p>}
-          {coreCaseObj.slice && <p className="u-rich-case-slice">{coreCaseObj.slice}</p>}
+          {coreCaseObj.scenario && <p>{formatMathProse(coreCaseObj.scenario)}</p>}
+          {coreCaseObj.slice && <p className="u-rich-case-slice">{formatMathProse(coreCaseObj.slice)}</p>}
           {coreCaseObj.failureCase && (
             <p className="u-rich-case-failure">
               <strong>反例与失效情形：</strong>
-              {coreCaseObj.failureCase}
+              {formatMathProse(coreCaseObj.failureCase)}
             </p>
           )}
           {coreCaseObj.takeaway && (
             <p className="u-rich-case-takeaway">
               <strong>关键观察：</strong>
-              {coreCaseObj.takeaway}
+              {formatMathProse(coreCaseObj.takeaway)}
             </p>
           )}
         </section>
@@ -382,8 +400,8 @@ export function RichCardBody({
               const detail = typeof item === 'string' ? '' : item.detail
               return (
                 <li key={idx}>
-                  <strong>{title}</strong>
-                  {detail && <span> — {detail}</span>}
+                  <strong>{formatMathProse(title)}</strong>
+                  {detail && <span> — {formatMathProse(detail)}</span>}
                 </li>
               )
             })}
