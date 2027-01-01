@@ -613,7 +613,7 @@ export const SECONDARY_CASES = [
       { id: 't0', label: '初始水温 T₀', unit: '°C', min: 75, max: 100, step: 0.5, initial: 90 },
       { id: 'k', label: '牛顿冷却系数 k', unit: '1/分钟', min: 0.005, max: 0.06, step: 0.001, initial: 0.025 },
       { id: 'm', label: '线性降温速率 m', unit: '°C/分钟', min: 0.4, max: 2.5, step: 0.05, initial: 1.25 },
-      { id: 'forecastAt', label: '查看时刻', unit: '分钟', min: 0, max: 70, step: 1, initial: 55 },
+      { id: 'forecastAt', label: '查看时刻', unit: '分钟', min: 0, max: 70, step: 1, initial: 30 },
     ],
     observations: COOLING_OBSERVATIONS,
     observationView: {

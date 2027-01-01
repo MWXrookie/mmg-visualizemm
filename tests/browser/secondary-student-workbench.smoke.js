@@ -85,12 +85,17 @@ test('自由实际问题五步建模完整闭环：新建问题、录入数据�
   // 第 2 步：原始数据与散点（此时不应显示拟合模型曲线）
   await expect(page.getByRole('heading', { name: '第 2 步 · 整理数据与假设' })).toBeVisible()
   await expect(page.locator('.sow-data-table tbody tr')).toHaveCount(8)
+  await expect(page.locator('.sow-chart-panel')).toContainText('空心琥珀色方框为勾选的「检验点」')
   await expect(page.locator('svg .sde-curve')).toHaveCount(0)
   await page.getByRole('button', { name: '下一步 →' }).click()
 
   // 第 3 步：建立模型与就地调参 + 跳中学知识卡原位返回
   await expect(page.getByRole('heading', { name: '第 3 步 · 选择与对比模型' })).toBeVisible()
   await expect(page.locator('.sow-metrics-table tbody tr')).toHaveCount(2)
+  await expect(page.locator('.sow-metrics-table thead')).toContainText('拟合平均偏差 (MAE)')
+  await expect(page.locator('.sow-metrics-table thead')).toContainText('拟合均方根偏差 (RMSE)')
+  await expect(page.locator('.sow-metrics-table thead')).toContainText('拟合度 R²')
+  await expect(page.locator('.sow-metrics-table thead')).toContainText('检验平均偏差 (MAE)')
   // 校验 SVG 曲线与留出检验点在 .sow-shell 下均具备真实可见描边色（防止 --sde-* 变量缺失导致隐形）
   const visibleColors = await page.evaluate(() => {
     const curve = document.querySelector('svg .sde-curve')
@@ -111,9 +116,11 @@ test('自由实际问题五步建模完整闭环：新建问题、录入数据�
   await expect(page.getByRole('heading', { name: '第 3 步 · 选择与对比模型' })).toBeVisible()
   await page.getByRole('button', { name: '下一步 →' }).click()
 
-  // 第 4 步：检验点误差与外推警示
+  // 第 4 步：检验点误差与外推警示（含嵌入式外推曲线图）
   await expect(page.getByRole('heading', { name: '第 4 步 · 检验预测与外推边界' })).toBeVisible()
   await expect(page.getByText('区间外外推 · 须检验现实合理性')).toBeVisible()
+  await expect(page.locator('.sow-verify-chart svg .sde-curve').first()).toBeVisible()
+  await expect(page.locator('.sow-verify-chart svg .sde-extrap-zone').first()).toBeVisible()
   await page.getByRole('button', { name: '下一步 →' }).click()
 
   // 第 5 步：回到实际与修订快照
@@ -145,12 +152,28 @@ test('教师外置教案入口隔离与超课标微实验过滤', async ({ page 
   await page.goto(`${baseURL}/#/secondary/teacher?mode=teacher`)
   await expect(page.locator('.stg-page, .teacher-guide, main')).toBeVisible()
 
-  // 课标原理微实验仅呈现 3 个课标内实验，不含排队论/网络流/帕累托
+  // 课标原理微实验仅呈现 3 个课标内实验，不含排队论/网络流/帕累托，且已清理大学化/英文缩写术语
   await page.goto(`${baseURL}/#/secondary/labs`)
   await expect(page.locator('.sml-switch-card')).toHaveCount(3)
   await expect(page.locator('.sml-switcher')).not.toContainText('排队')
   await expect(page.locator('.sml-switcher')).not.toContainText('网络')
   await expect(page.locator('.sml-switcher')).not.toContainText('帕累托')
+  await expect(page.locator('[data-lab="simpson"]')).toContainText('个百分点')
+  await expect(page.locator('[data-lab="simpson"]')).not.toContainText(' pp')
+
+  await page.locator('[data-lab-tab="wave-growth"]').click()
+  await expect(page.locator('[data-lab="wave-growth"]')).toContainText('两波振幅之和（最高可达）')
+  await expect(page.locator('[data-lab="wave-growth"]')).toContainText('周期相近时的合成起伏波')
+  await page.getByRole('tab', { name: '有上限的增长（S 型与波动）' }).click()
+  await expect(page.locator('[data-lab="wave-growth"]')).toContainText('每步增长系数 r')
+
+  await page.locator('[data-lab-tab="monte-carlo"]').click()
+  await expect(page.locator('[data-lab="monte-carlo"]')).toContainText('指定模型下的近似波动范围（非每次必然落入）')
+  await expect(page.locator('[data-lab="monte-carlo"]')).toContainText('第 1~5 组模拟试验')
+  const mcDetails = page.locator('[data-lab="monte-carlo"] details').first()
+  await expect(mcDetails).not.toHaveAttribute('open', '')
+  await mcDetails.locator('summary').click()
+  await expect(mcDetails).toContainText('±1.96σ / √N')
 
   // 24 张中学知识卡完整可用（初 12 + 高 12）
   await page.goto(`${baseURL}/#/secondary/cards`)

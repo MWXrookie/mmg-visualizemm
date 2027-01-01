@@ -37,10 +37,10 @@ export const OPEN_STEPS = [
     index: 1,
     short: '2. 数据与假设',
     title: '第 2 步 · 整理数据与假设',
-    question: '录入或粘贴实际观测数据，勾选 1–3 个点留作检验，并写下简化假设。',
+    question: '录入或粘贴实际观测数据，勾选 1–3 个点作为「检验点」，并写下简化假设。',
     staticHints: [
       '先看原始散点图的趋势，不要急着套公式；先核对单位是否一致、有没有异常值。',
-      '勾选 1–2 个观测点作为「留作检验点」，不让它参与拟合，待会儿用来检验模型靠不靠谱。',
+      '勾选 1–2 个观测点作为「检验点」，不让它参与拟合，待会儿用来检验模型靠不靠谱。',
       '现实问题总有次要因素被暂时忽略，把这些简化前提明确写进假设里。',
     ],
   },
@@ -378,7 +378,7 @@ export function importCsvIntoProblem(problem, csvText) {
   const parsed = parseDelimitedData(csvText)
   if (!parsed.rows.length || parsed.rows.length < 2) {
     const detail = (parsed.errors && parsed.errors.length > 0)
-      ? `${parsed.errors.slice(0, 2).join('；')}（提示：数字列请不要带单位，例如把 35% 写成 35）`
+      ? `${parsed.errors.slice(0, 2).join('；')}（提示：数字列请不要带单位；若本列单位是 %，把 35% 写成 35；若按小数比例计算则写成 0.35）`
       : (parsed.warnings?.[0] || '至少需要 2 行有效的数值数据（每行两列：x, y）。')
     return { ok: false, error: detail, warnings: parsed.warnings || [] }
   }
@@ -393,14 +393,14 @@ export function importCsvIntoProblem(problem, csvText) {
   let autoHoldoutMarked = false
   if (rows.length >= 5 && !rows.some((r) => r.holdout)) {
     rows[rows.length - 1].holdout = true
-    rows[rows.length - 1].note = rows[rows.length - 1].note || '留作检验'
+    rows[rows.length - 1].note = rows[rows.length - 1].note || '检验点'
     autoHoldoutMarked = true
   }
   const baseParams = initialParamsForRows(rows)
   const fitted = fitModelsToTrainingRows(problem.activeModels || ['linear'], rows, baseParams)
   const extraWarnings = [...(parsed.warnings || [])]
   if (parsed.errors?.length) extraWarnings.push(`已跳过 ${parsed.errors.length} 行非数值记录：${parsed.errors[0]}`)
-  if (autoHoldoutMarked) extraWarnings.push('已默认将最后一个点标为「留作检验点」，可在表中随时改选。')
+  if (autoHoldoutMarked) extraWarnings.push('已默认将最后一个点标为「检验点」，可在表中随时改选。')
   return {
     ok: true,
     warnings: extraWarnings,
@@ -446,13 +446,13 @@ export function buildOpenProblemMarkdown(problem) {
     '',
     `| 序号 | ${xTitle} | ${yTitle} | 用途 | 备注 |`,
     '| --- | --- | --- | --- | --- |',
-    ...metrics.rows.map((r, i) => `| ${i + 1} | ${r.x} | ${r.y} | ${r.holdout ? '留作检验' : '参与拟合'} | ${r.note || '—'} |`),
+    ...metrics.rows.map((r, i) => `| ${i + 1} | ${r.x} | ${r.y} | ${r.holdout ? '检验点' : '拟合点'} | ${r.note || '—'} |`),
     '',
     '## 3. 模型建立与多模型对比',
     `- 当前主选模型：${fam?.name || primaryId}（${formatModelEquation(primaryId, problem.modelParams?.[primaryId])}）`,
     `- 选用理由：${problem.modelReason || '（尚未填写）'}`,
     '',
-    '| 模型 | 公式表达式 | 拟合点 MAE | 拟合点 RMSE | R² | 检验点 MAE |',
+    '| 模型 | 公式表达式 | 拟合平均偏差 (MAE) | 拟合均方根偏差 (RMSE) | 拟合度 R² | 检验平均偏差 (MAE) |',
     '| --- | --- | --- | --- | --- | --- |',
     ...metrics.activeModels.map((id) => {
       const m = MODEL_FAMILY_MAP[id]

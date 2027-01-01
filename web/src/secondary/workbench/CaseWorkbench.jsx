@@ -603,7 +603,8 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, pr
           <h4>可能用到的量</h4>
           <CheckList name="选用的量" items={caseData.variables} selected={draft.variables} onToggle={(id) => update({ variables: toggle(draft.variables, id) })} />
           <label className="scw-field">我保留或忽略的因素，以及理由
-            <textarea rows={3} value={draft.variableNotes} onChange={(e) => update({ variableNotes: e.target.value })} />
+            <textarea rows={3} value={draft.variableNotes} onChange={(e) => update({ variableNotes: e.target.value })}
+              placeholder="写下数据来源，或你打算保留/忽略的条件及理由。" />
           </label>
           <label className="scw-field">我的模型假设
             <textarea rows={3} value={draft.assumptions} onChange={(e) => update({ assumptions: e.target.value })}
@@ -621,7 +622,8 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, pr
           </label>
           <InitialParameters key={externalVersion} caseData={caseData} params={draft.params} onChange={setParam} />
           <label className="scw-field">为什么选用这个模型，参数或规则怎样确定
-            <textarea rows={3} value={draft.modelReason} onChange={(e) => update({ modelReason: e.target.value })} />
+            <textarea rows={3} value={draft.modelReason} onChange={(e) => update({ modelReason: e.target.value })}
+              placeholder="写下选用这一模型的原因、参数或规则的确定方式及适用范围。" />
           </label>
         </>}
 
@@ -668,14 +670,17 @@ export function CaseWorkbench({ caseId, stepFromHash, versionFromHash = null, pr
               <p>{check.note}</p>
             </details>)}
           </div>
-          <label className="scw-field">我的模型假设
-            <textarea rows={2} value={draft.assumptions} onChange={(e) => update({ assumptions: e.target.value })} />
+          <label className="scw-field">我的模型假设（检验后若需修改，可直接在此修订）
+            <textarea rows={2} value={draft.assumptions} onChange={(e) => update({ assumptions: e.target.value })}
+              placeholder="检验后若发现原假设需要补充或调整，可直接在此修订。" />
           </label>
           <label className="scw-field">在什么范围成立 / 什么情况会失效
-            <textarea rows={2} value={draft.validity} onChange={(e) => update({ validity: e.target.value })} />
+            <textarea rows={2} value={draft.validity} onChange={(e) => update({ validity: e.target.value })}
+              placeholder="写下模型成立的范围或条件，以及可能失效的边界情况。" />
           </label>
           <label className="scw-field">检验依据
-            <textarea rows={2} value={draft.evidence} onChange={(e) => update({ evidence: e.target.value })} />
+            <textarea rows={2} value={draft.evidence} onChange={(e) => update({ evidence: e.target.value })}
+              placeholder="结合检验结果与对照数据，说明你的判断依据与边界。" />
           </label>
           <label className="scw-field">我的结论
             <textarea rows={3} value={draft.conclusion} onChange={(e) => update({ conclusion: e.target.value })}

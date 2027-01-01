@@ -563,7 +563,7 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
                 <div>
                   <strong>观测数据表</strong>
                   <span className="sow-inline-meta">
-                    共 {metrics.rows.length} 点（参与拟合 {metrics.trainCount} 点 / 留作检验 {metrics.holdoutCount} 点）
+                    共 {metrics.rows.length} 点（拟合点 {metrics.trainCount} 个 / 检验点 {metrics.holdoutCount} 个）
                   </span>
                 </div>
                 <div className="sow-toolbar-btns">
@@ -598,7 +598,7 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
                       <th scope="col">#</th>
                       <th scope="col">{xLabel}</th>
                       <th scope="col">{yLabel}</th>
-                      <th scope="col">留作检验点</th>
+                      <th scope="col">点位角色（拟合点 / 检验点）</th>
                       <th scope="col">备注</th>
                       <th scope="col">操作</th>
                     </tr>
@@ -621,14 +621,14 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
                             onCommit={(v) => updateRow(row.id, { y: v })}
                           />
                         </td>
-                        <td data-label="留作检验点">
+                        <td data-label="点位角色">
                           <label className="sow-check">
                             <input
                               type="checkbox"
                               checked={Boolean(row.holdout)}
                               onChange={(e) => updateRow(row.id, { holdout: e.target.checked })}
                             />
-                            <span>{row.holdout ? '检验' : '拟合'}</span>
+                            <span>{row.holdout ? '检验点' : '拟合点'}</span>
                           </label>
                         </td>
                         <td data-label="备注">
@@ -654,7 +654,7 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
               <section className="sow-chart-panel" aria-label="原始观测散点图（尚未拟合模型）">
                 <div className="sow-panel-head">
                   <strong>原始观测散点图（第 2 步只看原始数据，暂不显示拟合曲线）</strong>
-                  <span>空心/菱形标记为勾选的「留作检验点」</span>
+                  <span>空心琥珀色方框为勾选的「检验点」</span>
                 </div>
                 <ExplorerChart
                   rows={metrics.rows}
@@ -799,10 +799,10 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
                     <tr>
                       <th scope="col">候选模型</th>
                       <th scope="col">当前表达式</th>
-                      <th scope="col">拟合 MAE</th>
-                      <th scope="col">拟合 RMSE</th>
-                      <th scope="col">R²</th>
-                      <th scope="col">检验 MAE</th>
+                      <th scope="col">拟合平均偏差 (MAE)</th>
+                      <th scope="col">拟合均方根偏差 (RMSE)</th>
+                      <th scope="col">拟合度 R²</th>
+                      <th scope="col">检验平均偏差 (MAE)</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -838,9 +838,9 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
 
           {stepIndex === 3 && (
             <div className="sow-step-body">
-              <section className="sow-panel" aria-label="留作检验点对照表">
+              <section className="sow-panel" aria-label="检验点对照表">
                 <div className="sow-panel-head">
-                  <strong>未参与拟合的检验点误差核对（主选：{MODEL_FAMILY_MAP[primaryId]?.name}）</strong>
+                  <strong>未参与拟合的「检验点」误差核对（主选：{MODEL_FAMILY_MAP[primaryId]?.name}）</strong>
                   <span>误差 = 预测值 − 实测值</span>
                 </div>
                 {metrics.holdoutTable.length > 0 ? (
@@ -868,14 +868,14 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
                   </div>
                 ) : (
                   <p className="sow-empty-note">
-                    当前还没有勾选检验点。建议回到「第 2 步」勾选 1–2 个观测点作为留作检验点，避免只用同一批数据既拟合又自夸。
+                    当前还没有勾选检验点。建议回到「第 2 步」勾选 1–2 个观测点作为「检验点」，避免只用同一批「拟合点」既拟合又自夸。
                   </p>
                 )}
               </section>
 
               <section className="sow-panel" aria-label="新点预测与外推风险检查">
                 <div className="sow-panel-head">
-                  <strong>试试预测一个新数值（检查区间外外推是否合理）</strong>
+                  <strong>试试预测一个新数值（在图上观察曲线是否冲出观测区）</strong>
                 </div>
                 <div className="sow-query-bar">
                   <label className="sow-field">
@@ -902,6 +902,19 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
                       </div>
                     </div>
                   )}
+                </div>
+                <div className="sow-verify-chart" style={{ marginTop: 14 }}>
+                  <ExplorerChart
+                    rows={metrics.rows}
+                    xLabel={xLabel}
+                    yLabel={yLabel}
+                    activeModels={current.activeModels}
+                    primaryModelId={primaryId}
+                    compareModelId={compareId}
+                    modelParams={current.modelParams}
+                    queryInfo={metrics.queryInfo}
+                    xLayout={sharedX}
+                  />
                 </div>
               </section>
 

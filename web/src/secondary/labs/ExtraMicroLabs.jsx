@@ -81,11 +81,11 @@ export function MonteCarloLab({ SliderField, LabGuidanceSection }) {
       <section className="sml-stage-card" aria-label="蒙特卡洛收敛交互画布">
         <div className="sml-stage-top">
           <div>
-            <h2 className="sml-stage-title">随机模拟与 1/√N 大数收敛</h2>
+            <h2 className="sml-stage-title">随机模拟与大数收敛</h2>
             <p className="sml-stage-sub">
               {isPond
-                ? '100m × 100m 测绘区不规则池塘撒点估算 · 右图同步显示 ±1.96σ/√N 理论误差漏斗'
-                : '单位正方形与内切四分之一圆估算 π · 右图同步显示 ±1.96σ/√N 理论误差漏斗'}
+                ? '100m × 100m 测绘区不规则池塘撒点估算 · 右图阴影带为指定模型下的近似波动范围（非每次必然落入）'
+                : '单位正方形与内切四分之一圆估算 π · 右图阴影带为指定模型下的近似波动范围（非每次必然落入）'}
             </p>
           </div>
           <div className="sml-submode-tabs" role="tablist" aria-label="选择几何估算对象">
@@ -126,23 +126,23 @@ export function MonteCarloLab({ SliderField, LabGuidanceSection }) {
             <span className="sml-callout-sub">相对误差 {state.primary.relErrorPct}%</span>
           </div>
           <div className="sml-callout">
-            <span className="sml-callout-label">95% 理论误差半宽</span>
+            <span className="sml-callout-label">近似波动半宽（非必落入）</span>
             <span className="sml-callout-val" data-testid="mc-ci-half">
               ±{fmtVal(state.ciHalfWidth)}{unitLabel}
             </span>
-            <span className="sml-callout-sub">±1.96σ / √N 随 √N 收窄</span>
+            <span className="sml-callout-sub">指定模型下 · 样本 ×4 半宽减半</span>
           </div>
           <div className="sml-callout">
-            <span className="sml-callout-label">命中统计（试验组 #{state.params.seed}）</span>
+            <span className="sml-callout-label">命中统计（第 {state.params.seed} 组模拟试验）</span>
             <span className="sml-callout-val">{state.primary.hits} / {state.primary.n}</span>
             <span className="sml-callout-sub">命中率 {state.primary.hitRatePct}%</span>
           </div>
         </div>
 
         <div className="sml-banner is-info" data-testid="mc-law-banner">
-          <strong>理论 95% 误差半宽减半约需 4 倍样本（单次试验误差仍会随机起伏）</strong>
+          <strong>近似波动范围减半约需 4 倍样本（指定模型下的近似范围，单次试验并非必然落入）</strong>
           <span>
-            当前 N = {state.params.n} 时理论 95% 半宽为 ±{fmtVal(state.ciHalfWidth)}{unitLabel}；若要把理论误差半宽压缩到一半，样本量需增至 4N = {state.quadrupleN}。
+            当前 N = {state.params.n} 时，指定模型下的近似波动半宽为 ±{fmtVal(state.ciHalfWidth)}{unitLabel}；若要把该范围缩小到一半，样本量需增至 4N = {state.quadrupleN}。
           </span>
         </div>
 
@@ -154,7 +154,7 @@ export function MonteCarloLab({ SliderField, LabGuidanceSection }) {
               <span>
                 {state.params.n > 800
                   ? `渲染 ${state.primary.displayDots.length} / ${state.params.n} 点（全量精确统计）`
-                  : `共 ${state.params.n} 个确定性采样点`}
+                  : `共 ${state.params.n} 个可复现模拟采样点`}
               </span>
             </div>
             <svg className="sml-svg" viewBox={`0 0 ${dSize} ${dSize}`} role="img" aria-label="蒙特卡洛二维撒点画布">
@@ -228,7 +228,7 @@ export function MonteCarloLab({ SliderField, LabGuidanceSection }) {
           {/* 右：收敛包络漏斗图 */}
           <div className="sml-dual-panel">
             <div className="sml-dual-caption">
-              <span>收敛轨迹与 ±1.96σ/√N 误差漏斗（对数横轴）</span>
+              <span>收敛轨迹与指定模型下的近似波动范围（对数横轴）</span>
               <span>悬停曲线查看阶段读数</span>
             </div>
             <svg
@@ -388,11 +388,26 @@ export function MonteCarloLab({ SliderField, LabGuidanceSection }) {
         <div className="sml-legend-row">
           <span className="sml-legend-item"><i className="sml-swatch" style={{ background: 'var(--primary)', borderRadius: '50%' }} />目标区域命中点 / 主试验收敛曲线</span>
           <span className="sml-legend-item"><i className="sml-swatch" style={{ background: '#c2410c', borderRadius: '50%' }} />区域外采样点</span>
-          <span className="sml-legend-item"><i className="sml-swatch" style={{ background: 'color-mix(in srgb, var(--primary) 26%, transparent)' }} />理论 ±1.96σ/√N 误差漏斗</span>
+          <span className="sml-legend-item"><i className="sml-swatch" style={{ background: 'color-mix(in srgb, var(--primary) 26%, transparent)' }} />指定模型下的近似波动范围（非每次必然落入）</span>
           {state.params.showMultiTrials && (
             <span className="sml-legend-item"><i className="sml-swatch-dashed" />另 2 组独立重复试验轨迹</span>
           )}
         </div>
+
+        <details className="sml-subpanel">
+          <summary className="sml-subpanel-title" style={{ cursor: 'pointer', marginBottom: 0 }}>
+            高中拓展说明（统计公式与适用条件）
+            <span>点击展开</span>
+          </summary>
+          <div style={{ marginTop: 8, fontSize: 12.5, lineHeight: 1.65, color: 'var(--muted)' }}>
+            <p style={{ margin: '0 0 6px' }}>
+              右图阴影带按大样本近似公式 <code>±1.96σ / √N</code> 绘制，其中 <code>σ</code> 为单次均匀撒点对应估算值的理论标准差，<code>N</code> 为采样点数。样本量变为 4 倍时，<code>1 / √N</code> 缩小为原来的一半。
+            </p>
+            <p style={{ margin: 0 }}>
+              <strong>适用条件与提醒：</strong>该区间是在「各点相互独立、在正方形内均匀撒点」这一指定模型下的 95% 近似波动范围，<strong>并非每次试验必然落入的硬边界</strong>；单次试验读数仍可能落到阴影带外，且当 <code>N</code> 很小或目标占比极接近 0 或 1 时，近似效果会变差。
+            </p>
+          </div>
+        </details>
       </section>
 
       <aside className="sml-deck-card" aria-label="蒙特卡洛实验参数控制">
@@ -427,8 +442,8 @@ export function MonteCarloLab({ SliderField, LabGuidanceSection }) {
             />
           </div>
 
-          <div className="sml-seed-row" role="group" aria-label="选择确定性试验组种子">
-            <span className="sml-seed-label">确定性试验组（种子）</span>
+          <div className="sml-seed-row" role="group" aria-label="选择第 1~5 组模拟试验">
+            <span className="sml-seed-label">第 1~5 组模拟试验（可复现）</span>
             <div className="sml-chip-group">
               {[1, 2, 3, 4, 5].map((s) => (
                 <button
@@ -437,7 +452,7 @@ export function MonteCarloLab({ SliderField, LabGuidanceSection }) {
                   className={'sml-chip-btn ' + (params.seed === s ? 'is-active' : '')}
                   onClick={() => setParams((p) => ({ ...p, seed: s }))}
                 >
-                  #{s}
+                  第 {s} 组
                 </button>
               ))}
             </div>

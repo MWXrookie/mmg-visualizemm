@@ -108,7 +108,7 @@ test('双波叠加与 Logistic 增长分叉切换正常', async ({ page }) => {
   const destructivePeak = Number(await page.getByTestId('wave-peak').textContent())
   expect(destructivePeak).toBeLessThan(0.3)
 
-  await page.getByRole('tab', { name: 'Logistic 增长分叉' }).click()
+  await page.getByRole('tab', { name: '有上限的增长（S 型与波动）' }).click()
   await expect(page.getByTestId('logistic-regime')).toContainText('S 型')
   await page.getByRole('button', { name: /周期 2 分叉振荡/ }).click()
   await expect(page.getByTestId('logistic-regime')).toContainText('周期 2')

@@ -42,7 +42,8 @@ export default function CaseObservations({ caseData, initialOpen = true }) {
   const summary = isTide
     ? '案例原始观测数据（' + observations.length + ' 个观测点）'
     : view.title + '（' + observations.length + ' 条记录）'
-  const pointText = (o) => fmtTick(o.t) + view.xUnit + '：' + o.h + view.yUnit
+  const hasWait = observations.some((o) => Number.isFinite(o.wait))
+  const pointText = (o) => fmtTick(o.t) + view.xUnit + '：' + o.h + view.yUnit + (Number.isFinite(o.wait) ? '（候车 ' + fmtTick(o.wait) + ' 分钟）' : '')
 
   return <details className="scw-observations" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
     <summary>{summary}</summary>
@@ -77,6 +78,10 @@ export default function CaseObservations({ caseData, initialOpen = true }) {
               <th scope="row">{view.xName}（{view.xUnit.trim()}）</th>
               {Array.from({ length: perRow }, (_, i) => <td key={i}>{group[i] ? group[i].t : ''}</td>)}
             </tr>
+            {hasWait && <tr>
+              <th scope="row">当天候车（分钟）</th>
+              {Array.from({ length: perRow }, (_, i) => <td key={i}>{group[i] && Number.isFinite(group[i].wait) ? fmtTick(group[i].wait) : ''}</td>)}
+            </tr>}
             <tr className="scw-original-end">
               <th scope="row">{view.yName}（{view.yUnit.trim()}）</th>
               {Array.from({ length: perRow }, (_, i) => {

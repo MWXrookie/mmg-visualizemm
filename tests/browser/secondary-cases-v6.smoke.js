@@ -64,6 +64,7 @@ test('初中新案例 junior-commute：原始记录、交互图交点、滑块�
   await expect(page.locator('.scw-observations')).toBeVisible()
   await expect(page.locator('.scw-observations summary')).toContainText('6 条记录')
   await expect(page.locator('.scw-observations svg .scw-holdout')).toHaveCount(2)
+  await expect(page.locator('.scw-original-data')).toContainText('当天候车（分钟）')
 
   await page.goto(baseURL + '/#/secondary/cases/junior-commute?step=4')
   await expect(page.locator('.scw-chart-commute svg')).toBeVisible()
@@ -104,9 +105,12 @@ test('高中新案例 senior-cooling：原始测温、适口区间带、留作�
   await expect(page.locator('.scw-chart-cooling svg .scw-extrap')).toHaveCount(1)
   await expect(page.locator('.scw-chart-cooling svg .scw-holdout')).toHaveCount(3)
   await expect(page.locator('.scw-table tbody tr.is-holdout')).toHaveCount(3)
-  await expect(page.locator('.scw-reading[role="status"]')).toContainText('属于外推')
+  await expect(page.locator('.scw-reading[role="status"]')).toContainText('经过 30 分钟')
+  await expect(page.locator('.scw-reading[role="status"]')).not.toContainText('属于外推')
 
-  // 拉到 60 分钟，线性模型跌破 22 °C 室温并给出物理边界提示
+  // 拖到 55 分钟进入外推区，再拉到 60 分钟线性模型跌破 22 °C 室温并给出物理边界提示
+  await page.getByRole('slider', { name: /查看时刻/ }).fill('55')
+  await expect(page.locator('.scw-reading[role="status"]')).toContainText('属于外推')
   await page.getByRole('slider', { name: /查看时刻/ }).fill('60')
   await expect(page.locator('.scw-reading[role="status"]')).toContainText('15 °C')
   await expect(page.locator('.scw-reading[role="status"]')).toContainText('低于室温 22 °C')
@@ -120,7 +124,7 @@ test('高中新案例 senior-cooling：原始测温、适口区间带、留作�
 
   // 关联知识卡双向联动
   await page.goto(baseURL + '/#/secondary/growth-compare')
-  await expect(page.locator('.secondary-case-links')).toContainText('教室敞口杯热水冷却规律检验')
+  await expect(page.locator('.secondary-case-links').first()).toContainText('教室敞口杯热水冷却规律检验')
   expect(errors).toEqual([])
 })
 

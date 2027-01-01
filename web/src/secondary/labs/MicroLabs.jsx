@@ -428,9 +428,9 @@ function SimpsonLab() {
   ]
 
   const bannerText = state.paradoxDirection === 'B-in-groups-A-overall'
-    ? `每组内部 B 均高于 A（基础班 +${state.diffs.base}pp、进阶班 +${state.diffs.adv}pp），但合并总计 A 比 B 高 ${Math.abs(state.diffs.combined)}pp。`
+    ? `每组内部 B 均高于 A（基础班 +${state.diffs.base} 个百分点、进阶班 +${state.diffs.adv} 个百分点），但合并总计 A 比 B 高 ${Math.abs(state.diffs.combined)} 个百分点。`
     : state.paradoxDirection === 'A-in-groups-B-overall'
-      ? `每组内部 A 均高于 B（基础班 ${state.diffs.base}pp、进阶班 ${state.diffs.adv}pp），但合并总计 B 比 A 高 ${state.diffs.combined}pp。`
+      ? `每组内部 A 均高于 B（基础班 ${state.diffs.base} 个百分点、进阶班 ${state.diffs.adv} 个百分点），但合并总计 B 比 A 高 ${state.diffs.combined} 个百分点。`
       : '当前分组大小关系与合并总计方向一致（未发生辛普森悖论反转）。'
 
   return (
@@ -446,22 +446,22 @@ function SimpsonLab() {
         <div className="sml-callout-strip">
           <div className="sml-callout">
             <span className="sml-callout-label">基础班差值（B − A）</span>
-            <span className="sml-callout-val">{state.diffs.base >= 0 ? '+' : ''}{state.diffs.base} pp</span>
+            <span className="sml-callout-val">{state.diffs.base >= 0 ? '+' : ''}{state.diffs.base} 个百分点</span>
             <span className="sml-callout-sub">A {state.rates.baseA}% · B {state.rates.baseB}%</span>
           </div>
           <div className="sml-callout">
             <span className="sml-callout-label">进阶班差值（B − A）</span>
-            <span className="sml-callout-val">{state.diffs.adv >= 0 ? '+' : ''}{state.diffs.adv} pp</span>
+            <span className="sml-callout-val">{state.diffs.adv >= 0 ? '+' : ''}{state.diffs.adv} 个百分点</span>
             <span className="sml-callout-sub">A {state.rates.advA}% · B {state.rates.advB}%</span>
           </div>
           <div className={'sml-callout ' + (state.isParadox ? 'is-alert' : 'is-highlight')}>
             <span className="sml-callout-label">合并总计（B − A）</span>
-            <span className="sml-callout-val" data-testid="simpson-combined-diff">{state.diffs.combined >= 0 ? '+' : ''}{state.diffs.combined} pp</span>
+            <span className="sml-callout-val" data-testid="simpson-combined-diff">{state.diffs.combined >= 0 ? '+' : ''}{state.diffs.combined} 个百分点</span>
             <span className="sml-callout-sub">A {state.rates.combinedA}% · B {state.rates.combinedB}%</span>
           </div>
           <div className="sml-callout">
             <span className="sml-callout-label">样本结构差距</span>
-            <span className="sml-callout-val">{Math.abs(state.shares.shareA2 - state.shares.shareB2)} pp</span>
+            <span className="sml-callout-val">{Math.abs(state.shares.shareA2 - state.shares.shareB2)} 个百分点</span>
             <span className="sml-callout-sub">
               {state.flipThresholdB2 !== null ? `B 进阶占比≈${state.flipThresholdB2}% 打平` : '当前参数下无打平点'}
             </span>
@@ -657,14 +657,14 @@ function WaveGrowthLab() {
             <span className="sml-callout-sub">出现时刻 t = {waveState.summary.peakTime} h</span>
           </div>
           <div className="sml-callout">
-            <span className="sml-callout-label">理论最大包络</span>
+            <span className="sml-callout-label">两波振幅之和（最高可达）</span>
             <span className="sml-callout-val">±{waveState.summary.envelopeMax}</span>
-            <span className="sml-callout-sub">最小差幅 {waveState.summary.envelopeMin}</span>
+            <span className="sml-callout-sub">最小振幅差 {waveState.summary.envelopeMin}</span>
           </div>
           <div className="sml-callout">
-            <span className="sml-callout-label">峰值 / 包络比</span>
+            <span className="sml-callout-label">峰值 / 振幅之和</span>
             <span className="sml-callout-val">{Math.round(waveState.summary.interferenceRatio * 100)}%</span>
-            <span className="sml-callout-sub">{waveState.summary.samePeriod ? '同周期稳态干涉' : '双周期拍频演化'}</span>
+            <span className="sml-callout-sub">{waveState.summary.samePeriod ? '同周期稳态叠加' : '周期相近时的起伏演化'}</span>
           </div>
           <div className="sml-callout">
             <span className="sml-callout-label">当前相位差 Δφ</span>
@@ -771,7 +771,7 @@ function WaveGrowthLab() {
           <div className="sml-callout is-highlight">
             <span className="sml-callout-label">演化形态区间</span>
             <span className="sml-callout-val" style={{ fontSize: 13.5 }} data-testid="logistic-regime">{logState.regime.label}</span>
-            <span className="sml-callout-sub">当前增长率 r = {logState.params.r}</span>
+            <span className="sml-callout-sub">当前每步增长系数 r = {logState.params.r}</span>
           </div>
           <div className="sml-callout">
             <span className="sml-callout-label">末期规模 N({logState.params.steps})</span>
@@ -842,8 +842,8 @@ function WaveGrowthLab() {
         </div>
 
         <div className="sml-legend-row">
-          <span className="sml-legend-item"><i className="sml-swatch-line" style={{ background: 'var(--primary)' }} />容量受限 Logistic 增长</span>
-          <span className="sml-legend-item"><i className="sml-swatch-line" style={{ background: '#c2410c' }} />无界指数增长对照 N₀(1+r)^t</span>
+          <span className="sml-legend-item"><i className="sml-swatch-line" style={{ background: 'var(--primary)' }} />有上限的增长（S 型与波动）</span>
+          <span className="sml-legend-item"><i className="sml-swatch-line" style={{ background: '#c2410c' }} />无上限指数增长对照 N₀(1+r)^t</span>
         </div>
       </>
     )
@@ -851,14 +851,14 @@ function WaveGrowthLab() {
 
   return (
     <div className="sml-workspace" data-lab="wave-growth">
-      <section className="sml-stage-card" aria-label="双波叠加与 Logistic 增长交互画布">
+      <section className="sml-stage-card" aria-label="双波叠加与有上限增长交互画布">
         <div className="sml-stage-top">
           <div>
-            <h2 className="sml-stage-title">{subMode === 'wave' ? '双周期波相位叠加干涉' : '容量受限 Logistic 增长与分叉'}</h2>
+            <h2 className="sml-stage-title">{subMode === 'wave' ? '双周期波相位叠加干涉' : '有上限的增长（S 型与波动）'}</h2>
             <p className="sml-stage-sub">
               {subMode === 'wave'
                 ? 'y(t) = A₁ sin(2πt/T₁) + A₂ sin(2πt/T₂ + Δφ) · 移动鼠标查看任意时刻合成值'
-                : 'N(t+1) = N(t) + r·N(t)·(1 − N(t)/K) · 对比无界指数增长并观察倍周期分叉'}
+                : 'N(t+1) = N(t) + r·N(t)·(1 − N(t)/K) · 对比无上限指数增长，观察从平稳饱和到波动分叉的转变'}
             </p>
           </div>
           <div className="sml-submode-tabs" role="tablist" aria-label="演化模式切换">
@@ -878,7 +878,7 @@ function WaveGrowthLab() {
               className={'sml-submode-btn ' + (subMode === 'logistic' ? 'is-active' : '')}
               onClick={() => { setSubMode('logistic'); setHoverIdx(null) }}
             >
-              Logistic 增长分叉
+              有上限的增长（S 型与波动）
             </button>
           </div>
         </div>
@@ -931,9 +931,9 @@ function WaveGrowthLab() {
               </div>
             </div>
             <div className="sml-deck-section">
-              <div className="sml-deck-head"><h3>Logistic 演化参数</h3></div>
+              <div className="sml-deck-head"><h3>有上限增长参数</h3></div>
               <div className="sml-sliders">
-                <SliderField id="log-r" label="内禀增长率 r" value={logParams.r} min={0.1} max={2.85} step={0.05} onChange={(v) => setLogParams((p) => ({ ...p, r: v }))} />
+                <SliderField id="log-r" label="每步增长系数 r" value={logParams.r} min={0.1} max={2.85} step={0.05} onChange={(v) => setLogParams((p) => ({ ...p, r: v }))} />
                 <SliderField id="log-k" label="环境容纳量 K" value={logParams.K} min={200} max={1200} step={50} onChange={(v) => setLogParams((p) => ({ ...p, K: v, n0: Math.min(p.n0, Math.min(300, Math.floor(v * 0.9))) }))} />
                 <SliderField id="log-n0" label="初始规模 N₀" value={Math.min(logParams.n0, Math.min(300, Math.floor(logParams.K * 0.9)))} min={20} max={Math.min(300, Math.floor(logParams.K * 0.9))} step={10} onChange={(v) => setLogParams((p) => ({ ...p, n0: v }))} />
                 <SliderField id="log-steps" label="演化步数" value={logParams.steps} min={16} max={40} step={2} unit=" 步" onChange={(v) => setLogParams((p) => ({ ...p, steps: v }))} />

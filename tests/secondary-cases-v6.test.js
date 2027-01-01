@@ -96,7 +96,7 @@ test('高中新案例 senior-cooling：牛顿冷却 vs 线性降温、留作检�
   assert.equal(params.t0, 90)
   assert.equal(params.k, 0.025)
   assert.equal(params.m, 1.25)
-  assert.equal(params.forecastAt, 55)
+  assert.equal(params.forecastAt, 30)
 
   const res = c.compute(params)
   const holdouts = res.rows.filter((r) => r.holdout)
@@ -108,9 +108,11 @@ test('高中新案例 senior-cooling：牛顿冷却 vs 线性降温、留作检�
     assert.ok(Math.abs(h.linearDiff) > 1.5, '线性模型检验点残差应明显增大: ' + h.t)
   }
 
-  // t = 55 分钟属于外推
-  assert.equal(res.forecast.extrapolated, true)
-  assert.ok(res.forecast.t > COOLING_OBSERVED_END)
+  // 默认 t = 30 分钟先落在实测留出检验点内（非外推），拖到 t = 55 分钟才进入外推区
+  assert.equal(res.forecast.extrapolated, false)
+  const at55 = c.compute({ ...params, forecastAt: 55 })
+  assert.equal(at55.forecast.extrapolated, true)
+  assert.ok(at55.forecast.t > COOLING_OBSERVED_END)
 
   // t = 60 分钟外推：线性预测跌破室温 22 °C，牛顿模型仍高于室温
   const at60 = c.compute({ ...params, forecastAt: 60 })

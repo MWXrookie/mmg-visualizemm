@@ -240,7 +240,7 @@ export const SECONDARY_EXTENDED_CARDS = [
     },
     definition: '当可行方案数量有限时，先选定一个清晰的分类标准（如按最大面额或第一环节排序），再在每一类内按递增或递减顺序逐一列出，称为有序枚举。',
     applications: '凑整付款方案、值日排班组合、有限路线选择、比赛赛程安排，都可用有序分类确保既不重复也不遗漏。',
-    boundary: '分类标准必须彼此互斥且覆盖全部情况；若方案总数达到成百上千，逐一枚举会过于繁琐，应改用规则归纳或分步乘法。',
+    boundary: '分类标准必须互不重叠、不漏情况；若方案总数达到成百上千，逐一枚举会过于繁琐，应改用规则归纳或分步乘法。',
     example: '用 1 元、2 元、5 元硬币凑出 7 元',
     activity: '对比无序硬凑与按 5 元枚数有序分类的计数结果。',
     options: ['无序硬凑（常见漏算）', '按 5 元枚数有序分类'],
@@ -405,7 +405,7 @@ export const SECONDARY_EXTENDED_CARDS = [
       prerequisites: ['一次函数图像与斜率', '平面直角坐标系散点图', '绝对值与平方运算'],
       avoidsUniversityMethods: true,
     },
-    definition: '面对带有随机波动的观测散点，经验直线用来刻画整体的线性趋势。第 i 个观测点的残差 eᵢ = yᵢ − ŷᵢ 表示「实测值减去直线预测值」；直接把各点残差相加会因正负相抵而掩盖大偏差，因此常先平方再求和（残差平方和 SSE）衡量整体贴合度，并结合残差正负分布检查拟合是否偏斜。',
+    definition: '面对带有随机波动的观测散点，经验直线用来刻画整体的线性趋势。第 i 个观测点的残差 eᵢ = yᵢ − ŷᵢ 按「实测值 − 预测值」计算（正值表示实测高于预测、模型估低，负值表示模型估高；注意与「预测/估计值 − 实测值」的误差口径方向相反，读数前须先核对减法顺序）；直接把各点残差相加会因正负相抵而掩盖大偏差，因此常先平方再求和（残差平方和 SSE）衡量整体贴合度，并结合残差正负分布检查拟合是否偏斜。',
     applications: '分析学习时长与完成题数、气温与日用电量、弹簧拉力与伸长量等近似呈直线关系的观测数据。',
     boundary: '只穿过首尾两点的直线往往会牺牲中间点的拟合质量；若残差按横坐标呈现明显的「先正后负再正」弯曲规律，说明数据本身可能不是线性关系。',
     example: '首尾连线与顾及全部 5 点的经验直线对比',
@@ -498,7 +498,7 @@ export const SECONDARY_EXTENDED_CARDS = [
     },
     modelChoiceBoundary: {
       whenToUse: '需要评估一个经验模型能否用于未来时段或未观测区间的预测时。',
-      whenNotToUse: '已明确存在结构转折、容量上限或政策突变，却仍不做修正直接外推时。',
+      whenNotToUse: '已明确存在规律中途拐弯（如遇到上限或规则变化）或政策突变，却仍不做修正直接外推时。',
       alternative: '做短期外推时应结合留出检验点评估误差，并给出机制边界说明。',
     },
   },
@@ -523,7 +523,7 @@ export const SECONDARY_EXTENDED_CARDS = [
     activity: '切换条件方向，对比 P(阳性|患病) 与 P(患病|阳性) 的巨大差异。',
     options: ['患病条件下检出阳性 P(阳性|患病)', '阳性条件下真正患病 P(患病|阳性)'],
     results: [
-      { labels: ['检出阳性', '漏检阴性'], values: [90, 10], unit: '%', answer: '20 名真患者中，有 18 人被检出阳性，灵敏度为 90%。' },
+      { labels: ['检出阳性', '漏检阴性'], values: [90, 10], unit: '%', answer: '20 名真患者中，有 18 人被检出阳性，真患者检出率（灵敏度）为 90%。' },
       { labels: ['真正患病', '健康误报'], values: [26.9, 73.1], unit: '%', answer: '67 名阳性者中仅 18 人真患病（26.9%），其余 49 人为健康误报（73.1%）。' },
     ],
     context: '某校 1000 人参与快筛：实际患病率 2%（20 人患病，980 人健康）；试纸对患者检出率 90%，对健康人误报率 5%。',
@@ -531,7 +531,7 @@ export const SECONDARY_EXTENDED_CARDS = [
       {
         expression: 'P(A|B) = n(A ∩ B) / n(B)',
         symbols: [
-          { symbol: 'P(A|B)', meaning: '在 B 发生条件下 A 的概率', unit: '无量纲（0 到 1 或 %）' },
+          { symbol: 'P(A|B)', meaning: '在 B 发生条件下 A 的概率', unit: '不带单位（0 到 1 或 %）' },
           { symbol: 'n(A ∩ B)', meaning: 'A 与 B 同时发生的频数', unit: '人（或件）' },
           { symbol: 'n(B)', meaning: '条件事件 B 发生的频数', unit: '人（或件）' },
         ],
@@ -546,7 +546,7 @@ export const SECONDARY_EXTENDED_CARDS = [
     },
     counterexample: {
       title: '看见「90% 检出率」就断定阳性者有九成患病',
-      setup: '某人快筛呈阳性，试纸说明书写着「灵敏度 90%，误报率 5%」。',
+      setup: '某人快筛呈阳性，试纸说明书写着「真患者检出率（灵敏度）90%，误报率 5%」。',
       wrongMove: '直接认为自己患病的概率是 90%（或 95%）。',
       whyItFails: '忽略了人群整体患病率只有 2%（基率很低），把分母从「全体阳性者 67 人」错换成了「全体患者 20 人」。',
       correction: '先列出 2×2 自然频数表，把条件事件对应的人群总数放进分母，再决定是否需要二次复检。',
@@ -588,9 +588,9 @@ export const SECONDARY_EXTENDED_CARDS = [
         symbols: [
           { symbol: 'E(X)', meaning: '随机变量 X 的数学期望', unit: '与结果 xᵢ 相同（如元）' },
           { symbol: 'xᵢ', meaning: '第 i 种情景下的收益或损失', unit: '元（亏损取负值）' },
-          { symbol: 'pᵢ', meaning: '第 i 种情景发生的概率', unit: '无量纲（0 ≤ pᵢ ≤ 1）' },
+          { symbol: 'pᵢ', meaning: '第 i 种情景发生的概率', unit: '不带单位（0 ≤ pᵢ ≤ 1）' },
         ],
-        domain: '所有互斥且穷尽情景的概率之和 Σ pᵢ = 1',
+        domain: '所有不重叠、无遗漏的可能结果的概率之和 Σ pᵢ = 1',
       },
     ],
     workedExample: {
@@ -626,7 +626,7 @@ export const SECONDARY_EXTENDED_CARDS = [
       prerequisites: ['散点图与正负相关判断', '控制变量思想'],
       avoidsUniversityMethods: true,
     },
-    definition: '两个变量同步增大或同步减小，说明它们之间存在相关性；但这并不意味着其中一个导致了另一个。常见原因之一是存在未被观测的第三变量（混杂因素），同时驱动了两者变化。',
+    definition: '两个变量同步增大或同步减小，说明它们之间存在相关性；但这并不意味着其中一个导致了另一个。常见原因之一是存在未被观测的第三变量（背后共同起作用的第三因素），同时驱动了两者变化。',
     applications: '解读社会调查、校园学习习惯与成绩统计、消费与气象数据，避免把伴随现象当成干预手段。',
     boundary: '仅凭观测数据的高度相关不能直接下因果结论；判断因果需要结合机理分析，或在控制第三变量的条件下做对照比较。',
     example: '冷饮销量与海滩救生次数的控制变量对照',
@@ -643,7 +643,7 @@ export const SECONDARY_EXTENDED_CARDS = [
         symbols: [
           { symbol: 'X', meaning: '观测变量一（如冷饮日销量）', unit: '杯/天' },
           { symbol: 'Y', meaning: '观测变量二（如救生出动次数）', unit: '次/天' },
-          { symbol: 'Z', meaning: '第三变量/混杂因素（如日最高气温）', unit: '℃' },
+          { symbol: 'Z', meaning: '第三变量（背后共同起作用的第三因素，如日最高气温）', unit: '℃' },
         ],
         domain: '验证 X 对 Y 的因果作用时，须在 Z 相同或受控的组内比较 Y 的变化',
       },
@@ -698,7 +698,7 @@ export const SECONDARY_EXTENDED_CARDS = [
         symbols: [
           { symbol: 'x', meaning: '租用大巴数量', unit: '辆（正整数）' },
           { symbol: '32', meaning: '单车最大载客量', unit: '人/辆' },
-          { symbol: '⌈u⌉', meaning: '不小于 u 的最小整数（向上取整）', unit: '无量纲整数' },
+          { symbol: '⌈u⌉', meaning: '不小于 u 的最小整数（向上取整）', unit: '不带单位的整数' },
         ],
         domain: 'x 为正整数；若约束为上界型（如 18x ≤ 100），则应改用向下取整 ⌊100/18⌋ = 5',
       },
@@ -719,7 +719,7 @@ export const SECONDARY_EXTENDED_CARDS = [
     modelChoiceBoundary: {
       whenToUse: '决策变量为人数、车辆、件数、班次等不可分割的离散量时。',
       whenNotToUse: '大批量连续物资（如吨级散装原料、小时级连续时长）且误差在允许范围内时，可直接使用连续解。',
-      alternative: '若同时存在多个整数变量与多条约束，应在连续最优解附近的整数格点逐一检验可行性与目标值。',
+      alternative: '若同时存在多个整数变量与多条约束，应在小数解附近挨着的几个整数方案中逐一检验可行性与目标值。',
     },
   },
 ]
