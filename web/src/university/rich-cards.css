@@ -198,7 +198,7 @@
 }
 
 .u-rich-boundary-card.is-avoid h4 {
-  color: var(--u-amber);
+  color: color-mix(in srgb, var(--u-amber) 70%, var(--u-ink));
 }
 
 .u-rich-boundary-card ul {
@@ -721,4 +721,46 @@
 .u-prologue-step2 {
   padding-top: 8px;
   border-top: 1px dashed var(--u-rule);
+}
+
+/* 公式 ↔ 符号表双向交互高亮（借鉴 Distill.pub / BetterExplained + KaTeX \htmlClass） */
+.u-rich-equation .u-f-sym {
+  border-radius: 4px;
+  padding: 0 2px;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+
+.u-rich-equation .u-f-sym:hover,
+.u-rich-equation .u-f-sym.is-linked {
+  background: color-mix(in srgb, var(--u-teal) 24%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--u-teal) 55%, transparent);
+  color: var(--u-ink);
+}
+
+.u-rich-equation.has-active-sym .u-f-sym:not(.is-linked) {
+  opacity: 0.72;
+}
+
+.u-rich-symbols-table tbody tr.is-formula-linkable {
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.u-rich-symbols-table tbody tr.is-formula-linkable:hover,
+.u-rich-symbols-table tbody tr.is-formula-linkable:focus-visible,
+.u-rich-symbols-table tbody tr.is-sym-active {
+  background: color-mix(in srgb, var(--u-teal) 14%, var(--u-paper));
+  outline: none;
+}
+
+.u-rich-symbols-table tbody tr.is-sym-active td:first-child {
+  box-shadow: inset 3px 0 0 var(--u-teal);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .u-rich-equation .u-f-sym,
+  .u-rich-symbols-table tbody tr.is-formula-linkable {
+    transition: none;
+  }
 }

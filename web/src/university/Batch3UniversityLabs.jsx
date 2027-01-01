@@ -12,6 +12,7 @@ import {
   evaluateProjectionAngle,
   computeAngleVarianceCurve,
 } from './batch3LabsMath.js'
+import { readLabStateFromHash } from './labShareState.js'
 import './batch3-labs.css'
 
 /* =========================================================================
@@ -35,7 +36,16 @@ export function resetBatch3LabSessionState(labId) {
 }
 
 function usePersistedBatch3State(labId, initialFactory) {
-  const [state, setState] = useState(() => getBatch3LabSessionState(labId, initialFactory))
+  const [state, setState] = useState(() => {
+    const defaults = initialFactory()
+    const fromUrl = readLabStateFromHash(labId, defaults)
+    if (fromUrl) {
+      const merged = { ...defaults, ...fromUrl }
+      setBatch3LabSessionState(labId, merged)
+      return merged
+    }
+    return getBatch3LabSessionState(labId, () => defaults)
+  })
   const update = (updater) => {
     setState((prev) => {
       const next = typeof updater === 'function' ? updater(prev) : updater

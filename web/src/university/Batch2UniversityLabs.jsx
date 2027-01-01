@@ -10,6 +10,7 @@ import {
   compareShortestPath,
   roundTo,
 } from './batch2LabsMath.js'
+import { readLabStateFromHash } from './labShareState.js'
 import './batch2-labs.css'
 
 /* ============================================================================
@@ -32,8 +33,15 @@ export function resetBatch2LabSessionState(labId) {
 
 function useBatch2PersistedState(labId, initialFactory) {
   const [state, setState] = useState(() => {
+    const defaults = initialFactory()
+    const fromUrl = readLabStateFromHash(labId, defaults)
+    if (fromUrl) {
+      const merged = { ...defaults, ...fromUrl }
+      setBatch2LabSessionState(labId, merged)
+      return merged
+    }
     const cached = getBatch2LabSessionState(labId, null)
-    return cached ? { ...initialFactory(), ...cached } : initialFactory()
+    return cached ? { ...defaults, ...cached } : defaults
   })
 
   const update = (patch) => {

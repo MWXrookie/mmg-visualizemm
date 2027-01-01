@@ -58,7 +58,11 @@ export default function App() {
   })())
   const [method, setMethod] = useState(() => {
     const deep = parseCardDeepLink(location.hash)
-    return deep ? { card: deep.cardId, migratedNotice: deep.redirectedFromLab } : null
+    return deep ? {
+      card: deep.cardId,
+      migratedNotice: deep.redirectedFromLab,
+      initialView: deep.view === 'university/experiments' && !deep.redirectedFromLab ? 'lab' : undefined,
+    } : null
   })
   const [moReturn, setMoReturn] = useState(null)
   const mo = useRef(null)
@@ -80,7 +84,11 @@ export default function App() {
     if (deep?.redirectedFromLab) migratedNoticeCard.current = deep.cardId
     const keepNotice = Boolean(deep && migratedNoticeCard.current && deep.cardId === migratedNoticeCard.current)
     if (!keepNotice) migratedNoticeCard.current = null
-    setMethod(deep ? { card: deep.cardId, migratedNotice: Boolean(deep.redirectedFromLab) || keepNotice } : null)
+    setMethod(deep ? {
+      card: deep.cardId,
+      migratedNotice: Boolean(deep.redirectedFromLab) || keepNotice,
+      initialView: deep.view === 'university/experiments' && !deep.redirectedFromLab ? 'lab' : undefined,
+    } : null)
   }, [view])
   const [wsId, setWsId] = useState(getCurrentWsId)
   const [ws, setWs] = useState(null) // 三台共享的工作区数据（题目/附件/拆解/代码）
@@ -188,6 +196,7 @@ export default function App() {
       setMethod(deep ? {
         card: deep.cardId,
         migratedNotice: Boolean(deep.redirectedFromLab) || migratedNoticeCard.current === deep.cardId,
+        initialView: deep.view === 'university/experiments' && !deep.redirectedFromLab ? 'lab' : undefined,
       } : null)
     }
     addEventListener('hashchange', onHash)
@@ -751,9 +760,15 @@ export default function App() {
             else if(item.type==='大学方法'||item.type==='探索实验') setMethod(item.id)
             else go(item.id)
           }}/>}
-        {method && <Method initial={method.card || method} initialAction={method.action ? method : null}
+        {method && <Method
+          key={`${method.card || method}-${method.initialView || 'default'}`}
+          initial={method.card || method}
+          initialView={method.initialView}
+          initialAction={method.action ? method : null}
           migratedNotice={Boolean(method.migratedNotice)}
-          scope={method.action ? 'experiment' : 'study'} studyTarget={studyTarget} onClose={()=>{ migratedNoticeCard.current = null; setMethod(null) }} />}
+          scope={method.action || method.initialView === 'lab' ? 'experiment' : 'study'}
+          studyTarget={studyTarget}
+          onClose={()=>{ migratedNoticeCard.current = null; setMethod(null) }} />}
       </Suspense>
       <main className="content" inert={workspaceCreating || backupBusy ? '' : undefined} aria-busy={workspaceCreating || backupBusy} style={{ minWidth: 0, overflow: 'hidden' }}>
         <Suspense fallback={pageLoading}>

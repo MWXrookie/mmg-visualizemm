@@ -79,3 +79,35 @@ test('三维自由度：entryAngle 真正决定卡片阅读顺序，light 卡将
     }
   }
 })
+
+test('公式 ↔ 符号表双向交互高亮：全部 75 张大学卡零 KaTeX 报错且覆盖率高，安全白名单仅放行 \\htmlClass', async () => {
+  const { RICH_CARD_BY_ID } = await import('../web/src/university/cards-rich/index.js')
+  const { renderInteractiveLatex } = await import('../web/src/university/formulaLink.js')
+  const { exports: rcbMod } = loadModule('web/src/university/RichCardBody.jsx')
+  const { normalizeRichCard } = rcbMod
+
+  const ids = Object.keys(RICH_CARD_BY_ID)
+  assert.equal(ids.length, 75)
+
+  let linkedCards = 0
+  let totalLinkedSymbols = 0
+  for (const id of ids) {
+    const rich = normalizeRichCard(RICH_CARD_BY_ID[id])
+    if (!rich.formula) continue
+    const res = renderInteractiveLatex(rich.formula, rich.symbols)
+    assert.ok(res.html.length > 0, `${id} 公式渲染结果为空`)
+    assert.ok(!res.html.includes('katex-error'), `${id} 公式出现 KaTeX 解析错误`)
+    if (res.interactive && res.linkedIndices.size > 0) {
+      linkedCards++
+      totalLinkedSymbols += res.linkedIndices.size
+      assert.ok(res.html.includes('u-f-sym'), `${id} 缺少 u-f-sym 高亮类`)
+    }
+  }
+  assert.ok(linkedCards >= 60, `联动覆盖卡数过低：${linkedCards}/75`)
+  assert.ok(totalLinkedSymbols >= 140, `联动符号总数过低：${totalLinkedSymbols}`)
+
+  // 安全护栏：仅信任 \htmlClass，拒绝 \href 等不安全命令生成真实链接属性
+  const xssCheck = renderInteractiveLatex('\\href{javascript:alert(1)}{x} + \\lambda', [{ sym: '\\lambda', meaning: '惩罚' }])
+  assert.ok(!xssCheck.html.includes('<a '), '不得执行未信任的 KaTeX \\href 生成锚点标签')
+  assert.ok(!xssCheck.html.includes('href='), '不得输出 href 属性')
+})

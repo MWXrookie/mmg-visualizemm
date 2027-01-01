@@ -14,6 +14,7 @@ import {
   computeDepthComplexityCurve,
   roundTo,
 } from './batch4LabsMath.js'
+import { readLabStateFromHash } from './labShareState.js'
 import './batch4-labs.css'
 
 /* =========================================================================
@@ -37,7 +38,16 @@ export function resetBatch4LabSessionState(labId) {
 }
 
 function usePersistedBatch4State(labId, initialFactory) {
-  const [state, setState] = useState(() => getBatch4LabSessionState(labId, initialFactory))
+  const [state, setState] = useState(() => {
+    const defaults = initialFactory()
+    const fromUrl = readLabStateFromHash(labId, defaults)
+    if (fromUrl) {
+      const merged = { ...defaults, ...fromUrl }
+      setBatch4LabSessionState(labId, merged)
+      return merged
+    }
+    return getBatch4LabSessionState(labId, () => defaults)
+  })
   const update = (updater) => {
     setState((prev) => {
       const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater }

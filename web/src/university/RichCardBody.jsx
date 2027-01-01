@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import katex from 'katex'
 import { CARD_BY_ID } from './catalog.js'
 import { CausalPrologue } from './CausalPrologue.jsx'
+import { renderInteractiveLatex } from './formulaLink.js'
 import './rich-cards.css'
 
 function toList(value) {
@@ -223,11 +224,40 @@ export function RichCardBody({
   practice,
 }) {
   const [practiceSkipped, setPracticeSkipped] = useState(false)
+  const [activeSymIdx, setActiveSymIdx] = useState(null)
+  const formulaRef = useRef(null)
   const rich = useMemo(() => normalizeRichCard(rawRich), [rawRich])
-  const formulaHtml = useMemo(
-    () => (rich?.formula ? renderLatex(rich.formula, true) : ''),
-    [rich?.formula],
+  const formulaRender = useMemo(
+    () => (rich?.formula ? renderInteractiveLatex(rich.formula, rich.symbols) : { html: '', linkedIndices: new Set(), interactive: false }),
+    [rich?.formula, rich?.symbols],
   )
+  const formulaHtml = formulaRender.html
+  const linkedSymIndices = formulaRender.linkedIndices
+
+  useEffect(() => {
+    setActiveSymIdx(null)
+  }, [card?.id])
+
+  useEffect(() => {
+    const root = formulaRef.current
+    if (!root) return
+    const all = root.querySelectorAll('.u-f-sym')
+    all.forEach((el) => el.classList.remove('is-linked'))
+    if (activeSymIdx !== null) {
+      root.querySelectorAll(`.u-f-sym-${activeSymIdx}`).forEach((el) => el.classList.add('is-linked'))
+    }
+  }, [activeSymIdx, formulaHtml])
+
+  const handleFormulaPointer = (ev) => {
+    const symEl = ev.target?.closest?.('.u-f-sym')
+    if (!symEl) return
+    const cls = Array.from(symEl.classList).find((c) => /^u-f-sym-\d+$/.test(c))
+    if (!cls) return
+    const idx = Number(cls.slice('u-f-sym-'.length))
+    if (Number.isInteger(idx)) setActiveSymIdx(idx)
+  }
+
+  const handleFormulaLeave = () => setActiveSymIdx(null)
 
   if (!rich) return null
 
@@ -295,10 +325,22 @@ export function RichCardBody({
         <div className="u-rich-section-head">
           <h3>核心表达、符号量纲与参数前提</h3>
           <span className="u-rich-pill subtle">关键前提外显</span>
+          {linkedSymIndices.size > 0 && (
+            <span className="u-rich-pill subtle u-rich-link-hint">悬停/聚焦符号可联动高亮公式</span>
+          )}
         </div>
         {formulaHtml && (
           <div
-            className={'u-equation u-rich-equation' + (premises.length > 0 ? ' has-premises' : '')}
+            ref={formulaRef}
+            className={
+              'u-equation u-rich-equation'
+              + (premises.length > 0 ? ' has-premises' : '')
+              + (linkedSymIndices.size > 0 ? ' has-sym-links' : '')
+              + (activeSymIdx !== null ? ' has-active-sym' : '')
+            }
+            onMouseOver={linkedSymIndices.size > 0 ? handleFormulaPointer : undefined}
+            onMouseLeave={linkedSymIndices.size > 0 ? handleFormulaLeave : undefined}
+            onClick={linkedSymIndices.size > 0 ? handleFormulaPointer : undefined}
             dangerouslySetInnerHTML={{ __html: formulaHtml }}
           />
         )}
@@ -326,8 +368,23 @@ export function RichCardBody({
                 {symbols.map((row, idx) => {
                   const symHtml = renderSymbolCell(row)
                   const scaleParts = [row.unit, row.scale, row.premise].filter(Boolean)
+                  const isLinkedToFormula = linkedSymIndices.has(idx)
+                  const isActive = activeSymIdx === idx
                   return (
-                    <tr key={String(row.sym) + '-' + idx}>
+                    <tr
+                      key={String(row.sym) + '-' + idx}
+                      className={
+                        (isLinkedToFormula ? 'is-formula-linkable' : '')
+                        + (isActive ? ' is-sym-active' : '')
+                      }
+                      data-sym-idx={idx}
+                      data-formula-linked={isLinkedToFormula ? 'true' : 'false'}
+                      tabIndex={isLinkedToFormula ? 0 : undefined}
+                      onMouseEnter={isLinkedToFormula ? () => setActiveSymIdx(idx) : undefined}
+                      onMouseLeave={isLinkedToFormula ? () => setActiveSymIdx((cur) => (cur === idx ? null : cur)) : undefined}
+                      onFocus={isLinkedToFormula ? () => setActiveSymIdx(idx) : undefined}
+                      onBlur={isLinkedToFormula ? () => setActiveSymIdx((cur) => (cur === idx ? null : cur)) : undefined}
+                    >
                       <td className="u-rich-sym-cell">
                         {symHtml ? (
                           <span dangerouslySetInnerHTML={{ __html: symHtml }} />
