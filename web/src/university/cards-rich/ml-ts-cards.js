@@ -150,7 +150,7 @@ export const RICH_CARDS_ML_TS = {
     },
     "coreCase": {
       "title": "单条录入错误的高杠杆门店如何把广告回报斜率拉翻",
-      "setup": "某连锁品牌拟合 45 家门店的月广告投入与营收增长关系，整体 R² 为 0.78。检查残差对拟合值图与 Cook 距离时，发现 44 家门店投入集中在 1–6 万元，唯有第 19 号店因把“年度预算 32 万元”误录为单月投入，杠杆值 h_{19,19} = 0.64、Cook 距离 D_{19} = 2.9。核实并更正该笔录入后，斜率变化超过 40%。",
+      "setup": "某连锁品牌拟合 45 家门店的月广告投入与营收增长关系，整体 R² 为 0.78。检查残差对拟合值图与 Cook 距离时，发现 44 家门店投入集中在 1–6 万元，唯有第 19 号店因把“年度预算 32 万元”误录为单月投入，杠杆值 h_{19,19} ≈ 0.89、Cook 距离 D_{19} = 2.9。核实并更正该笔录入后，斜率变化超过 40%。",
       "takeaway": "高杠杆点本身的原始残差 e_i 反而可能很小，因为它把整条回归线都拉向了自己；仅看“残差最大是谁”容易漏掉真正扭曲模型的高杠杆影响点，必须同时查看杠杆值与 Cook 距离。",
       "caseKind": "teaching-example"
     },
@@ -235,7 +235,7 @@ export const RICH_CARDS_ML_TS = {
     "coreCase": {
       "title": "高共线性双特征收缩（ρ = 0.85）：L1 稀疏截断 vs L2 连续收缩",
       "caseKind": "teaching-simulation",
-      "setup": "（教学数值模拟，与配套正则化实验室默认预设同源）考察两项高度共线的标准化特征（相关系数 ρ = 0.85），真实回归系数为 β* = (2.2, 0.8)。无惩罚 OLS（λ = 0）在微小噪声下出现剧烈系数膨胀与异号翻转，估计值偏离至 (3.67, −0.67)；施加惩罚 λ = 1.5 后，L2 岭回归把系数平滑拉回 (1.87, 0.63)，而 L1 Lasso 利用菱形约束顶点直接将较弱特征精确截断为 0，得到稀疏解 (2.73, 0)。推广到高维多传感器回归时，同样呈现 L2 群体分摊与 L1 稀疏筛变量的分野。",
+      "setup": "（教学数值模拟，与配套正则化实验室默认预设同源）考察两项高度共线的标准化特征（相关系数 ρ = 0.85），真实回归系数为 β* = (2.2, 0.8)。无惩罚 OLS（λ = 0）在微小噪声下出现剧烈系数膨胀与异号翻转，估计值偏离至 (3.67, −0.67)；在实验室内置样本缩放口径下施加惩罚 λ = 1.5 后，L2 岭回归把系数平滑拉回 (1.87, 0.63)，而 L1 Lasso 利用菱形约束顶点直接将较弱特征精确截断为 0，得到稀疏解 (2.73, 0)。推广到高维多传感器回归时，同样呈现 L2 群体分摊与 L1 稀疏筛变量的分野。",
       "takeaway": "选择 L1 还是 L2 本质上是“稀疏可解释性”与“相关特征稳定分摊”之间的权衡；进入配套正则化实验室拖动 λ 与 ρ，可直接观察 OLS 翻号、L2 圆形平滑收缩与 L1 菱形顶点精确归零的几何分叉。"
     },
     "pitfalls": [
@@ -480,7 +480,7 @@ export const RICH_CARDS_ML_TS = {
   "decision-tree": {
     "id": "decision-tree",
     "depth": "deep",
-    "entryAngle": "nature",
+    "entryAngle": "history",
     "origin": {
       "title": "从单棵决策树到“群树协作”的两种范式",
       "body": "单棵分类与回归树（CART，由 Breiman、Friedman、Olshen 与 Stone 于 1984 年系统化）像一套直观的“如果…那么…”分诊流程，但树稍微长深一点就会对训练样本的微小扰动极其敏感（高方差）。2001 年，统计学习界同时迎来了两种里程碑式的集成思路：Leo Breiman 提出随机森林（Random Forests），通过自助抽样与随机挑特征让数百棵彼此独立的树并行投票，以多样性抵消方差；同年 Jerome Friedman 提出梯度提升机（Gradient Boosting），让新树按顺序接力拟合前一轮留下的负梯度残差，逐步压低偏差。",
@@ -636,7 +636,7 @@ export const RICH_CARDS_ML_TS = {
     "origin": {
       "title": "从“最贴合点云的直线与平面”到正交主成分",
       "body": "1901 年，现代统计学奠基人 Karl Pearson 在《哲学杂志》发表论文，提出一个纯几何问题：如何为高维空间中的散点云找到一条直线或一个平面，使所有点到它的垂直投影距离平方和最小？这一解法与最小二乘回归（最小化竖直距离）不同，它对称地对待所有坐标轴。1933 年，Harold Hotelling 从代数方差最大化角度独立重建了这套方法，并正式命名为“主成分分析（Principal Components Analysis）”。",
-      "source": "Karl Pearson (1901), \"On Lines and Planes of Closest Fit to Systems of Points in Space\", Philosophical Magazine, Series 6, Vol. 2, No. 11, pp. 559–572；Harold Hotelling (1933), \"Analysis of a Complex of Statistical Variables into Principal Components\", Journal of Educational Psychology, Vol. 24, pp. 417–441"
+      "source": "Karl Pearson (1901), \"On Lines and Planes of Closest Fit to Systems of Points in Space\", Philosophical Magazine, Series 6, Vol. 2, No. 11, pp. 559–572；Harold Hotelling (1933), \"Analysis of a Complex of Statistical Variables into Principal Components\", Journal of Educational Psychology, Vol. 24, pp. 417–441 & 498–520"
     },
     "formula": {
       "expr": "\\mathbf{Z} = \\mathbf{X}_c \\mathbf{W}, \\qquad \\mathbf{w}_k = \\arg\\max_{\\|\\mathbf{w}\\|_2=1,\\, \\mathbf{w}\\perp \\mathbf{w}_{1:k-1}} \\mathbf{w}^\\top \\boldsymbol{\\Sigma} \\mathbf{w}, \\qquad \\boldsymbol{\\Sigma}\\mathbf{w}_k = \\lambda_k \\mathbf{w}_k",

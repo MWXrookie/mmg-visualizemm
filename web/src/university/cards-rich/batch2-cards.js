@@ -109,7 +109,7 @@ export const BATCH2_RICH_CARDS = {
     "judgmentGoal": "在阅读分类交叉表时，能区分行比例、列比例与联合比例的分母，并能通过分层交叉表识别混杂变量引发的辛普森悖论。",
     "origin": {
       "angle": "反直觉反例",
-      "title": "每个系女生录取率都不低，全校汇总为何反而更低",
+      "title": "大多数院系女生录取率持平或更高，全校汇总为何反而更低",
       "summary": "1973 年加州大学伯克利分校研究生录取数据汇总显示，男性总体录取率约 44%、女性约 35%；但按院系拆开交叉表后，绝大多数院系女性录取率与男性持平甚至略高。原因在于女性更多申请了录取率极低的热门院系，院系构成了强烈的混杂变量。这种“分层结论与合并结论方向相反”的现象，由 Edward H. Simpson（1951）与更早的 Karl Pearson（1899）、Udny Yule（1903）系统阐述，被称为辛普森悖论。",
       "source": "P. J. Bickel, E. A. Hammel, & J. W. O'Connell (1975), \"Sex Bias in Graduate Admissions: Data from Berkeley\", Science, 187(4175), 398–404; E. H. Simpson (1951), JRSS-B, 13(2), 238–241."
     },
@@ -240,7 +240,7 @@ export const BATCH2_RICH_CARDS = {
     "coreCase": {
       "title": "17 点对称曲线与单调弯曲对照（与建模实验室同源）",
       "scenario": "固定 17 个对称横坐标 x ∈ [-4, 4]（步长 0.5），分别生成四组曲线：线性 y = 2x、单调弯曲 y = x³/8、对称 U 形 y = x² − 8 与水平线 y = 3。",
-      "slice": "线性组 r = 1, ρ = 1；单调弯曲组虽然不是直线（r ≈ 0.916 < 1），但排序完全一致，故 ρ = 1；U 形组虽能由 x 精确算出 y，却因左右对称点偏差乘积正好抵消，导致 r = 0、ρ = 0；水平线组因 y 方差为零，两者均无定义。",
+      "slice": "线性组 r = 1, ρ = 1；单调弯曲组虽然不是直线（r ≈ 0.919 < 1），但排序完全一致，故 ρ = 1；U 形组虽能由 x 精确算出 y，却因左右对称点偏差乘积正好抵消，导致 r = 0、ρ = 0；水平线组因 y 方差为零，两者均无定义。",
       "takeaway": "r = 0 只能说明“没有线性趋势”，绝不能推出两个变量统计独立；计算相关系数前必须先画散点图。"
     },
     "pitfalls": [
@@ -502,10 +502,10 @@ export const BATCH2_RICH_CARDS = {
     ],
     "transferPractice": {
       "skippable": true,
-      "scenario": "某电商将按钮颜色微调后做了 200 万次曝光的 A/B 实验，转化率从 3.00% 升至 3.03%，双侧检验 p = 0.004。但改版需额外承担每年 80 万元的设计与维护成本，0.03% 的提升预计每年仅带来 25 万元毛利。",
+      "scenario": "某电商将按钮颜色微调后做了每组 100 万次（共 200 万次）曝光的 A/B 实验，转化率从 3.00% 升至 3.07%，双侧检验 p ≈ 0.004。但改版需额外承担每年 80 万元的设计与维护成本，+0.07 个百分点的提升预计每年仅带来 25 万元毛利。",
       "question": "这项改动“统计显著”吗？应该直接上线吗？请说明判断依据。",
       "reasoningCollapsedByDefault": true,
-      "reasoning": "统计上显著（p = 0.004 < 0.05），因为 200 万样本让极小的 0.03 个百分点变化也超出了随机波动。但在业务上不应上线：效应量（+0.03%）对应的年化收益 25 万元低于 80 万元成本，属于“统计显著但经济不划算”。",
+      "reasoning": "统计上显著（p ≈ 0.004 < 0.05），因为每组 100 万的超大样本让极小的 +0.07 个百分点变化也超出了随机波动（z ≈ 2.90）。但在业务上不应上线：效应量（+0.07 个百分点）对应的年化收益 25 万元低于 80 万元成本，属于“统计显著但经济不划算”。",
       "failureCase": "若团队仅凭“p < 0.01 必须全量上线”的机械规定拍板，就会在统计显著的掩护下做出净亏损决策。"
     },
     "hasLab": true
@@ -1244,8 +1244,8 @@ export const BATCH2_RICH_CARDS = {
     "origin": {
       "angle": "现实痛点",
       "title": "专家对权重各执一词，结论究竟稳不稳",
-      "summary": "面对多个相互冲突的目标（如既要便利又要便宜），往往不存在所有维度都第一的完美方案。1896 年意大利经济学家 Vilfredo Pareto 在研究资源分配时提出“帕累托最优（Pareto Optimality）”：不存在任何其他方案能在不使至少一个目标变差的前提下改进某个目标。在保留帕累托前沿之后，如果权重本身只是估算值，就必须借助敏感性分析（Sensitivity Analysis）找出让排名翻转的临界参数点，而不是把单一权重下的名次当成绝对真理。",
-      "source": "Vilfredo Pareto (1896), Cours d'économie politique; A. Saltelli et al. (2008), Global Sensitivity Analysis: The Primer, Wiley."
+      "summary": "面对多个相互冲突的目标（如既要便利又要便宜），往往不存在所有维度都第一的完美方案。20 世纪初意大利经济学家 Vilfredo Pareto 在《政治经济学手册》（1906）中系统阐述了“帕累托最优（Pareto Optimality）”：不存在任何其他方案能在不使至少一个目标变差的前提下改进某个目标。在保留帕累托前沿之后，如果权重本身只是估算值，就必须借助敏感性分析（Sensitivity Analysis）找出让排名翻转的临界参数点，而不是把单一权重下的名次当成绝对真理。",
+      "source": "Vilfredo Pareto (1906), Manuale di economia politica; E. Triantaphyllou & A. Sánchez (1997), Decision Sciences, 28(1), 151–194; A. Saltelli et al. (2008), Global Sensitivity Analysis: The Primer, Wiley."
     },
     "formula": "S_A(w) = w\\,a_1 + (1-w)\\,a_2, \\qquad S_B(w) = w\\,b_1 + (1-w)\\,b_2, \\qquad w^* = \\frac{b_2 - a_2}{(a_1 - b_1) + (b_2 - a_2)}",
     "symbols": [
@@ -1325,7 +1325,7 @@ export const BATCH2_RICH_CARDS = {
       "angle": "数学史与名称由来",
       "title": "从胶合板厂排产到单纯形法与对偶定理",
       "summary": "1939 年苏联数学家 Leonid Kantorovich 为解决列宁格勒胶合板工厂的机台最优排产问题，首次建立了线性规划模型并提出解乘子（即后来的影子价格）；1947 年美国数学家 George Dantzig 在空军后勤调度项目中独立提出高效的单纯形法（Simplex Method），John von Neumann 随即指出其背后的对偶定理。“规划（Programming）”一词源于军方“制定日程计划（program）”，而非写计算机程序。Kantorovich 与 Tjalling Koopmans 因资源最优配置理论获 1975 年诺贝尔经济学奖。",
-      "source": "L. V. Kantorovich (1939), Mathematical Methods of Organizing and Planning Production; G. B. Dantzig (1947/1963), Linear Programming and Extensions, Princeton University Press."
+      "source": "L. V. Kantorovich (1939), Mathematical Methods of Organizing and Planning Production; G. B. Dantzig (1963), Linear Programming and Extensions, Princeton University Press (simplex method formulated 1947)."
     },
     "formula": "\\max_{x \\in \\mathbb{R}^n} \\; c^\\top x \\quad \\text{s.t.}\\;\\; A x \\le b,\\;\\; x \\ge 0 \\qquad \\Longleftrightarrow \\qquad \\min_{y \\in \\mathbb{R}^m} \\; b^\\top y \\quad \\text{s.t.}\\;\\; A^\\top y \\ge c,\\;\\; y \\ge 0",
     "symbols": [
@@ -1615,8 +1615,8 @@ export const BATCH2_RICH_CARDS = {
     },
     "coreCase": {
       "title": "应急供电柴油储备：名义最优、随机规划与稳健优化对比",
-      "scenario": "教学模拟：某医院需提前储备柴油应对台风停电。历史均值耗油 100 吨，但台风等级不同实际耗油在 [80, 140] 吨波动。提前采购 5000 元/吨，台风中缺油紧急调运 25000 元/吨（5 倍代价），余油可留作次年常规消耗（几乎无损）。",
-      "slice": "名义均值模型只囤 100 吨（采购 50 万），一旦遇强台风耗油 135 吨，紧急调运 35 吨需花 87.5 万，总计 137.5 万且面临断电风险；两阶段随机规划权衡 5:1 错配代价后囤 128 吨，期望总成本最低；稳健优化（取最坏上限 140 吨）采购 70 万，比名义方案多花 20 万“稳健代价”，但换来全区间零断电保障。",
+      "scenario": "教学模拟：某医院需提前储备专标应急柴油应对单次台风停电，实际耗油在 [80, 140] 吨近似均匀波动（均值 110 吨）。提前采购 5000 元/吨，到期未用完按残值为 0 报废（每多囤 1 吨净损 5000 元）；台风中缺油紧急调运 25000 元/吨（每少囤 1 吨净多花 20000 元，缺货与多囤的净错配代价比为 4:1）。",
+      "slice": "名义均值模型按均值囤 110 吨（采购 55 万），一旦遇强台风耗油 135 吨，紧急调运 25 吨需花 62.5 万，总计 117.5 万且面临断电风险；两阶段随机规划权衡 4:1 净错配代价（报童临界分位 4/(4+1) = 0.80）后囤 80 + 0.80×60 = 128 吨，期望总成本最低；稳健优化（取最坏上限 140 吨）采购 70 万，比名义方案多花 15 万“稳健代价”，换来全区间零断电保障。",
       "takeaway": "选确定性、随机规划还是稳健优化，本质上是在“日常省钱”与“极端不断链”之间显式定价；汇报时应画出保守度 Γ 与目标成本的权衡曲线供决策者拍板。"
     },
     "pitfalls": [

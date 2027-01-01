@@ -224,7 +224,7 @@ export const RICH_CARDS_OPT_SIM = {
     },
     "coreCase": {
       "title": "为何“设备合格率”只拿到 2% 权重，而“外观评分”拿到 48%？",
-      "setup": "对 12 家供应商做综合评价：所有入围供应商的“设备合格率”都在 98.5%–99.2% 之间，信息熵 e ≈ 0.999；而“外包装美观度”从 40 分到 95 分参差不齐，信息熵明显偏低。套用熵权法后，最关键的合格率几乎归零，次要的外包装反而成了决定排名的头号指标。",
+      "setup": "对 12 家供应商做综合评价：所有入围供应商的“设备合格率”都在 98.5%–99.2% 之间，按原值比例（或固定 [0,100] 标尺）归一化后信息熵 e ≈ 0.999；而“外包装美观度”从 40 分到 95 分参差不齐，信息熵明显偏低。套用熵权法后，最关键的合格率几乎归零，次要的外包装反而成了决定排名的头号指标。",
       "takeaway": "熵权法测的是“数据里的区分度”，不是“业务上的重要性”。使用时必须先做异常值检查与平移灵敏度核对，并明确说明是否采用主客观组合赋权。",
       "caseKind": "teaching-example"
     },
@@ -382,7 +382,7 @@ export const RICH_CARDS_OPT_SIM = {
     },
     "coreCase": {
       "title": "同一约束下，凸目标“一锤定音”与非凸目标“多起点落入不同谷底”",
-      "setup": "在总预算 x_1 + x_2 ≤ 10、x_1, x_2 ≥ 0 下分配两项投放预算。若总损耗为凸函数 f(x) = (x_1 − 4)^2 + 2(x_2 − 3)^2（Hessian 对角元恒正），从任意初值出发，内点法都收敛到唯一全局最优 (4, 3) 且预算约束未紧绷（λ = 0）；若因阶梯折扣出现非凸项 −3 cos(x_1)，从 (1, 1) 与 (7, 1) 出发的局部梯度法会分别停在目标值相差超过 20% 的两个不同局部谷底。",
+      "setup": "在总预算 x_1 + x_2 ≤ 10、x_1, x_2 ≥ 0 下分配两项投放预算。若总损耗为凸函数 f(x) = (x_1 − 4)^2 + 2(x_2 − 3)^2（Hessian 为对角阵 diag(2, 4)，特征值恒正），从任意初值出发，内点法都收敛到唯一全局最优 (4, 3) 且预算约束未紧绷（λ = 0）；若因阶梯折扣出现非凸项 −3 cos(2x_1) + 5，从 (1, 1) 与 (7, 1) 出发的局部梯度法会分别落入 (3.27, 3)（目标值约 2.63）与 (5.93, 3)（目标值约 6.44）两个不同局部谷底。",
       "takeaway": "动手调求解器前先花两分钟判别凸性：确认为凸问题，即可安心追求全局唯一解；若为非凸问题，必须采用多初值重启、变量缩放与约束残差核验，并如实报告为“当前最优可行解”。",
       "caseKind": "teaching-simulation"
     },
@@ -396,7 +396,7 @@ export const RICH_CARDS_OPT_SIM = {
       "optional": true,
       "defaultCollapsed": true,
       "outcomeKind": "failure",
-      "prompt": "（选做·可跳过）对非凸目标 f(x) = (x_1 − 4)^2 + 2(x_2 − 3)^2 − 3 cos(x_1) 找到一个满足一阶 KKT 条件的点 x* 后，能否据此断定 x* 是全局最优解？",
+      "prompt": "（选做·可跳过）对非凸目标 f(x) = (x_1 − 4)^2 + 2(x_2 − 3)^2 − 3 cos(2x_1) + 5 找到一个满足一阶 KKT 条件的点 x* 后，能否据此断定 x* 是全局最优解？",
       "reasoning": "不能。对非凸问题，KKT 条件仅是一阶必要条件而非全局充分条件，满足 KKT 的点可能是局部极小值、鞍点甚至局部极大值；必须做多初值重启并核查二阶条件与目标值对比，不能宣称全局最优。"
     }
   },
@@ -405,9 +405,9 @@ export const RICH_CARDS_OPT_SIM = {
     "depth": "medium",
     "entryAngle": "history",
     "origin": {
-      "title": "咖啡馆二十分钟写就的 3 页经典论文",
+      "title": "咖啡馆二十分钟构思出的 3 页经典论文",
       "body": "1956 年，荷兰计算机科学家 Edsger W. Dijkstra 为了向公众演示新计算机 ARMAC 的能力，在阿姆斯特丹一家咖啡馆与未婚妻喝咖啡的约 20 分钟内，构想出求荷兰城市间最短路线的算法，并于 1959 年发表在《Numerische Mathematik》（全文仅 3 页，题为《A Note on Two Problems in Connexion with Graphs》）。几乎同期，L. R. Ford Jr. 与 D. R. Fulkerson（1956）建立最大流—最小割定理，奠定了网络优化“路—流—费”三大支柱。",
-      "source": "Edsger W. Dijkstra (1959), \"A Note on Two Problems in Connexion with Graphs\", Numerische Mathematik, Vol. 1, pp. 269–271; L. R. Ford Jr. & D. R. Fulkerson (1956), Canadian Journal of Mathematics."
+      "source": "Edsger W. Dijkstra (1959), \"A Note on Two Problems in Connexion with Graphs\", Numerische Mathematik, Vol. 1, pp. 269–271; L. R. Ford Jr. & D. R. Fulkerson (1956), \"Maximal Flow Through a Network\", Canadian Journal of Mathematics, Vol. 8, pp. 399–404."
     },
     "formula": {
       "expr": "\\text{最短路: } d(v) = \\min_{(u,v)\\in E}\\{d(u)+c_{uv}\\};\\quad \\text{流守恒: } \\sum_{v} f_{uv} - \\sum_{v} f_{vu} = b_u,\\; 0 \\le f_{uv} \\le u_{uv}",
@@ -857,7 +857,7 @@ export const RICH_CARDS_OPT_SIM = {
       "defaultCollapsed": true,
       "outcomeKind": "worse",
       "prompt": "（选做·可跳过）在工程成本蒙特卡洛模拟中，发现超预算概率的 95% 误差带过宽，于是有人把模拟次数从 N = 10,000 增加到 N = 1,000,000，却依然保留了“两项成本相互独立”的错误假设。结果的可信度提高了吗？",
-      "reasoning": "没有提高，反而给出了一个“极高精度但方向错误”的误导结果（决策风险变差）。把 N 扩大 100 倍只能把随机抽样标准误缩小 10 倍，无法消除忽略 r = 0.7 正相关带来的模型设定偏差（真实超预算概率 14.6% 仍被死死低估在 7.8%）。"
+      "reasoning": "没有提高，反而给出了一个“极高精度但方向错误”的误导结果（决策风险变差）。把 N 扩大 100 倍只能把随机抽样标准误缩小 10 倍，无法消除忽略变量相关性带来的模型设定偏差（例如在主案例抗力-荷载情景中，当真实相关系数为 r = −0.50 时，实际失效率 14.73% 仍会被独立假设低估在 10.02%）。"
     }
   },
   "queuing-theory": {
@@ -935,8 +935,8 @@ export const RICH_CARDS_OPT_SIM = {
       "optional": true,
       "defaultCollapsed": true,
       "outcomeKind": "undefined",
-      "prompt": "（选做·可跳过）食堂单窗口打饭速率仍为 μ = 1.0 人/分钟，午高峰突增至每分钟来 λ = 1.05 人（ρ = 1.05）。此时把 ρ = 1.05 代入 M/M/1 稳态公式 W_q = ρ / [μ(1 − ρ)] 会算出什么？",
-      "reasoning": "会算出荒谬的负数 −21 分钟——实际上当 ρ ≥ 1 时稳态根本不存在，该公式未定义！此时到达速率持续超过服务速率，队列会随时间线性无限增长，必须改用瞬态/有限时段排队分析或立即增开窗口使 ρ < 1。"
+      "prompt": "（选做·可跳过）沿用主案例中单通道速率 μ = 20 人/分，若午高峰短时突增至 λ = 21 人/分（ρ = 1.05）。此时把 ρ = 1.05 代入 M/M/1 稳态公式 W_q = ρ / [μ(1 − ρ)] 会算出什么？",
+      "reasoning": "会算出荒谬的负数 −1.05 分钟——实际上当 ρ ≥ 1 时稳态根本不存在，该公式未定义！此时到达速率持续超过服务速率，队列会随时间线性无限增长，必须改用瞬态/有限时段排队分析或立即增开通道使 ρ < 1。"
     }
   }
 }

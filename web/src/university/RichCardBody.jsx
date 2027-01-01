@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import katex from 'katex'
 import { CARD_BY_ID } from './catalog.js'
+import { CausalPrologue } from './CausalPrologue.jsx'
 import './rich-cards.css'
 
 function toList(value) {
@@ -181,6 +182,37 @@ export function normalizeRichCard(rich) {
   return out
 }
 
+const ENTRY_ANGLE_LABELS = {
+  counterexample: '反直觉反例切入',
+  problem: '现实问题驱动',
+  painpoint: '现实痛点驱动',
+  definition: '直接定义速查',
+  history: '数学史 / 名称由来',
+  nature: '自然与物理启发',
+}
+
+const DEPTH_LABELS = {
+  light: '轻量速查',
+  medium: '基础理解',
+  deep: '深度探索',
+}
+
+export function getSectionOrder(entryAngle) {
+  switch (entryAngle) {
+    case 'counterexample':
+      return ['case', 'formula', 'boundaries', 'pitfalls', 'origin', 'judgment', 'practice']
+    case 'problem':
+    case 'painpoint':
+      return ['judgment', 'case', 'formula', 'boundaries', 'pitfalls', 'origin', 'practice']
+    case 'definition':
+      return ['formula', 'case', 'boundaries', 'pitfalls', 'origin', 'judgment', 'practice']
+    case 'history':
+    case 'nature':
+    default:
+      return ['origin', 'formula', 'case', 'boundaries', 'pitfalls', 'judgment', 'practice']
+  }
+}
+
 export function RichCardBody({
   card,
   rich: rawRich,
@@ -198,6 +230,10 @@ export function RichCardBody({
   )
 
   if (!rich) return null
+
+  const depth = DEPTH_LABELS[rich.depth] ? rich.depth : 'medium'
+  const entryAngle = ENTRY_ANGLE_LABELS[rich.entryAngle] ? rich.entryAngle : 'history'
+  const isLight = depth === 'light'
 
   const originObj = rich.origin
   const symbols = rich.symbols
@@ -222,172 +258,209 @@ export function RichCardBody({
           .map(([key, value]) => ({ decision: '选择方法：', evidence: '核对证据：' }[key] || '') + value)
       : []
 
-  return (
-    <div className="u-rich-body" data-rich-card={card.id}>
-      {originObj && (originObj.summary || originObj.title) && (
-        <section className="u-rich-section u-rich-origin" id="rich-origin" aria-label="概念来源与直觉切入">
+  const sections = {
+    origin: originObj && (originObj.summary || originObj.title) ? (
+      isLight ? (
+        <details key="origin" className="u-rich-fold u-rich-origin-fold" id="rich-origin">
+          <summary>
+            <span>延伸背景 · {originObj.title || '来源与出处'}</span>
+            <span className="u-rich-pill subtle">按需展开</span>
+          </summary>
+          <div className="u-rich-fold-body">
+            {originObj.summary && <p className="u-rich-lead">{formatMathProse(originObj.summary)}</p>}
+            {originObj.source && <p className="u-rich-cite">史源 / 出处：{originObj.source}</p>}
+          </div>
+        </details>
+      ) : (
+        <section key="origin" className="u-rich-section u-rich-origin" id="rich-origin" aria-label="概念来源与直觉切入">
           <div className="u-rich-section-head">
             <h3>来源与直觉</h3>
             {originObj.angle && <span className="u-rich-pill">{originObj.angle}</span>}
           </div>
           {originObj.title && <h4 className="u-rich-origin-title">{originObj.title}</h4>}
-          {originObj.summary && <p className="u-rich-lead">{originObj.summary}</p>}
+          {originObj.summary && <p className="u-rich-lead">{formatMathProse(originObj.summary)}</p>}
           {originObj.source && <p className="u-rich-cite">史源 / 出处：{originObj.source}</p>}
         </section>
-      )}
+      )
+    ) : null,
 
-      {(formulaHtml || symbols.length > 0 || premises.length > 0) && (
-        <section
-          className="u-rich-section u-rich-formula-block u-principle"
-          id="rich-formula"
-          tabIndex={-1}
-          aria-label="核心公式与符号尺度约定"
-        >
-          <div className="u-rich-section-head">
-            <h3>核心表达、符号量纲与参数前提</h3>
-            <span className="u-rich-pill subtle">关键前提外显</span>
+    formula: (formulaHtml || symbols.length > 0 || premises.length > 0) ? (
+      <section
+        key="formula"
+        className="u-rich-section u-rich-formula-block u-principle"
+        id="rich-formula"
+        tabIndex={-1}
+        aria-label="核心公式与符号尺度约定"
+      >
+        <div className="u-rich-section-head">
+          <h3>核心表达、符号量纲与参数前提</h3>
+          <span className="u-rich-pill subtle">关键前提外显</span>
+        </div>
+        {formulaHtml && (
+          <div
+            className={'u-equation u-rich-equation' + (premises.length > 0 ? ' has-premises' : '')}
+            dangerouslySetInnerHTML={{ __html: formulaHtml }}
+          />
+        )}
+        {premises.length > 0 && (
+          <div className="u-rich-premises" role="note" aria-label="核心公式使用前提">
+            <strong>显式使用前提：</strong>
+            <ul>
+              {premises.map((p, idx) => (
+                <li key={idx}>{formatMathProse(p)}</li>
+              ))}
+            </ul>
           </div>
-          {formulaHtml && (
-<div
-              className={"u-equation u-rich-equation" + (premises.length > 0 ? " has-premises" : "")}
-              dangerouslySetInnerHTML={{ __html: formulaHtml }}
-            />
-          )}
-          {premises.length > 0 && (
-            <div className="u-rich-premises" role="note" aria-label="核心公式使用前提">
-              <strong>显式使用前提：</strong>
+        )}
+        {symbols.length > 0 && (
+          <div className="u-rich-table-wrap">
+            <table className="u-rich-symbols-table">
+              <thead>
+                <tr>
+                  <th scope="col">符号</th>
+                  <th scope="col">含义</th>
+                  <th scope="col">量纲、参数尺度与前提</th>
+                </tr>
+              </thead>
+              <tbody>
+                {symbols.map((row, idx) => {
+                  const symHtml = renderSymbolCell(row)
+                  const scaleParts = [row.unit, row.scale, row.premise].filter(Boolean)
+                  return (
+                    <tr key={String(row.sym) + '-' + idx}>
+                      <td className="u-rich-sym-cell">
+                        {symHtml ? (
+                          <span dangerouslySetInnerHTML={{ __html: symHtml }} />
+                        ) : (
+                          <code>{row.sym}</code>
+                        )}
+                      </td>
+                      <td>{formatMathProse(row.meaning)}</td>
+                      <td className="u-rich-scale-cell">
+                        {scaleParts.length > 0 ? formatMathProse(scaleParts.join(' · ')) : '—'}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    ) : null,
+
+    case: coreCaseObj && (coreCaseObj.scenario || coreCaseObj.slice) ? (
+      <section key="case" className="u-rich-section u-rich-case u-example" id="rich-case" aria-label="核心案例切片">
+        <div className="u-rich-section-head">
+          <h3>{coreCaseObj.title || '核心案例 · 30 秒直觉切片'}</h3>
+          {caseKindLabel && <span className="u-rich-pill subtle u-rich-case-kind">{caseKindLabel}</span>}
+          {hasLab && <span className="u-rich-pill">与建模实验室同源</span>}
+        </div>
+        {coreCaseObj.scenario && <p>{formatMathProse(coreCaseObj.scenario)}</p>}
+        {coreCaseObj.slice && <p className="u-rich-case-slice">{formatMathProse(coreCaseObj.slice)}</p>}
+        {coreCaseObj.failureCase && (
+          <p className="u-rich-case-failure">
+            <strong>反例与失效情形：</strong>
+            {formatMathProse(coreCaseObj.failureCase)}
+          </p>
+        )}
+        {coreCaseObj.takeaway && (
+          <p className="u-rich-case-takeaway">
+            <strong>关键观察：</strong>
+            {formatMathProse(coreCaseObj.takeaway)}
+          </p>
+        )}
+      </section>
+    ) : null,
+
+    boundaries: (useWhenList.length > 0 || avoidWhenList.length > 0 || compareList.length > 0) ? (
+      <section
+        key="boundaries"
+        className="u-rich-section u-rich-boundaries"
+        id="rich-boundaries"
+        tabIndex={-1}
+        aria-label="选型边界与相近方法辨析"
+      >
+        <h3>选型边界</h3>
+        <div className="u-rich-boundary-grid">
+          {useWhenList.length > 0 && (
+            <div className="u-rich-boundary-card is-use">
+              <h4>何时该用</h4>
               <ul>
-                {premises.map((p, idx) => (
-                  <li key={idx}>{formatMathProse(p)}</li>
+                {useWhenList.map((item, i) => (
+                  <li key={i}>{formatMathProse(item)}</li>
                 ))}
               </ul>
             </div>
           )}
-          {symbols.length > 0 && (
-            <div className="u-rich-table-wrap">
-              <table className="u-rich-symbols-table">
-                <thead>
-                  <tr>
-                    <th scope="col">符号</th>
-                    <th scope="col">含义</th>
-                    <th scope="col">量纲、参数尺度与前提</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {symbols.map((row, idx) => {
-                    const symHtml = renderSymbolCell(row)
-                    const scaleParts = [row.unit, row.scale, row.premise].filter(Boolean)
-                    return (
-                      <tr key={String(row.sym) + '-' + idx}>
-                        <td className="u-rich-sym-cell">
-                          {symHtml ? (
-                            <span dangerouslySetInnerHTML={{ __html: symHtml }} />
-                          ) : (
-                            <code>{row.sym}</code>
-                          )}
-                        </td>
-                        <td>{formatMathProse(row.meaning)}</td>
-                        <td className="u-rich-scale-cell">
-                          {scaleParts.length > 0 ? formatMathProse(scaleParts.join(' · ')) : '—'}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+          {avoidWhenList.length > 0 && (
+            <div className="u-rich-boundary-card is-avoid">
+              <h4>何时不该用</h4>
+              <ul>
+                {avoidWhenList.map((item, i) => (
+                  <li key={i}>{formatMathProse(item)}</li>
+                ))}
+              </ul>
             </div>
           )}
-        </section>
-      )}
+        </div>
 
-      {coreCaseObj && (coreCaseObj.scenario || coreCaseObj.slice) && (
-        <section className="u-rich-section u-rich-case u-example" id="rich-case" aria-label="核心案例切片">
-          <div className="u-rich-section-head">
-            <h3>{coreCaseObj.title || '核心案例 · 30 秒直觉切片'}</h3>
-            {caseKindLabel && <span className="u-rich-pill subtle u-rich-case-kind">{caseKindLabel}</span>}
-            {hasLab && <span className="u-rich-pill">与建模实验室同源</span>}
-          </div>
-          {coreCaseObj.scenario && <p>{formatMathProse(coreCaseObj.scenario)}</p>}
-          {coreCaseObj.slice && <p className="u-rich-case-slice">{formatMathProse(coreCaseObj.slice)}</p>}
-          {coreCaseObj.failureCase && (
-            <p className="u-rich-case-failure">
-              <strong>反例与失效情形：</strong>
-              {formatMathProse(coreCaseObj.failureCase)}
-            </p>
-          )}
-          {coreCaseObj.takeaway && (
-            <p className="u-rich-case-takeaway">
-              <strong>关键观察：</strong>
-              {formatMathProse(coreCaseObj.takeaway)}
-            </p>
-          )}
-        </section>
-      )}
-
-      {(useWhenList.length > 0 || avoidWhenList.length > 0 || compareList.length > 0) && (
-        <section
-          className="u-rich-section u-rich-boundaries"
-          id="rich-boundaries"
-          tabIndex={-1}
-          aria-label="选型边界与相近方法辨析"
-        >
-          <h3>选型边界</h3>
-          <div className="u-rich-boundary-grid">
-            {useWhenList.length > 0 && (
-              <div className="u-rich-boundary-card is-use">
-                <h4>何时该用</h4>
-                <ul>
-                  {useWhenList.map((item, i) => (
-                    <li key={i}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {avoidWhenList.length > 0 && (
-              <div className="u-rich-boundary-card is-avoid">
-                <h4>何时不该用</h4>
-                <ul>
-                  {avoidWhenList.map((item, i) => (
-                    <li key={i}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-
-          {compareList.length > 0 && (
-            <div className="u-rich-compare">
-              <h4>相近方法边界（点击可原位跳转对照）</h4>
-              <div className="u-rich-compare-list">
-                {compareList.map((item, idx) => {
-                  const targetCard = item.id ? CARD_BY_ID.get(item.id) : null
-                  const label = item.title || targetCard?.title || item.id || '相近方法'
-                  return (
-                    <div key={String(item.id || label) + '-' + idx} className="u-rich-compare-row">
-                      {targetCard && visit ? (
-                        <button
-                          type="button"
-                          className="u-rich-sibling-chip"
-                          onClick={(ev) => visit(targetCard.id, ev.currentTarget)}
-                        >
-                          <span>{label}</span>
-                          <span aria-hidden="true">↗</span>
-                        </button>
-                      ) : (
-                        <span className="u-rich-sibling-static">{label}</span>
-                      )}
-                      <span className="u-rich-compare-diff">{item.diff}</span>
-                    </div>
-                  )
-                })}
-              </div>
+        {compareList.length > 0 && (
+          <div className="u-rich-compare">
+            <h4>相近方法边界（点击可原位跳转对照）</h4>
+            <div className="u-rich-compare-list">
+              {compareList.map((item, idx) => {
+                const targetCard = item.id ? CARD_BY_ID.get(item.id) : null
+                const label = item.title || targetCard?.title || item.id || '相近方法'
+                return (
+                  <div key={String(item.id || label) + '-' + idx} className="u-rich-compare-row">
+                    {targetCard && visit ? (
+                      <button
+                        type="button"
+                        className="u-rich-sibling-chip"
+                        onClick={(ev) => visit(targetCard.id, ev.currentTarget)}
+                      >
+                        <span>{label}</span>
+                        <span aria-hidden="true">↗</span>
+                      </button>
+                    ) : (
+                      <span className="u-rich-sibling-static">{label}</span>
+                    )}
+                    <span className="u-rich-compare-diff">{formatMathProse(item.diff)}</span>
+                  </div>
+                )
+              })}
             </div>
-          )}
-        </section>
-      )}
+          </div>
+        )}
+      </section>
+    ) : null,
 
-      {pitfalls.length > 0 && (
+    pitfalls: pitfalls.length > 0 ? (
+      isLight ? (
+        <details key="pitfalls" className="u-rich-fold u-rich-pitfalls-fold" id="rich-pitfalls">
+          <summary>
+            <span>常见误区与核查清单（{pitfalls.length} 条）</span>
+            <span className="u-rich-pill subtle">按需展开</span>
+          </summary>
+          <div className="u-rich-fold-body">
+            <ol className="u-rich-pitfall-list">
+              {pitfalls.map((item, idx) => {
+                const title = typeof item === 'string' ? item : item.title
+                const detail = typeof item === 'string' ? '' : item.detail
+                return (
+                  <li key={idx}>
+                    <strong>{formatMathProse(title)}</strong>
+                    {detail && <span> — {formatMathProse(detail)}</span>}
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
+        </details>
+      ) : (
         <section
+          key="pitfalls"
           className="u-rich-section u-rich-pitfalls"
           id="rich-pitfalls"
           tabIndex={-1}
@@ -407,61 +480,83 @@ export function RichCardBody({
             })}
           </ol>
         </section>
-      )}
+      )
+    ) : null,
 
-      {judgmentGoals.length > 0 && (
-        <section className="u-rich-section u-rich-judgment" aria-label="判断要点">
-          <div className="u-rich-section-head"><h3>判断要点</h3></div>
-          {judgmentGoals.map((goal, idx) => <p key={idx}>{goal}</p>)}
-        </section>
-      )}
+    judgment: judgmentGoals.length > 0 ? (
+      <section key="judgment" className="u-rich-section u-rich-judgment" aria-label="判断要点">
+        <div className="u-rich-section-head"><h3>核心判断与核对证据</h3></div>
+        {judgmentGoals.map((goal, idx) => <p key={idx}>{formatMathProse(goal)}</p>)}
+      </section>
+    ) : null,
 
-      {practiceData && (
-        <section
-          className={'u-rich-section u-rich-practice u-case' + (practiceSkipped ? ' is-skipped' : '')}
-          id="rich-practice"
-          aria-label="换情境练习（可跳过）"
-        >
-          <div className="u-rich-section-head">
-            <div className="u-rich-practice-meta">
-              <h3>换情境练习（可跳过）</h3>
-              <span className="u-rich-pill subtle">可跳过 · 不强制打分</span>
-            </div>
-            <button
-              type="button"
-              className="u-rich-skip-btn"
-              aria-expanded={!practiceSkipped}
-              onClick={() => setPracticeSkipped((v) => !v)}
-            >
-              {practiceSkipped ? '展开练习' : '跳过此练习'}
-            </button>
+    practice: practiceData ? (
+      <section
+        key="practice"
+        className={'u-rich-section u-rich-practice u-case' + (practiceSkipped ? ' is-skipped' : '')}
+        id="rich-practice"
+        aria-label="换情境练习（可跳过）"
+      >
+        <div className="u-rich-section-head">
+          <div className="u-rich-practice-meta">
+            <h3>换情境练习（可跳过）</h3>
+            <span className="u-rich-pill subtle">可跳过 · 不强制打分</span>
           </div>
-          {practiceSkipped ? (
-            <p className="u-rich-skip-note">已跳过本节换情境练习，随时可重新展开或直接进入实验/下一张卡片。</p>
-          ) : (
-            <>
-              {typeof practiceData.title === 'string' && practiceData.title && <h4>{practiceData.title}</h4>}
-              {practiceData.scenario && practiceData.scenario !== practiceData.prompt && (
-                <p className="u-rich-practice-scenario">{practiceData.scenario}</p>
-              )}
-              <h4>{practiceData.prompt}</h4>
-              {practiceData.question && practiceData.question !== practiceData.prompt && <p>{practiceData.question}</p>}
-              {(practiceData.reasoning || practiceData.failureCase) && (
-                <details className="u-rich-practice-details">
-                  <summary>查看参考推理（默认折叠，按需核对）</summary>
-                  {practiceData.outcomeKind && (
-                    <p><strong>情境结果：</strong>{Object.prototype.hasOwnProperty.call(OUTCOME_KIND_LABELS, practiceData.outcomeKind) ? OUTCOME_KIND_LABELS[practiceData.outcomeKind] : String(practiceData.outcomeKind)}</p>
-                  )}
-                  <p>{practiceData.reasoning}</p>
-                  {practiceData.failureCase && (
-                    <p><strong>失败或不适用情形：</strong>{practiceData.failureCase}</p>
-                  )}
-                </details>
-              )}
-            </>
-          )}
-        </section>
-      )}
+          <button
+            type="button"
+            className="u-rich-skip-btn"
+            aria-expanded={!practiceSkipped}
+            onClick={() => setPracticeSkipped((v) => !v)}
+          >
+            {practiceSkipped ? '展开练习' : '跳过此练习'}
+          </button>
+        </div>
+        {practiceSkipped ? (
+          <p className="u-rich-skip-note">已跳过本节换情境练习，随时可重新展开或直接进入实验/下一张卡片。</p>
+        ) : (
+          <>
+            {typeof practiceData.title === 'string' && practiceData.title && <h4>{formatMathProse(practiceData.title)}</h4>}
+            {practiceData.scenario && practiceData.scenario !== practiceData.prompt && (
+              <p className="u-rich-practice-scenario">{formatMathProse(practiceData.scenario)}</p>
+            )}
+            <h4>{formatMathProse(practiceData.prompt)}</h4>
+            {practiceData.question && practiceData.question !== practiceData.prompt && <p>{formatMathProse(practiceData.question)}</p>}
+            {(practiceData.reasoning || practiceData.failureCase) && (
+              <details className="u-rich-practice-details">
+                <summary>查看参考推理（默认折叠，按需核对）</summary>
+                {practiceData.outcomeKind && (
+                  <p><strong>情境结果：</strong>{Object.prototype.hasOwnProperty.call(OUTCOME_KIND_LABELS, practiceData.outcomeKind) ? OUTCOME_KIND_LABELS[practiceData.outcomeKind] : String(practiceData.outcomeKind)}</p>
+                )}
+                <p>{formatMathProse(practiceData.reasoning)}</p>
+                {practiceData.failureCase && (
+                  <p><strong>失败或不适用情形：</strong>{formatMathProse(practiceData.failureCase)}</p>
+                )}
+              </details>
+            )}
+          </>
+        )}
+      </section>
+    ) : null,
+  }
+
+  const orderedKeys = getSectionOrder(entryAngle)
+
+  return (
+    <div
+      className={'u-rich-body is-depth-' + depth + ' is-angle-' + entryAngle}
+      data-rich-card={card.id}
+      data-card-depth={depth}
+      data-entry-angle={entryAngle}
+    >
+      <div className="u-rich-3d-bar" aria-label="卡片阅读形态">
+        <span className="u-rich-pill">{DEPTH_LABELS[depth]}</span>
+        <span className="u-rich-pill subtle">{ENTRY_ANGLE_LABELS[entryAngle]}</span>
+        {isLight && <span className="u-rich-3d-hint">精简速查视图 · 史源与核查清单已折叠，可按需展开</span>}
+      </div>
+
+      <CausalPrologue cardId={card.id} onEnterLab={hasLab ? onEnterLab : undefined} />
+
+      {orderedKeys.map((key) => sections[key])}
 
       {hasLab && onEnterLab && (
         <section className="u-rich-lab-cta" aria-label="进入建模实验室">

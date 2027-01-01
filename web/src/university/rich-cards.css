@@ -510,3 +510,215 @@
   border-color: var(--u-teal);
   color: #ffffff;
 }
+
+/* 三维自由度阅读形态条 + 轻量卡可折叠块 + 先遇局限因果引入（CausalPrologue） */
+.u-rich-3d-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.u-rich-3d-hint {
+  font-size: 12.5px;
+  color: color-mix(in srgb, var(--u-ink) 70%, transparent);
+}
+
+.u-rich-body.is-depth-light {
+  gap: 14px;
+}
+
+.u-rich-fold {
+  border: 1px solid var(--u-rule);
+  border-radius: 10px;
+  background: var(--u-paper);
+  overflow: hidden;
+  scroll-margin-block-start: 92px;
+}
+
+.u-rich-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--u-ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.u-rich-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.u-rich-fold[open] > summary {
+  border-bottom: 1px solid var(--u-rule);
+  background: var(--u-bench-bg);
+}
+
+.u-rich-fold-body {
+  padding: 12px 14px;
+}
+
+.u-prologue {
+  border: 1px solid color-mix(in srgb, var(--u-teal) 36%, var(--u-rule));
+  background: color-mix(in srgb, var(--u-teal) 5%, var(--u-paper));
+}
+
+.u-prologue-body {
+  display: grid;
+  gap: 12px;
+}
+
+.u-prologue-setup {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--u-ink);
+}
+
+.u-prologue-setup code,
+.u-prologue-step2 code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--u-wash);
+  color: var(--u-teal);
+}
+
+.u-prologue-options {
+  display: grid;
+  gap: 8px;
+}
+
+.u-studio button.u-prologue-opt {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 9px 13px;
+  border-radius: 9px;
+  border: 1px solid var(--u-rule-strong);
+  background: var(--u-paper);
+  color: var(--u-ink);
+  font-size: 13.5px;
+  line-height: 1.45;
+  height: auto;
+}
+
+.u-studio button.u-prologue-opt.is-picked {
+  border-color: var(--u-teal);
+  background: var(--u-wash-strong);
+  color: var(--u-teal);
+  font-weight: 600;
+}
+
+.u-prologue-dp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .u-prologue-dp-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.u-studio button.u-prologue-dp-item {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--u-rule-strong);
+  background: var(--u-paper);
+  color: var(--u-ink);
+  height: auto;
+}
+
+.u-studio button.u-prologue-dp-item.is-picked {
+  border-color: var(--u-teal);
+  background: var(--u-wash-strong);
+}
+
+.u-prologue-dp-item strong {
+  font-size: 14px;
+  color: var(--u-ink);
+}
+
+.u-prologue-dp-item span {
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.u-prologue-dp-item small {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--u-ink) 70%, transparent);
+}
+
+.u-prologue-reveal {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--u-paper);
+  border: 1px solid var(--u-rule);
+}
+
+.u-prologue-reveal.is-warn {
+  border-color: color-mix(in srgb, var(--u-coral, #d9534f) 45%, transparent);
+  background: color-mix(in srgb, var(--u-coral, #d9534f) 7%, var(--u-paper));
+}
+
+.u-prologue-reveal.is-ok {
+  border-color: color-mix(in srgb, var(--u-teal) 45%, transparent);
+  background: color-mix(in srgb, var(--u-teal) 7%, var(--u-paper));
+}
+
+.u-prologue-reveal p {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.u-prologue-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--u-ink);
+}
+
+.u-prologue-metrics strong {
+  color: var(--u-teal);
+}
+
+.u-prologue-follow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.u-studio button.u-prologue-toggle,
+.u-studio button.u-prologue-lab-link {
+  padding: 6px 12px;
+  min-height: 34px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+.u-studio button.u-prologue-lab-link {
+  background: var(--u-teal);
+  border-color: var(--u-teal);
+  color: var(--u-on-teal);
+  font-weight: 600;
+}
+
+.u-prologue-step2 {
+  padding-top: 8px;
+  border-top: 1px dashed var(--u-rule);
+}

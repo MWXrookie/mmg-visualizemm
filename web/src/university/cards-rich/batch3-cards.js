@@ -218,7 +218,7 @@ export const RICH_CARDS_BATCH3 = {
     "origin": {
       "title": "对抗极端值绑架的「中间位置」",
       "body": "算术均值使总平方偏差最小，但也把每个数值的大小线性计入重心；1881 年弗朗西斯·高尔顿（Francis Galton）在统计实践中系统推广「中位数（median）」，指出它只依赖观测排序后的中间位置（等价于最小化绝对偏差之和 Σ|x_i − c|），在收入、房价、响应延迟等偏态场景下更能刻画「多数人的处境」。",
-      "source": "F. Galton (1881), \"Report of the Anthropometric Committee\", Report of the British Association for the Advancement of Science; OpenStax Introductory Statistics 2e."
+      "source": "F. Galton (1881/1882), in \"Report of the Anthropometric Committee\", Report of the 51st Meeting of the British Association for the Advancement of Science (York, 1881; published 1882), pp. 245–260; OpenStax, Introductory Statistics 2e."
     },
     "formula": {
       "expr": "\\tilde{x} = \\begin{cases} x_{((n+1)/2)}, & n\\text{ 为奇数} \\\\ \\dfrac{x_{(n/2)} + x_{(n/2+1)}}{2}, & n\\text{ 为偶数} \\end{cases}, \\qquad \\tilde{x} \\in \\arg\\min_{c} \\sum_{i=1}^{n} |x_i - c|",
@@ -1833,7 +1833,7 @@ export const RICH_CARDS_BATCH3 = {
     "origin": {
       "title": "从拉瓦锡质量守恒到一切系统动力学的起点",
       "body": "18 世纪安托万·拉瓦锡确立质量守恒定律后，「划定控制体边界 → 追踪流入、流出与内部转化」成为物理、化学、生态与管理工程建模最可靠的底层骨架。离散时间下它写作差分递推方程，时间步长趋于零时自然过渡为微分方程。",
-      "source": "J. D. Sterman (2000), Business Dynamics: Systems Thinking and Modeling for a Complex World; 北京科技大学《数学模型》."
+      "source": "Antoine-Laurent de Lavoisier (1789), Traité élémentaire de chimie; J. D. Sterman (2000), Business Dynamics: Systems Thinking and Modeling for a Complex World, Irwin/McGraw-Hill; 姜启源、谢金星、叶俊，《数学模型》（高等教育出版社）."
     },
     "formula": {
       "expr": "S_{t+1} = S_t + I_t - O_t + G_t - L_t, \\qquad \\text{稳态条件：}\\; \\Delta S_t = 0 \\iff I_t + G_t = O_t + L_t",
@@ -2048,7 +2048,7 @@ export const RICH_CARDS_BATCH3 = {
     "origin": {
       "title": "用离散网格逼近微积分的截断与噪声博弈",
       "body": "在连续函数没有初等原函数，或现实传感器只能按离散时刻采集数据时，数值积分（如牛顿-科茨公式中的梯形法与辛普森法）与有限差分（最早可追溯至泰勒与欧拉的差分演算）把微积分转化为可计算的加减乘除。但离散化天然伴随着截断误差，而在带噪观测上做数值微分还会触发高频噪声放大。",
-      "source": "R. L. Burden & J. D. Faires, Numerical Analysis; 西安电子科技大学《数值分析》."
+      "source": "R. L. Burden & J. D. Faires, Numerical Analysis; 李庆扬、王能超、易大义，《数值分析》（清华大学出版社）."
     },
     "formula": {
       "expr": "\\int_{a}^{b} f(x)\\,dx \\approx \\sum_{i=0}^{n-1} \\frac{f(x_i)+f(x_{i+1})}{2}\\,(x_{i+1}-x_i); \\qquad f'(x) \\approx \\frac{f(x+h)-f(x-h)}{2h} + O(h^2)",
@@ -2180,7 +2180,7 @@ export const RICH_CARDS_BATCH3 = {
   "discrete-events": {
     "id": "discrete-events",
     "depth": "deep",
-    "entryAngle": "nature",
+    "entryAngle": "history",
     "judgmentGoal": {
       "decision": "面对含换班、优先插队、有限缓冲队列或设备故障的复杂服务/生产系统，判断何时解析排队公式失效、应采用事件驱动的离散事件仿真（DES）。",
       "evidence": "确认系统状态是否仅在离散事件时刻（到达、开工、完工、换班）跳变，核对预热期（warm-up）截断、多随机种子置信区间与输入分布拟合。"
@@ -2188,7 +2188,7 @@ export const RICH_CARDS_BATCH3 = {
     "origin": {
       "title": "时钟为何不按「每秒嘀嗒」，而是直接跳到下一个事件",
       "body": "1960 年代初，杰弗里·戈登（Geoffrey Gordon）在 IBM 开发 GPSS 语言，基思·托彻（K. D. Tocher）在英国钢铁业提出三阶段事件调度法，确立了离散事件仿真（Discrete-Event Simulation, DES）范式：系统在两次事件之间状态毫无变化，因此无需像物理积分那样按固定微小步长推进，而是维护一条按时间排序的「未来事件表（FEL）」，让虚拟时钟直接跃迁到下一个事件点。",
-      "source": "G. Gordon (1961), \"A General Purpose Systems Simulator\", IBM Systems Journal; A. M. Law, Simulation Modeling and Analysis (5th ed.)."
+      "source": "G. Gordon (1962), \"A General Purpose Systems Simulator\", IBM Systems Journal, 1(1), 18–32 (first presented at EJCC 1961); A. M. Law (2015), Simulation Modeling and Analysis (5th ed., McGraw-Hill)."
     },
     "formula": {
       "expr": "t_{\\text{next}} = \\min_{e \\in \\mathcal{F}} t(e), \\qquad \\bar{L} = \\frac{1}{T - T_0}\\int_{T_0}^{T} L(t)\\,dt = \\frac{\\sum_{k} L_k \\Delta t_k}{T - T_0}",
