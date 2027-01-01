@@ -485,114 +485,62 @@ function BayesianLab({ onUseConclusion }) {
         </button>
       </div>
 
-      <div className="xl-inplace-bar" role="region" aria-label="就地快速调节栏">
-        <div className="xl-inplace-controls">
-          <label className="xl-inplace-item">
-            <span>就地调 p₀ <strong>{fmtPct(prior, 1)}</strong></span>
+      <div className="xl-inplace-bar" role="region" aria-label="就地参数调节栏">
+        <div className="xl-controls-grid cols-3">
+          <label className="xl-slider-card">
+            <span className="xl-slider-head">
+              <span>先验患病率 p₀</span>
+              <strong>{fmtPct(prior, 1)}</strong>
+            </span>
             <input
               type="range"
-              aria-label="就地调整先验患病率 p0"
+              aria-label="先验患病率 p0"
               min={0.001}
               max={0.5}
               step={0.001}
               value={prior}
               onChange={(ev) => updateParam('prior', Number(ev.target.value), '先验 p₀')}
             />
+            <small>每 1000 人中约 {freq.sick.toFixed(1)} 人真实患病</small>
           </label>
-          <label className="xl-inplace-item">
-            <span>就地调 FPR <strong>{fmtPct(fpr, 1)}</strong></span>
+
+          <label className="xl-slider-card">
+            <span className="xl-slider-head">
+              <span>灵敏度 TPR</span>
+              <strong>{fmtPct(tpr, 1)}</strong>
+            </span>
             <input
               type="range"
-              aria-label="就地调整假阳性率 FPR"
+              aria-label="灵敏度 TPR"
+              min={0.5}
+              max={0.999}
+              step={0.005}
+              value={tpr}
+              onChange={(ev) => updateParam('tpr', Number(ev.target.value), '灵敏度 TPR')}
+            />
+            <small>P(+|患病)：真实患病者检出阳性比例</small>
+          </label>
+
+          <label className="xl-slider-card">
+            <span className="xl-slider-head">
+              <span>假阳性率 FPR</span>
+              <strong>{fmtPct(fpr, 1)}</strong>
+            </span>
+            <input
+              type="range"
+              aria-label="假阳性率 FPR"
               min={0.001}
               max={0.3}
               step={0.001}
               value={fpr}
               onChange={(ev) => updateParam('fpr', Number(ev.target.value), '假阳性率 FPR')}
             />
+            <small>P(+|健康)：健康人群误报阳性比例</small>
           </label>
-          <div className="xl-inplace-step-mini">
-            <button
-              type="button"
-              className="xl-btn-mini"
-              disabled={clampedStep <= 0}
-              onClick={() => {
-                setPlaying(false)
-                setState((s) => ({ ...s, activeStep: Math.max(0, clampedStep - 1), lastAction: '回看至第 ' + Math.max(0, clampedStep - 1) + ' 步。' }), { recordUndo: false })
-              }}
-            >
-              ◀ 上一步
-            </button>
-            <span className="xl-step-pill">步 {clampedStep}/{events.length}</span>
-            <button
-              type="button"
-              className="xl-btn-mini"
-              disabled={clampedStep >= events.length}
-              onClick={() => {
-                setPlaying(false)
-                setState((s) => ({ ...s, activeStep: Math.min(events.length, clampedStep + 1), lastAction: '推进至第 ' + Math.min(events.length, clampedStep + 1) + ' 步。' }), { recordUndo: false })
-              }}
-            >
-              下一步 ▶
-            </button>
-          </div>
         </div>
         <div className="xl-live-feedback" role="status" aria-live="polite">
           {lastAction}
         </div>
-      </div>
-
-      <div className="xl-controls-grid cols-3">
-        <label className="xl-slider-card">
-          <span className="xl-slider-head">
-            <span>先验患病率 p₀</span>
-            <strong>{fmtPct(prior, 1)}</strong>
-          </span>
-          <input
-            type="range"
-            aria-label="先验患病率 p0"
-            min={0.001}
-            max={0.5}
-            step={0.001}
-            value={prior}
-            onChange={(ev) => updateParam('prior', Number(ev.target.value), '先验 p₀')}
-          />
-          <small>每 1000 人中约 {freq.sick.toFixed(1)} 人真实患病</small>
-        </label>
-
-        <label className="xl-slider-card">
-          <span className="xl-slider-head">
-            <span>灵敏度 TPR = P(+|患病)</span>
-            <strong>{fmtPct(tpr, 1)}</strong>
-          </span>
-          <input
-            type="range"
-            aria-label="灵敏度 TPR"
-            min={0.5}
-            max={0.999}
-            step={0.005}
-            value={tpr}
-            onChange={(ev) => updateParam('tpr', Number(ev.target.value), '灵敏度 TPR')}
-          />
-          <small>真实患病者被检出阳性的比例</small>
-        </label>
-
-        <label className="xl-slider-card">
-          <span className="xl-slider-head">
-            <span>假阳性率 FPR = P(+|健康)</span>
-            <strong>{fmtPct(fpr, 1)}</strong>
-          </span>
-          <input
-            type="range"
-            aria-label="假阳性率 FPR"
-            min={0.001}
-            max={0.3}
-            step={0.001}
-            value={fpr}
-            onChange={(ev) => updateParam('fpr', Number(ev.target.value), '假阳性率 FPR')}
-          />
-          <small>健康人群中出现误报阳性的比例</small>
-        </label>
       </div>
 
       <div className="xl-kpi-strip" data-pulse={pulseKey % 2} aria-live="polite">
@@ -1151,13 +1099,16 @@ function RegularizationLab({ onUseConclusion }) {
         </button>
       </div>
 
-      <div className="xl-inplace-bar" role="region" aria-label="正则化就地快速调节栏">
-        <div className="xl-inplace-controls">
-          <label className="xl-inplace-item">
-            <span>就地调 λ <strong>{lambda.toFixed(1)}</strong></span>
+      <div className="xl-inplace-bar" role="region" aria-label="正则化就地参数调节栏">
+        <div className="xl-controls-grid cols-3">
+          <label className="xl-slider-card">
+            <span className="xl-slider-head">
+              <span>正则化惩罚 λ</span>
+              <strong>λ = {lambda.toFixed(1)}</strong>
+            </span>
             <input
               type="range"
-              aria-label="就地调整惩罚强度 lambda"
+              aria-label="正则化惩罚强度 lambda"
               min={0}
               max={10}
               step={0.1}
@@ -1171,12 +1122,17 @@ function RegularizationLab({ onUseConclusion }) {
                 )
               }}
             />
+            <small>λ = 0 退化为 OLS；过大则欠拟合（偏差飙升）</small>
           </label>
-          <label className="xl-inplace-item">
-            <span>就地调 ρ <strong>{rho.toFixed(2)}</strong></span>
+
+          <label className="xl-slider-card">
+            <span className="xl-slider-head">
+              <span>共线性系数 ρ</span>
+              <strong>{rho.toFixed(2)}（κ={cur.conditionNumber.toFixed(1)}）</strong>
+            </span>
             <input
               type="range"
-              aria-label="就地调整共线性 rho"
+              aria-label="特征共线性系数 rho"
               min={0}
               max={0.95}
               step={0.01}
@@ -1189,12 +1145,17 @@ function RegularizationLab({ onUseConclusion }) {
                 )
               }}
             />
+            <small>真值 β* = ({REG_TRUE_BETA[0]}, {REG_TRUE_BETA[1]})；ρ 越大等高线越狭长</small>
           </label>
-          <label className="xl-inplace-item">
-            <span>就地调噪声 σ <strong>{noiseScale.toFixed(1)}</strong></span>
+
+          <label className="xl-slider-card">
+            <span className="xl-slider-head">
+              <span>观测噪声 σ</span>
+              <strong>σ = {noiseScale.toFixed(1)}×</strong>
+            </span>
             <input
               type="range"
-              aria-label="就地调整噪声强度 sigma"
+              aria-label="观测噪声强度 sigma"
               min={0.2}
               max={2.5}
               step={0.1}
@@ -1203,77 +1164,16 @@ function RegularizationLab({ onUseConclusion }) {
                 const v = Number(ev.target.value)
                 updateReg(
                   { noiseScale: v },
-                  '噪声强度 σ 调至 ' + v.toFixed(1) + '：高共线性下 OLS 系数抖动随之放大。',
+                  '噪声强度 σ 调至 ' + v.toFixed(1) + '×：高共线性下 OLS 系数抖动随之放大。',
                 )
               }}
             />
+            <small>确定性对照：同等噪声下，病态矩阵会将其放大 κ 倍</small>
           </label>
         </div>
         <div className="xl-live-feedback" role="status" aria-live="polite">
           {lastAction}
         </div>
-      </div>
-
-      <div className="xl-controls-grid cols-3">
-        <label className="xl-slider-card">
-          <span className="xl-slider-head">
-            <span>正则化惩罚强度 λ</span>
-            <strong>λ = {lambda.toFixed(1)}</strong>
-          </span>
-          <input
-            type="range"
-            aria-label="正则化惩罚强度 lambda"
-            min={0}
-            max={10}
-            step={0.1}
-            value={lambda}
-            onChange={(ev) => {
-              const v = Number(ev.target.value)
-              updateReg({ lambda: v }, '惩罚强度 λ 调整为 ' + v.toFixed(1) + '。')
-            }}
-          />
-          <small>λ = 0 退化为 OLS；过大则欠拟合（偏差飙升）</small>
-        </label>
-
-        <label className="xl-slider-card">
-          <span className="xl-slider-head">
-            <span>特征共线性系数 ρ</span>
-            <strong>ρ = {rho.toFixed(2)}（κ={cur.conditionNumber.toFixed(1)}）</strong>
-          </span>
-          <input
-            type="range"
-            aria-label="特征共线性系数 rho"
-            min={0}
-            max={0.95}
-            step={0.01}
-            value={rho}
-            onChange={(ev) => {
-              const v = Number(ev.target.value)
-              updateReg({ rho: v }, '共线性系数 ρ 调整为 ' + v.toFixed(2) + '。')
-            }}
-          />
-          <small>真值 β* = ({REG_TRUE_BETA[0]}, {REG_TRUE_BETA[1]})；ρ 越大等高线越狭长</small>
-        </label>
-
-        <label className="xl-slider-card">
-          <span className="xl-slider-head">
-            <span>观测噪声强度 σ</span>
-            <strong>σ = {noiseScale.toFixed(1)}×</strong>
-          </span>
-          <input
-            type="range"
-            aria-label="观测噪声强度 sigma"
-            min={0.2}
-            max={2.5}
-            step={0.1}
-            value={noiseScale}
-            onChange={(ev) => {
-              const v = Number(ev.target.value)
-              updateReg({ noiseScale: v }, '观测噪声强度 σ 调整为 ' + v.toFixed(1) + '×。')
-            }}
-          />
-          <small>确定性对照：同等噪声下，病态矩阵会将其放大 κ 倍</small>
-        </label>
       </div>
 
       <div className="xl-kpi-strip" data-pulse={pulseKey % 2} aria-live="polite">

@@ -936,7 +936,7 @@ export function KnowledgeLibrary({
         )}
         <div className="u-count-meta">
           <span aria-live="polite">
-            {tab === '全部方法' ? `已匹配 ${visible.length} / ${cards.length} 项` : `${visible.length} 项`}
+            {tab === '全部方法' ? `已匹配 ${visible.length} / ${cards.length} 项` : experimentsOnly ? `基础实验 ${visible.length} 项` : `${visible.length} 项`}
           </span>
           {hasFilter && (
             <button type="button" className="u-reset-btn" onClick={resetFilters}>

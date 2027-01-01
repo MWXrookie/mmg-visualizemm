@@ -123,9 +123,9 @@
 
 .xl-slider-card {
   display: grid;
-  gap: 6px;
-  padding: 11px 13px;
-  border-radius: 10px;
+  gap: 4px;
+  padding: 9px 11px;
+  border-radius: 9px;
   background: var(--xl-sub-bg);
   border: 1px solid var(--u-rule);
 }
@@ -134,13 +134,14 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 8px;
-  font-size: 13px;
+  gap: 6px;
+  font-size: 12.5px;
 }
 
 .xl-slider-head strong {
   color: var(--u-teal);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .xl-slider-card input[type='range'] {
@@ -182,11 +183,13 @@
 
 .xl-kpi span {
   font-size: 12px;
+  line-height: 1.45;
   color: color-mix(in srgb, var(--u-ink) 74%, transparent);
 }
 
 .xl-kpi strong {
-  font-size: 17px;
+  font-size: 16px;
+  line-height: 1.35;
   font-weight: 700;
   color: var(--u-ink);
   font-variant-numeric: tabular-nums;

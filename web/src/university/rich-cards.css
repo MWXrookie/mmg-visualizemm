@@ -15,6 +15,13 @@
   padding: 16px 18px;
 }
 
+.u-scroll .u-rich-section,
+.u-scroll .u-rich-section.u-principle,
+.u-scroll .u-rich-section.u-case,
+.u-scroll .u-rich-section.u-example {
+  scroll-margin-block-start: 92px;
+}
+
 .u-rich-section-head {
   display: flex;
   align-items: center;
@@ -102,6 +109,11 @@
   font-size: 12px;
   color: color-mix(in srgb, var(--u-ink) 76%, transparent);
   background: var(--u-bench-bg);
+}
+
+.u-rich-symbols-table th:first-child {
+  white-space: nowrap;
+  min-width: 52px;
 }
 
 .u-rich-sym-cell {
@@ -390,9 +402,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px 12px;
   margin: 8px 0 12px;
-  padding: 10px 14px;
+  padding: 8px 12px;
   border-radius: 12px;
   background: color-mix(in srgb, var(--u-teal) 10%, var(--u-paper));
   border: 1px solid color-mix(in srgb, var(--u-teal) 38%, transparent);
@@ -401,9 +413,11 @@
 
 .u-lab-return-copy {
   display: flex;
+  flex: 1 1 0;
+  min-width: 0;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
   font-size: 13px;
   color: var(--u-ink);
 }
@@ -416,10 +430,9 @@
 }
 
 .is-anchor-hit {
-  outline: 2px solid var(--u-teal);
-  outline-offset: 4px;
-  border-radius: 10px;
-  transition: outline-color 260ms ease-out;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--u-teal) 52%, transparent);
+  border-radius: 12px;
+  transition: box-shadow 260ms ease-out;
 }
 
 .u-case-head {

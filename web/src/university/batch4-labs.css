@@ -141,7 +141,7 @@ button.b4-return-card-btn:hover {
   top: 8px;
   z-index: 4;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px 14px;
   padding: 12px 14px;
   border-radius: 12px;
