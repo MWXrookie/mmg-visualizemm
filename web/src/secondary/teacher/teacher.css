@@ -1,0 +1,987 @@
+/* 教师备课与试课台样式：沿用 MMG 主题变量，完整支持浅色与深色模式，适配 1440px / 1280px 及 A4 匿名问卷打印。 */
+.stg {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 20px 24px 48px;
+  color: var(--fg);
+}
+
+.stg-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.stg-nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.stg-hero {
+  padding: 20px 24px;
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--primary);
+  border-radius: 16px;
+  background: var(--surface);
+  margin-bottom: 20px;
+}
+
+.stg-eyebrow {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--primary-strong);
+}
+
+.stg-hero h2 {
+  margin: 0 0 8px;
+  font-size: 26px;
+  line-height: 1.3;
+}
+
+.stg-hero-desc {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+  max-width: 820px;
+}
+
+.stg-case-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.stg-case-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+  text-decoration: none;
+  transition: border-color var(--motion-fast) var(--motion-ease), background var(--motion-fast) var(--motion-ease), transform var(--motion-fast) var(--motion-ease);
+}
+
+.stg-case-tab:hover {
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.stg-case-tab.is-active {
+  border-color: var(--primary);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.stg-case-tab-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.stg-case-tab strong {
+  font-size: 15px;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.stg-case-tab-badge {
+  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.stg-case-tab.is-active .stg-case-tab-badge {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
+  color: var(--primary-strong);
+}
+
+.stg-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  margin-bottom: 20px;
+}
+
+.stg-action-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.stg-action-meta strong {
+  font-size: 16px;
+}
+
+.stg-action-meta span {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.stg-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.stg-status-pill {
+  font-size: 12.5px;
+  color: var(--primary-strong);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+}
+
+.stg-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.85fr);
+  gap: 18px;
+  margin-bottom: 20px;
+}
+
+.stg-panel {
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  margin-bottom: 20px;
+}
+
+.stg-grid .stg-panel {
+  margin-bottom: 0;
+}
+
+.stg-panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 14px;
+}
+
+.stg-panel-head h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.stg-panel-sub {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+/* 教案概览 */
+.stg-overview-dl {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 8px 14px;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+
+.stg-overview-dl dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.stg-overview-dl dd {
+  margin: 0;
+}
+
+.stg-board-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.stg-board-box strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: var(--primary-strong);
+}
+
+/* 课前检查清单 */
+.stg-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stg-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  cursor: pointer;
+}
+
+.stg-check-item.is-done {
+  border-color: color-mix(in srgb, var(--ok) 45%, var(--border));
+  background: color-mix(in srgb, var(--ok) 8%, var(--surface));
+}
+
+.stg-check-item input[type='checkbox'] {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+}
+
+.stg-check-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.stg-check-text strong {
+  display: block;
+  font-size: 14px;
+  margin-bottom: 2px;
+}
+
+.stg-check-text span {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.stg-check-progress {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary-strong);
+}
+
+/* 45 分钟进度条与节奏表 */
+.stg-timeline {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.stg-timeline-seg {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border));
+  min-width: 0;
+  overflow: hidden;
+}
+
+.stg-timeline-seg b {
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stg-timeline-seg span {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.stg-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.stg-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.stg-table th,
+.stg-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.stg-table thead th {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-weight: 600;
+  background: var(--surface-2);
+  white-space: nowrap;
+}
+
+.stg-table-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.stg-stage-col {
+  width: 140px;
+}
+
+.stg-stage-min {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--primary-strong);
+}
+
+.stg-stage-step {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.stg-bullet-list {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.stg-bullet-list li {
+  margin-bottom: 4px;
+}
+
+.stg-bullet-list li:last-child {
+  margin-bottom: 0;
+}
+
+/* 匿名课后问卷 */
+.stg-feedback-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
+  margin-bottom: 14px;
+}
+
+.stg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13.5px;
+}
+
+.stg-field-full {
+  grid-column: 1 / -1;
+}
+
+.stg-field > span {
+  font-weight: 600;
+}
+
+.stg-field select,
+.stg-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--fg);
+  font: inherit;
+}
+
+.stg-step-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stg-step-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.stg-step-chip.is-on {
+  border-color: var(--primary);
+  background: var(--accent-soft);
+  color: var(--primary-strong);
+}
+
+.stg-feedback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.stg-privacy-note {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* 中学入口页中的教师备课入口条 */
+.secondary-teacher-entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  max-width: 1180px;
+  margin: 14px auto 0;
+  padding: 12px 18px;
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--teal, var(--primary));
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.secondary-teacher-entry:hover {
+  border-color: var(--primary);
+}
+
+.secondary-teacher-entry strong {
+  display: block;
+  font-size: 15px;
+}
+
+.secondary-teacher-entry span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.secondary-teacher-entry b {
+  color: var(--primary-strong);
+  white-space: nowrap;
+}
+
+/* 打印匿名课后问卷（A4） */
+.stg-print-only {
+  display: none;
+}
+
+@media print {
+  .sidebar,
+  .stg-top,
+  .stg-hero,
+  .stg-case-tabs,
+  .stg-action-bar,
+  .stg-no-print {
+    display: none !important;
+  }
+
+  .content {
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .stg {
+    max-width: none;
+    padding: 0;
+    color: #111;
+    background: #fff;
+  }
+
+  .stg-print-only {
+    display: block !important;
+  }
+
+  .stg-print-sheet {
+    border: none;
+    padding: 8mm 10mm;
+    color: #111;
+    background: #fff;
+    font-size: 13pt;
+    line-height: 1.65;
+  }
+
+  .stg-print-sheet h2 {
+    margin: 0 0 6pt;
+    font-size: 17pt;
+  }
+
+  .stg-print-sheet h3 {
+    margin: 14pt 0 6pt;
+    font-size: 13pt;
+    border-bottom: 1px solid #bbb;
+    padding-bottom: 3pt;
+  }
+
+  .stg-print-sheet .stg-print-meta {
+    margin: 0 0 10pt;
+    font-size: 10.5pt;
+    color: #444;
+  }
+
+  .stg-print-box {
+    min-height: 44mm;
+    border: 1px solid #666;
+    border-radius: 4px;
+    padding: 6pt 8pt;
+    margin-top: 6pt;
+    white-space: pre-wrap;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+}
+
+
+/* ---------- Studio-Grade Visual Polish (Wave 2) ---------- */
+.stg-hero,
+.stg-action-bar,
+.stg-card {
+  border-radius: 14px;
+  box-shadow: var(--sec-card-shadow);
+}
+.stg-hero {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--primary) 4.5%, transparent) 0%, transparent 42%),
+    var(--surface);
+}
+.stg-case-tab {
+  border-radius: 13px;
+  box-shadow: var(--sec-card-shadow);
+  transition: border-color 0.18s var(--motion-ease), background-color 0.18s var(--motion-ease), transform 0.18s var(--motion-ease), box-shadow 0.2s var(--motion-ease);
+}
+.stg-case-tab:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--sec-card-shadow-hover);
+}
+.stg-case-tab.is-active {
+  box-shadow: 0 0 0 1px var(--primary), var(--sec-card-shadow);
+}
+.stg-table thead th {
+  background: var(--sec-table-head);
+  border-bottom: 1.5px solid var(--border-strong);
+  padding: 10px 14px;
+}
+.stg-table td {
+  padding: 11px 14px;
+}
+.stg-table tbody tr {
+  transition: background-color 0.14s var(--motion-ease);
+}
+.stg-table tbody tr:hover td {
+  background: var(--sec-table-hover);
+}
+.stg-check-item {
+  transition: border-color 0.15s var(--motion-ease), background-color 0.15s var(--motion-ease);
+}
+.stg-check-item:hover {
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--border-strong));
+  background: var(--sec-surface-tint);
+}
+:root[data-theme='dark'] .stg-hero,
+:root[data-theme='dark'] .stg-action-bar,
+:root[data-theme='dark'] .stg-card,
+:root[data-theme='dark'] .stg-case-tab {
+  border-color: rgb(255 255 255 / 10%);
+  background-color: color-mix(in srgb, var(--surface) 92%, var(--surface-2));
+}
+:root[data-theme='dark'] .stg-case-tab.is-active {
+  background-color: color-mix(in srgb, var(--primary) 16%, var(--surface));
+  border-color: color-mix(in srgb, var(--primary) 72%, transparent);
+}
+:root[data-theme='dark'] .stg-case-tab-badge {
+  background: color-mix(in srgb, var(--surface-2) 90%, transparent);
+  border-color: rgb(255 255 255 / 14%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .stg-case-tab, .stg-check-item { transition: none; }
+  .stg-case-tab:hover { transform: none; }
+}
+
+/* ---------- 教师备课台 2.0：45 分钟课堂计时器 ---------- */
+.stg-num,
+.stg-timer-digits,
+.stg-timer-strip-digits {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+.stg-timer { margin-bottom: 20px; }
+.stg-timer-main {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+.stg-timer-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 16px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--sec-surface-tint, var(--surface-2));
+  text-align: center;
+}
+.stg-timer-clock.is-ended {
+  border-color: color-mix(in srgb, var(--primary) 60%, var(--border-strong));
+}
+.stg-timer-stage-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--primary-strong);
+}
+.stg-timer-digits {
+  font-size: 60px;
+  line-height: 1.05;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--fg);
+}
+.stg-timer-status {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.stg-timer-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.stg-timer-prompt {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--primary);
+  border-radius: 8px;
+  background: var(--sec-surface-tint, var(--surface-2));
+  font-size: 14px;
+  line-height: 1.6;
+}
+.stg-timer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.stg-timer-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.stg-timer-progress,
+.stg-timer-lesson {
+  position: relative;
+  height: 6px;
+  margin-top: 14px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border-strong) 55%, transparent);
+  overflow: hidden;
+}
+.stg-timer-lesson { height: 3px; margin-top: 8px; }
+.stg-timer-progress-fill,
+.stg-timer-lesson-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition: width 0.25s linear;
+}
+.stg-timer-lesson-fill { opacity: 0.55; }
+.stg-timer-stages {
+  display: flex;
+  gap: 6px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.stg-timer-stages li { min-width: 0; }
+.stg-timer-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.stg-timer-stage b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stg-timer-stage span { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.stg-timer-stage:hover { border-color: color-mix(in srgb, var(--primary) 55%, var(--border-strong)); }
+.stg-timer-stage.is-done { background: color-mix(in srgb, var(--primary) 6%, var(--surface)); }
+.stg-timer-stage.is-active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+/* 大屏计时条模式：固定在视口顶部的高对比紧凑条，适合课堂投影 */
+.stg-timer-strip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1200;
+  background: #0b1220;
+  color: #f8fafc;
+  border-bottom: 3px solid #facc15;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 35%);
+}
+.stg-timer-strip-inner {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  padding: 10px 28px;
+}
+.stg-timer-strip-stage { font-size: 22px; font-weight: 700; white-space: nowrap; }
+.stg-timer-strip-digits {
+  font-size: 52px;
+  line-height: 1;
+  font-weight: 800;
+  color: #fde047;
+  letter-spacing: 0.03em;
+}
+.stg-timer-strip-status { font-size: 15px; color: #cbd5e1; white-space: nowrap; }
+.stg-timer-strip-controls { display: flex; gap: 8px; margin-left: auto; }
+.stg-strip-btn {
+  padding: 7px 14px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  background: transparent;
+  color: #f8fafc;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.stg-strip-btn:hover { background: rgb(255 255 255 / 12%); }
+.stg-strip-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.stg-timer-strip-progress { height: 5px; background: rgb(255 255 255 / 14%); }
+.stg-timer-strip-progress > div { height: 100%; background: #facc15; transition: width 0.25s linear; }
+
+/* ---------- 教师备课台 2.0：整班客观汇总矩阵 ---------- */
+.stg-matrix { margin-bottom: 20px; }
+.stg-dropzone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: 12px;
+  background: var(--sec-surface-tint, var(--surface-2));
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.stg-dropzone.is-over {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+}
+.stg-dropzone-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 360px; }
+.stg-dropzone-text strong { font-size: 14px; }
+.stg-dropzone-text span { font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+.stg-dropzone-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.stg-matrix-notice {
+  margin: 10px 0 0;
+  font-size: 13px;
+  color: var(--primary-strong);
+  line-height: 1.6;
+}
+.stg-matrix-issues {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  font-size: 12.5px;
+}
+.stg-matrix-issues ul { margin: 4px 0 0; padding-left: 18px; }
+.stg-matrix-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 14px 0 10px;
+}
+.stg-matrix-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.stg-matrix-table { font-size: 12.5px; }
+.stg-matrix-table th,
+.stg-matrix-table td { vertical-align: top; padding: 9px 10px; }
+.stg-matrix-table .stg-matrix-check { width: 34px; text-align: center; }
+.stg-matrix-table .stg-matrix-name,
+.stg-matrix-table th:nth-child(2) { min-width: 140px; }
+.stg-matrix-table tbody tr.is-selected td { background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.stg-matrix-name strong { display: block; }
+.stg-matrix-name span { display: block; margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+.stg-matrix-formula { display: block; margin-top: 3px; font-size: 11.5px; color: var(--muted); }
+.stg-matrix-footnote { margin: 10px 0 0; font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+:root[data-theme='dark'] .stg-timer-clock,
+:root[data-theme='dark'] .stg-timer-prompt,
+:root[data-theme='dark'] .stg-dropzone {
+  border-color: rgb(255 255 255 / 12%);
+}
+:root[data-theme='dark'] .stg-timer-stage { border-color: rgb(255 255 255 / 12%); }
+:root[data-theme='dark'] .stg-timer-stage.is-active { border-color: var(--primary); }
+
+@media (prefers-reduced-motion: reduce) {
+  .stg-timer-progress-fill, .stg-timer-lesson-fill, .stg-timer-strip-progress > div, .stg-timer-stage { transition: none; }
+}
+
+/* ---------- 打印：匿名问卷 / 讲台教案卡 二选一 ---------- */
+@media print {
+  .stg[data-print-target='podium'] .stg-print-feedback { display: none !important; }
+  .stg[data-print-target='feedback'] .stg-print-podium { display: none !important; }
+
+  .stg-print-podium {
+    padding: 0;
+    font-size: 8.6pt;
+    line-height: 1.38;
+    color: #111;
+  }
+  .stg-print-podium h2 { margin: 0 0 2pt; font-size: 14pt; }
+  .stg-print-podium .stg-print-meta { margin: 0 0 5pt; font-size: 8.5pt; color: #333; }
+  .stg-podium-top {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1pt 12pt;
+    margin-bottom: 5pt;
+  }
+  .stg-podium-top p { margin: 0; }
+  .stg-podium-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 3pt 0 5pt;
+    font-size: 8.2pt;
+  }
+  .stg-podium-table th,
+  .stg-podium-table td {
+    border: 0.6pt solid #555;
+    padding: 2.5pt 4pt;
+    vertical-align: top;
+    text-align: left;
+  }
+  .stg-podium-table th { background: #eee; font-weight: 700; }
+  .stg-podium-table ul { margin: 0; padding-left: 10pt; }
+  .stg-podium-table li { margin: 0 0 1pt; }
+  .stg-podium-time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .stg-podium-note-col { width: 22mm; }
+  .stg-podium-board {
+    border: 0.6pt solid #555;
+    padding: 3pt 5pt;
+    margin-bottom: 5pt;
+  }
+  .stg-podium-verify-table { font-size: 7.8pt; }
+  .stg-print-podium tr { break-inside: avoid; }
+}
+
+
+/* 案例工作台的打印样式会把 body * 设为 visibility: hidden，这里恢复教师打印页的可见性 */
+@media print {
+  .stg .stg-print-only,
+  .stg .stg-print-only * {
+    visibility: visible !important;
+  }
+  .stg[data-print-target='podium'] .stg-print-feedback,
+  .stg[data-print-target='podium'] .stg-print-feedback *,
+  .stg[data-print-target='feedback'] .stg-print-podium,
+  .stg[data-print-target='feedback'] .stg-print-podium * {
+    visibility: hidden !important;
+  }
+}
+
+/* 打印时取消学习入口容器的居中定宽，让 A4 打印页占满可打印宽度（原先问卷会被挤到右侧并裁切） */
+@media print {
+  body:has(.stg) .app-shell {
+    display: block !important;
+  }
+  body:has(.stg) .sidebar {
+    display: none !important;
+  }
+  body:has(.stg) .content,
+  body:has(.stg) .learning-entry,
+  body:has(.stg) .learning-entry-body,
+  body:has(.stg) .learning-secondary-wrap {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+}
+@media print {
+  .stg-print-podium { font-size: 8pt; line-height: 1.3; }
+  .stg-podium-table { font-size: 7.6pt; }
+  .stg-podium-table th, .stg-podium-table td { padding: 1.8pt 3.5pt; }
+  .stg-podium-table th:nth-child(1), .stg-podium-table td:nth-child(1) { width: 15mm; }
+  .stg-podium-table th:nth-child(2), .stg-podium-table td:nth-child(2) { width: 27mm; }
+  .stg-podium-verify-table th, .stg-podium-verify-table td { width: auto !important; }
+  .stg-podium-top { margin-bottom: 3pt; }
+  .stg-print-podium .stg-print-meta { margin-bottom: 3pt; }
+}
+
+/* 打印时页面其余内容只是 visibility: hidden，仍占据高度，会把打印页顶到下方；改为绝对定位到页面顶部 */
+@media print {
+  .stg .stg-print-only {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: auto !important;
+  }
+  .stg-print-feedback .stg-print-box {
+    min-height: 36mm;
+  }
+}

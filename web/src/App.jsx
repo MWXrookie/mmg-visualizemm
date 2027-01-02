@@ -36,6 +36,8 @@ function getView() {
   const deepLink = parseCardDeepLink(location.hash)
   const hashView = deepLink ? deepLink.view : location.hash.replace(/^#\//, '').split('?')[0]
   if (hashView === 'examples') return 'university'
+  // 中学知识卡可以用 #/secondary/<卡片 id> 直接打开，仍属于中学学习页。
+  if (hashView.startsWith('secondary/')) return 'secondary'
   if (ENTRY_VIEWS.includes(hashView) || hashView === 'settings' || VIEWS.some(({ id }) => id === hashView)) return hashView
   return 'home'
 }
@@ -137,6 +139,7 @@ export default function App() {
 
   const viewRef = useRef(view)
   viewRef.current = view
+  const lastHashRef = useRef(typeof location !== 'undefined' ? location.hash : '')
   const settingsDirty = useRef(false)
   const wsRef = useRef(null)
   wsRef.current = ws
@@ -175,9 +178,13 @@ export default function App() {
 
   useEffect(() => {
     const onHash = () => {
+      const nextHash = location.hash
+      const hashChanged = nextHash !== lastHashRef.current
+      lastHashRef.current = nextHash
       const v = getView()
       if (viewRef.current === 'settings' && v !== 'settings' && settingsDirty.current) {
         if (!window.confirm(LEAVE_SETTINGS)) {
+          lastHashRef.current = '#/settings'
           history.replaceState(null, '', '#/settings')
           return
         }
@@ -191,7 +198,7 @@ export default function App() {
         migratedNoticeCard.current = null
       }
       setView(v)
-      setLookup(false)
+      if (hashChanged) setLookup(false)
       setMobileMenuOpen(false)
       setMethod(deep ? {
         card: deep.cardId,
@@ -209,7 +216,9 @@ export default function App() {
       settingsDirty.current = false
     }
     closeMobileMenu()
-    location.hash = `#/${v}`
+    const nextHash = `#/${v}`
+    lastHashRef.current = nextHash
+    location.hash = nextHash
     setView(v)
     setLookup(false)
     trackUsage({ workspaceId: wsIdRef.current || '', page: v, action: 'view_enter' })

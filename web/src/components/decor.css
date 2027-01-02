@@ -1,0 +1,262 @@
+/* Interactive decorative ornaments */
+.learning-section-slot { position: relative; display: flex; min-width: 0; }
+.learning-section-slot > .learning-section-link { flex: 1; }
+
+.decor-ornament {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  width: 35%;
+  max-width: 146px;
+  transform: translateY(-50%);
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 14px;
+  outline: none;
+  z-index: 2;
+  transition: transform .35s cubic-bezier(.2,.8,.2,1), filter .3s;
+}
+.decor-ornament.is-dragging { cursor: grabbing; }
+.decor-ornament .section-art {
+  position: static;
+  width: 100%;
+  max-width: none;
+  transform: none;
+  display: block;
+  overflow: visible;
+}
+.decor-solid { color: var(--modeling); }
+.decor-ribbon { color: var(--primary); }
+.decor-ornament .decor-halo { transition: opacity .3s; opacity: .75; }
+.decor-ornament:hover .decor-halo, .decor-ornament:focus-visible .decor-halo { opacity: 1.35; }
+.decor-ornament:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 55%, transparent); }
+
+.decor-hint {
+  position: absolute;
+  left: 50%;
+  bottom: -15px;
+  transform: translate(-50%, 4px);
+  white-space: nowrap;
+  font-size: 10.5px;
+  line-height: 1;
+  letter-spacing: .02em;
+  padding: 4px 7px;
+  border-radius: 999px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--border);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .22s ease, transform .22s ease;
+}
+.decor-ornament:hover .decor-hint, .decor-ornament:focus-visible .decor-hint { opacity: 1; transform: translate(-50%, 0); }
+.decor-ornament.is-dragging .decor-hint { opacity: 0; }
+
+/* Card depth around the ornaments */
+[data-section="home"] .learning-section-slot .learning-section-link {
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--primary) 7%, transparent), transparent 55%),
+    var(--paper);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--fg) 3%, transparent), 0 6px 18px -14px color-mix(in srgb, var(--fg) 30%, transparent);
+}
+[data-section="home"] .learning-section-slot + .learning-section-slot .learning-section-link {
+  background:
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--modeling) 8%, transparent), transparent 55%),
+    var(--paper);
+}
+[data-section="home"] .learning-section-slot:hover .learning-section-link {
+  border-color: color-mix(in srgb, var(--primary) 44%, var(--border));
+  box-shadow: 0 10px 26px -16px color-mix(in srgb, var(--fg) 38%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .learning-section-slot { transition: transform .22s var(--motion-ease); }
+  @media (hover: hover) {
+    .learning-section-slot:hover { transform: translateY(-3px); }
+    .learning-section-slot:hover .learning-section-link { transform: none; }
+    .learning-section-slot:hover .decor-ornament { transform: translateY(calc(-50% - 1px)) scale(1.04); }
+    .learning-section-slot:hover .decor-ornament.is-dragging { transform: translateY(-50%) scale(1.02); }
+  }
+}
+
+/* Landscape ornaments */
+.math-landscape-hit {
+  position: absolute;
+  right: 1%;
+  top: 42%;
+  width: min(38%, 340px);
+  transform: translateY(-50%);
+  z-index: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 16px;
+  outline: none;
+  color: var(--primary);
+}
+.math-landscape-hit.is-dragging { cursor: grabbing; }
+.math-landscape-hit:focus-visible { box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 45%, transparent); }
+.math-landscape-hit .math-landscape {
+  position: static;
+  width: 100%;
+  transform: none;
+  pointer-events: auto;
+  display: block;
+  z-index: auto;
+}
+.math-landscape-hit .decor-hint { bottom: 2px; }
+.reading-mark .math-landscape-hit {
+  position: static;
+  width: 100%;
+  transform: none;
+}
+
+/* Card sketches: respond to hovering the card, clicks still open the card */
+.lesson-cover .lesson-art, .u-figure svg { transition: transform .35s cubic-bezier(.2,.8,.2,1); overflow: visible; }
+.lesson-cover .lesson-art path, .u-figure svg path { transition: stroke-dashoffset .6s ease, opacity .3s; }
+.lesson-art circle, .u-figure circle { transition: r .25s ease; }
+@media (prefers-reduced-motion: no-preference) {
+  .kl-entry:hover .lesson-cover .lesson-art { transform: translateY(-2px) scale(1.04); }
+  .kl-entry:hover .u-figure svg { transform: translateY(-1px) scale(1.05) rotate(-1.5deg); }
+  .kl-entry:hover .lesson-art circle, .kl-entry:hover .u-figure circle { r: 7.5px; }
+}
+.kl-entry:hover .lesson-cover { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 22%, transparent); }
+.lesson-cover { transition: box-shadow .25s ease; }
+
+
+/* ---------- Lobby & Ornament Surface Elevation (Wave 2) ---------- */
+[data-section="home"] .learning-section-slot .learning-section-link {
+  border-radius: 16px;
+  transition: border-color 0.2s var(--motion-ease), box-shadow 0.22s var(--motion-ease), background-color 0.2s var(--motion-ease);
+}
+:root[data-theme='dark'] [data-section="home"] .learning-section-slot .learning-section-link {
+  border-color: rgb(255 255 255 / 11%);
+  box-shadow: 0 1px 0 rgb(255 255 255 / 5%) inset, 0 10px 26px -14px rgb(0 0 0 / 55%);
+}
+:root[data-theme='dark'] [data-section="home"] .learning-section-slot:hover .learning-section-link {
+  border-color: color-mix(in srgb, var(--primary) 52%, rgb(255 255 255 / 14%));
+  box-shadow: 0 1px 0 rgb(255 255 255 / 8%) inset, 0 16px 34px -14px rgb(0 0 0 / 68%);
+}
+
+/* ---------- Lobby & Landscape Decoration Polish (Wave 3) ---------- */
+.decor-ornament:focus-visible, .math-landscape-hit:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+.decor-ornament.is-reset, .math-landscape-hit.is-reset {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--signal, var(--primary)) 70%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .decor-ornament.is-reset, .math-landscape-hit.is-reset { animation: decor-reset-feedback .5s ease-out; }
+  @keyframes decor-reset-feedback {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal, var(--primary)) 60%, transparent); }
+    100% { box-shadow: 0 0 0 10px transparent; }
+  }
+}
+:root[data-theme='dark'] .decor-ornament:focus-visible, :root[data-theme='dark'] .math-landscape-hit:focus-visible {
+  outline-color: color-mix(in srgb, var(--primary) 85%, white);
+}
+
+
+/* ---------- Wave 4: Studio 3D Depth Lighting, Reticle, Status Pill & Card Spotlight ---------- */
+.decor-reticle {
+  opacity: 0;
+  transition: opacity .26s ease;
+  pointer-events: none;
+}
+.decor-ornament:hover .decor-reticle,
+.decor-ornament:focus-visible .decor-reticle,
+.decor-ornament.is-dragging .decor-reticle,
+.math-landscape-hit:hover .decor-reticle,
+.math-landscape-hit:focus-visible .decor-reticle,
+.math-landscape-hit.is-dragging .decor-reticle {
+  opacity: .72;
+}
+
+.decor-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  letter-spacing: .01em;
+  padding: 4px 8px;
+  border-radius: 999px;
+  color: var(--fg);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 26%, var(--border));
+  box-shadow: 0 4px 12px -6px rgb(0 0 0 / 28%);
+  backdrop-filter: blur(8px);
+}
+.decor-ornament.is-dragging .decor-status-pill,
+.math-landscape-hit.is-dragging .decor-status-pill {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.decor-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex: none;
+  background: var(--primary);
+}
+.decor-solid .decor-status-dot { background: var(--modeling); }
+.decor-status-dot[data-mode="glow"] { background: var(--signal); }
+.decor-status-dot[data-mode="wire"] {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.4px var(--modeling);
+}
+
+.landscape-readout {
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+/* Pointer-tracking editorial spotlight on Lobby entry cards */
+[data-section="home"] .learning-section-slot .learning-section-link {
+  background:
+    radial-gradient(240px circle at var(--mx, 88%) var(--my, 18%), color-mix(in srgb, var(--primary) 11%, transparent), transparent 62%),
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--primary) 6%, transparent), transparent 55%),
+    var(--paper);
+}
+[data-section="home"] .learning-section-slot + .learning-section-slot .learning-section-link {
+  background:
+    radial-gradient(240px circle at var(--mx, 88%) var(--my, 18%), color-mix(in srgb, var(--modeling) 12%, transparent), transparent 62%),
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--modeling) 7%, transparent), transparent 55%),
+    var(--paper);
+}
+:root[data-theme='dark'] [data-section="home"] .learning-section-slot .learning-section-link {
+  background:
+    radial-gradient(260px circle at var(--mx, 88%) var(--my, 18%), color-mix(in srgb, var(--primary) 16%, transparent), transparent 64%),
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--primary) 8%, transparent), transparent 58%),
+    var(--paper);
+}
+:root[data-theme='dark'] [data-section="home"] .learning-section-slot + .learning-section-slot .learning-section-link {
+  background:
+    radial-gradient(260px circle at var(--mx, 88%) var(--my, 18%), color-mix(in srgb, var(--modeling) 18%, transparent), transparent 64%),
+    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--modeling) 9%, transparent), transparent 58%),
+    var(--paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .decor-reticle,
+  .decor-status-pill { transition: none; }
+}
+
+.decor-ornament .decor-status-pill {
+  left: auto;
+  right: 0;
+  bottom: -14px;
+  transform: translateY(4px);
+}
+.decor-ornament:hover .decor-status-pill,
+.decor-ornament:focus-visible .decor-status-pill,
+.decor-ornament.is-dragging .decor-status-pill {
+  transform: translateY(0);
+}

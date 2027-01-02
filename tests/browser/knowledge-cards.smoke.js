@@ -886,7 +886,8 @@ test('小墨和读题解读打开同一大学实验', async ({ page }) => {
 test('中学通用知识独立于示例，图随操作变化，收藏独立', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(baseURL)
-  await page.getByRole('link', { name: /中学生学习/ }).click()
+  await page.getByRole('link', { name: /中学生建模学习/ }).click()
+  await page.getByRole('link', { name: '中学知识卡片' }).click()
   await page.getByRole('button', { name: /一次函数与图像交点/ }).click()
   const reader = page.locator('.secondary-reader')
   await expect(reader.getByRole('heading', { name: '一次函数与图像交点' })).toBeVisible()
@@ -903,7 +904,7 @@ test('中学通用知识独立于示例，图随操作变化，收藏独立', as
   expect(await page.evaluate(() => localStorage.getItem('mmg_favs_v1'))).toBeNull()
   await page.getByRole('button', { name: '高中', exact: true }).click()
   await page.getByRole('button', { name: /周期和周期性/ }).click()
-  const period = page.getByRole('slider', { name: /猜测的间隔/ })
+  const period = page.getByRole('slider', { name: /标线间隔/ })
   await expect(period).toHaveValue('6')
   await period.focus()
   await page.keyboard.press('ArrowRight')
@@ -913,14 +914,15 @@ test('中学通用知识独立于示例，图随操作变化，收藏独立', as
   await expect(period).toHaveValue('8')
   await expect(page.getByRole('status')).toContainText('两条标线对齐')
   await page.getByRole('button', { name: '不等间隔起伏' }).click()
-  await expect(page.getByRole('status')).toContainText('相邻峰分别相隔 4 小时和 6 小时')
+  await expect(page.getByRole('status')).toContainText('第二条标线落在第 12 小时的观测点上，这里不是观测峰。')
+  await expect(page.getByRole('status')).not.toContainText('不足以支持固定周期')
   await page.getByRole('button', { name: '收藏', exact: true }).click()
   await expect(page.getByRole('button', { name: /一次函数与图像交点/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /周期和周期性/ })).toHaveCount(0)
 })
 
 test('中学卡片打开后下一帧不会抢走滑块焦点，返回恢复列表焦点', async ({ page }) => {
-  await page.goto(baseURL + '/#/secondary')
+  await page.goto(baseURL + '/#/secondary/cards')
   await page.getByRole('button', { name: '高中', exact: true }).click()
   const entry = page.getByRole('button', { name: /周期和周期性/ })
   // 在点击提交后的微任务中立即移到滑块，覆盖下一个动画帧到来前开始操作的场景。
@@ -930,7 +932,7 @@ test('中学卡片打开后下一帧不会抢走滑块焦点，返回恢复列�
     document.querySelector('.secondary-reader input[type=range]').focus()
     await new Promise((resolve) => requestAnimationFrame(resolve))
   })
-  const slider = page.getByRole('slider', { name: /猜测的间隔/ })
+  const slider = page.getByRole('slider', { name: /标线间隔/ })
   await expect(slider).toBeFocused({ timeout: 1500 })
   await page.keyboard.press('ArrowRight')
   await expect(slider).toHaveValue('7')
@@ -946,9 +948,9 @@ test('中学迁移练习与窄屏布局', async ({ page }) => {
         animations: 'disabled',
       })
   }
-  await page.goto(baseURL + '/#/secondary')
+  await page.goto(baseURL + '/#/secondary/cards')
   await page.getByRole('button', { name: '高中', exact: true }).click()
-  await expect(page.locator('.lesson-cover')).toHaveCount(3)
+  await expect(page.locator('.lesson-cover')).toHaveCount(12)
   await capture('catalog')
   await page.getByRole('button', { name: /出现两次相同的高度/ }).click()
   const check = page.locator('.lesson-check:visible')

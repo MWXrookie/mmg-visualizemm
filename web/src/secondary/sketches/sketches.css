@@ -1,0 +1,827 @@
+/* Live Sketches 2.0 — Desmos / Observable 级交互数学图样式
+ * 全部基于全局主题变量，自动适配浅色纸感与深色曜石模式，并支持减弱动效偏好。
+ */
+
+.secondary-demo {
+  --sk-canvas-bg: color-mix(in srgb, var(--primary) 3%, var(--surface));
+  --sk-canvas-border: color-mix(in srgb, var(--primary) 16%, var(--border-strong));
+  --sk-grid-minor: color-mix(in srgb, var(--fg) 5.5%, transparent);
+  --sk-grid-major: color-mix(in srgb, var(--fg) 13%, transparent);
+  --sk-axis: color-mix(in srgb, var(--fg) 48%, transparent);
+  --sk-axis-zero: color-mix(in srgb, var(--fg) 38%, transparent);
+  --sk-crosshair: color-mix(in srgb, var(--primary-strong) 58%, var(--muted));
+  --sk-pill-bg: color-mix(in srgb, var(--surface) 96%, var(--primary) 4%);
+  --sk-pill-border: color-mix(in srgb, var(--primary) 36%, var(--border-strong));
+  --sk-pill-shadow: rgb(16 40 38 / 12%);
+  --sk-halo: var(--surface);
+  --sk-glow-primary: color-mix(in srgb, var(--primary) 16%, transparent);
+  --sk-glow-signal: color-mix(in srgb, var(--signal) 22%, transparent);
+  --sk-glow-series-b: rgb(59 91 219 / 15%);
+  --sk-series-b: #3b5bdb;
+  --sk-zone-tint: color-mix(in srgb, var(--primary) 7%, transparent);
+  --sk-zone-signal: color-mix(in srgb, var(--signal) 9%, transparent);
+  --sk-bar-track: color-mix(in srgb, var(--fg) 7%, var(--surface));
+  --sk-infeasible-bg: color-mix(in srgb, var(--err) 11%, var(--surface));
+  --sk-signal-text: #9a4306;
+  --sk-series-b-text: #2f4cc9;
+  --sk-err-text: #b91c1c;
+}
+
+:root[data-theme='dark'] .secondary-demo {
+  --sk-canvas-bg: color-mix(in srgb, var(--surface-2) 52%, var(--bg));
+  --sk-canvas-border: color-mix(in srgb, var(--primary) 26%, var(--border-strong));
+  --sk-grid-minor: rgb(255 255 255 / 4.5%);
+  --sk-grid-major: rgb(255 255 255 / 10.5%);
+  --sk-axis: rgb(227 239 236 / 48%);
+  --sk-axis-zero: rgb(227 239 236 / 38%);
+  --sk-crosshair: color-mix(in srgb, var(--primary) 78%, #ffffff);
+  --sk-pill-bg: color-mix(in srgb, var(--bg) 93%, var(--primary) 7%);
+  --sk-pill-border: color-mix(in srgb, var(--primary) 54%, transparent);
+  --sk-pill-shadow: rgb(0 0 0 / 45%);
+  --sk-halo: #132125;
+  --sk-glow-primary: rgb(123 218 200 / 28%);
+  --sk-glow-signal: rgb(231 137 62 / 34%);
+  --sk-glow-series-b: rgb(165 180 252 / 26%);
+  --sk-series-b: #a5b4fc;
+  --sk-zone-tint: rgb(123 218 200 / 9%);
+  --sk-zone-signal: rgb(231 137 62 / 11%);
+  --sk-bar-track: rgb(255 255 255 / 7%);
+  --sk-infeasible-bg: color-mix(in srgb, var(--err) 18%, var(--surface));
+  --sk-signal-text: #f3a668;
+  --sk-series-b-text: #b8c4ff;
+  --sk-err-text: #f2a6a6;
+}
+
+/* 统一 SVG 画布边框与质感 */
+.secondary-demo .demo-svg {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border-radius: 12px;
+  background: var(--sk-canvas-bg);
+  border: 1px solid var(--sk-canvas-border);
+  box-sizing: border-box;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+.secondary-demo .demo-svg.sk-interactive {
+  cursor: crosshair;
+}
+
+.secondary-demo .demo-svg text {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 网格与坐标轴层级 */
+.secondary-demo .sk-grid-minor {
+  stroke: var(--sk-grid-minor);
+  stroke-width: 1;
+  fill: none;
+  shape-rendering: crispEdges;
+}
+
+.secondary-demo .sk-grid-major {
+  stroke: var(--sk-grid-major);
+  stroke-width: 1;
+  fill: none;
+  shape-rendering: crispEdges;
+}
+
+.secondary-demo .sk-axis {
+  stroke: var(--sk-axis);
+  stroke-width: 1.5;
+  fill: none;
+}
+
+.secondary-demo .sk-axis-zero {
+  stroke: var(--sk-axis-zero);
+  stroke-width: 1.35;
+  fill: none;
+}
+
+.secondary-demo .sk-tick-label {
+  fill: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.secondary-demo .sk-axis-title {
+  fill: var(--fg);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.secondary-demo .sk-halo-label {
+  paint-order: stroke;
+  stroke: var(--sk-halo);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+}
+
+/* 曲线与发光底层（零模糊滤镜开销，深色模式自动增强） */
+.secondary-demo .sk-curve-glow {
+  fill: none;
+  stroke: var(--sk-glow-primary);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.secondary-demo .sk-curve-glow-signal {
+  fill: none;
+  stroke: var(--sk-glow-signal);
+  stroke-width: 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.secondary-demo .sk-curve-glow-b {
+  fill: none;
+  stroke: var(--sk-glow-series-b);
+  stroke-width: 6.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.secondary-demo .sk-series-b {
+  fill: none;
+  stroke: var(--sk-series-b);
+  stroke-width: 2.25;
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.secondary-demo .sk-point-halo {
+  fill: var(--sk-glow-primary);
+  stroke: none;
+  pointer-events: none;
+}
+
+.secondary-demo .sk-point-halo-signal {
+  fill: var(--sk-glow-signal);
+  stroke: none;
+  pointer-events: none;
+}
+
+.secondary-demo .sk-point-halo-b {
+  fill: var(--sk-glow-series-b);
+  stroke: none;
+  pointer-events: none;
+}
+
+.secondary-demo .sk-point-b {
+  fill: var(--surface);
+  stroke: var(--sk-series-b);
+  stroke-width: 2.25;
+}
+
+.secondary-demo .sk-point-signal {
+  fill: var(--signal);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+/* 阈值与区段高亮 */
+.secondary-demo .sk-threshold-glow {
+  stroke: var(--sk-glow-signal);
+  stroke-width: 6;
+  pointer-events: none;
+}
+
+.secondary-demo .sk-threshold-line {
+  stroke: var(--signal);
+  stroke-width: 1.85;
+  stroke-dasharray: 5 4;
+}
+
+.secondary-demo .sk-zone-tint {
+  fill: var(--sk-zone-tint);
+  stroke: none;
+}
+
+.secondary-demo .sk-zone-signal {
+  fill: var(--sk-zone-signal);
+  stroke: none;
+}
+
+/* 悬停十字准星与浮动读数胶囊 */
+.secondary-demo .sk-crosshair-line {
+  stroke: var(--sk-crosshair);
+  stroke-width: 1.15;
+  stroke-dasharray: 3.5 3.5;
+  pointer-events: none;
+}
+
+.secondary-demo .sk-callout-pill {
+  pointer-events: none;
+}
+
+.secondary-demo .sk-callout-box {
+  fill: var(--sk-pill-bg);
+  stroke: var(--sk-pill-border);
+  stroke-width: 1.15;
+}
+
+.secondary-demo .sk-callout-title {
+  fill: var(--primary-strong);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.secondary-demo .sk-callout-line {
+  fill: var(--fg);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.secondary-demo .sk-callout-muted {
+  fill: var(--muted);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.secondary-demo .sk-badge-bg {
+  fill: var(--sk-pill-bg);
+  stroke: var(--sk-pill-border);
+  stroke-width: 1;
+}
+
+.secondary-demo .sk-badge-text {
+  fill: var(--primary-strong);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+.secondary-demo .sk-badge-signal {
+  fill: var(--sk-signal-text);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+.secondary-demo .sk-inspect-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* 柱状对比图与预算图 */
+.secondary-demo .sk-bar-track {
+  fill: var(--sk-bar-track);
+}
+
+.secondary-demo .sk-bar-fill {
+  fill: var(--primary-strong);
+}
+
+.secondary-demo .sk-bar-fill-alt {
+  fill: var(--sk-series-b);
+}
+
+.secondary-demo .sk-bar-fill-warn {
+  fill: var(--signal);
+}
+
+.secondary-demo .sk-bar-fill-err {
+  fill: color-mix(in srgb, var(--err) 75%, var(--surface));
+}
+
+.secondary-demo .sk-bar-row-hover {
+  fill: color-mix(in srgb, var(--primary) 8%, transparent);
+}
+
+/* 统一图例胶囊节奏 */
+.secondary-demo .secondary-line-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.secondary-demo .secondary-line-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+  font-size: 12px;
+  color: var(--fg);
+  line-height: 1.45;
+}
+
+.secondary-demo .secondary-line-legend .secondary-line-dashed {
+  border-top: 2.25px dashed var(--sk-series-b);
+}
+
+/* v5 卡片专用图形样式（保留所有原有类名兼容全部测试） */
+.secondary-v5-svg .secondary-v5-gridline {
+  stroke: var(--sk-grid-major);
+  stroke-width: 1;
+  fill: none;
+}
+.secondary-v5-svg .secondary-v5-small {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.secondary-v5-scaled {
+  stroke: var(--primary-strong);
+  stroke-width: 2.4;
+  fill-opacity: 1;
+}
+.secondary-v5-original {
+  fill: color-mix(in srgb, var(--signal) 13%, transparent);
+  stroke: var(--signal);
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
+.secondary-v5-door {
+  stroke: var(--sk-canvas-bg);
+  stroke-width: 4;
+}
+.secondary-v5-bar-length {
+  fill: var(--primary-strong);
+}
+.secondary-v5-bar-area {
+  fill: var(--signal);
+}
+.secondary-v5-swatch {
+  border-top: 2.5px solid var(--primary-strong) !important;
+}
+.secondary-v5-walk {
+  fill: color-mix(in srgb, var(--primary) 22%, var(--surface));
+  stroke: var(--primary);
+  stroke-width: 1;
+}
+.secondary-v5-walk-dot {
+  fill: var(--primary-strong);
+}
+.secondary-v5-other {
+  fill: var(--surface-2);
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+.secondary-v5-picked {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 2.4;
+}
+.secondary-v5-seat-hover {
+  fill: none;
+  stroke: var(--primary-strong);
+  stroke-width: 2;
+}
+.secondary-v5-key {
+  width: 12px !important;
+  height: 12px !important;
+  border-radius: 3px;
+  border: 1px solid var(--border-strong);
+}
+.secondary-v5-key-walk {
+  background: color-mix(in srgb, var(--primary) 35%, var(--surface));
+}
+.secondary-v5-key-other {
+  background: var(--surface-2);
+}
+.secondary-v5-key-picked {
+  background: transparent;
+  border: 2.25px solid var(--signal) !important;
+}
+.secondary-v5-key-feasible {
+  background: color-mix(in srgb, var(--primary) 18%, var(--surface));
+}
+.secondary-v5-key-objective {
+  border-top: 2.5px solid var(--signal) !important;
+  height: 0 !important;
+  border-radius: 0;
+  width: 22px !important;
+}
+.secondary-v5-key-overlay {
+  border-top: 2.5px dotted var(--fg) !important;
+  height: 0 !important;
+  border-radius: 0;
+  width: 22px !important;
+}
+.secondary-v5-feasible {
+  fill: color-mix(in srgb, var(--primary) 14%, var(--surface));
+  stroke: none;
+}
+.secondary-v5-hatch {
+  stroke: color-mix(in srgb, var(--primary) 34%, transparent);
+  stroke-width: 1.15;
+}
+.secondary-v5-constraint-a {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+.secondary-v5-constraint-b {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+.secondary-v5-pareto {
+  fill: none;
+  stroke: var(--primary-strong);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.secondary-v5-objective {
+  stroke: var(--signal);
+  stroke-width: 2.4;
+}
+.secondary-v5-best {
+  fill: var(--signal);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+.secondary-v5-infeasible {
+  stroke: var(--err);
+  stroke-width: 2.4;
+  fill: none;
+}
+.secondary-v5-overlay {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 2.1;
+  stroke-dasharray: 2.5 4;
+}
+.secondary-v5-key-refpeak {
+  border-left: 2px dashed var(--muted) !important;
+  border-top: 0 !important;
+  width: 0 !important;
+  border-radius: 0;
+}
+.secondary-v5-key-curpeak {
+  border-left: 2px dashed var(--signal) !important;
+  border-top: 0 !important;
+  width: 0 !important;
+  border-radius: 0;
+}
+.secondary-v5-peak-guide {
+  stroke: var(--signal);
+  stroke-width: 1.65;
+  stroke-dasharray: 4 4;
+}
+.secondary-v5-table-wrap {
+  margin-top: 10px;
+  overflow-x: auto;
+}
+.secondary-v5-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.secondary-v5-table caption {
+  text-align: left;
+  color: var(--muted);
+  font-size: 12.5px;
+  margin-bottom: 4px;
+}
+.secondary-v5-table th,
+.secondary-v5-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 5px 8px;
+  text-align: left;
+  font-weight: 500;
+}
+.secondary-v5-table thead th {
+  color: var(--muted);
+  font-weight: 600;
+}
+.secondary-v5-controls b {
+  min-width: 44px;
+}
+
+/* 扩展 6 张专属交互概念图样式（全部基于主题变量，深浅双主题满足 WCAG 2.1 AA >= 4.5:1） */
+.secondary-demo .sk-ext-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.secondary-demo .sk-ext-controls label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  font-size: 12.5px;
+  color: var(--fg);
+}
+
+.secondary-demo .sk-ext-controls input[type='range'] {
+  flex: 1 1 110px;
+  min-width: 96px;
+  max-width: 170px;
+}
+
+.secondary-demo .sk-ext-controls b {
+  min-width: 48px;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary-strong);
+}
+
+.secondary-demo .sk-ext-series-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.secondary-demo .sk-ext-stats-bar {
+  fill: color-mix(in srgb, var(--surface-2) 65%, var(--surface));
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.secondary-demo .sk-ext-label-fg {
+  fill: var(--fg);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.secondary-demo .sk-ext-label-primary {
+  fill: var(--primary-strong);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+.secondary-demo .sk-ext-label-signal {
+  fill: var(--sk-signal-text);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+.secondary-demo .sk-ext-label-series-b {
+  fill: var(--sk-series-b-text);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
+.secondary-demo .sk-ext-label-muted {
+  fill: var(--muted);
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.secondary-demo .sk-ext-area-fill {
+  fill: color-mix(in srgb, var(--primary) 10%, transparent);
+  stroke: none;
+}
+
+.secondary-demo .sk-ext-curve-muted {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.6;
+  stroke-dasharray: 4 4;
+}
+
+.secondary-demo .sk-ext-axis-dashed {
+  stroke: var(--muted);
+  stroke-width: 1.3;
+  stroke-dasharray: 4 4;
+}
+
+.secondary-demo .sk-ext-hollow-muted {
+  fill: var(--sk-canvas-bg);
+  stroke: var(--muted);
+  stroke-width: 2;
+}
+
+.secondary-demo .sk-ext-fit-line {
+  fill: none;
+  stroke: var(--sk-series-b);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.secondary-demo .sk-ext-extrap-line {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 2.25;
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+}
+
+.secondary-demo .sk-ext-res-pos {
+  stroke: var(--primary-strong);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+}
+
+.secondary-demo .sk-ext-res-neg {
+  stroke: var(--signal);
+  stroke-width: 2.3;
+  stroke-linecap: round;
+}
+
+.secondary-demo .sk-ext-res-zero {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.secondary-demo .sk-ext-res-pos.is-active,
+.secondary-demo .sk-ext-res-neg.is-active {
+  stroke-width: 3.4;
+}
+
+.secondary-demo .sk-ext-cell-tp {
+  fill: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  stroke: color-mix(in srgb, var(--primary) 42%, var(--border-strong));
+  stroke-width: 1;
+}
+
+.secondary-demo .sk-ext-cell-fp {
+  fill: color-mix(in srgb, var(--signal) 13%, var(--surface));
+  stroke: color-mix(in srgb, var(--signal) 48%, var(--border-strong));
+  stroke-width: 1;
+}
+
+.secondary-demo .sk-ext-cell-muted {
+  fill: color-mix(in srgb, var(--fg) 5%, var(--surface));
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.secondary-demo .sk-ext-cell-tn {
+  fill: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.secondary-demo .sk-ext-cell-dim rect {
+  fill: color-mix(in srgb, var(--surface-2) 32%, var(--surface));
+  stroke: var(--border);
+}
+
+.secondary-demo .sk-ext-cell-title {
+  fill: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.secondary-demo .sk-ext-cell-num {
+  fill: var(--fg);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.secondary-demo .sk-ext-cell-sub {
+  fill: var(--fg);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.secondary-demo .sk-ext-focus-primary {
+  fill: none;
+  stroke: var(--primary-strong);
+  stroke-width: 2.3;
+  pointer-events: none;
+}
+
+.secondary-demo .sk-ext-focus-signal {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 2.3;
+  pointer-events: none;
+}
+
+.secondary-demo .sk-ext-divider {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.secondary-demo .sk-ext-bar-muted {
+  fill: color-mix(in srgb, var(--fg) 16%, var(--surface));
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.secondary-demo .sk-ext-bar-fp {
+  fill: color-mix(in srgb, var(--signal) 76%, var(--surface));
+  stroke: var(--signal);
+  stroke-width: 1;
+}
+
+.secondary-demo .sk-ext-bar-label {
+  fill: var(--fg);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.secondary-demo .sk-ext-mean-line {
+  stroke: var(--primary-strong);
+  stroke-width: 1.9;
+  stroke-dasharray: 4 3;
+}
+
+.secondary-demo .sk-ext-median-line {
+  stroke: var(--sk-series-b);
+  stroke-width: 2.1;
+}
+
+.secondary-demo .sk-ext-median-tri {
+  fill: var(--sk-series-b);
+}
+
+.secondary-demo .sk-ext-pill-primary {
+  fill: var(--sk-pill-bg);
+  stroke: var(--primary-strong);
+  stroke-width: 1.3;
+}
+
+.secondary-demo .sk-ext-pill-series-b {
+  fill: var(--sk-pill-bg);
+  stroke: var(--sk-series-b);
+  stroke-width: 1.3;
+}
+
+.secondary-demo .sk-ext-pointer-line {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.2;
+}
+
+.secondary-demo .sk-ext-drag-handle {
+  cursor: grab;
+  touch-action: none;
+}
+
+.secondary-demo .sk-ext-drag-handle:active {
+  cursor: grabbing;
+}
+
+.secondary-demo .sk-ext-drag-handle:focus-visible circle:not([fill='transparent']) {
+  stroke: var(--primary-strong);
+  stroke-width: 3;
+}
+
+.secondary-demo .sk-ext-ghost-dot {
+  fill: color-mix(in srgb, var(--signal) 18%, var(--surface));
+  stroke: var(--signal);
+  stroke-width: 1.8;
+  stroke-dasharray: 3 2;
+}
+
+.secondary-demo .sk-ext-preview-path {
+  fill: none;
+  stroke: color-mix(in srgb, var(--muted) 52%, transparent);
+  stroke-width: 1.3;
+  stroke-dasharray: 3 3;
+}
+
+@media (max-width: 480px) {
+  .secondary-demo .sk-ext-controls {
+    gap: 6px 10px;
+  }
+  .secondary-demo .sk-ext-controls label {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .secondary-demo .sk-ext-controls input[type='range'] {
+    flex: 1 1 120px;
+    max-width: none;
+  }
+  .secondary-demo .secondary-line-legend li {
+    font-size: 11.5px;
+    padding: 3px 8px;
+  }
+}
+
+/* 滑块与切换状态平滑过渡（对减弱动效用户自动关闭） */
+.secondary-demo .sk-anim {
+  transition:
+    cx 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    cy 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    x 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    y 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 170ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 140ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .secondary-demo .sk-anim,
+  .secondary-demo *,
+  .secondary-demo svg * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
