@@ -654,65 +654,141 @@ export function simulateMarkovTrajectories(pi0, matrix, steps = 25, numTrajector
   }
 }
 
+function solveStationary3x3(P) {
+  let best = null
+  let bestResidual = Infinity
+  for (let replaced = 0; replaced < 3; replaced++) {
+    // (P^T - I) π = 0，其中一行替换为归一化条件 Σ π_i = 1
+    const M = []
+    for (let j = 0; j < 3; j++) {
+      if (j === replaced) {
+        M.push([1, 1, 1, 1])
+        continue
+      }
+      const row = [0, 1, 2].map((i) => {
+        if (i !== j) return P[i][j]
+        let leaving = 0
+        for (let k = 0; k < 3; k++) if (k !== i) leaving += P[i][k]
+        return -leaving
+      })
+      row.push(0)
+      M.push(row)
+    }
+
+    // 按行缩放，避免慢混合链中极小转移概率导致数值不稳定
+    for (const row of M) {
+      const scale = Math.max(...row.map(Math.abs))
+      if (scale > 0) for (let c = 0; c < 4; c++) row[c] /= scale
+    }
+
+    let singular = false
+    for (let col = 0; col < 3; col++) {
+      let pivot = col
+      for (let r = col + 1; r < 3; r++) {
+        if (Math.abs(M[r][col]) > Math.abs(M[pivot][col])) pivot = r
+      }
+      if (!(Math.abs(M[pivot][col]) > 0)) {
+        singular = true
+        break
+      }
+      ;[M[col], M[pivot]] = [M[pivot], M[col]]
+      for (let r = col + 1; r < 3; r++) {
+        const factor = M[r][col] / M[col][col]
+        for (let c = col; c < 4; c++) M[r][c] -= factor * M[col][c]
+      }
+    }
+    if (singular) continue
+
+    const x = [0, 0, 0]
+    for (let r = 2; r >= 0; r--) {
+      let v = M[r][3]
+      for (let c = r + 1; c < 3; c++) v -= M[r][c] * x[c]
+      x[r] = v / M[r][r]
+    }
+    if (!x.every(Number.isFinite) || x.some((v) => v < -1e-10)) continue
+    const clean = x.map((v) => Math.max(0, v))
+    const sum = clean[0] + clean[1] + clean[2]
+    if (!(sum > 0)) continue
+    const pi = clean.map((v) => v / sum)
+
+    let residual = Math.abs(sum - 1)
+    for (let j = 0; j < 3; j++) {
+      let flow = 0
+      let scale = 0
+      for (let i = 0; i < 3; i++) {
+        if (i !== j) {
+          flow += pi[i] * P[i][j] - pi[j] * P[j][i]
+          scale += P[i][j] + P[j][i]
+        }
+      }
+      residual += Math.abs(flow) / (scale || 1)
+    }
+    if (residual < bestResidual) {
+      best = pi
+      bestResidual = residual
+    }
+  }
+  return best
+}
+
 export function computeSteadyState(matrix, maxIter = 400, tol = 1e-6) {
   const P = normalizeMatrix(matrix)
   const safeMaxIter = Math.max(1, Math.min(5000, Math.round(clamp(maxIter, 1, 5000))))
   const safeTol = clamp(tol, 1e-12, 1e-1)
   const absorbingStates = []
   for (let i = 0; i < 3; i++) {
-    if (P[i][i] >= 1 - 1e-9) absorbingStates.push(i)
+    if (Math.abs(P[i][i] - 1) <= 1e-12) absorbingStates.push(i)
   }
 
-  const runFrom = (start) => {
-    let cur = normalizeRow(start)
-    let convergedAt = null
-    let lastDiff = Infinity
-    let prevDiff = Infinity
-    let decreasingStreak = 0
-    for (let t = 1; t <= safeMaxIter; t++) {
-      const next = stepDistribution(cur, P)
-      const diff = Math.abs(next[0] - cur[0]) + Math.abs(next[1] - cur[1]) + Math.abs(next[2] - cur[2])
-      if (diff <= prevDiff + 1e-12) {
-        decreasingStreak += 1
-      } else {
-        decreasingStreak = 0
-      }
-      prevDiff = diff
-      lastDiff = diff
-      cur = next
-      if (diff < safeTol && convergedAt === null) {
-        convergedAt = t
-        break
-      }
+  const l1 = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])
+  const exact = absorbingStates.length === 0 ? solveStationary3x3(P) : null
+  const trajectories = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map((pi) => ({
+    pi,
+    convergedAt: null,
+    lastDiff: Infinity,
+    prevDiff: Infinity,
+    decreasingStreak: 0,
+  }))
+
+  for (let t = 1; t <= safeMaxIter; t++) {
+    for (const tr of trajectories) {
+      const cur = tr.pi
+      const next = [0, 1, 2].map((j) => cur[0] * P[0][j] + cur[1] * P[1][j] + cur[2] * P[2][j])
+      const diff = l1(next, cur)
+      tr.decreasingStreak = diff < tr.prevDiff ? tr.decreasingStreak + 1 : 0
+      tr.prevDiff = diff
+      tr.lastDiff = diff
+      tr.pi = next
     }
-    return { pi: cur, convergedAt, lastDiff, monotoneTail: decreasingStreak >= Math.min(5, safeMaxIter) }
+    for (let i = 0; i < 3; i++) {
+      const tr = trajectories[i]
+      if (tr.convergedAt !== null) continue
+      // 多个吸收态时，各初值可收敛到不同极限；其余情况要求三条轨迹两两汇合
+      const done = absorbingStates.length > 1
+        ? tr.lastDiff < safeTol
+        : trajectories.every((other, j) => i === j || l1(tr.pi, other.pi) < safeTol)
+      if (done) tr.convergedAt = t
+    }
+    if (trajectories.every((tr) => tr.convergedAt !== null)) break
   }
 
-  const from0 = runFrom([1, 0, 0])
-  const from1 = runFrom([0, 1, 0])
-  const from2 = runFrom([0, 0, 1])
-
-  const maxGap = Math.max(
-    Math.abs(from0.pi[0] - from2.pi[0]) + Math.abs(from0.pi[1] - from2.pi[1]) + Math.abs(from0.pi[2] - from2.pi[2]),
-    Math.abs(from0.pi[0] - from1.pi[0]) + Math.abs(from0.pi[1] - from1.pi[1]) + Math.abs(from0.pi[2] - from1.pi[2]),
-  )
-
-  const stepConverged = from0.convergedAt !== null && from1.convergedAt !== null && from2.convergedAt !== null
-  const anyStepConverged = from0.convergedAt !== null || from1.convergedAt !== null || from2.convergedAt !== null
-  // 慢混合检测：要么单步差提前低于 tol 但不同初值轨迹仍相距较远（且非多吸收态），要么跑满迭代步数仍在单调缓慢收缩
+  const [from0, from1, from2] = trajectories
+  const maxGap = Math.max(l1(from0.pi, from1.pi), l1(from0.pi, from2.pi), l1(from1.pi, from2.pi))
+  const converged = from0.convergedAt !== null && from1.convergedAt !== null && from2.convergedAt !== null
   const slowMixing =
-    (anyStepConverged && maxGap >= 1e-3 && absorbingStates.length === 0) ||
-    (!stepConverged && from0.lastDiff < 0.1 && from0.monotoneTail && maxGap >= 1e-3)
-  const converged = stepConverged && !slowMixing
-  const isInitialIndependent = converged && maxGap < 1e-3
+    !converged &&
+    trajectories.some((tr) => tr.decreasingStreak >= Math.min(5, safeMaxIter) && tr.lastDiff < 0.1)
+  const isInitialIndependent = converged && maxGap < safeTol
 
   return {
-    steadyState: from0.pi,
+    steadyState: exact || from0.pi,
     converged,
     slowMixing,
     maxInitialGap: maxGap,
     finalStepDiff: from0.lastDiff,
-    stepsToConverge: from0.convergedAt ?? safeMaxIter,
+    stepsToConverge: converged
+      ? Math.max(from0.convergedAt, from1.convergedAt, from2.convergedAt)
+      : safeMaxIter,
     isInitialIndependent,
     absorbingStates,
   }

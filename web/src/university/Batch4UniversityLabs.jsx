@@ -82,6 +82,11 @@ function fmt(v, digits = 2) {
   return v.toFixed(digits)
 }
 
+function formatSirR0(r0, gamma) {
+  if (r0 == null) return Number(gamma) === 0 && gamma != null ? '无康复极限' : '—'
+  return fmt(r0, 2)
+}
+
 function fmtPct(v, digits = 1) {
   if (!Number.isFinite(v)) return '—'
   return (v * 100).toFixed(digits) + '%'
@@ -789,7 +794,7 @@ function DifferentialEquationLab({ onUseConclusion, reducedMotion }) {
         ))}
       </div>
       <p className="b4-guide-strip" data-lab-guide="differential-equation">
-        <strong>先看</strong> RK4 精确曲线与显式欧拉虚线的偏离（N={state.N}, R₀=β/γ={fmt(comp.r0, 2)}）→ <strong>试着</strong>调大步长 Δt 或压低 β 使 R₀&lt;1 → <strong>观察：</strong>
+        <strong>先看</strong> RK4 精确曲线与显式欧拉虚线的偏离（N={state.N}, R₀=β/γ={formatSirR0(comp.r0, state.gamma)}）→ <strong>试着</strong>调大步长 Δt 或压低 β 使 R₀&lt;1 → <strong>观察：</strong>
         {presetObj.note}
       </p>
 
@@ -885,20 +890,32 @@ function DifferentialEquationLab({ onUseConclusion, reducedMotion }) {
         </div>
       </div>
 
-      {comp.euler.diverged && (
+      {comp.valid === false ? (
+        <div className="b4-alert is-danger" role="alert">
+          <strong>总人口参数不合法：</strong>N 须为大于 0 的有限数值，当前未进行仿真。
+        </div>
+      ) : comp.euler.diverged ? (
         <div className="b4-alert is-danger" role="alert">
           <strong>显式欧拉步长过大导致数值失真：</strong>
           在 Δt = {fmt(state.dt, 2)} 天下，显式欧拉于 t = {fmt(comp.euler.firstNegativeTime, 1)} 天出现负人数（min S ={' '}
           {fmt(comp.euler.minS, 1)}），I(t) 最大误差达 {fmt(comp.eulerMaxErrI, 1)} 人；同一步长下 RK4 仍保持非负且最大误差仅{' '}
           {fmt(comp.rk4MaxErrI, 2)} 人。这属于数值离散误差，并非真实疫情反转。
         </div>
-      )}
+      ) : null}
 
       <div className="b4-kpi-grid">
-        <div className={'b4-kpi ' + (comp.r0 > 1 ? 'is-warn' : 'is-ok')}>
+        <div className={'b4-kpi ' + (comp.r0 > 1 || (comp.r0 == null && Number(state.gamma) === 0) ? 'is-warn' : 'is-ok')}>
           <span className="b4-kpi-label">基本再生数 R₀ = β/γ</span>
-          <span className="b4-kpi-val">{fmt(comp.r0, 2)}</span>
-          <span className="b4-kpi-sub">{comp.r0 > 1 ? 'R₀ > 1 形成传播波峰' : 'R₀ ≤ 1 感染单调衰减'}</span>
+          <span className="b4-kpi-val">{formatSirR0(comp.r0, state.gamma)}</span>
+          <span className="b4-kpi-sub">
+            {comp.r0 == null
+              ? Number(state.gamma) === 0
+                ? 'γ = 0 时 R₀ 未定义，感染者无法康复'
+                : '当前参数下无法计算 R₀'
+              : comp.r0 > 1
+                ? 'R₀ > 1 形成传播波峰'
+                : 'R₀ ≤ 1 感染单调衰减'}
+          </span>
         </div>
         <div className={'b4-kpi ' + (comp.euler.diverged ? 'is-danger' : '')}>
           <span className="b4-kpi-label">显式欧拉最大误差 (I)</span>
@@ -1029,7 +1046,7 @@ function DifferentialEquationLab({ onUseConclusion, reducedMotion }) {
             <h4>步长灵敏度对照（欧拉 O(Δt) vs RK4 O(Δt⁴)）</h4>
             <span className="b4-card-sub">
               {state.snapshot
-                ? '快照 R₀=' + fmt(state.snapshot.r0, 2) + ' 峰值 ' + fmt(state.snapshot.peakI, 0) + ' 人'
+                ? '快照 R₀=' + formatSirR0(state.snapshot.r0, state.snapshot.gamma) + ' 峰值 ' + fmt(state.snapshot.peakI, 0) + ' 人'
                 : '固定当前 β、γ 扫步长'}
             </span>
           </div>
@@ -1085,7 +1102,7 @@ function DifferentialEquationLab({ onUseConclusion, reducedMotion }) {
                   ', γ=' +
                   fmt(state.gamma, 2) +
                   ', R₀=' +
-                  fmt(comp.r0, 2) +
+                  formatSirR0(comp.r0, state.gamma) +
                   ', Δt=' +
                   fmt(state.dt, 2) +
                   ' 天）：RK4 峰值 ' +

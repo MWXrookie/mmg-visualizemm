@@ -302,8 +302,9 @@ function factorial(n) {
 }
 
 export function computeMMcSteadyState(lambda, mu, c = 1) {
-  const servers = Math.max(1, Math.min(6, Math.round(c)))
-  if (!(lambda >= 0) || !(mu > 0)) {
+  const validServers = Number.isFinite(c) && c >= 1
+  const servers = validServers ? Math.max(1, Math.min(6, Math.round(c))) : null
+  if (!(Number.isFinite(lambda) && lambda >= 0 && Number.isFinite(mu) && mu > 0 && validServers)) {
     return {
       stable: false,
       diverged: true,
@@ -311,7 +312,7 @@ export function computeMMcSteadyState(lambda, mu, c = 1) {
       mu,
       c: servers,
       rho: Infinity,
-      reason: '到达率或服务率参数不合法（需满足 λ ≥ 0 且 μ > 0）。',
+      reason: '到达率、服务率或服务台数量不合法（需满足 λ ≥ 0、μ > 0 且 c ≥ 1，且均为有限数值）。',
     }
   }
 
@@ -712,13 +713,17 @@ export function computePca2D(points) {
     }
   }
 
+  const meanX = points.reduce((s, p) => s + p.x, 0) / n
+  const meanY = points.reduce((s, p) => s + p.y, 0) / n
   let sxx = 0
   let syy = 0
   let sxy = 0
   for (const p of points) {
-    sxx += p.x * p.x
-    syy += p.y * p.y
-    sxy += p.x * p.y
+    const dx = p.x - meanX
+    const dy = p.y - meanY
+    sxx += dx * dx
+    syy += dy * dy
+    sxy += dx * dy
   }
   sxx /= n - 1
   syy /= n - 1

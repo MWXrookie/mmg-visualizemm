@@ -153,7 +153,7 @@ export function solveLP2D(c1, c2, constraints) {
     if (!dup) unique.push(pt)
   }
   if (unique.length === 0) {
-    return { feasible: false, x1: NaN, x2: NaN, obj: -Infinity, polygon: [] }
+    return { feasible: false, x1: null, x2: null, obj: null, polygon: [] }
   }
   const cx = unique.reduce((s, p) => s + p.x1, 0) / unique.length
   const cy = unique.reduce((s, p) => s + p.x2, 0) / unique.length
@@ -475,7 +475,7 @@ export const SIR_PRESETS = [
   },
 ]
 
-function sanitizeSirParams(params, minDt) {
+function sanitizeSirParams(params) {
   const p = params && typeof params === 'object' ? params : {}
   const rawN = Number(p.N ?? 1000)
   const safeN = Number.isFinite(rawN) && rawN > 0 ? rawN : 0
@@ -490,14 +490,34 @@ function sanitizeSirParams(params, minDt) {
   const rawHorizon = Number(p.horizon ?? 50)
   const safeHorizon = Number.isFinite(rawHorizon) && rawHorizon > 0 ? Math.min(1000, rawHorizon) : 50
   const rawDt = Number(p.dt ?? 1.0)
-  const step = Number.isFinite(rawDt) && rawDt > 0 ? Math.max(minDt, Math.min(safeHorizon, rawDt)) : Math.max(minDt, 1.0)
+  const safeDt = Number.isFinite(rawDt) && rawDt > 0 ? rawDt : 1.0
+  const step = Math.min(safeHorizon, Math.max(0.02, safeDt))
   const steps = Math.max(1, Math.min(10000, Math.round(safeHorizon / step)))
-  const r0 = safeGamma > 0 ? safeBeta / safeGamma : (safeBeta > 0 ? null : 0)
+  const ratio = safeGamma > 0 ? safeBeta / safeGamma : null
+  const r0 = ratio !== null && Number.isFinite(ratio) ? ratio : null
   return { N: safeN, I0: safeI0, R0Init: safeR0, beta: safeBeta, gamma: safeGamma, step, steps, horizon: safeHorizon, r0 }
 }
 
+function invalidSirResult(method, r0) {
+  return {
+    method,
+    valid: false,
+    diverged: true,
+    points: [],
+    dt: null,
+    r0,
+    firstNegativeTime: null,
+    minS: 0,
+    minI: 0,
+    maxI: 0,
+    peakTime: 0,
+    maxConservationErr: 0,
+  }
+}
+
 function sirDeriv(S, I, R, beta, gamma, N) {
-  const inf = N > 0 ? (beta * S * I) / N : 0
+  if (!(Number.isFinite(N) && N > 0)) return { dS: 0, dI: 0, dR: 0 }
+  const inf = (beta * S * I) / N
   const rec = gamma * I
   return {
     dS: -inf,
@@ -507,7 +527,8 @@ function sirDeriv(S, I, R, beta, gamma, N) {
 }
 
 export function solveSirEuler(params = {}) {
-  const { N, I0, R0Init, beta, gamma, step, steps, r0 } = sanitizeSirParams(params, 0.05)
+  const { N, I0, R0Init, beta, gamma, step, steps, r0 } = sanitizeSirParams(params)
+  if (!(Number.isFinite(N) && N > 0)) return invalidSirResult('euler', r0)
   let S = N - I0 - R0Init
   let I = I0
   let R = R0Init
@@ -554,6 +575,7 @@ export function solveSirEuler(params = {}) {
 
   return {
     method: 'euler',
+    valid: true,
     dt: step,
     r0,
     points,
@@ -568,7 +590,8 @@ export function solveSirEuler(params = {}) {
 }
 
 export function solveSirRK4(params = {}) {
-  const { N, I0, R0Init, beta, gamma, step, steps, r0 } = sanitizeSirParams(params, 0.02)
+  const { N, I0, R0Init, beta, gamma, step, steps, r0 } = sanitizeSirParams(params)
+  if (!(Number.isFinite(N) && N > 0)) return invalidSirResult('rk4', r0)
   let S = N - I0 - R0Init
   let I = I0
   let R = R0Init
@@ -593,7 +616,7 @@ export function solveSirRK4(params = {}) {
     I = I + (step / 6) * (k1.dI + 2 * k2.dI + 2 * k3.dI + k4.dI)
     R = R + (step / 6) * (k1.dR + 2 * k2.dR + 2 * k3.dR + k4.dR)
 
-    if (!Number.isFinite(S) || !Number.isFinite(I) || !Number.isFinite(R) || (N > 0 && Math.abs(S) > N * 50)) {
+    if (!Number.isFinite(S) || !Number.isFinite(I) || !Number.isFinite(R) || Math.abs(S) > N * 50 || Math.abs(I) > N * 50) {
       diverged = true
       break
     }
@@ -614,6 +637,7 @@ export function solveSirRK4(params = {}) {
 
   return {
     method: 'rk4',
+    valid: true,
     dt: step,
     r0,
     points,
@@ -649,7 +673,8 @@ function interpolateSeries(points, t) {
 }
 
 export function compareSirSolvers(params) {
-  const ref = solveSirRK4({ ...params, dt: 0.05 })
+  const p = params && typeof params === 'object' ? params : {}
+  const ref = solveSirRK4({ ...p, dt: 0.05 })
   const euler = solveSirEuler(params)
   const rk4 = solveSirRK4(params)
 
@@ -667,7 +692,8 @@ export function compareSirSolvers(params) {
   }
 
   return {
-    r0: params.beta / params.gamma,
+    r0: Number(p.gamma ?? 0.15) > 0 ? sanitizeSirParams(p).r0 : null,
+    valid: euler.valid && rk4.valid,
     ref,
     euler,
     rk4,
@@ -820,9 +846,21 @@ export function simulateTandemEvents({
   const urgRng = createSeededRng(seed + 10007)
   const svc1Rng = createSeededRng(seed + 20011)
   const svc2Rng = createSeededRng(seed + 30013)
+  const fallbackParams = []
+  const positiveOr = (name, value, fallback) => {
+    if (Number.isFinite(value) && value > 0) return value
+    fallbackParams.push(name)
+    return fallback
+  }
+  lambda = positiveOr('lambda', lambda, 18)
+  mu1 = positiveOr('mu1', mu1, 20)
+  c1 = positiveOr('c1', c1, 1)
+  mu2 = positiveOr('mu2', mu2, 30)
+  c2 = positiveOr('c2', c2, 1)
+  horizon = positiveOr('horizon', horizon, 8)
   const cap1 = Math.max(1, Math.round(c1))
   const cap2 = Math.max(1, Math.round(c2))
-  const T = Math.max(1, Number(horizon))
+  const T = Math.max(1, horizon)
 
   // Min-heap substitute (small active event set <= c1 + c2 + 1)
   const futureEvents = []
@@ -1039,6 +1077,7 @@ export function simulateTandemEvents({
   else if (rho2 - rho1 > 0.08 || (avgQ2 > avgQ1 * 1.4 && avgQ2 >= 0.8)) bottleneck = 'stage2'
 
   return {
+    ...(fallbackParams.length ? { valid: false, fallbackParams } : {}),
     seed,
     horizon: T,
     arrived,
