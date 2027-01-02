@@ -5,6 +5,7 @@ import * as demos from '../web/src/secondary/demos.js'
 import * as cases from '../web/src/secondary/workbench/cases.js'
 import * as labs from '../web/src/secondary/labs/labsMath.js'
 import { STUDENT_LAB_IDS } from '../web/src/secondary/routes.js'
+import { computeMMcMetrics } from '../web/src/secondary/labs/labsMathExtra.js'
 
 // 独立数学公理与高精度工具（绝不复用卡片内部常量）
 const approx = (a, b, tol = 1e-6, msg = '') => {
@@ -482,5 +483,104 @@ describe('Order 1 · 3 个学生课标内微实验独立数学验算 Oracle', ()
       areaUnit += 0.5 * r * r * ((2 * Math.PI) / M)
     }
     approx(areaUnit * 10000, labs.POND_EXACT_AREA_M2, 1e-3)
+  })
+})
+
+describe('扩展微实验 · M/M/c 排队解析指标边界回归', () => {
+  it('lambda = 0：无排队等待，系统内耗时等于平均服务时间', () => {
+    for (const c of [1, 2, 4]) {
+      assert.deepEqual(computeMMcMetrics(0, 6, c), {
+        stable: true,
+        rho: 0,
+        capacity: 6 * c,
+        pWait: 0,
+        lq: 0,
+        wq: 0,
+        w: 1 / 6,
+        driftPerMin: 0,
+      })
+    }
+  })
+
+  it('c = NaN：返回与过载状态一致的非稳态结果', () => {
+    assert.deepEqual(computeMMcMetrics(2, 6, NaN), {
+      stable: false,
+      rho: NaN,
+      capacity: NaN,
+      pWait: 1,
+      lq: Infinity,
+      wq: Infinity,
+      w: Infinity,
+      driftPerMin: NaN,
+    })
+  })
+
+  it('mu = 0：无服务能力时不判定为稳态，零到达率同样无效', () => {
+    for (const lambda of [2, 0]) {
+      assert.deepEqual(computeMMcMetrics(lambda, 0, 2), {
+        stable: false,
+        rho: lambda === 0 ? NaN : Infinity,
+        capacity: 0,
+        pWait: 1,
+        lq: Infinity,
+        wq: Infinity,
+        w: Infinity,
+        driftPerMin: lambda,
+      })
+    }
+  })
+
+  it('lambda = NaN 及其他非有限或越界参数：均返回非稳态结果', () => {
+    const invalid = [
+      [NaN, 6, 2],
+      ...[NaN, Infinity, -Infinity].flatMap((v) => [
+        [v, 6, 2],
+        [2, v, 2],
+        [2, 6, v],
+        [0, v, 2],
+        [0, 6, v],
+      ]),
+      [-1, 6, 2],
+      [2, -1, 2],
+      [2, 6, 0],
+      [0, 6, 0.5],
+      [undefined, 6, 2],
+      [2, undefined, 2],
+      [2, 6, undefined],
+    ]
+    for (const [lambda, mu, c] of invalid) {
+      const capacity = c * mu
+      assert.deepEqual(computeMMcMetrics(lambda, mu, c), {
+        stable: false,
+        rho: lambda / capacity,
+        capacity,
+        pWait: 1,
+        lq: Infinity,
+        wq: Infinity,
+        w: Infinity,
+        driftPerMin: lambda - capacity,
+      }, String([lambda, mu, c]))
+    }
+  })
+
+  it('有效参数保持原有稳态、临界与过载结果', () => {
+    const stable = computeMMcMetrics(2, 4, 1)
+    assert.equal(stable.stable, true)
+    approx(stable.rho, 0.5)
+    approx(stable.lq, 0.5)
+    approx(stable.wq, 0.25)
+    approx(stable.w, 0.5)
+    for (const lambda of [8, 10]) {
+      assert.deepEqual(computeMMcMetrics(lambda, 4, 2), {
+        stable: false,
+        rho: lambda / 8,
+        capacity: 8,
+        pWait: 1,
+        lq: Infinity,
+        wq: Infinity,
+        w: Infinity,
+        driftPerMin: lambda - 8,
+      })
+    }
   })
 })
