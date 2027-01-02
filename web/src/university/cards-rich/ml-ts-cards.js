@@ -12,7 +12,7 @@ export const RICH_CARDS_ML_TS = {
       "source": "Francis Galton (1886), \"Regression Towards Mediocrity in Hereditary Stature\", Journal of the Anthropological Institute, Vol. 15, pp. 246–263；Adrien-Marie Legendre (1805)；Carl Friedrich Gauss (1809)"
     },
     "formula": {
-      "expr": "y_i = \\beta_0 + \\sum_{j=1}^{p} \\beta_j x_{ij} + \\varepsilon_i, \\qquad \\hat{\\boldsymbol{\\beta}} = \\arg\\min_{\\boldsymbol{\\beta}} \\sum_{i=1}^{n} \\Bigl(y_i - \\beta_0 - \\sum_{j=1}^{p} \\beta_j x_{ij}\\Bigr)^2",
+      "expr": "\\begin{aligned} y_i &= \\beta_0 + \\sum_{j=1}^{p} \\beta_j x_{ij} + \\varepsilon_i \\\\[4pt] \\hat{\\boldsymbol{\\beta}} &= \\arg\\min_{\\boldsymbol{\\beta}} \\sum_{i=1}^{n} \\Bigl(y_i - \\beta_0 - \\sum_{j=1}^{p} \\beta_j x_{ij}\\Bigr)^2 \\end{aligned}",
       "symbols": [
         {
           "sym": "y_i",
@@ -31,11 +31,11 @@ export const RICH_CARDS_ML_TS = {
         },
         {
           "sym": "ε_i",
-          "meaning": "模型未解释的随机误差项，经典推断假设其均值为 0、方差齐且相互独立",
+          "meaning": "模型未解释的随机误差项（高斯-马尔可夫假设其零条件均值、同方差且无自相关；小样本 t/F 推断另需正态性）",
           "scale": "与 y 同量纲；样本中的对应量是拟合残差 e_i = y_i - ŷ_i"
         }
       ],
-      "conditions": "成立前提：目标与特征满足近似线性可加关系，设计矩阵列满秩（无完全多重共线性且 n > p + 1）；若需经典 t/F 检验推断，还须满足误差项独立、零均值、同方差且无极端高杠杆污染。"
+      "conditions": "成立前提：区分估计与推断两层条件——OLS 无偏且为最佳线性无偏估计（高斯-马尔可夫定理）要求线性可加、设计矩阵列满秩（n > p + 1，无完全多重共线性）、误差零条件均值、同方差且无自相关，但不要求正态分布；经典小样本 t/F 检验与置信区间则额外要求误差项服从正态分布（或依赖大样本渐近正态性），且无极端高杠杆污染。"
     },
     "boundaries": {
       "useWhen": [
@@ -68,7 +68,7 @@ export const RICH_CARDS_ML_TS = {
     },
     "coreCase": {
       "title": "5 名学生 1–5 小时学习时长与成绩拟合（与建模实验室同源）",
-      "setup": "（与建模实验室同源）记录 5 名学生学习 1–5 小时的成绩 y = [52, 58, 65, 69, 76] 分，最小二乘拟合得斜率 a = 5.9 分/小时、截距 b = 46.3 分（最小残差平方和 SSE = 1.90）。若将第 5 位（5 小时）成绩抬高至 91 分，最优斜率立刻被拉升至 8.9 分/小时、SSE 增至 97.90。在多元拓展场景中（如用温差与建筑面积共同解释供暖能耗），则可进一步控制混杂因素、分离各变量的净边际斜率。",
+      "setup": "（教学示例，与建模实验室同源）记录 5 名学生学习 1–5 小时的成绩 y = [52, 58, 65, 69, 76] 分，最小二乘拟合得斜率 a = 5.9 分/小时、截距 b = 46.3 分（最小残差平方和 SSE = 1.90，R² = 0.9946）。若将第 5 位（5 小时）成绩抬高至 91 分，最优斜率立刻被拉升至 8.9 分/小时、截距降至 40.3 分、SSE 增至 97.90（R² = 0.8900）。在多元拓展场景中，则可进一步控制混杂因素、分离各变量的净边际斜率。",
       "takeaway": "过样本中心的直线有无数条能让正负残差之和为零，唯有最小化残差平方和才能确定唯一拟合直线；端点单点变动会剧烈撬动斜率，且 6 小时预测已超出观测范围属于外推，不能仅凭样本内拟合保证个体成绩。",
       "caseKind": "teaching-example"
     },
@@ -92,11 +92,11 @@ export const RICH_CARDS_ML_TS = {
     "entryAngle": "counterexample",
     "origin": {
       "title": "Anscombe 四重奏与 Cook 距离的警示",
-      "body": "1973 年，统计学家 Francis Anscombe 构造了四组著名数据集：它们的均值、方差、相关系数、回归直线方程与 R² 在两位小数内完全相同，但画成散点图却分别是线性、抛物线、单点异常拉偏与垂直簇加单杠杆点。四年后，R. Dennis Cook 提出用“删去第 i 个点后全体拟合值的综合变化”来量化单个观测的影响力（Cook 距离），使残差诊断从肉眼看图走向可量化复核。",
+      "body": "1973 年，Francis Anscombe 构造了四组均值、方差、回归线与 R² 几乎完全相同的数据集，散点图却分别是线性、抛物线、单点离群与单杠杆点。1977 年，R. Dennis Cook 提出用“删去第 i 点后全体拟合值的综合变化”（Cook 距离）量化观测影响力，使残差诊断从看图走向可复核。",
       "source": "Francis J. Anscombe (1973), \"Graphs in Statistical Analysis\", The American Statistician, Vol. 27, No. 1, pp. 17–21；R. Dennis Cook (1977), \"Detection of Influential Observation in Linear Regression\", Technometrics, Vol. 19, No. 1, pp. 15–18"
     },
     "formula": {
-      "expr": "e_i = y_i - \\hat{y}_i, \\qquad h_{ii} = \\bigl[\\mathbf{X}(\\mathbf{X}^\\top \\mathbf{X})^{-1}\\mathbf{X}^\\top\\bigr]_{ii}, \\qquad D_i = \\frac{r_i^2}{p+1}\\cdot\\frac{h_{ii}}{1 - h_{ii}}",
+      "expr": "\\begin{aligned} e_i &= y_i - \\hat{y}_i, \\qquad h_{ii} = \\bigl[\\mathbf{X}(\\mathbf{X}^\\top \\mathbf{X})^{-1}\\mathbf{X}^\\top\\bigr]_{ii} \\\\[4pt] D_i &= \\frac{r_i^2}{p+1}\\cdot\\frac{h_{ii}}{1 - h_{ii}} \\end{aligned}",
       "symbols": [
         {
           "sym": "e_i",
@@ -111,53 +111,53 @@ export const RICH_CARDS_ML_TS = {
         {
           "sym": "h_{ii}",
           "meaning": "第 i 个样本在自变量空间中的杠杆值，取值在 [1/n, 1]",
-          "scale": "无量纲，全体样本之和等于含截距在内的参数个数 p+1；远高于 2(p+1)/n 时表示自变量位置偏远"
+          "scale": "无量纲，全体样本之和等于 p+1（含截距参数数）；远高于 2(p+1)/n 提示位置偏远"
         },
         {
           "sym": "D_i",
-          "meaning": "Cook 距离，综合残差大小与杠杆值衡量删除第 i 点对所有预测值的整体改动（分母 p+1 为含截距参数总数）",
-          "scale": "无量纲非负数；D_i 明显大于 4/n 或接近 1 时需逐条核查数据来源与敏感性"
+          "meaning": "Cook 距离，综合残差与杠杆值衡量删点对全体预测值的改动",
+          "scale": "无量纲非负数；明显大于 4/n 或接近 1 时需逐条核查"
         }
       ],
-      "conditions": "成立前提：适用于已拟合线性回归的样本内诊断，要求设计矩阵 X 列满秩且 h_ii < 1（若 h_ii = 1 则该点单独决定拟合值，1 − h_ii = 0 导致 Cook 距离未定义）；公式中 p+1 表示含截距在内的参数总数。"
+      "conditions": "成立前提：适用于已拟合线性回归的样本内诊断，要求设计矩阵 X 列满秩且 h_ii < 1（若 h_ii = 1 则该点独占拟合自由度，1 − h_ii = 0 导致 Cook 距离未定义）；分母 p+1 为含截距参数总数。"
     },
     "boundaries": {
       "useWhen": [
-        "完成线性或广义回归拟合后，检验是否存在非线性遗漏、异方差、时间自相关或高影响力异常点",
-        "评估某个极端记录是否主导了回归斜率，需要在报告中并列展示“保留 vs 剔除”敏感性对照"
+        "回归拟合后排查非线性遗漏、异方差、时间自相关或高影响力异常点",
+        "评估极端记录是否主导斜率，报告中并列展示“保留 vs 剔除”敏感性对照"
       ],
       "avoidWhen": [
-        "把残差诊断当成“自动删点刷高 R²”的工具——删除真实高杠杆观测会人为掩盖风险并虚报拟合精度",
-        "面对非连续或高度离散响应（如 0/1 逻辑回归），照搬原始普通残差 e_i 的正态 Q-Q 图，应改用偏差残差或校准图"
+        "把诊断当成自动删点刷高 R² 的工具——删除真实极端值会掩盖风险",
+        "对 0/1 逻辑回归照搬普通残差正态 Q-Q 图，应改用偏差残差或校准图"
       ],
       "compareWith": [
         {
           "targetId": "residual-basics",
           "targetName": "残差",
-          "diff": "残差卡片聚焦单条记录 y - ŷ 的符号与大小含义；残差诊断把全体残差放到图与杠杆指标中系统排查结构缺陷。"
+          "diff": "残差基础聚焦单条 y - ŷ；残差诊断把全体残差放入图形与杠杆指标系统排查结构缺陷。"
         },
         {
           "targetId": "outliers",
           "targetName": "稳健异常检测 IQR / MAD",
-          "diff": "IQR/MAD 只看单变量分布边缘是否极端；影响点诊断关注的是该点在“回归关系”上是否扭曲斜率。"
+          "diff": "IQR/MAD 只看单变量边缘分布；影响点诊断关注该点是否扭曲回归斜率。"
         },
         {
           "targetId": "interaction",
           "targetName": "交互项、多项式与变换",
-          "diff": "残差对拟合值图出现 U 形或喇叭口时，下一步往往通过加入二次项、交互项或对数变换来修正模型结构。"
+          "diff": "残差对拟合值图出现 U 形或喇叭口时，常靠二次项、交互项或对数变换修正。"
         }
       ]
     },
     "coreCase": {
       "title": "单条录入错误的高杠杆门店如何把广告回报斜率拉翻",
-      "setup": "某连锁品牌拟合 45 家门店的月广告投入与营收增长关系，整体 R² 为 0.78。检查残差对拟合值图与 Cook 距离时，发现 44 家门店投入集中在 1–6 万元，唯有第 19 号店因把“年度预算 32 万元”误录为单月投入，杠杆值 h_{19,19} ≈ 0.89、Cook 距离 D_{19} = 2.9。核实并更正该笔录入后，斜率变化超过 40%。",
-      "takeaway": "高杠杆点本身的原始残差 e_i 反而可能很小，因为它把整条回归线都拉向了自己；仅看“残差最大是谁”容易漏掉真正扭曲模型的高杠杆影响点，必须同时查看杠杆值与 Cook 距离。",
+      "setup": "（教学示例）45 家门店的月广告投入与营收回归 R² = 0.78。44 家投入集中在 1–6 万元，唯独第 19 号店误把年度预算 32 万元录作单月，杠杆值 h_{19,19} ≈ 0.89（虽标准化残差 |r_{19}| ≈ 0.85 不大），Cook 距离达 D_{19} = 2.9。更正录入后斜率变动超 40%。",
+      "takeaway": "高杠杆点会把回归线拉向自己，使自身原始残差偏小；只看最大残差会漏检，必须联合杠杆值与 Cook 距离复核。",
       "caseKind": "teaching-example"
     },
     "pitfalls": [
-      "把“异常值”不经核实直接删除：若高杠杆点来自真实大客户或极端天气，删点会让模型在真正需要预警的区间完全失灵。",
-      "只看残差直方图而不画“残差 vs 拟合值”散点图：弯曲趋势与异方差在直方图里常被平均掉，但在散点图上一眼可见。",
-      "按时间顺序采集的数据忘记画“残差 vs 时间”图：残差连续同号意味着存在未建模的时间自相关，标准误会被严重低估。"
+      "未经核实直接删除真实极端观测，导致模型在关键风险区间失灵。",
+      "只画残差直方图而不画“残差 vs 拟合值”散点图，漏看弯曲与异方差。",
+      "时序数据忘记画“残差 vs 时间”图，忽略自相关会严重低估标准误。"
     ],
     "hasLab": false,
     "transferPractice": {
@@ -178,7 +178,7 @@ export const RICH_CARDS_ML_TS = {
       "source": "Arthur E. Hoerl & Robert W. Kennard (1970), \"Ridge Regression: Biased Estimation for Nonorthogonal Problems\", Technometrics, Vol. 12, No. 1, pp. 55–67；Robert Tibshirani (1996), \"Regression Shrinkage and Selection via the Lasso\", Journal of the Royal Statistical Society: Series B, Vol. 58, No. 1, pp. 267–288"
     },
     "formula": {
-      "expr": "\\hat{\\boldsymbol{\\beta}}_{\\mathrm{Ridge}} = \\arg\\min_{\\boldsymbol{\\beta}} \\Bigl\\{\\sum_{i=1}^{n}(y_i - \\beta_0 - \\mathbf{x}_i^\\top \\boldsymbol{\\beta})^2 + \\lambda\\sum_{j=1}^{p}\\beta_j^2\\Bigr\\}, \\qquad \\hat{\\boldsymbol{\\beta}}_{\\mathrm{Lasso}} = \\arg\\min_{\\boldsymbol{\\beta}} \\Bigl\\{\\sum_{i=1}^{n}(y_i - \\beta_0 - \\mathbf{x}_i^\\top \\boldsymbol{\\beta})^2 + \\lambda\\sum_{j=1}^{p}|\\beta_j|\\Bigr\\}",
+      "expr": "\\begin{aligned} \\hat{\\boldsymbol{\\beta}}_{\\mathrm{Ridge}} &= \\arg\\min_{\\boldsymbol{\\beta}} \\Bigl\\{\\sum_{i=1}^{n}(y_i - \\beta_0 - \\mathbf{x}_i^\\top \\boldsymbol{\\beta})^2 + \\lambda\\sum_{j=1}^{p}\\beta_j^2\\Bigr\\} \\\\[4pt] \\hat{\\boldsymbol{\\beta}}_{\\mathrm{Lasso}} &= \\arg\\min_{\\boldsymbol{\\beta}} \\Bigl\\{\\sum_{i=1}^{n}(y_i - \\beta_0 - \\mathbf{x}_i^\\top \\boldsymbol{\\beta})^2 + \\lambda\\sum_{j=1}^{p}|\\beta_j|\\Bigr\\} \\end{aligned}",
       "symbols": [
         {
           "sym": "β_j (j ≥ 1)",
@@ -235,7 +235,7 @@ export const RICH_CARDS_ML_TS = {
     "coreCase": {
       "title": "高共线性双特征收缩（ρ = 0.85）：L1 稀疏截断 vs L2 连续收缩",
       "caseKind": "teaching-simulation",
-      "setup": "（教学数值模拟，与配套正则化实验室默认预设同源）考察两项高度共线的标准化特征（相关系数 ρ = 0.85），真实回归系数为 β* = (2.2, 0.8)。无惩罚 OLS（λ = 0）在微小噪声下出现剧烈系数膨胀与异号翻转，估计值偏离至 (3.67, −0.67)；在实验室内置样本缩放口径下施加惩罚 λ = 1.5 后，L2 岭回归把系数平滑拉回 (1.87, 0.63)，而 L1 Lasso 利用菱形约束顶点直接将较弱特征精确截断为 0，得到稀疏解 (2.73, 0)。推广到高维多传感器回归时，同样呈现 L2 群体分摊与 L1 稀疏筛变量的分野。",
+      "setup": "（教学数值模拟，与配套正则化实验室默认预设同源）考察两项高度共线的标准化特征（相关系数 ρ = 0.85，相关矩阵条件数 κ ≈ 12.33），真实回归系数为 β* = (2.2, 0.8)。无惩罚 OLS（λ = 0）在微小噪声下出现剧烈系数膨胀与异号翻转，估计值偏离至 (3.67, −0.67)；在实验室内置样本缩放口径（N = 4，等效惩罚 λ_eff = λ/4 = 0.375）下施加 λ = 1.5 后，L2 岭回归把系数平滑拉回 (1.87, 0.63)，而 L1 Lasso 利用菱形约束顶点直接将较弱特征精确截断为 0，得到稀疏解 (2.73, 0)。推广到高维多传感器回归时，同样呈现 L2 群体分摊与 L1 稀疏筛变量的分野。",
       "takeaway": "选择 L1 还是 L2 本质上是“稀疏可解释性”与“相关特征稳定分摊”之间的权衡；进入配套正则化实验室拖动 λ 与 ρ，可直接观察 OLS 翻号、L2 圆形平滑收缩与 L1 菱形顶点精确归零的几何分叉。"
     },
     "pitfalls": [
@@ -262,7 +262,7 @@ export const RICH_CARDS_ML_TS = {
       "source": "Pierre François Verhulst (1838)；Joseph Berkson (1944), \"Application of the Logistic Function to Bio-Assay\", JASA, Vol. 39；David R. Cox (1958), \"The Regression Analysis of Binary Sequences\", JRSS-B, Vol. 20, No. 2, pp. 215–242"
     },
     "formula": {
-      "expr": "\\operatorname{logit}(p_i) = \\ln\\frac{p_i}{1 - p_i} = \\beta_0 + \\mathbf{x}_i^\\top \\boldsymbol{\\beta}, \\qquad p_i = \\frac{1}{1 + e^{-(\\beta_0 + \\mathbf{x}_i^\\top \\boldsymbol{\\beta})}}",
+      "expr": "\\begin{aligned} \\operatorname{logit}(p_i) &= \\ln\\frac{p_i}{1 - p_i} = \\beta_0 + \\mathbf{x}_i^\\top \\boldsymbol{\\beta} \\\\[4pt] p_i &= \\frac{1}{1 + e^{-(\\beta_0 + \\mathbf{x}_i^\\top \\boldsymbol{\\beta})}} \\end{aligned}",
       "symbols": [
         {
           "sym": "p_i",
@@ -317,7 +317,7 @@ export const RICH_CARDS_ML_TS = {
     },
     "coreCase": {
       "title": "设备预警概率建模与决策阈值分离",
-      "setup": "某风电场收集 1200 台次传感器的轴承温升 x_1（℃）与振动均方根 x_2（mm/s），预测未来 7 天内是否发生故障（y ∈ {0, 1}，历史故障率 4%）。拟合逻辑回归得到温升系数 β_1 = 0.22（每升高 1℃，故障优势乘以 e^{0.22} ≈ 1.25）。",
+      "setup": "（教学示例）某风电场收集 1200 台次传感器的轴承温升 x_1（℃）与振动均方根 x_2（mm/s），预测未来 7 天内是否发生故障（y ∈ {0, 1}，历史故障率 4%）。拟合逻辑回归得到温升系数 β_1 = 0.22（每升高 1℃，故障优势乘以 e^{0.22} ≈ 1.25）。",
       "takeaway": "同样的 +1℃ 温升，当基础故障概率为 2% 时只把概率推到约 2.5%，而当基础概率已是 50% 时会推到 55.5%。同时，不要机械套用 0.5 阈值——若漏检停机损失远高于巡检成本，应把预警阈值调低至如 0.12 并用验证集核对召回率与误报率。",
       "caseKind": "teaching-example"
     },
@@ -341,7 +341,7 @@ export const RICH_CARDS_ML_TS = {
     "entryAngle": "counterexample",
     "origin": {
       "title": "从“样本内完美”的幻觉到交叉验证理论奠基",
-      "body": "只要把多项式阶数或树深度调得足够高，几乎任何训练集都能做到误差趋近于零，但这只是背下了噪声而非学会规律。1974 年，Mervyn Stone 系统提出交叉验证（Cross-Validation）用于模型选择与预测评估；次年 Seymour Geisser 独立提出“预测性样本重用（Predictive Sample Reuse）”框架，使“不靠训练集自评、而靠留出样本模拟未来”成为现代统计学习与机器学习的通用准则。",
+      "body": "高复杂度模型几乎总能把训练误差压到接近零，但这往往只是背下噪声。1974 年 Mervyn Stone 系统提出交叉验证（CV），1975 年 Seymour Geisser 独立提出“预测性样本重用”框架，确立了用留出样本模拟未来泛化误差的准则。",
       "source": "Mervyn Stone (1974), \"Cross-Validatory Choice and Assessment of Statistical Predictions\", JRSS-B, Vol. 36, No. 2, pp. 111–147；Seymour Geisser (1975), \"The Predictive Sample Reuse Method with Applications\", JASA, Vol. 70, No. 350, pp. 320–328"
     },
     "formula": {
@@ -349,60 +349,60 @@ export const RICH_CARDS_ML_TS = {
       "symbols": [
         {
           "sym": "K",
-          "meaning": "交叉验证的折数（常用 K = 5 或 10；K = n 时称留一法 LOOCV）",
-          "scale": "正整数；K 越小偏差略大但计算快，K 越大训练折越接近全量但折间相关性上升"
+          "meaning": "交叉验证折数（常用 K = 5 或 10；K = n 即留一法 LOOCV）",
+          "scale": "正整数；K 越小计算越快，K 越大训练折越接近全量但折间相关性上升"
         },
         {
           "sym": "f̂^{(-k)}",
-          "meaning": "仅使用除第 k 折以外的训练数据（含所有预处理、缩放、插补与特征选择）拟合出的完整流水线",
-          "scale": "严禁接触第 k 折的任何统计量，否则构成数据泄露"
+          "meaning": "仅在除第 k 折外的训练数据上拟合的完整流水线（含插补、缩放与特征选择）",
+          "scale": "严禁接触第 k 折统计量，否则构成数据泄露"
         },
         {
           "sym": "L(y, ŷ)",
           "meaning": "与业务目标一致的样本外损失函数（如 RMSE、MAE、对数损失或 F1）",
-          "scale": "与响应量纲或无量纲指标一致；汇报时建议同时给出 K 折均值与折间标准差"
+          "scale": "建议同时汇报 K 折均值与折间标准差"
         }
       ],
-      "conditions": "成立前提：每折切分必须复刻真实部署时的数据独立边界（独立样本用分层 K 折，同体多行用分组 K 折，时序用前向滚动）；一切插补、标准化与特征选择必须严格封装在训练折内部以防泄露。"
+      "conditions": "成立前提：每折切分须复刻真实部署的独立边界（独立样本用分层 K 折，同体多行用分组 K 折，时序用前向滚动）；一切插补、标准化与特征选择严格封装在训练折内部防泄露。"
     },
     "boundaries": {
       "useWhen": [
-        "候选模型超过 2 个或需调优超参数（如正则化 λ、树深 max_depth），样本相互独立时用分层 K 折（常规 K = 5 或 10；n < 50 可考虑留一法）",
-        "样本量有限（如 n 在百至数千量级），单次 7:3 切分波动过大，需通过 K 折均值 ± 标准差稳健评估样本外泛化误差"
+        "多模型对比或超参数调优（如 λ、max_depth），独立样本优先分层 K 折（K = 5/10；n < 50 可考虑留一法）",
+        "样本有限时降低单次切分随机波动，稳健评估样本外误差均值 ± 标准差"
       ],
       "avoidWhen": [
-        "数据带有明确时间先后且目标是预测未来——随机 K 折会让“未来数据”混进训练集预测“过去”，必须改用时间滚动回测",
-        "同一受试者、门店或设备对应多条记录——随机切分会导致同一对象同时出现在训练折和验证折，必须改用分组交叉验证（Group K-Fold）",
-        "反复根据测试集结果修改模型与特征，使测试集退化为变相验证集，丧失独立终审资格"
+        "时间序列预测未来却用随机 K 折（前视泄露），须改用滚动回测",
+        "同体多行（同患者/门店/设备）随机切分导致跨折串扰，须改用分组 K 折",
+        "反复按测试集结果改模型，使其丧失独立终审资格"
       ],
       "compareWith": [
         {
           "targetId": "backtest",
           "targetName": "滚动回测与预测误差",
-          "diff": "交叉验证默认样本独立可交换；时间序列存在先后依赖，必须用只看历史、预测未来的滚动回测替代随机 K 折。"
+          "diff": "CV 默认样本可交换；时序须用只看历史、预测未来的滚动回测。"
         },
         {
           "targetId": "bootstrap",
           "targetName": "Bootstrap 自助法",
-          "diff": "Bootstrap 通过有放回重抽样估计统计量的抽样分布与置信区间；交叉验证通过无放回留出折评估模型的样本外预测误差。"
+          "diff": "Bootstrap 有放回重抽样估参数抽样分布；CV 无放回留折估预测误差。"
         },
         {
           "targetId": "ridge",
           "targetName": "共线性、岭回归与 Lasso",
-          "diff": "正则化负责约束模型复杂度，交叉验证负责客观选定约束强度 λ，两者通常在训练流水线内部配合使用。"
+          "diff": "正则化约束复杂度，CV 在训练折内客观选定惩罚强度 λ。"
         }
       ]
     },
     "coreCase": {
       "title": "同一病患多次随访记录的“随机 K 折泄露”反例",
-      "setup": "某医院有 120 位患者的 1200 条随访化验单，目标预测新入院患者是否发生并发症。若直接按行做随机 5 折交叉验证，模型在验证折上准确率高达 94%；但改为按患者 ID 分组切分（Group 5-Fold）后，准确率骤降至 76%——因为随机切分让模型记住了“同一位患者上周的指标”，而非学会了跨患者的泛化规律。",
-      "takeaway": "切分方式必须忠实复刻“模型上线后面对未知数据的真实边界”：独立样本用分层 K 折，多行同体用分组 K 折，未来预测用时间前向切分，且所有插补、标准化、SMOTE 与特征筛选都必须封装在每一折的训练端内部。",
+      "setup": "（教学示例）120 位患者的 1200 条随访记录用于预测并发症。按行随机 5 折 CV 准确率虚高达 94%，改为按患者 ID 分组（Group 5-Fold）后骤降至 76%——随机切分泄露了同一患者的前后记录。",
+      "takeaway": "切分边界必须对齐上线场景：独立分层、同体分组、时序滚动，且所有预处理都封装在训练折内部。",
       "caseKind": "teaching-example"
     },
     "pitfalls": [
-      "先对全体数据做缺失值均值插补、标准化或相关性筛选，再做交叉验证：这是最常见的数据泄露，会让验证分数虚高。",
-      "在测试集上反复调参挑最高分：测试集只应在全部建模决策定稿后打开一次，用于报告最终泛化成绩。",
-      "类别极度不平衡时使用普通随机 K 折而非分层 K 折（Stratified K-Fold），导致个别验证折里几乎没有正类样本。"
+      "全量插补、标准化或特征筛选后再做 CV，造成验证分数虚高。",
+      "在测试集上反复调参挑最高分，丧失独立终审意义。",
+      "极度失衡分类不用分层 K 折，导致个别验证折缺少正类。"
     ],
     "hasLab": false,
     "transferPractice": {
@@ -419,61 +419,61 @@ export const RICH_CARDS_ML_TS = {
     "entryAngle": "counterexample",
     "origin": {
       "title": "从二战雷达信号检测到信息检索的 F 指标",
-      "body": "ROC 曲线（Receiver Operating Characteristic，受试者工作特征）诞生于二战时期的雷达信号检测：操作员必须在“尽可能早发现来袭目标（真阳性率）”与“减少把鸟群误报成敌机（假阳性率）”之间权衡阈值。而在文本与信息检索领域，面对海量无关文档中的极少数相关结果，C. J. van Rijsbergen（1979）系统提出了综合精确率（Precision）与召回率（Recall）的调和平均指标 F-measure，成为不平衡分类评价的核心工具。",
+      "body": "ROC 曲线源于二战雷达信号检测，用于权衡发现目标（真阳性率）与误报（假阳性率）；C. J. van Rijsbergen（1979）在信息检索中系统提出精确率与召回率的调和平均 F-measure，成为不平衡分类评价核心工具。",
       "source": "二战雷达信号检测理论与 James P. Egan (1975), Signal Detection Theory and ROC Analysis；C. J. van Rijsbergen (1979), Information Retrieval (2nd ed., Butterworths)"
     },
     "formula": {
-      "expr": "\\mathrm{Precision} = \\frac{\\mathrm{TP}}{\\mathrm{TP}+\\mathrm{FP}}, \\qquad \\mathrm{Recall} = \\frac{\\mathrm{TP}}{\\mathrm{TP}+\\mathrm{FN}}, \\qquad F_1 = \\frac{2\\,\\mathrm{Precision}\\cdot\\mathrm{Recall}}{\\mathrm{Precision}+\\mathrm{Recall}}",
+      "expr": "\\begin{aligned} \\mathrm{Precision} &= \\frac{\\mathrm{TP}}{\\mathrm{TP}+\\mathrm{FP}}, \\qquad \\mathrm{Recall} = \\frac{\\mathrm{TP}}{\\mathrm{TP}+\\mathrm{FN}} \\\\[4pt] F_1 &= \\frac{2\\,\\mathrm{Precision}\\cdot\\mathrm{Recall}}{\\mathrm{Precision}+\\mathrm{Recall}} \\end{aligned}",
       "symbols": [
         {
           "sym": "TP, FP, FN, TN",
-          "meaning": "混淆矩阵四格原始计数：真阳性、假阳性（误报）、假阴性（漏报）、真阴性",
-          "scale": "非负整数计数；汇报比例指标前应先列出四格原始计数与正类占比"
+          "meaning": "混淆矩阵四格计数：真阳性、假阳性（误报）、假阴性（漏报）、真阴性",
+          "scale": "非负整数；汇报比例前先列出四格原始计数与正类占比"
         },
         {
           "sym": "Precision / Recall",
-          "meaning": "精确率回答“报出的正例里多少是真的”，召回率回答“所有真实正例里找回了多少”",
-          "scale": "无量纲，取值 [0, 1]；随决策阈值移动呈此消彼长关系"
+          "meaning": "精确率衡量“报正中真”，召回率衡量“真例找回率”",
+          "scale": "无量纲 [0, 1]；随决策阈值移动呈此消彼长"
         },
         {
           "sym": "ROC-AUC / PR-AUC",
           "meaning": "跨全部阈值汇总排序能力的曲线下面积",
-          "scale": "无量纲 [0, 1]；正类极稀少时 ROC-AUC 易偏乐观，PR-AUC 对误报变化更敏感"
+          "scale": "无量纲 [0, 1]；极不平衡时 PR-AUC 对误报更敏感"
         }
       ],
-      "conditions": "成立前提：所有指标基于给定分类阈值下的四格混淆矩阵计算，分母 TP+FP、TP+FN 须大于 0（若模型从不预测正类，则 TP+FP = 0 导致 Precision 与 F1 未定义）；比较不同模型时须保持同一业务代价口径。"
+      "conditions": "成立前提：指标基于固定阈值下的混淆矩阵，分母 TP+FP、TP+FN 须大于 0（若 TP+FP = 0 则 Precision 与 F1 严格未定义）；比较模型须统一业务代价口径。"
     },
     "boundaries": {
       "useWhen": [
-        "需要评估二分类或多分类模型的实际业务损益，明确区分误报（FP）与漏报（FN）的不同代价",
-        "面对类别不平衡数据（如欺诈、故障、罕见病），需要绕开“全猜多数类也能拿 99% 准确率”的陷阱"
+        "区分误报（FP）与漏报（FN）的不同业务代价",
+        "类别不平衡场景（欺诈、故障、罕见病），规避“全猜多数类拿高准确率”陷阱"
       ],
       "avoidWhen": [
-        "只汇报单一的 Accuracy（准确率）而不交代正类基准比例与四格计数",
-        "模型输出概率将直接用于期望收益计算或风险定价——此时仅看排序指标 ROC-AUC 不够，还需检查概率校准（如 Brier 分数、校准曲线）"
+        "仅汇报单一准确率而不交代正类基准占比与四格计数",
+        "概率直接用于风险定价——除 ROC-AUC 外还须检查校准曲线与 Brier 分数"
       ],
       "compareWith": [
         {
           "targetId": "logistic",
           "targetName": "逻辑回归 Logistic",
-          "diff": "逻辑回归负责产出连续概率估计，混淆矩阵与分类指标负责在选定阈值下衡量决策后果并比较不同模型。"
+          "diff": "逻辑回归输出连续概率，分类指标评估选定阈值后的决策后果。"
         },
         {
           "targetId": "bayesian",
           "targetName": "条件概率与贝叶斯公式",
-          "diff": "精确率 P(真实为正 | 预测为正) 强烈依赖总体正类基础率（先验），即使灵敏度与特异度很高，在极低患病率下精确率仍可能很低。"
+          "diff": "精确率强依赖正类先验基础率，极低患病率下仍可能偏低。"
         }
       ]
     },
     "coreCase": {
       "title": "“99% 准确率”的零作用故障检测器",
-      "setup": "某产线每 1000 件产品中有 10 件缺陷品（1%）。一个什么都不检、一律判为“合格”的傻瓜模型，四格计数为 TP = 0, FP = 0, FN = 10, TN = 990，准确率高达 99%，但召回率为 0%，F_1 为 0。",
-      "takeaway": "选指标前先问业务痛点：宁可多人工复检也不能漏放危险品时，优先保高召回率；每次误报都会触发昂贵停机或骚扰用户时，则要严控精确率。",
+      "setup": "（教学示例）1000 件产品含 10 件缺陷品（1%）。全判“合格”的模型四格为 TP = 0, FP = 0, FN = 10, TN = 990，准确率 99%，召回率 0%；此时 TP + FP = 0，精确率未定义（2·TP/(2·TP+FP+FN) 口径下 F_1 = 0，严格按 Precision/Recall 公式则为 0/0 未定义）。",
+      "takeaway": "指标先服从代价：漏放损失大则保召回率，误报代价高则严控精确率。",
       "caseKind": "teaching-example"
     },
     "pitfalls": [
-      "在正负样本 1:99 的场景下只看 ROC-AUC：因为 TN 极其庞大，假阳性率 FP/(FP+TN) 看起来很小，哪怕误报数量已是真实正例的 10 倍。",
-      "把 ROC-AUC 高等同于“输出概率准确”：把所有预测概率都除以 2，排序与 ROC-AUC 完全不变，但概率校准已经彻底失真。"
+      "1:99 失衡时只看 ROC-AUC，庞大的 TN 会把大量误报掩盖在极低假阳性率下。",
+      "把高 ROC-AUC 当成概率准确：所有预测概率减半，AUC 不变但校准已失真。"
     ],
     "hasLab": false
   },
@@ -487,7 +487,7 @@ export const RICH_CARDS_ML_TS = {
       "source": "Leo Breiman et al. (1984), Classification and Regression Trees (CART)；Leo Breiman (2001), \"Random Forests\", Machine Learning, Vol. 45, pp. 5–32；Jerome H. Friedman (2001), \"Greedy Function Approximation: A Gradient Boosting Machine\", Annals of Statistics, Vol. 29, No. 5, pp. 1189–1232"
     },
     "formula": {
-      "expr": "\\Delta I(j, s) = I(\\text{parent}) - \\frac{n_L}{n}I(\\text{left}) - \\frac{n_R}{n}I(\\text{right}), \\qquad F_m(\\mathbf{x}) = F_{m-1}(\\mathbf{x}) + \\eta\\,h_m(\\mathbf{x})",
+      "expr": "\\begin{aligned} \\Delta I(j, s) &= I(\\text{parent}) - \\frac{n_L}{n}I(\\text{left}) - \\frac{n_R}{n}I(\\text{right}) \\\\[4pt] F_m(\\mathbf{x}) &= F_{m-1}(\\mathbf{x}) + \\eta\\,h_m(\\mathbf{x}) \\end{aligned}",
       "symbols": [
         {
           "sym": "I(·)",
@@ -538,7 +538,7 @@ export const RICH_CARDS_ML_TS = {
     },
     "coreCase": {
       "title": "共享单车高峰/平峰二分类深度剪枝（与建模实验室同源）",
-      "setup": "（与建模实验室同源）以气温指标 x₁ 与湿度/时段适宜度 x₂ 判别共享单车高峰与平峰需求（混入约 15% 现实天气与临时活动噪声），按 Gini 准则观察最大树深从 1 增至 6 的剪刀差分叉：深度 1 时训练/验证准确率分别为 72.7% / 78.9%（欠拟合）；深度 3（8 叶）时验证准确率达到峰值 83.3%（训练 87.3%）；继续放任生长至深度 5–6（18–19 叶），训练准确率攀升至 97.3%，验证准确率却回落至 82.2%（泛化差距扩大到 15.1%）。",
+      "setup": "（教学模拟，与建模实验室同源，min_samples_leaf = 1）以气温指标 x₁ 与湿度/时段适宜度 x₂ 判别共享单车高峰与平峰需求（混入约 15% 现实天气与临时活动噪声），按 Gini 准则观察最大树深从 1 增至 6 的剪刀差分叉：深度 1 时训练/验证准确率分别为 72.7% / 78.9%（欠拟合）；深度 3（8 叶）时验证准确率达到峰值 83.3%（训练 87.3%）；继续放任生长至深度 5–6（18–19 叶），训练准确率攀升至 97.3%，验证准确率却回落至 82.2%（泛化差距扩大到 15.1%）。",
       "takeaway": "未剪枝深树会为噪声样本切出碎片矩形，必须借助 max_depth、min_samples_leaf 剪枝并对照验证曲线选深；配套实验室还提供 45° 斜对角边界反例，直观暴露轴平行切分的阶梯近似局限。",
       "caseKind": "teaching-simulation"
     },
@@ -566,7 +566,7 @@ export const RICH_CARDS_ML_TS = {
       "source": "S. P. Lloyd (1957/1982); J. MacQueen (1967); M. Ester et al. (1996), KDD-96"
     },
     "formula": {
-      "expr": "\\min_{C_1,\\dots,C_K} \\sum_{k=1}^{K}\\sum_{\\mathbf{x}_i \\in C_k} \\|\\mathbf{x}_i - \\boldsymbol{\\mu}_k\\|_2^2, \\qquad \\text{DBSCAN core: } |N_\\varepsilon(\\mathbf{x}_i)| \\ge \\mathrm{MinPts}",
+      "expr": "\\begin{aligned} \\min_{C_1,\\dots,C_K} &\\sum_{k=1}^{K}\\sum_{\\mathbf{x}_i \\in C_k} \\|\\mathbf{x}_i - \\boldsymbol{\\mu}_k\\|_2^2 \\\\[4pt] \\text{DBSCAN core:}\\quad &|N_\\varepsilon(\\mathbf{x}_i)| \\ge \\mathrm{MinPts} \\end{aligned}",
       "symbols": [
         {
           "sym": "||x_i - μ_k||_2",
@@ -611,7 +611,7 @@ export const RICH_CARDS_ML_TS = {
     },
     "coreCase": {
       "title": "购书册数与学习支出聚类：未标准化为何让纯度从 1.00 跌至 0.67？",
-      "setup": "实验室同源 18 条记录按“月购书册数（1–15 册）”与“年度学习支出（2000–10500 元）”做 K = 3 聚类。未标准化时欧氏距离被年度支出主导，纯度仅 0.67（12/18）；开启 Z-score 标准化后三群完整分离，纯度升至 1.00（18/18）。迭代步进、多种子与双月牙失效对照可在配套实验室直接操作。",
+      "setup": "（教学示例，与建模实验室同源）18 条记录按“月购书册数（1–15 册）”与“年度学习支出（2000–10500 元）”做 K = 3 聚类。未标准化时欧氏距离被年度支出主导，纯度仅 0.67（12/18）；开启 Z-score 标准化后三群完整分离，纯度升至 1.00（18/18）。迭代步进、多种子与双月牙失效对照可在配套实验室直接操作。",
       "takeaway": "聚类无标准答案，必须交代标准化口径、多粒种子 SSE 稳定性及各群业务画像。",
       "caseKind": "teaching-example"
     },
@@ -639,64 +639,64 @@ export const RICH_CARDS_ML_TS = {
       "source": "Karl Pearson (1901), Philosophical Magazine; Harold Hotelling (1933), Journal of Educational Psychology"
     },
     "formula": {
-      "expr": "\\mathbf{Z} = \\mathbf{X}_c \\mathbf{W}, \\qquad \\mathbf{w}_k = \\arg\\max_{\\|\\mathbf{w}\\|_2=1,\\, \\mathbf{w}\\perp \\mathbf{w}_{1:k-1}} \\mathbf{w}^\\top \\boldsymbol{\\Sigma} \\mathbf{w}, \\qquad \\boldsymbol{\\Sigma}\\mathbf{w}_k = \\lambda_k \\mathbf{w}_k",
+      "expr": "\\begin{aligned} \\mathbf{Z} &= \\mathbf{X}_c \\mathbf{W}, \\qquad \\boldsymbol{\\Sigma}\\mathbf{w}_k = \\lambda_k \\mathbf{w}_k \\\\[4pt] \\mathbf{w}_k &= \\arg\\max_{\\|\\mathbf{w}\\|_2=1,\\, \\mathbf{w}\\perp \\mathbf{w}_{1:k-1}} \\mathbf{w}^\\top \\boldsymbol{\\Sigma} \\mathbf{w} \\end{aligned}",
       "symbols": [
         {
           "sym": "X_c",
-          "meaning": "中心化（及通常标准化）后的 n × p 数据矩阵",
-          "scale": "各特征量纲不同时必须先做 z-score 标准化（等价于对相关系数矩阵分解）；同量纲且方差大小本身代表信息权重时才可仅中心化"
+          "meaning": "中心化（及异量纲时标准化）后的 n × p 数据矩阵",
+          "scale": "异量纲须先 z-score 标准化（等价分解相关矩阵）；同量纲且方差含权重才可仅中心化"
         },
         {
           "sym": "w_k",
-          "meaning": "第 k 个主成分的单位方向向量（载荷方向），满足 ||w_k||_2 = 1 且两两正交",
-          "scale": "无量纲；符号整体取反（-w_k）代表同一条主轴，不改变信息"
+          "meaning": "第 k 主成分的单位载荷方向，满足 ||w_k||_2 = 1 且两两正交",
+          "scale": "无量纲；整体取反（-w_k）仍代表同一主轴"
         },
         {
           "sym": "λ_k / Σ λ_j",
-          "meaning": "第 k 个主成分的方差解释率，累计和用于决定保留前 m 维",
-          "scale": "无量纲 [0, 1]；主成分按 λ_1 ≥ λ_2 ≥ … ≥ λ_p 降序排列"
+          "meaning": "第 k 主成分方差解释率，累计值用于选定保留维度 m",
+          "scale": "无量纲 [0, 1]；按 λ_1 ≥ λ_2 ≥ … ≥ λ_p 降序排列"
         }
       ],
-      "conditions": "成立前提：对原始矩阵 X 必须先按列中心化（异量纲时还须标准化为相关矩阵）；PCA 是无监督线性正交投影，只最大化输入方差，不保证前几个主成分与下游监督目标 y 高度相关。"
+      "conditions": "成立前提：须按列中心化（异量纲须标准化）；用于监督建模时必须仅在训练折拟合均值、标准差与投影矩阵以防泄露；PCA 属无监督线性投影，只最大化输入方差，不保证对齐下游目标 y。"
     },
     "boundaries": {
       "useWhen": [
-        "数值特征众多且高度相关，需要压缩维度以消除多重共线性、降低存储计算成本或做二维/三维散点可视化",
-        "希望通过查看载荷矩阵（Loadings）把十几个相关指标归纳为 2–3 个互相正交的综合维度"
+        "数值特征多且高度相关，需压缩降维、去共线性或做二维/三维可视化",
+        "借载荷矩阵把相关指标归纳为少数正交综合维度"
       ],
       "avoidWhen": [
-        "直接认为“方差最大的方向一定最能区分类别”——PCA 是无监督方法，不看响应变量 y，有时真正区分两类的关键信号恰恰藏在方差较小的后几个主成分里",
-        "数据存在强烈非线性流形结构（如瑞士卷、同心圆），线性投影会把原本分开的簇压叠在一起",
-        "数据里混有极端离群点——方差对平方偏差极其敏感，单个异常点可以把第一主成分方向整体拉偏"
+        "误把最大方差方向当成最能区分目标 y 的方向——关键信号可能藏在低方差后成分",
+        "数据具强非线性流形（如瑞士卷、同心圆），线性投影会压叠原本分开的簇",
+        "存在极端离群点，平方方差会被单点拉偏第一主成分"
       ],
       "compareWith": [
         {
           "targetId": "ridge",
           "targetName": "共线性、岭回归与 Lasso",
-          "diff": "两者都可应对特征共线性：PCA 先无监督合成新主成分（牺牲原变量直觉），岭回归/Lasso 直接在监督目标 y 下收缩原特征系数。"
+          "diff": "PCA 无监督合成正交新坐标；岭回归/Lasso 在目标 y 引导下收缩原系数。"
         },
         {
           "targetId": "kmeans",
           "targetName": "K-means、层次聚类与 DBSCAN",
-          "diff": "PCA 压缩的是特征列（找正交坐标轴），聚类划分的是样本行（找相似群体）。"
+          "diff": "PCA 压缩特征列（找正交轴），聚类划分样本行（找相似群）。"
         },
         {
           "targetId": "weighted",
           "targetName": "同向化、归一化与加权和",
-          "diff": "PCA 权重完全由样本内部方差与相关结构决定，客观但未必符合决策者的价值偏好；多指标评价若强调政策权重，不可机械照搬主成分得分。"
+          "diff": "PCA 权重纯由方差相关结构决定，客观但未必契合决策价值偏好。"
         }
       ]
     },
     "coreCase": {
       "title": "月收入（元）与工龄（年）PCA：量纲绑架如何让第一主成分偏到 0.1°？",
-      "setup": "实验室同源 60 名员工的“月收入（元）”与“工龄（年）”强相关但尺度差数百倍：未标准化时 PC1 倾角仅 0.1°、载荷 [1.000, 0.001]，被月收入绑架；Z-score 标准化后恢复为 45.0° 联合方向（载荷 [0.707, 0.707]），方差解释率 93.06%。投影旋转与环形非线性失效边界可在配套实验室直接对照。",
+      "setup": "（教学示例，与建模实验室同源）60 名员工的“月收入（元）”与“工龄（年）”强相关（r ≈ 0.86）但尺度差数百倍：未标准化时 PC1 倾角仅 0.1°、载荷 [1.000, 0.001]，被月收入绑架；Z-score 标准化后恢复 45.0° 联合方向（载荷 [0.707, 0.707]），方差解释率 93.06%。投影旋转与环形失效边界可在配套实验室对照。",
       "takeaway": "汇报 PCA 须附标准化口径、载荷方向与重构误差；接监督建模时仅在训练折拟合投影矩阵。",
       "caseKind": "teaching-example"
     },
     "pitfalls": [
-      "不同量纲变量未标准化就对协方差矩阵做 PCA，导致数值单位最大的那一列独占第一主成分。",
-      "把 PCA 主成分得分直接当成“综合实力排名”而忽略正负号任意性：若第一主成分的载荷全为负，得分越高反而代表原指标越差。",
-      "在交叉验证之前对全量数据做 PCA 降维，造成训练/验证信息泄露。"
+      "异量纲未标准化就分解协方差矩阵，单位最大的列独占 PC1。",
+      "把主成分得分直接当排名而忽略载荷符号任意性。",
+      "交叉验证前对全量数据做 PCA 降维，造成信息泄露。"
     ],
     "hasLab": false,
     "transferPractice": {
@@ -713,7 +713,7 @@ export const RICH_CARDS_ML_TS = {
     "entryAngle": "definition",
     "origin": {
       "title": "把一条波动曲线拆成“趋势 + 季节 + 余项”",
-      "body": "1919 年，经济统计学家 Warren M. Persons 在分析宏观经济周期时，系统提出把时间序列拆解为长期趋势、周期波动、季节变动与不规则余项的经典分解思路。经典移动平均分解虽直观，但首尾缺值且难以应对随时间演变的季节振幅；1990 年，Robert B. Cleveland 等人提出基于局部加权回归（Loess）的 STL 分解，使季节项可以平滑变化，并对极端异常脉冲具备更强稳健性。",
+      "body": "1919 年 Warren M. Persons 提出将时间序列拆为趋势、周期、季节与余项；1990 年 Robert B. Cleveland 等提出基于局部加权回归（Loess）的 STL 分解，支持随时间演变的季节振幅并增强异常稳健性。",
       "source": "Warren M. Persons (1919), Review of Economic Statistics；Robert B. Cleveland, William S. Cleveland, Jean E. McRae & Irma Terpenning (1990), \"STL: A Seasonal-Trend Decomposition Procedure Based on Loess\", Journal of Official Statistics, Vol. 6, No. 1, pp. 3–73"
     },
     "formula": {
@@ -721,53 +721,53 @@ export const RICH_CARDS_ML_TS = {
       "symbols": [
         {
           "sym": "T_t",
-          "meaning": "t 时刻的长期趋势-周期项，反映缓慢演变的水平变化",
+          "meaning": "长期趋势-周期项",
           "scale": "与原序列 y_t 同量纲"
         },
         {
           "sym": "S_t",
-          "meaning": "固定周期 m（如 7 天、12 个月）内重复出现的季节项",
-          "scale": "加法下与 y_t 同量纲且单周期均值近 0；乘法下为无量纲比率且均值近 1（要求 y_t > 0）"
+          "meaning": "固定周期 m 内的季节项",
+          "scale": "加法下同量纲（均值近 0）；乘法下为无量纲比率（均值近 1，需 y_t > 0）"
         },
         {
           "sym": "R_t",
-          "meaning": "扣除趋势与季节后的剩余随机波动或突发冲击",
-          "scale": "若 R_t 仍呈现明显周期或趋势，说明分解周期 m 或加/乘法形式选择不当"
+          "meaning": "扣除趋势与季节后的余项波动",
+          "scale": "若仍含明显周期或趋势，说明 m 或加/乘法选型不当"
         }
       ],
-      "conditions": "成立前提：序列具有稳定采样频率与已知周期 m ≥ 2（如月度 m = 12）；乘法分解及对数变换严格要求全序列 y_t > 0，含零值或负值时乘法分解未定义，应改用加法或先做平移检查。"
+      "conditions": "成立前提：采样频率稳定且周期 m ≥ 2；乘法分解及对数变换严格要求全序列 y_t > 0（含零或负值时未定义，须改用加法或核查平移）。"
     },
     "boundaries": {
       "useWhen": [
-        "拿到一条新时间序列后，先做探索性诊断：判断是否存在单调趋势、周期多长、季节波动幅度是否随水平同步放大",
-        "需要做“季节调整”（扣除常规旺淡季后观察真实增长势头）或定位突发异常日期"
+        "新序列探索诊断：辨识趋势、周期长度与振幅是否随水平放大",
+        "季节调整（看剔除旺淡季后的真实走势）或定位突发异常日期"
       ],
       "avoidWhen": [
-        "直接把“居中移动平均”或全序列 STL 分解得到的 T_t、S_t 当作实时预测模型的输入特征——它们用到了 t 之后的未来观测，会造成严重前视泄露",
-        "序列长度不足 2 个完整周期（例如只有 14 个月的月度数据）就强行做季节分解，估计出的季节项极不稳定"
+        "把居中移动平均或全序列 STL 的 T_t、S_t 直接当预测特征（偷看未来，前视泄露）",
+        "序列不足 2 个完整周期就强做季节分解"
       ],
       "compareWith": [
         {
           "targetId": "smoothing",
           "targetName": "指数平滑与 Holt–Winters",
-          "diff": "分解重在“回看与拆解历史结构”；指数平滑通过单向递推更新水平、趋势与季节，可直接向外滚动预测未来。"
+          "diff": "分解重在回看拆解历史；指数平滑单向递推，可直接外推未来。"
         },
         {
           "targetId": "arima",
           "targetName": "ARIMA 与季节 ARIMA",
-          "diff": "分解把确定性趋势和季节拆出来看，ARIMA 则通过差分和自回归项直接刻画随机序列相关性。"
+          "diff": "分解显式拆出确定性结构；ARIMA 用差分与自相关刻画随机依赖。"
         }
       ]
     },
     "coreCase": {
       "title": "航空客运量：为何季节波动越长越大时应选乘法（或对数加法）分解",
-      "setup": "某机场连续 6 年的月度客流从早期的 10–14 万人次（暑运高出淡季 4 万）增长到第 6 年的 30–42 万人次（暑运高出淡季 12 万）。若强行用加法分解，前期与后期的余项 R_t 会呈现明显的“哑铃形”周期残留；改用乘法分解（或先取 ln y_t 再做 STL）后，季节比率稳定在约 0.85–1.18 之间，余项回归平稳白噪声。",
-      "takeaway": "看原图波动振幅是否随趋势水平同步放大：振幅恒定选加法，振幅成比例放大选乘法（或取对数后用加法）。",
+      "setup": "（教学示例）6 年月度客流从 10–14 万人次（暑淡差 4 万）升至 30–42 万人次（暑淡差 12 万）。加法分解余项 R_t 呈哑铃状周期残留；改用乘法（或 ln y_t 后 STL）则季节比率稳在约 0.83–1.17，余项接近白噪声。",
+      "takeaway": "振幅恒定选加法，振幅随水平成比例放大选乘法（或对数后加法）。",
       "caseKind": "teaching-example"
     },
     "pitfalls": [
-      "把居中移动平均的结果直接喂给预测模型：居中窗口偷看了未来值，回测误差会虚假偏低，上线即崩溃。",
-      "忽略日历效应（如春节在公历 1 月与 2 月间移动、大小月天数不同），把日历错位误读为“突发异常”。"
+      "把居中移动平均结果直接作预测特征，引入前视泄露导致上线失效。",
+      "忽略春节移动、大小月等日历效应，把错位误判为突发异常。"
     ],
     "hasLab": false
   },
@@ -882,7 +882,7 @@ export const RICH_CARDS_ML_TS = {
           "scale": "如月度数据 m = 12、日度周周期 m = 7；通常满足 d + D ≤ 2"
         }
       ],
-      "conditions": "成立前提：经 d 次常规差分（及 D 次季节差分）后的序列须达到弱平稳（均值与自协方差不随时间漂移），特征根满足平稳性与可逆性条件，且拟合残差须通过白噪声（Ljung–Box）检验。"
+      "conditions": "成立前提：经 d 次常规差分（及 D 次季节差分）后的序列须达到弱平稳（均值与自协方差不随时间漂移），特征根满足平稳性与可逆性条件，且拟合残差须通过白噪声（Ljung–Box）检验；跨差分阶数 d 的似然值与 AIC/AICc 不可直接比较。"
     },
     "boundaries": {
       "useWhen": [
@@ -914,7 +914,7 @@ export const RICH_CARDS_ML_TS = {
     },
     "coreCase": {
       "title": "月度用电负荷的季节差分与“残差白噪声”闭环诊断",
-      "setup": "某城市连续 5 年（60 个月）的月度用电量呈逐年增长且冬夏双峰。原序列高度非平稳，先做 1 次季节差分（m = 12）与 1 次常规差分（d = 1, D = 1）后序列均值与方差趋于平稳。候选模型 ARIMA(1,1,1)(0,1,1)_{12} 与 ARIMA(0,1,1)(0,1,1)_{12} 的残差 Ljung–Box 检验均未见显著自相关，但后者参数更精简且在近 12 个月滚动回测中 MAE 更低，因此入选。",
+      "setup": "（教学模拟）某城市连续 5 年（60 个月）的月度用电量呈逐年增长且冬夏双峰。原序列高度非平稳，先做 1 次季节差分（m = 12）与 1 次常规差分（d = 1, D = 1，有效样本 n_eff = 60 − 12 − 1 = 47 期）后序列均值与方差趋于平稳。候选模型 ARIMA(1,1,1)(0,1,1)_{12} 与 ARIMA(0,1,1)(0,1,1)_{12} 的残差 Ljung–Box 检验均未见显著自相关，但后者参数更精简且在近 12 个月滚动回测中 MAE 更低，因此入选。",
       "takeaway": "拟合完 ARIMA 后绝不能只看系数显著就结束：必须检查残差 ACF 与 Ljung–Box 检验确认无遗漏周期信号，并用滚动回测和季节朴素法对照验证真实增益。",
       "caseKind": "teaching-simulation"
     },

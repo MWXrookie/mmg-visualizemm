@@ -7,53 +7,53 @@ export const RICH_CARDS_BATCH3 = {
     "depth": "light",
     "entryAngle": "problem",
     "judgmentGoal": {
-      "decision": "在合并多张数据表或计算汇总指标前，独立判断每列单位是否统一、关联键是否唯一，避免静默重复计数。",
-      "evidence": "核对数据字典中的列定义与量纲，并用主键去重计数与总行数比对（n_unique === n_rows）确认无多对多笛卡尔膨胀。"
+      "decision": "多表合并或汇总前，核验每列单位统一与关联键唯一，防止静默重复计数。",
+      "evidence": "对照数据字典确认列定义与量纲，并用主键去重数与总行数比对（n_unique === n_rows）。"
     },
     "origin": {
       "title": "关系型数据库的第一条防线：主键与元数据",
-      "body": "1970 年，埃德加·科德（E. F. Codd）在提出关系数据模型时，把「能唯一标识一条记录的键（Primary Key）」和字段域定义（Domain）设为数据完整性的前提。在多表合并的建模任务中，大量离谱结论并非算法错误，而是合并键重复导致记录翻倍或量纲混用。",
+      "body": "1970 年科德（E. F. Codd）提出关系模型时，把主键唯一性与字段域定义设为数据完整性前提。多表建模中许多异常结论并非算法错误，而是合并键重复引发记录翻倍或量纲混用。",
       "source": "E. F. Codd (1970), \"A Relational Model of Data for Large Shared Data Banks\", Communications of the ACM, 13(6), 377–387."
     },
     "formula": null,
     "boundaries": {
       "useWhen": [
-        "合并 ≥ 2 张 CSV/Excel 表（join）、分组汇总（group by）或跨期拼接前，先核验关联键唯一性（n_unique === n_rows）以防 1 对多膨胀。",
-        "字段出现单位混杂（元/万元、秒/分钟、含税/不含税）、重复主键或特殊占位码（如 −999、空串与 0 混用）时先建立统一口径字典。"
+        "合并 ≥ 2 张表（join）、分组汇总或跨期拼接前，先核验关联键唯一性（n_unique === n_rows）防 1 对多膨胀。",
+        "出现单位混杂（元/万元、含税/不含税）、重复主键或占位码（−999、空串与 0 混用）时先统一口径字典。"
       ],
       "avoidWhen": [
-        "仅做单表、单变量、单位已明确标注且无重复 ID 的快速探索时，无需过度设计复杂元数据表。",
-        "把业务上允许重复的字段（如姓名、门店城市）误设为主键，会错误删掉合法记录。"
+        "单表、单变量且单位已明确无重复 ID 的快速探索，无需过度设计元数据表。",
+        "把允许重复的字段（如姓名、城市）误设为主键，会删掉合法记录。"
       ],
       "compareWith": [
         {
           "targetId": "data-cleaning",
           "targetName": "缺失机制与插补",
-          "diff": "数据字典与主键先解决「列是什么、行是否唯一」的结构语义；缺失插补处理「结构对齐后单元格为空」的问题。"
+          "diff": "数据字典先解决「列是什么、行是否唯一」；缺失插补处理对齐后单元格为空的问题。"
         },
         {
           "targetId": "dimension",
           "targetName": "量纲分析与无量纲化",
-          "diff": "数据字典确保同一字段内部单位一致（如全统一为元）；量纲分析进一步利用物理单位约束检验方程结构与构造无量纲群。"
+          "diff": "数据字典保证同列单位一致；量纲分析进一步用单位约束检验方程与构造无量纲群。"
         }
       ]
     },
     "coreCase": {
       "kind": "example",
       "title": "表格合并后营业额为何莫名翻倍",
-      "setup": "示例数据：订单表有 100 条订单、总营业额 50000 元，每条按 order_id 唯一；优惠券明细表中同一笔订单可能叠加 2 张券。直接按 order_id 左连接后对金额求和，总营业额变成 82000 元。",
-      "failureCase": "若未在连接前检查优惠券表的 order_id 唯一性（n_unique < n_rows），1 对多连接会把同一笔订单金额复制多份，导致下游回归与利润测算全部失真。",
-      "takeaway": "合并前先核对两表关联键的唯一性：多对一或一对多合并时，明细表须先按主键聚合（如汇总每单总优惠额），再与主表拼接。"
+      "setup": "示例数据：订单表 100 单、总额 50000 元（order_id 唯一）；优惠券表同单可叠 2 张券。直接左连接后求和，总额虚增至 82000 元。",
+      "failureCase": "未在连接前查优惠券表 order_id 唯一性（n_unique < n_rows），1 对多连接会把同一单金额复制多份，令下游利润测算失真。",
+      "takeaway": "合并前必查关联键唯一性：一对多连接时，明细表须先按主键聚合再与主表拼接。"
     },
     "pitfalls": [
-      "合并完成后不核对总行数与核心指标合计值，静默引入笛卡尔膨胀。",
-      "忽略时间粒度与单位差异（如把月均销量与日销量直接拼表），导致模型系数差出数量级。"
+      "合并后不核对总行数与核心指标合计值，静默引入笛卡尔膨胀。",
+      "忽略时间粒度与单位差异（如月均销量直接拼日销量），导致系数错出数量级。"
     ],
     "practice": {
       "skippable": true,
       "defaultCollapsed": true,
-      "prompt": "换情境思考：学生成绩表（student_id, course_id, score）与宿舍表（student_id, dorm_id）按 student_id 合并后，若直接统计各宿舍平均分，每人选课数不同会带来什么偏差？",
-      "reasoning": "学生成绩表的主键是复合主键 (student_id, course_id)，而非单独的 student_id。合并后选 6 门课的学生在宿舍平均分中权重是选 3 门课学生的两倍；若目标是「按学生等权算宿舍均分」，应先按 student_id 汇总个人均分，再与宿舍表合并。"
+      "prompt": "换情境思考：成绩表（student_id, course_id, score）与宿舍表（student_id, dorm_id）合并后直接算宿舍均分，选课数不同会有何偏差？",
+      "reasoning": "成绩表主键是复合键 (student_id, course_id)。直接合并会让选 6 门课者的权重是选 3 门课者的两倍；按学生等权须先按 student_id 汇总个人均分再合并。"
     },
     "hasLab": false
   },
@@ -212,68 +212,68 @@ export const RICH_CARDS_BATCH3 = {
     "depth": "light",
     "entryAngle": "counterexample",
     "judgmentGoal": {
-      "decision": "在存在右偏长尾或极端高值时，独立判断应以中位数还是均值代表典型水平，并识别均值被单点拉动的幅度。",
-      "evidence": "比较排序后中位位置的值与算术均值之差，并测试单个极端观测变化对两者的敏感度。"
+      "decision": "右偏长尾或含极端高值时，判断以中位数还是均值代表典型水平，并识别单点拉动幅度。",
+      "evidence": "比较排序中位值与算术均值之差，并观察单点极端变化对两者的敏感度。"
     },
     "origin": {
       "title": "对抗极端值绑架的「中间位置」",
-      "body": "算术均值使总平方偏差最小，但也把每个数值的大小线性计入重心；1881 年弗朗西斯·高尔顿（Francis Galton）在统计实践中系统推广「中位数（median）」，指出它只依赖观测排序后的中间位置（等价于最小化绝对偏差之和 Σ|x_i − c|），在收入、房价、响应延迟等偏态场景下更能刻画「多数人的处境」。",
-      "source": "F. Galton (1881/1882), in \"Report of the Anthropometric Committee\", Report of the 51st Meeting of the British Association for the Advancement of Science (York, 1881; published 1882), pp. 245–260; OpenStax, Introductory Statistics 2e."
+      "body": "算术均值把每个数值线性计入重心；1881 年高尔顿（Francis Galton）在统计实践中推广中位数，它仅依赖排序中间位置（最小化绝对偏差和 Σ|x_i − c|），更适合刻画偏态数据中的多数水平。",
+      "source": "F. Galton (1881/1882), Report of the 51st Meeting of the BAAS, pp. 245–260; OpenStax, Introductory Statistics 2e."
     },
     "formula": {
-      "expr": "\\tilde{x} = \\begin{cases} x_{((n+1)/2)}, & n\\text{ 为奇数} \\\\ \\dfrac{x_{(n/2)} + x_{(n/2+1)}}{2}, & n\\text{ 为偶数} \\end{cases}, \\qquad \\tilde{x} \\in \\arg\\min_{c} \\sum_{i=1}^{n} |x_i - c|",
-      "conditions": "x_(1) ≤ x_(2) ≤ … ≤ x_(n) 为从小到大排序后的顺序统计量；适用于定序及以上尺度数据。中位数具有 50% 的崩溃点（breakdown point）。",
+      "expr": "\\begin{aligned} \\tilde{x} &= \\begin{cases} x_{((n+1)/2)}, & n\\text{ 为奇数} \\\\ \\dfrac{x_{(n/2)} + x_{(n/2+1)}}{2}, & n\\text{ 为偶数} \\end{cases} \\\\ \\tilde{x} &\\in \\arg\\min_{c} \\sum_{i=1}^{n} |x_i - c| \\end{aligned}",
+      "conditions": "x_(1) ≤ … ≤ x_(n) 为升序顺序统计量，适用于定序及以上数据；崩溃点为 50%。",
       "symbols": [
         {
           "sym": "x_{(k)}",
-          "meaning": "将样本升序排列后的第 k 个顺序统计量",
-          "scale": "与原数据同单位；要求样本量 n ≥ 1"
+          "meaning": "升序排列后的第 k 个顺序统计量",
+          "scale": "同原数据单位；样本量 n ≥ 1"
         },
         {
           "sym": "\\tilde{x}",
           "meaning": "样本中位数（第 50 百分位数）",
-          "scale": "与原数据同单位；对两端任意拉远但不跨过中位线的极端值完全不敏感"
+          "scale": "同原数据单位；对不跨中位线的极端值不敏感"
         }
       ]
     },
     "boundaries": {
       "useWhen": [
-        "数据呈明显偏态（如收入、订单金额、页面加载耗时）或含少量尚未核实的极端值，需要描述「典型个体」水平时。",
-        "指标为有序等级（如 1–5 分满意度）或存在截尾记录（如「等待超过 30 分钟」只知下界）。"
+        "数据明显偏态（收入、耗时、订单额）或含极端值，需刻画典型个体水平时。",
+        "指标为有序等级（1–5 分）或存在截尾记录（如「>30 分钟」仅知下界）。"
       ],
       "avoidWhen": [
-        "建模目标是核算总量或人均成本（总费用 = 人数 × 均值），此时中位数乘以人数不等于总额，必须看均值。",
-        "需要把多个子群的中心指标按人数加权合成总体指标时——子群中位数的加权平均一般不等于总体中位数。"
+        "需核算总量或人均成本（总费用 = 人数 × 均值），中位数乘人数不等于总额。",
+        "子群中位数加权平均一般不等于总体中位数，不可直接合成。"
       ],
       "compareWith": [
         {
           "targetId": "quantile",
           "targetName": "分位数与箱线图",
-          "diff": "中位数是 50% 分位数的特例；分位数进一步用 P10/P25/P75/P90 刻画整条分布形状与尾部风险。"
+          "diff": "中位数是 50% 分位数特例；分位数进一步刻画整条分布形状与尾部风险。"
         },
         {
           "targetId": "variance",
           "targetName": "方差与标准差",
-          "diff": "均值常与标准差配对描述对称分布；中位数通常与四分位距（IQR）配对描述偏态或含离群点的数据。"
+          "diff": "均值常配标准差描述对称分布；中位数常配 IQR 描述偏态或含离群数据。"
         }
       ]
     },
     "coreCase": {
       "kind": "example",
-      "title": "一人收入飙升，平均数和中位数如何响应（与卡内微交互同源）",
-      "setup": "示例数据（与卡内微交互同源）：5 位成员月薪为 [3000, 4000, 5000, 6000, 7000] 元，此时平均数与中位数同为 5000 元。若小赵月薪涨至 100000 元，序列变为 [3000, 4000, 5000, 6000, 100000] 元。",
-      "failureCase": "若仅报告均值 23600 元，会给人「多数人月入两万」的错觉，实际上 5 人中有 4 人不超过 6000 元；反过来，若做总薪酬预算只看中位数 5000 元，则会把月总支出低估 93000 元。",
-      "takeaway": "均值反映「按总盘子平摊的结果」，小赵涨薪使均值从 5000 元飙升至 23600 元；中位数只看排序中间位置，仍稳居 5000 元（若再增加第六位月薪 8000 元成员，则取中间两项均值 5500 元）。偏态数据应同时报告两者。"
+      "title": "一人收入飙升，平均数和中位数如何响应",
+      "setup": "示例数据（与卡内微交互同源）：5 人月薪 [3000, 4000, 5000, 6000, 7000] 元，均值与中位数同为 5000 元；若小赵涨至 100000 元，序列变为 [3000, 4000, 5000, 6000, 100000] 元。",
+      "failureCase": "只报均值 23600 元掩盖了 4/5 人不超过 6000 元的事实；只看中位数 5000 元算总预算，则会把月总支出低估 93000 元。",
+      "takeaway": "均值反映总盘平摊，中位数稳守 5000 元（再添第六位 8000 元成员时为 5500 元）；偏态数据宜并列报告两者。"
     },
     "pitfalls": [
-      "把「各部门中位数再求平均」当成全公司中位数。",
-      "在需要核算总成本、总流量或总收益时误用中位数替代均值。"
+      "把「各部门中位数求平均」当成全公司中位数。",
+      "核算总成本、总流量或总收益时误用中位数替代均值。"
     ],
     "practice": {
       "skippable": true,
       "defaultCollapsed": true,
-      "prompt": "换情境思考：某外卖平台统计一小时内 1000 单配送时长，发现 95% 订单在 20–35 分钟送达，但 5% 遇到极端暴雨延迟到 90–120 分钟。宣传「典型送达时间」与核算「骑手总耗时成本」应分别看哪个指标？",
-      "reasoning": "向用户说明典型体验宜看中位数（并辅以 P90/P95 提示尾部风险），避免被 5% 极端单拉高；核算骑手总耗时与运力成本必须看均值，因为总耗时严格等于单数 × 均值。"
+      "prompt": "换情境思考：1000 单配送时长中 95% 在 20–35 分钟，5% 因暴雨达 90–120 分钟。宣传典型体验与核算骑手总耗时应各看什么？",
+      "reasoning": "典型体验看中位数（辅以 P90/P95 提示尾部）；核算总耗时成本必看均值，因为总耗时严格等于单数 × 均值。"
     },
     "hasLab": false
   },
@@ -367,7 +367,7 @@ export const RICH_CARDS_BATCH3 = {
     },
     "formula": {
       "expr": "\\mathbb{E}[aX + bY] = a\\mathbb{E}[X] + b\\mathbb{E}[Y], \\qquad \\mathrm{Var}(aX + bY) = a^2\\mathrm{Var}(X) + b^2\\mathrm{Var}(Y) + 2ab\\,\\mathrm{Cov}(X,Y)",
-      "conditions": "期望线性性无须独立性假设（只要期望有限即成立）；方差直接相加 Var(X+Y) = Var(X)+Var(Y) 仅在 Cov(X,Y)=0（例如独立）时成立。",
+      "conditions": "期望线性可加无须独立性假设（只要各自期望有限）；方差直接相加 Var(X+Y) = Var(X)+Var(Y) 需两两不相关即 Cov(X,Y)=0（独立是更强充分条件），存在相关时必须计入 2ab·Cov(X,Y)。",
       "symbols": [
         {
           "sym": "\\mathbb{E}[X]",
@@ -437,12 +437,12 @@ export const RICH_CARDS_BATCH3 = {
     },
     "origin": {
       "title": "从稀少事件计数到同一过程的「两面」",
-      "body": "1837 年，西梅翁·德尼·泊松（Siméon Denis Poisson）在研究司法误判概率时提出作为二项分布稀有事件极限的泊松分布；1898 年拉迪斯拉夫·博特凯维奇用普鲁士骑兵遭马踢身亡记录验证了其现实吻合度。在齐次泊松过程中，「单位时间内来几次（泊松分布）」与「还要等多久来下一次（指数分布）」其实是同一随机到达流的一体两面。",
+      "body": "1837 年泊松（S. D. Poisson）将其作为二项分布稀有事件极限提出；1898 年博特凯维奇以普鲁士骑兵数据验证。在齐次泊松过程中，「单位时间次数（泊松）」与「下次等待间隔（指数）」是一体两面。",
       "source": "S. D. Poisson (1837), Recherches sur la probabilité des jugements; S. M. Ross, Introduction to Probability Models."
     },
     "formula": {
-      "expr": "P(N(t)=k)=\\frac{(\\lambda t)^k e^{-\\lambda t}}{k!}, \\qquad f_T(x)=\\lambda e^{-\\lambda x}\\;(x\\ge 0), \\qquad \\mathbb{E}[N(t)]=\\mathrm{Var}(N(t))=\\lambda t,\\; \\mathbb{E}[T]=\\frac{1}{\\lambda}",
-      "conditions": "要求事件相互独立、瞬时不同时发生（无成批到达）、到达率 λ 在考察时段 t 内保持恒定（齐次性）。",
+      "expr": "\\begin{aligned} P(N(t)=k) &= \\frac{(\\lambda t)^k e^{-\\lambda t}}{k!}, \\quad f_T(x) = \\lambda e^{-\\lambda x}\\;(x \\ge 0) \\\\ \\mathbb{E}[N(t)] &= \\mathrm{Var}(N(t)) = \\lambda t, \\quad \\mathbb{E}[T] = \\frac{1}{\\lambda} \\end{aligned}",
+      "conditions": "要求事件相互独立、无成批到达，且到达率 λ 在时段 t 内恒定（齐次性）；换算时间单位时 λ 与 t 须同步对齐。",
       "symbols": [
         {
           "sym": "\\lambda",
@@ -782,7 +782,7 @@ export const RICH_CARDS_BATCH3 = {
       "kind": "example",
       "title": "每组只测 15 人没看出差异，真说明新教法无效吗",
       "setup": "示例场景：某课程测试新教法，学生成绩标准差 σ = 12 分，教学团队认为至少提升 δ = 4 分才值得推广（α = 0.05，目标功效 80%）。按公式估算每组需 n ≈ 2 × 7.85 × 144 / 16 ≈ 142 人。",
-      "failureCase": "若团队只各招 15 人便匆忙结题，对 δ = 4 分的检验功效仅有约 14%——即便新教法真的有效，也有 86% 概率测出 p > 0.05，造成严重漏检。",
+      "failureCase": "若团队只各招 15 人便匆忙结题，对 δ = 4 分的检验功效仅有约 15%——即便新教法真的有效，也有约 85% 概率测出 p > 0.05，造成严重漏检。",
       "takeaway": "样本量与 (σ/δ)² 成正比；试验前做功效估算，能避免把时间和预算花在「注定看不清信号」的低分辨率实验上。"
     },
     "pitfalls": [
@@ -853,7 +853,7 @@ export const RICH_CARDS_BATCH3 = {
       "title": "小样本偏态耗时比较：交换标签后这么大的差还常见吗",
       "setup": "教学模拟：两款排序算法各跑 6 次耗时（毫秒），A 组 [12, 14, 15, 16, 18, 45]（中位数 15.5），B 组 [22, 25, 28, 30, 34, 62]（中位数 29.0），原始中位数差为 −13.5 毫秒。12 个数分两组共有 C(12,6) = 924 种等可能标签分配。",
       "failureCase": "若直接对含极端值（45 与 62）的小样本套用经典两样本 t 检验，方差被单点拉高、正态前提存疑；而若在配对数据中错误地跨配对全局打乱标签，则会破坏配对结构使置换 p 值失真。",
-      "takeaway": "全枚举 924 种置换后，统计 |中位数差| ≥ 13.5 的比例即可得到不依赖正态假设的精确 p 值；关键在于置换方式必须与原始随机化/抽样结构一致。"
+      "takeaway": "全枚举 924 种置换后，双侧精确 p = P(|中位数差| ≥ 13.5) = 80/924 ≈ 0.087（单侧仅在事前指定方向时为 40/924 ≈ 0.043）；关键在于置换方式必须与原始随机化/抽样结构一致。"
     },
     "pitfalls": [
       "把置换检验当成「无任何假设的万能检验」——它虽不要求正态，但严格要求零假设下的可交换性。",
@@ -881,7 +881,7 @@ export const RICH_CARDS_BATCH3 = {
       "source": "O. J. Dunn (1961), Journal of the American Statistical Association, 56(293), 52–64; Y. Benjamini & Y. Hochberg (1995), Journal of the Royal Statistical Society B, 57(1), 289–300."
     },
     "formula": {
-      "expr": "\\mathrm{FWER} = P(V \\ge 1) \\le \\sum_{j=1}^{m} \\alpha_j \\;\\Rightarrow\\; \\alpha_{\\text{Bonf}} = \\frac{\\alpha}{m}; \\qquad \\mathrm{FDR} = \\mathbb{E}\\!\\left[\\frac{V}{\\max(R, 1)}\\right],\\; p_{(k)} \\le \\frac{k}{m}q",
+      "expr": "\\begin{aligned} \\mathrm{FWER} &= P(V \\ge 1) \\le \\sum_{j=1}^{m} \\alpha_j \\;\\Rightarrow\\; \\alpha_{\\text{Bonf}} = \\frac{\\alpha}{m} \\\\ \\mathrm{FDR} &= \\mathbb{E}\\!\\left[\\frac{V}{\\max(R, 1)}\\right], \\quad p_{(k)} \\le \\frac{k}{m}q \\end{aligned}",
       "conditions": "Bonferroni 对任意相关结构均有效但检验数 m 很大时偏保守；Benjamini-Hochberg（BH）程序在独立或正回归相关下控制 FDR ≤ q，按升序排列的 p_(k) 找到满足 p_(k) ≤ (k/m)q 的最大 k。",
       "symbols": [
         {
@@ -1031,8 +1031,8 @@ export const RICH_CARDS_BATCH3 = {
       "source": "OpenIntro; CONSORT (2010)."
     },
     "formula": {
-      "expr": "\\Delta p = \\hat{p}_2 - \\hat{p}_1, \\qquad \\mathrm{RR} = \\frac{\\hat{p}_2}{\\hat{p}_1}, \\qquad \\mathrm{SE}_{\\Delta p} = \\sqrt{\\frac{\\hat{p}_1(1-\\hat{p}_1)}{n_1} + \\frac{\\hat{p}_2(1-\\hat{p}_2)}{n_2}}",
-      "conditions": "Wald 区间要求两组成功与失败频数均 ≥ 10；小样本改用 Fisher 精确检验。",
+      "expr": "\\begin{aligned} \\Delta p &= \\hat{p}_2 - \\hat{p}_1, \\quad \\mathrm{RR} = \\frac{\\hat{p}_2}{\\hat{p}_1} \\\\ \\mathrm{SE}_{\\Delta p} &= \\sqrt{\\frac{\\hat{p}_1(1-\\hat{p}_1)}{n_1} + \\frac{\\hat{p}_2(1-\\hat{p}_2)}{n_2}} \\end{aligned}",
+      "conditions": "正态近似通常要求两组 np ≥ 5 且 n(1−p) ≥ 5（Wald 区间保守建议 ≥ 10）；接近 0/1 边界宜用 Wilson/Newcombe 区间，小样本改用 Fisher 精确检验。",
       "symbols": [
         {
           "sym": "\\Delta p",
@@ -1053,7 +1053,7 @@ export const RICH_CARDS_BATCH3 = {
     },
     "boundaries": {
       "useWhen": [
-        "两独立二分类计数且每组成功与失败均 ≥ 10（< 10 转 Fisher 检验）。",
+        "两独立二分类计数满足正态近似边界（np ≥ 5 且 n(1−p) ≥ 5；边界附近配 Wilson/Newcombe 区间，更小则转 Fisher 精确检验）。",
         "基线率偏低（< 5%）需并列交代 Δp、相对比 RR 与 95% CI。"
       ],
       "avoidWhen": [
@@ -1076,8 +1076,8 @@ export const RICH_CARDS_BATCH3 = {
     "coreCase": {
       "kind": "example",
       "title": "60% 升至 65% 如何汇报",
-      "setup": "旧 120/200(60%)，新 130/200(65%)，Δp=+5 百分点，相对 +8.3%。",
-      "failureCase": "仅写「提高 5%」易混口径；SE≈4.83，95% CI [−4.5,+14.5] 仍含零。",
+      "setup": "示例数据：旧方案 120/200（60%），新方案 130/200（65%），Δp = +5.0 百分点，相对 +8.3%。",
+      "failureCase": "仅写「提高 5%」易混口径；SE ≈ 4.83 百分点，95% Wald CI [−4.5, +14.5] 百分点仍含零。",
       "takeaway": "规范表述须并列频数、绝对百分点差、相对变化与 95% CI。"
     },
     "pitfalls": [
@@ -1107,7 +1107,7 @@ export const RICH_CARDS_BATCH3 = {
     },
     "formula": {
       "expr": "U = \\sum_{i=1}^{n_1}\\sum_{j=1}^{n_2} \\mathbb{I}(X_i > Y_j) + \\tfrac{1}{2}\\mathbb{I}(X_i = Y_j), \\qquad \\hat{P}(X > Y) = \\frac{U}{n_1 n_2}",
-      "conditions": "Mann-Whitney U 检验（等价于两样本 Wilcoxon 秩和检验）一般检验随机优势 P(X > Y) = 0.5；仅在两组分布形状与离散度相近（纯位置平移模型）时，才等价于「中位数相等」检验。",
+      "conditions": "Mann-Whitney U 检验（两独立样本 Wilcoxon 秩和检验）一般检验随机优势 P(X > Y) = 0.5，仅在两组分布形状与离散度相近时才等价于中位数检验；配对版 Wilcoxon 符号秩检验另要求差值分布近似对称。",
       "symbols": [
         {
           "sym": "U",
@@ -1146,7 +1146,7 @@ export const RICH_CARDS_BATCH3 = {
     "coreCase": {
       "kind": "example",
       "title": "排序名次能替代原始分值吗：离群点与成本核算的一体两面",
-      "setup": "示例数据：两种客服流程处理时长（分钟），甲组 [4, 5, 6, 7, 8]，乙组 [9, 10, 11, 12, 13]。若甲组第 5 单突发系统故障耗时 120 分钟，甲组均值从 6 分钟飙升至 28.4 分钟（反超乙组 11 分钟），但秩和检验中甲组仍以 4:1 占据前四名（U 统计量仍显甲组更快）。",
+      "setup": "示例数据：两种客服流程处理时长（分钟），甲组 [4, 5, 6, 7, 8]，乙组 [9, 10, 11, 12, 13]。若甲组第 5 单突发系统故障耗时 120 分钟，甲组均值从 6 分钟飙升至 28.4 分钟（反超乙组 11 分钟），但排序中甲组仍占前四名（顺序优势 P̂(甲<乙) = 20/25 = 0.80；因 n=5 小样本，双侧精确 p = 38/252 ≈ 0.151，方向与均值结论相反）。",
       "failureCase": "如果只看秩和检验就认为甲组更省总工时，会漏掉那次 120 分钟故障带来的真实工时成本；反过来如果只看均值 t 检验，单次故障又会掩盖甲组在 80% 常规单上的速度优势。",
       "takeaway": "秩变换把极端值的数值影响压缩到「只占一个名次」，适合比较典型顺序优势与有序量表；但需要核算总量或评估极端损失时，不能用秩替代原始数值。"
     },
@@ -1316,7 +1316,7 @@ export const RICH_CARDS_BATCH3 = {
       "source": "J. A. Nelder & R. W. M. Wedderburn (1972), Journal of the Royal Statistical Society A, 135(3), 370–384; A. C. Cameron & P. K. Trivedi, Regression Analysis of Count Data."
     },
     "formula": {
-      "expr": "\\ln(\\mu_i) = \\ln(E_i) + \\mathbf{x}_i^\\top \\boldsymbol{\\beta}, \\qquad \\mathrm{Var}(Y_i) = \\begin{cases} \\mu_i & \\text{（泊松）} \\\\ \\mu_i + \\alpha\\mu_i^2 & \\text{（负二项，}\\alpha > 0\\text{）} \\end{cases}",
+      "expr": "\\begin{aligned} \\ln(\\mu_i) &= \\ln(E_i) + \\mathbf{x}_i^\\top \\boldsymbol{\\beta} \\\\ \\mathrm{Var}(Y_i) &= \\begin{cases} \\mu_i & \\text{（泊松）} \\\\ \\mu_i + \\alpha\\mu_i^2 & \\text{（负二项，}\\alpha > 0\\text{）} \\end{cases} \\end{aligned}",
       "conditions": "Y_i 为非负整数计数，暴露量 E_i > 0 以固定系数 1 的偏置项 ln(E_i) 进入模型，等价于对发生率 μ_i / E_i 建模；若存在大量额外零值（零膨胀），还需进一步检查零膨胀模型。",
       "symbols": [
         {
@@ -1466,7 +1466,7 @@ export const RICH_CARDS_BATCH3 = {
       "source": "L. J. Tashman (2000), International Journal of Forecasting, 16(4), 437–450; R. J. Hyndman & G. Athanasopoulos, Forecasting: Principles and Practice (3rd ed.)."
     },
     "formula": {
-      "expr": "\\mathrm{MAE} = \\frac{1}{H}\\sum_{h=1}^{H}|y_{t+h}-\\hat{y}_{t+h}|, \\qquad \\mathrm{RMSE} = \\sqrt{\\frac{1}{H}\\sum_{h=1}^{H}(y_{t+h}-\\hat{y}_{t+h})^2}, \\qquad \\mathrm{MASE} = \\frac{\\mathrm{MAE}}{\\mathrm{MAE}_{\\text{naive}}}",
+      "expr": "\\begin{aligned} \\mathrm{MAE} &= \\frac{1}{H}\\sum_{h=1}^{H}|y_{t+h}-\\hat{y}_{t+h}|, \\quad \\mathrm{MASE} = \\frac{\\mathrm{MAE}}{\\mathrm{MAE}_{\\text{naive}}} \\\\ \\mathrm{RMSE} &= \\sqrt{\\frac{1}{H}\\sum_{h=1}^{H}(y_{t+h}-\\hat{y}_{t+h})^2} \\end{aligned}",
       "conditions": "回测窗口必须严格按时间推进（训练集 ≤ t，验证集 t+1,…,t+H）；评估多个起源点 t_1 < t_2 < … < t_K 的平均误差与波动范围，而非只看单一测试段。",
       "symbols": [
         {
@@ -1541,7 +1541,7 @@ export const RICH_CARDS_BATCH3 = {
       "source": "C. A. Sims (1980), \"Macroeconomics and Reality\", Econometrica, 48(1), 1–48; H. Lütkepohl, New Introduction to Multiple Time Series Analysis."
     },
     "formula": {
-      "expr": "\\mathbf{y}_t = \\mathbf{c} + \\sum_{\\ell=1}^{p} \\mathbf{A}_\\ell \\mathbf{y}_{t-\\ell} + \\mathbf{B}\\mathbf{x}_t + \\boldsymbol{\\varepsilon}_t, \\qquad \\boldsymbol{\\varepsilon}_t \\sim (\\mathbf{0}, \\boldsymbol{\\Sigma})",
+      "expr": "\\begin{aligned} \\mathbf{y}_t &= \\mathbf{c} + \\sum_{\\ell=1}^{p} \\mathbf{A}_\\ell \\mathbf{y}_{t-\\ell} + \\mathbf{B}\\mathbf{x}_t + \\boldsymbol{\\varepsilon}_t \\\\ \\boldsymbol{\\varepsilon}_t &\\sim (\\mathbf{0}, \\boldsymbol{\\Sigma}) \\end{aligned}",
       "conditions": "要求内生向量 y_t 平稳（伴随矩阵特征根全部落在单位圆内）；若原始序列非平稳但存在协整关系，单纯一阶差分 VAR 会丢失长期均衡信息，需改用向量误差修正模型（VECM）。外生变量 x_t 必须在预测未来 t+h 时提前可知（如日历、排班或可信预报）。",
       "symbols": [
         {
@@ -1616,7 +1616,7 @@ export const RICH_CARDS_BATCH3 = {
       "source": "C. L. Hwang & K. Yoon (1981), Multiple Attribute Decision Making: Methods and Applications, Springer."
     },
     "formula": {
-      "expr": "z_{ij}^{+} = \\frac{x_{ij} - x_j^{\\min}}{x_j^{\\max} - x_j^{\\min}}, \\qquad z_{ij}^{-} = \\frac{x_j^{\\max} - x_{ij}}{x_j^{\\max} - x_j^{\\min}}, \\qquad S_i = \\sum_{j=1}^{m} w_j z_{ij}, \\quad \\sum_{j=1}^{m} w_j = 1",
+      "expr": "\\begin{aligned} z_{ij}^{+} &= \\frac{x_{ij} - x_j^{\\min}}{x_j^{\\max} - x_j^{\\min}}, \\quad z_{ij}^{-} = \\frac{x_j^{\\max} - x_{ij}}{x_j^{\\max} - x_j^{\\min}} \\\\ S_i &= \\sum_{j=1}^{m} w_j z_{ij}, \\quad \\sum_{j=1}^{m} w_j = 1 \\end{aligned}",
       "conditions": "极差归一化要求 x_j^max > x_j^min；所有权重 w_j ≥ 0 且和为 1。加权和隐含「完全可补偿性」假设（一个指标极差可被另一指标极好抵消），不适用于存在硬性一票否决底线的场景。",
       "symbols": [
         {
@@ -1686,7 +1686,7 @@ export const RICH_CARDS_BATCH3 = {
       "source": "G. B. Dantzig (1963), Linear Programming and Extensions; A. Saltelli et al. (2008), Global Sensitivity Analysis: The Primer."
     },
     "formula": {
-      "expr": "S_i^{\\text{local}} = \\frac{\\partial y}{\\partial x_i}\\Big|_{\\mathbf{x}_0}, \\qquad \\epsilon_i = \\frac{\\partial y / y_0}{\\partial x_i / x_{i0}} = \\frac{\\partial \\ln y}{\\partial \\ln x_i}, \\qquad w^*:\\; S_A(w^*) = S_B(w^*)",
+      "expr": "\\begin{aligned} S_i^{\\text{local}} &= \\frac{\\partial y}{\\partial x_i}\\Big|_{\\mathbf{x}_0} \\\\ \\epsilon_i &= \\frac{\\partial y / y_0}{\\partial x_i / x_{i0}} = \\frac{\\partial \\ln y}{\\partial \\ln x_i} \\\\ w^* &:\\; S_A(w^*) = S_B(w^*) \\end{aligned}",
       "conditions": "局部偏导与弹性 ε_i 仅在基准点 x_0 附近小幅扰动下成立；强非线性或多参数联合波动时需做区间扫描或全局方差分解（如 Sobol 指数）。",
       "symbols": [
         {
@@ -1761,7 +1761,7 @@ export const RICH_CARDS_BATCH3 = {
       "source": "G. B. Dantzig & J. H. Ramser (1959), Management Science, 6(1), 80–91; P. Toth & D. Vigo, Vehicle Routing: Problems, Methods, and Applications."
     },
     "formula": {
-      "expr": "\\min \\sum_{k\\in K}\\sum_{i,j} c_{ij} x_{ijk} \\quad \\text{s.t.}\\; \\sum_{i\\in S_k} q_i \\le Q_k,\\; a_i \\le t_{ik} \\le b_i,\\; t_{jk} \\ge t_{ik} + s_i + \\tau_{ij} - M(1 - x_{ijk})",
+      "expr": "\\begin{aligned} \\min &\\sum_{k\\in K}\\sum_{i,j} c_{ij} x_{ijk} \\quad \\text{s.t.}\\; \\sum_{i\\in S_k} q_i \\le Q_k \\\\ a_i &\\le t_{ik} \\le b_i, \\quad t_{jk} \\ge t_{ik} + s_i + \\tau_{ij} - M(1 - x_{ijk}) \\end{aligned}",
       "conditions": "x_ijk ∈ {0,1} 需满足每点恰服务一次、流平衡、容量上限、时间窗与子回路消除约束；大 M 须取紧上界以免松弛过弱。",
       "symbols": [
         {
@@ -1806,7 +1806,7 @@ export const RICH_CARDS_BATCH3 = {
     "coreCase": {
       "kind": "example",
       "title": "总路程短 4 公里，为何反而是不可行方案",
-      "setup": "示例场景：08:00 发车，A 窗 08:15–08:30（距仓 10 分），B 窗 08:00–09:30（距仓 8 分，AB 距 6 分，各卸 10 分）。「仓→B→A→仓」24 km，「仓→A→B→仓」28 km。",
+      "setup": "示例场景（单向路网）：08:00 发车，A 窗 08:15–08:30（耗时 10 分），B 窗 08:00–09:30（耗时 8 分，B→A 6 分，各卸 10 分）。设单向里程「仓→B→A→仓」24 km、「仓→A→B→仓」28 km。",
       "failureCase": "选 24 km 的「仓→B→A→仓」，B 卸货若延长 8 分钟则 08:32 到 A，撞穿 08:30 硬时间窗致违约；先送 A 虽多跑 4 km 却留足缓冲。",
       "takeaway": "目标不止里程最短，更在时间窗余量；启发式解须全约束核验，并用下界校核质量（如教学 4.6 km → 3.8 km (2-opt)，MST 下界 3.4 km）。"
     },
@@ -1827,73 +1827,73 @@ export const RICH_CARDS_BATCH3 = {
     "depth": "light",
     "entryAngle": "nature",
     "judgmentGoal": {
-      "decision": "在建立库存、人口、水文、资金或能耗模型时，先列出清晰的系统边界、存量与流量守恒方程，严格区分「速率（流量）」与「总量（存量）」。",
-      "evidence": "核对等式两边单位是否完全一致（存量变化 = 流入量 − 流出量 + 净生成量），并用实测盘点值对照守恒预测值定位漏记项。"
+      "decision": "建立库存、人口、水文或资金模型时，先界定控制边界与守恒方程，严格区分「流率」与「存量」。",
+      "evidence": "核对等式两边量纲一致（变化量 = 流入 − 流出 + 净生成），用实盘对照推算定位漏记项。"
     },
     "origin": {
-      "title": "从拉瓦锡质量守恒到一切系统动力学的起点",
-      "body": "18 世纪安托万·拉瓦锡确立质量守恒定律后，「划定控制体边界 → 追踪流入、流出与内部转化」成为物理、化学、生态与管理工程建模最可靠的底层骨架。离散时间下它写作差分递推方程，时间步长趋于零时自然过渡为微分方程。",
-      "source": "Antoine-Laurent de Lavoisier (1789), Traité élémentaire de chimie; J. D. Sterman (2000), Business Dynamics: Systems Thinking and Modeling for a Complex World, Irwin/McGraw-Hill; 姜启源、谢金星、叶俊，《数学模型》（高等教育出版社）."
+      "title": "从拉瓦锡质量守恒到系统动力学起点",
+      "body": "18 世纪拉瓦锡确立质量守恒后，「划边界→追流入、流出与转化」成为工程建模最可靠的底层骨架；步长 Δt 趋零时，离散守恒递推自然过渡为微分方程。",
+      "source": "A.-L. Lavoisier (1789), Traité élémentaire de chimie; J. D. Sterman (2000), Business Dynamics; 姜启源等，《数学模型》."
     },
     "formula": {
       "expr": "S_{t+1} = S_t + I_t - O_t + G_t - L_t, \\qquad \\text{稳态条件：}\\; \\Delta S_t = 0 \\iff I_t + G_t = O_t + L_t",
-      "conditions": "必须在同一固定控制边界与同一时间步长 Δt 内核算；若传入的是每小时速率 r（如 箱/小时），代入步长 Δt（小时）时必须乘以 Δt 换算成当期总量。",
+      "conditions": "同一固定边界与步长 Δt 内核算；速率 r（如 箱/小时）须乘 Δt 换算为当期总量。",
       "symbols": [
         {
           "sym": "S_t",
-          "meaning": "时刻 t（期初或期末，须全篇统一）系统内的存量",
-          "scale": "存量单位（如箱、人、立方米、元），刻画某一瞬间的截面状态"
+          "meaning": "时刻 t（全篇统一期初或期末）的系统存量",
+          "scale": "存量单位（箱、人、m³、元）"
         },
         {
           "sym": "I_t, O_t",
-          "meaning": "第 t 期（t 到 t+1 期间）跨越边界的流入总量与流出总量",
-          "scale": "与 S_t 同单位（若是流率则须乘以 Δt）；严禁把「每小时流率」直接加到「存量」上"
+          "meaning": "第 t 期跨边界流入与流出总量",
+          "scale": "与 S_t 同单位；严禁直接加流率"
         },
         {
           "sym": "G_t, L_t",
-          "meaning": "系统内部的当期净生成量与损耗/报废量",
-          "scale": "与 S_t 同单位，非负；盘点账实不符时优先排查是否漏写了损耗项 L_t"
+          "meaning": "当期内部净生成量与损耗/报废量",
+          "scale": "与 S_t 同单位且非负；缺口先查漏记 L_t"
         }
       ]
     },
     "boundaries": {
       "useWhen": [
-        "系统存在明确物理/财务控制边界且有可观测的期初存量 S_t、流入 I_t 与流出 O_t（如库存、蓄水、仓室、资金周转）时作为第一步骨架。",
-        "实盘存量与理论推算出现持续缺口（|S_实盘 − S_理论| > 0）时，用于按固定步长 Δt 核查口径错位、漏记流入或隐藏损耗。"
+        "存在明确物理/财务边界及期初存量 S_t、流入 I_t 与流出 O_t 时作建模第一步骨架。",
+        "实盘与理论持续不符（|S_实盘 − S_理论| > 0）时，按步长 Δt 排查漏记与口径错位。"
       ],
       "avoidWhen": [
-        "系统正处于剧烈增长、衰退或周期震荡期，却草率套用「稳态方程（流入 = 流出）」求解。",
-        "系统边界模糊不清（一会儿把在途库存算进来、一会儿不算），导致重复计数或凭空消失。"
+        "系统剧烈增长或震荡期却套用「稳态（流入 = 流出）」求解。",
+        "边界前后不一（如在途库存时算时不算），造成重复或凭空消失。"
       ],
       "compareWith": [
         {
           "targetId": "differential-equation",
           "targetName": "微分方程与动力系统",
-          "diff": "离散守恒递推按固定周期（天/月/季度）更新存量，适合账期与离散事件；当变化连续且步长 Δt → 0 时，它就是微分方程 dS/dt = r_in − r_out。"
+          "diff": "离散守恒适合账期与日周更新；连续变化 Δt → 0 时即为 dS/dt = r_in − r_out。"
         },
         {
           "targetId": "dimension",
           "targetName": "量纲分析与无量纲化",
-          "diff": "守恒方程首先靠量纲一致性防错（存量与流率×时间同单位）；量纲分析进一步化简复杂物理方程的参数维度。"
+          "diff": "守恒方程靠量纲一致性防错；量纲分析进一步化简方程参数维度。"
         }
       ]
     },
     "coreCase": {
       "kind": "example",
-      "title": "仓库账面应剩 59 件，实际盘点只有 57 件说明了什么",
-      "setup": "示例数据：某仓库今日期初库存 S_0 = 50 件，本日到货 I_0 = 20 件、售出 O_0 = 9 件、记录损坏 L_0 = 2 件。按守恒递推，次日期初应有 S_1 = 50 + 20 − 9 − 2 = 59 件。",
-      "failureCase": "若实盘只有 57 件，绝不能直接硬改公式把 2 件抹平；若把「每小时出库 3 件」误当成「全天出库 3 件」代入，更会算错整天存量。",
-      "takeaway": "守恒方程既是预测工具也是审计尺子：发现 2 件缺口时，应逐一核对统计截点（跨零点入库）、退换货与未登记损耗，保留差异记录待查。"
+      "title": "账面应剩 59 件，实盘只有 57 件说明什么",
+      "setup": "示例数据：期初 S_0 = 50 件，到货 I_0 = 20 件、售出 O_0 = 9 件、记录损坏 L_0 = 2 件，推算 S_1 = 50 + 20 − 9 − 2 = 59 件。",
+      "failureCase": "实盘 57 件时硬改公式抹平缺口，或把「每小时出库 3 件」误作「全天出库 3 件」，都会掩盖真实流失或错算整期。",
+      "takeaway": "守恒方程既是预测器也是审计尺：遇到 2 件缺口应查跨零点截点、退换货与未登记损耗。"
     },
     "pitfalls": [
-      "混淆「期初存量」与「期末存量」的下标约定，导致递推错位一期。",
-      "把瞬时流率（如 立方米/秒）与时间段总量（立方米）直接相加减。"
+      "混淆期初与期末存量下标约定，导致递推错位一期。",
+      "把瞬时流率（m³/s）与时间段总量（m³）直接相加减。"
     ],
     "practice": {
       "skippable": true,
       "defaultCollapsed": true,
-      "prompt": "换情境思考：某水库当前蓄水量 400 万 m³，入库流量为 20 m³/s，出库发电流量为 30 m³/s（忽略蒸发渗漏）。经过 10 小时后蓄水量变为多少万 m³？",
-      "reasoning": "先统一时间单位：10 小时 = 36000 秒。净流率 = 20 − 30 = −10 m³/s，10 小时净变化 = −10 × 36000 = −360000 m³ = −36 万 m³，故 10 小时后蓄水量为 400 − 36 = 364 万 m³。"
+      "prompt": "换情境思考：水库蓄水 400 万 m³，入库 20 m³/s，出库 30 m³/s（忽略蒸发渗漏）。10 小时后剩多少万 m³？",
+      "reasoning": "10 小时 = 36000 s，净变化 = (20 − 30) × 36000 = −360000 m³ = −36 万 m³，故剩 364 万 m³。"
     },
     "hasLab": false
   },
@@ -1907,12 +1907,12 @@ export const RICH_CARDS_BATCH3 = {
     },
     "origin": {
       "title": "龙格（Runge）的警告：穿过每个点为何反而更糟",
-      "body": "1901 年，德国数学家卡尔·龙格（Carl Runge）用极为光滑的函数 f(x) = 1/(1 + 25x²) 证明：在等距节点上不断提高拉格朗日插值多项式的次数，插值曲线虽严格穿过每一个节点，却在区间两端爆发剧烈震荡、误差趋于无穷。这一反例促使工程数值计算转向分段低次样条插值（如三次样条），并在含噪观测中明确与最小二乘拟合划清界限。",
+      "body": "1901 年龙格（Carl Runge）用 f(x) = 1/(1 + 25x²) 证明：等距高次拉格朗日插值虽严格穿点，却在端点剧烈震荡且误差发散（龙格现象）。工程数值计算因此改用分段低次样条，并在含噪观测中采用最小二乘拟合。",
       "source": "C. Runge (1901), Zeitschrift für Mathematik und Physik, 46, 224–243; R. L. Burden & J. D. Faires, Numerical Analysis."
     },
     "formula": {
-      "expr": "\\text{插值：}\\; g(x_i) = y_i\\;(\\forall i); \\qquad \\text{拟合：}\\; \\hat{\\boldsymbol{\\theta}} = \\arg\\min_{\\boldsymbol{\\theta}} \\sum_{i=1}^{n} \\bigl(y_i - f(x_i;\\boldsymbol{\\theta})\\bigr)^2",
-      "conditions": "插值仅适用于节点数值高度精确（如物理物性表、无噪仿真网格）且估值点位于节点凸包内部（内插）；只要 y_i 含显著测量噪声，或需要反演机理模型未知参数 θ，就应采用拟合而非强行穿点。",
+      "expr": "\\begin{aligned} \\text{插值：}\\; & g(x_i) = y_i \\quad (\\forall i) \\\\ \\text{拟合：}\\; & \\hat{\\boldsymbol{\\theta}} = \\arg\\min_{\\boldsymbol{\\theta}} \\sum_{i=1}^{n} \\bigl(y_i - f(x_i;\\boldsymbol{\\theta})\\bigr)^2 \\end{aligned}",
+      "conditions": "插值仅适合精确节点且区间内插（高次等距易现龙格震荡）；y_i 含噪或需反演参数 θ 时应选拟合而非穿点。",
       "symbols": [
         {
           "sym": "(x_i, y_i)",
@@ -1951,9 +1951,9 @@ export const RICH_CARDS_BATCH3 = {
     "coreCase": {
       "kind": "teaching-simulation",
       "title": "11 个带噪测温点：10 次插值曲线为何在两端失控",
-      "setup": "教学模拟：某金属冷却过程在 0–10 分钟内每分钟测一次温度（含 ±0.5℃ 传感器噪声）。用 10 次多项式插值严格穿过全部 11 个点，训练残差为 0；用指数冷却模型 T(t) = T_env + a·e^(−kt) 做非线性最小二乘拟合，残差约 ±0.4℃。",
-      "failureCase": "10 次插值曲线在 0.5 分钟与 9.5 分钟处出现超过 8℃ 的虚假波峰波谷，且外推到第 12 分钟直接飙升到违背热力学的 150℃；而机理指数拟合既滤除了测量噪声，又给出了具有明确物理意义的散热系数 k。",
-      "takeaway": "「穿过每一个点」不是好曲线的标准：精确查表选分段样条内插，带噪实验选机理拟合与参数估计，任何情况下外推都必须有机理依据。"
+      "setup": "教学模拟：冷却过程 0–10 分钟每分钟测温一次（含 ±0.5℃ 噪声）。10 次插值严格穿点（残差 0）；指数冷却拟合 T(t)=T_env+a·e^(−kt) 残差约 ±0.4℃。",
+      "failureCase": "10 次插值在 t=0.5、9.5 分钟两端震荡超 8℃（龙格现象），外推至 12 分钟更发散失真；机理拟合则滤噪并给出散热系数 k。",
+      "takeaway": "零残差并非好模型：精确查表选分段样条内插，带噪实验选机理拟合；外推须有物理依据。"
     },
     "pitfalls": [
       "把高次插值在观测点上的「零残差」误认为模型精准无比。",
@@ -1977,12 +1977,12 @@ export const RICH_CARDS_BATCH3 = {
     },
     "origin": {
       "title": "残差接近零，解为何还是错了十万八千里",
-      "body": "艾萨克·牛顿（1669）与约瑟夫·拉夫森（1690）奠定了切线迭代求根法，而 1948 年艾伦·图灵（Alan Turing）在研究大型线性方程组数值求解时正式引入「条件数（condition number）」概念——揭示了在病态系统（如几乎平行的两条直线求交点）里，极小的右端扰动或舍入误差会被放大数个数量级，单看残差极小根本不足以保证解可靠。",
+      "body": "牛顿（1669）与拉夫森（1690）奠定切线求根法；1948 年图灵（Alan Turing）引入条件数，揭示病态系统中微小扰动或舍入误差会被放大数个数量级，单看残差极小无法保证解可靠。",
       "source": "A. M. Turing (1948), Quarterly Journal of Mechanics and Applied Mathematics, 1(1), 287–308; L. N. Trefethen & D. Bau, Numerical Linear Algebra."
     },
     "formula": {
-      "expr": "x_{k+1} = x_k - \\frac{f(x_k)}{f'(x_k)}; \\qquad \\frac{\\|\\Delta \\mathbf{x}\\|}{\\|\\mathbf{x}\\|} \\le \\kappa(A)\\,\\frac{\\|\\Delta \\mathbf{b}\\|}{\\|\\mathbf{b}\\|}, \\quad \\kappa(A) = \\|A\\|\\,\\|A^{-1}\\|",
-      "conditions": "牛顿法在单根附近（f'(x*) ≠ 0）局部二次收敛，但初值不当或导数接近 0 时可能发散；二分法只要连续函数在区间两端异号 f(a)f(b) < 0 就保证全局收敛（线性速度）。线性系统 Ax=b 中，κ(A) ≥ 1 越大系统越病态。",
+      "expr": "\\begin{aligned} x_{k+1} &= x_k - \\frac{f(x_k)}{f'(x_k)} \\\\ \\frac{\\|\\Delta \\mathbf{x}\\|}{\\|\\mathbf{x}\\|} &\\le \\kappa(A)\\,\\frac{\\|\\Delta \\mathbf{b}\\|}{\\|\\mathbf{b}\\|}, \\quad \\kappa(A) = \\|A\\|\\,\\|A^{-1}\\| \\end{aligned}",
+      "conditions": "牛顿法单根附近（f'(x*) ≠ 0）局部二次收敛，导数近 0 易发散；变号连续区间 f(a)f(b) < 0 用二分法保收敛。κ(A) ≥ 1 越大越病态。",
       "symbols": [
         {
           "sym": "f'(x_k)",
@@ -2046,13 +2046,13 @@ export const RICH_CARDS_BATCH3 = {
       "evidence": "核对采样间隔是否均匀（不等距时逐段按 Δx_i 加权）、截断误差阶数（O(h) vs O(h²)），以及微分步长 h 缩小后噪声项 ε/h 是否盖过真实斜率。"
     },
     "origin": {
-      "title": "用离散网格逼近微积分的截断与噪声博弈",
-      "body": "在连续函数没有初等原函数，或现实传感器只能按离散时刻采集数据时，数值积分（如牛顿-科茨公式中的梯形法与辛普森法）与有限差分（最早可追溯至泰勒与欧拉的差分演算）把微积分转化为可计算的加减乘除。但离散化天然伴随着截断误差，而在带噪观测上做数值微分还会触发高频噪声放大。",
-      "source": "R. L. Burden & J. D. Faires, Numerical Analysis; 李庆扬、王能超、易大义，《数值分析》（清华大学出版社）."
+      "title": "离散网格逼近微积分的截断、噪声与稳定博弈",
+      "body": "当函数无初等原函数或仅有离散采样时，梯形/辛普森积分与有限差分以网格运算逼近微积分。但含噪差分会按 1/h 放大高频噪声，且显式时间推进格式须满足 CFL 稳定条件以免数值爆炸。",
+      "source": "R. L. Burden & J. D. Faires, Numerical Analysis; R. Courant, K. Friedrichs & H. Lewy (1928); 李庆扬等，《数值分析》."
     },
     "formula": {
-      "expr": "\\int_{a}^{b} f(x)\\,dx \\approx \\sum_{i=0}^{n-1} \\frac{f(x_i)+f(x_{i+1})}{2}\\,(x_{i+1}-x_i); \\qquad f'(x) \\approx \\frac{f(x+h)-f(x-h)}{2h} + O(h^2)",
-      "conditions": "复合梯形法天然支持不等距采样点（截断误差 O(h²)）；辛普森法要求偶数段等距节点（截断误差 O(h⁴)）。中心差分比前向差分 [f(x+h)−f(x)]/h（误差 O(h)）高一阶精度，但面对含噪数据 y_i = f(x_i) + ε_i 时，差分误差含 O(ε/h) 项，h 过小会令噪声主导结果。",
+      "expr": "\\begin{aligned} \\int_{a}^{b} f(x)\\,dx &\\approx \\sum_{i=0}^{n-1} \\frac{f(x_i)+f(x_{i+1})}{2}\\,(x_{i+1}-x_i) \\\\ f'(x) &\\approx \\frac{f(x+h)-f(x-h)}{2h} + O(h^2) \\end{aligned}",
+      "conditions": "复合梯形法支持不等距采样（误差 O(h²)）；辛普森法需偶数等距段（O(h⁴)）。含噪差分含 O(ε/h) 项；PDE 显式推进须满足 CFL 稳定条件（平流 |c|Δt/Δx ≤ 1，一维热传导 DΔt/Δx² ≤ 1/2）。",
       "symbols": [
         {
           "sym": "x_{i+1}-x_i, \\; h",
@@ -2096,8 +2096,8 @@ export const RICH_CARDS_BATCH3 = {
       "takeaway": "数值积分能平滑噪声但必须按真实时间间距 Δt_i 加权；数值微分会按 1/h 放大噪声，带噪数据务必先滤波或拟合再求导。"
     },
     "pitfalls": [
-      "在不等距采样数据上直接算算术平均再乘总时长，忽略了各段区间长度权重。",
-      "在数值求导时盲目把步长 h 缩到机器精度附近（如 10⁻¹⁵），导致浮点相消与噪声放大双重崩溃。"
+      "在不等距采样数据上直接算算术平均再乘总时长，忽略各段 Δx_i 权重。",
+      "数值求导盲目缩小步长 h 至机器精度附近，或显式 PDE 推进违反 CFL 条件（如 DΔt/Δx² > 1/2）导致震荡发散。"
     ],
     "practice": {
       "skippable": true,
@@ -2116,13 +2116,13 @@ export const RICH_CARDS_BATCH3 = {
       "evidence": "检查各输入误差之间是否存在相关性 Cov(x_i, x_j)，并对照一阶泰勒误差传播公式与蒙特卡洛联合抽样的输出区间。"
     },
     "origin": {
-      "title": "高斯误差传播律与成组情景规划的分工",
-      "body": "在物理与计量科学中，国际标准化组织《测量不确定度表示指南（GUM）》以高斯一阶泰勒展开确立了误差传播标准；而在战略、气候与金融压力测试中（如 1970 年代壳牌石油的情景规划与 IPCC 排放情景），决策者无法为结构性外部巨变赋予精确概率，便用少数内部自洽的「情景组合」替代单一预测。",
-      "source": "JCGM 100:2008 (GUM), Evaluation of measurement data — Guide to the expression of uncertainty in measurement; P. Schoemaker (1995), Sloan Management Review."
+      "title": "高斯误差传播律与情景规划的分工",
+      "body": "计量指南 GUM 以一阶泰勒展开确立误差传播标准；战略与风险领域（如壳牌情景规划、IPCC）在难赋精确概率的结构巨变下，以少数内部自洽情景替代单一预测。",
+      "source": "JCGM 100:2008 (GUM); P. Schoemaker (1995), Sloan Management Review."
     },
     "formula": {
-      "expr": "\\sigma_y^2 \\approx \\sum_{i=1}^{k} \\left(\\frac{\\partial f}{\\partial x_i}\\right)^2 \\sigma_i^2 + 2\\sum_{i<j} \\left(\\frac{\\partial f}{\\partial x_i}\\right)\\left(\\frac{\\partial f}{\\partial x_j}\\right)\\mathrm{Cov}(x_i, x_j)",
-      "conditions": "一阶误差传播要求函数 y = f(x_1,…,x_k) 在均值点附近局部近似线性，且输入不确定度 σ_i 相对曲率较小；强非线性或边界截断函数应改用蒙特卡洛传播。",
+      "expr": "\\begin{aligned} \\sigma_y^2 &\\approx \\sum_{i=1}^{k} \\left(\\frac{\\partial f}{\\partial x_i}\\right)^2 \\sigma_i^2 \\\\ &\\quad + 2\\sum_{i<j} \\left(\\frac{\\partial f}{\\partial x_i}\\right)\\left(\\frac{\\partial f}{\\partial x_j}\\right)\\mathrm{Cov}(x_i, x_j) \\end{aligned}",
+      "conditions": "一阶展开要求 f(x_1,…,x_k) 在均值附近局部线性、σ_i 相对曲率小；强非线性或截断函数改用蒙特卡洛联合传播。",
       "symbols": [
         {
           "sym": "\\partial f / \\partial x_i",
@@ -2235,9 +2235,9 @@ export const RICH_CARDS_BATCH3 = {
     },
     "coreCase": {
       "kind": "teaching-simulation",
-      "title": "同样 3 个窗口，为何换班交接和急单插队会让普通顾客多等一倍",
-      "setup": "教学模拟：某医院检验科 08:00–12:00 有 3 个采样窗口，10:00 需轮换交接 10 分钟，且急诊标本占 15% 可直接插队到队首。用 DES 跑 50 组独立随机种子对比「全员同时换班」与「错峰逐一换班」。",
-      "failureCase": "若仅跑 1 组随机种子就下结论，可能被某一次偶然集中到达误导；若把到达率按全天平均直接套 M/M/3 稳态公式，则完全看不见 10:00 同时换班造成的 25 分钟队列积压与急单插队导致的普通患者 P90 等待翻倍。",
+      "title": "同样 3 个窗口，为何换班交接和急单插队会显著抬高普通顾客尾部等待",
+      "setup": "教学模拟：某医院检验科 08:00–12:00 有 3 个采样窗口，10:00 需轮换交接 10 分钟，且急诊标本占 15% 可直接插队到队首。在配套 DES 实验室用公共随机数（CRN）默认跑 12 组独立随机种子（可调至 30 组）对比「全员同时换班」与「错峰逐一换班」。",
+      "failureCase": "若仅跑 1 组随机种子就下结论，可能被某一次偶然集中到达误导；若把到达率按全天平均直接套 M/M/3 稳态公式，则完全看不见 10:00 同时换班与急单插队造成的瞬态排队放大——实测 12 组种子下同时换班普通患者 P90 等待为 16.89 分钟，高于错峰换班的 15.04 分钟（扩至 50 组复算仍为 13.76 vs 12.39 分钟，远高于无换班无急单基线 8.66 分钟）。",
       "takeaway": "离散事件仿真擅长捕捉「规则细节与时间瞬态」造成的非线性排队放大；规范输出必须区分稳态与终态仿真，并报告多组种子的均值与分位数区间。"
     },
     "pitfalls": [
@@ -2266,7 +2266,7 @@ export const RICH_CARDS_BATCH3 = {
       "source": "G. B. Dantzig (1955), Management Science, 1(3-4), 197–206; D. Bertsimas & M. Sim (2004), \"The Price of Robustness\", Operations Research, 52(1), 35–53."
     },
     "formula": {
-      "expr": "\\text{随机规划：}\\; \\min_{\\mathbf{x}} \\bigl\\{\\mathbf{c}^\\top\\mathbf{x} + \\mathbb{E}_\\xi[Q(\\mathbf{x},\\xi)]\\bigr\\}; \\qquad \\text{稳健优化：}\\; \\min_{\\mathbf{x}} \\max_{\\mathbf{u}\\in\\mathcal{U}} f(\\mathbf{x},\\mathbf{u}) \\;\\text{ s.t. } g(\\mathbf{x},\\mathbf{u})\\le 0,\\; \\forall\\mathbf{u}\\in\\mathcal{U}",
+      "expr": "\\begin{aligned} \\text{随机规划：}\\; & \\min_{\\mathbf{x}} \\bigl\\{\\mathbf{c}^\\top\\mathbf{x} + \\mathbb{E}_\\xi[Q(\\mathbf{x},\\xi)]\\bigr\\} \\\\ \\text{稳健优化：}\\; & \\min_{\\mathbf{x}} \\max_{\\mathbf{u}\\in\\mathcal{U}} f(\\mathbf{x},\\mathbf{u}) \\\\ & \\text{s.t. } g(\\mathbf{x},\\mathbf{u})\\le 0,\\; \\forall\\mathbf{u}\\in\\mathcal{U} \\end{aligned}",
       "conditions": "随机规划依赖对随机场景 ξ 概率分布的合理估计，适合可重复发生、以长期平均成本为目标的决策；稳健优化不要求精确概率分布，只需界定不确定集合 U（如盒式、椭球或多面体预算集），但集合 U 设得过宽会导致方案过度保守甚至无可行解。",
       "symbols": [
         {

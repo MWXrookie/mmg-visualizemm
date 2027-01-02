@@ -342,7 +342,7 @@ export function KMeansLab({ onUseConclusion }) {
             {points.map((p, idx) => {
               const cluster = currentStep.assignments[idx]
               const changed = currentStep.changedIndices.includes(idx)
-              const fill = cluster >= 0 ? CLUSTER_COLORS[cluster % CLUSTER_COLORS.length] : '#64748b'
+              const fill = cluster >= 0 ? CLUSTER_COLORS[cluster % CLUSTER_COLORS.length] : 'var(--b2l-muted)'
               return (
                 <circle
                   key={p.id}
@@ -372,7 +372,7 @@ export function KMeansLab({ onUseConclusion }) {
                     height="14"
                     rx="3"
                     fill={color}
-                    stroke="#ffffff"
+                    stroke="var(--b2l-surface)"
                     strokeWidth="2"
                   />
                   <text x={cx} y={cy - 11} textAnchor="middle" fontSize="11" fontWeight="700" fill={color}>
@@ -1143,8 +1143,8 @@ export function ShortestPathLab({ onUseConclusion }) {
             {SP_NODES.map((n) => {
               const isSettled = currentStep.settled.includes(n.id)
               const isCurrent = currentStep.currentNode === n.id
-              const fill = isCurrent ? '#d97706' : isSettled ? '#0f766e' : 'var(--b2l-surface)'
-              const textColor = isCurrent || isSettled ? '#ffffff' : 'var(--b2l-ink)'
+              const fill = isCurrent ? 'var(--b2l-amber)' : isSettled ? 'var(--b2l-accent)' : 'var(--b2l-surface)'
+              const textColor = isCurrent || isSettled ? 'var(--b2l-on-accent)' : 'var(--b2l-ink)'
               return (
                 <g key={n.id}>
                   <circle
@@ -1152,7 +1152,7 @@ export function ShortestPathLab({ onUseConclusion }) {
                     cy={n.y}
                     r="22"
                     fill={fill}
-                    stroke={n.id === state.source || n.id === state.target ? '#1d4ed8' : 'var(--b2l-ink)'}
+                    stroke={n.id === state.source || n.id === state.target ? 'var(--b2l-blue)' : 'var(--b2l-ink)'}
                     strokeWidth={n.id === state.source || n.id === state.target ? 2.6 : 1.5}
                     className="b2l-animated-node"
                   />

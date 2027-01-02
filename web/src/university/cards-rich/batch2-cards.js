@@ -82,7 +82,7 @@ export const BATCH2_RICH_CARDS = {
     "coreCase": {
       "title": "同均等 6 分钟两队对照（同源）",
       "scenario": "甲队均等 6 分钟（[6,6,6,6,6]，σ=0）；实验室默认乙队 [3,5,6,7,9]，拉大对照 [2,5,6,7,10]。",
-      "slice": "默认乙队总体标准差 σ=2.00（方差 4.00）；拉大两端后 σ 升至 2.61，波动显著加剧。",
+      "slice": "默认乙队总体标准差 σ=2.00 分钟（方差 4.00 分钟²）；拉大两端后 σ 升至 2.61 分钟（方差 6.80 分钟²），波动显著加剧。",
       "takeaway": "均值相同不代表稳定；分钟换秒时标准差×60、方差×3600，必附单位。"
     },
     "pitfalls": [
@@ -100,7 +100,7 @@ export const BATCH2_RICH_CARDS = {
       "scenario": "6 件包裹耗时 [2,3,3,4,4,32] 分钟（32 为设备故障）。",
       "question": "常态波动报标准差还是 IQR？换秒变几倍？",
       "reasoningCollapsedByDefault": true,
-      "reasoning": "IQR=1 分钟准确刻画常态，标准差 11.78 被故障拉爆；换秒均×60。",
+      "reasoning": "IQR=1 分钟（Q1=3, Q3=4，含端点分位法）准确刻画常态；样本标准差 s≈11.78 分钟（除 n−1）被故障拉爆；换秒均×60。",
       "failureCase": "直接删 32 分钟会掩盖故障风险，应并列报告常态与故障尾部。"
     },
     "hasLab": true
@@ -164,7 +164,7 @@ export const BATCH2_RICH_CARDS = {
     },
     "coreCase": {
       "title": "两诊所治愈率汇总与分层反转",
-      "scenario": "甲重症 70/100(70%)、轻症 19/20(95%)，总计 74.2%；乙重症 12/20(60%)、轻症 90/100(90%)，总计 85.0%。",
+      "scenario": "教学示例：甲重症 70/100(70%)、轻症 19/20(95%)，总计 74.2%；乙重症 12/20(60%)、轻症 90/100(90%)，总计 85.0%。",
       "slice": "甲两层均高 5–10 百分点，因重症占比高，汇总反而落后乙 10.8 百分点。",
       "takeaway": "总体比例是各层加权平均；构成悬殊时汇总排名可与每层相反。"
     },
@@ -192,14 +192,14 @@ export const BATCH2_RICH_CARDS = {
     "id": "correlation",
     "depth": "medium",
     "entryAngle": "counterexample",
-    "judgmentGoal": "能结合散点图区分线性关联（Pearson r）与单调关联（Spearman ρ），明确“r = 0 不代表独立”以及“高相关不代表因果”。",
+    "judgmentGoal": "结合散点图区分线性关联（Pearson r）与单调关联（Spearman ρ），明确“r = 0 不代表独立”及“高相关≠因果”。",
     "origin": {
       "angle": "反直觉反例",
       "title": "精确服从 y = x² − 8 的 17 个点，相关系数为何是 0",
-      "summary": "积矩相关系数由 Francis Galton 提出概念、Karl Pearson 在 1895 年完成数学化定义，用以度量两变量沿直线的共变紧密度；Charles Spearman 在 1904 年提出基于排序（秩）的相关系数，以应对非正态或单调弯曲关系。然而，1973 年 Francis Anscombe 构造的四组著名散点（Anscombe's Quartet）证明：完全相同的 r ≈ 0.816 可以对应直线、抛物线、单点离群和垂直线四种截然不同的数据结构——不画散点图而只看 r，极易把强非线性关系误判为“毫无关系”。",
-      "source": "Karl Pearson (1895), Proceedings of the Royal Society of London, 58, 240–242; Charles Spearman (1904), American Journal of Psychology, 15(1), 72–101; F. J. Anscombe (1973), The American Statistician, 27(1), 17–21."
+      "summary": "Galton 与 Pearson（1895）建立度量直线共变的积矩相关 r；Spearman（1904）提出抗离群、刻画单调关系的秩相关 ρ。Anscombe（1973）四重奏证明：完全相同的 r ≈ 0.816 可对应直线、抛物线、单点离群与垂直线——不看散点图只看 r 极易误判。",
+      "source": "Karl Pearson (1895), Proc. R. Soc. Lond., 58, 240–242; C. Spearman (1904), Am. J. Psychol., 15(1), 72–101; F. J. Anscombe (1973), Am. Stat., 27(1), 17–21."
     },
-    "formula": "r = \\frac{\\sum_{i=1}^{n}(x_i - \\bar{x})(y_i - \\bar{y})}{\\sqrt{\\sum_{i=1}^{n}(x_i - \\bar{x})^2 \\sum_{i=1}^{n}(y_i - \\bar{y})^2}}, \\qquad \\rho_S = r\\big(\\mathrm{rank}(x),\\, \\mathrm{rank}(y)\\big)",
+    "formula": "\\begin{aligned} r &= \\frac{\\sum_{i=1}^{n}(x_i - \\bar{x})(y_i - \\bar{y})}{\\sqrt{\\sum_{i=1}^{n}(x_i - \\bar{x})^2 \\sum_{i=1}^{n}(y_i - \\bar{y})^2}} \\\\ \\rho_S &= r\\big(\\mathrm{rank}(x),\\, \\mathrm{rank}(y)\\big) \\end{aligned}",
     "premises": [
       "成对观测 (x_i, y_i) 须对应同一对象与时刻，且两列方差均非零。",
       "Pearson 要求近似线性且无高杠杆极值；Spearman 仅要求单调关系。"
@@ -209,71 +209,71 @@ export const BATCH2_RICH_CARDS = {
         "sym": "r",
         "latex": "r",
         "meaning": "Pearson 样本线性相关系数",
-        "scale": "无量纲，取值 [-1, 1]；对 x、y 的正线性尺度变换不变；任一列恒定时分母为 0 而无定义"
+        "scale": "无量纲 [-1, 1]；正线性变换不变；任一列恒定时分母为 0 无定义"
       },
       {
         "sym": "\\rho_S",
         "latex": "\\rho_S",
-        "meaning": "Spearman 秩相关系数（将原值替换为排序秩后再算 Pearson r）",
-        "scale": "无量纲，取值 [-1, 1]；对任意严格单调递增变换不变，对离群值更稳健"
+        "meaning": "Spearman 秩相关（排序秩的 Pearson r）",
+        "scale": "无量纲 [-1, 1]；严格单调递增变换不变，抗离群点"
       },
       {
         "sym": "x_i, y_i",
         "latex": "x_i,\\;y_i",
-        "meaning": "成对观测的第 i 个样本值，必须对应同一观测对象与同一时间口径",
-        "scale": "x 与 y 可拥有完全不同的物理单位（如℃ 与 kWh）"
+        "meaning": "同一对象同一时刻的成对样本值",
+        "scale": "x 与 y 可带不同物理单位（如℃ 与 kWh）"
       }
     ],
     "boundaries": {
       "useWhen": [
-        "已绘制散点图，确认两连续变量呈近似直线趋势且无极端高杠杆点时，使用 Pearson r。",
-        "散点呈单调弯曲（如幂律、对数增长）、含明显离群点或变量为有序等级时，改用 Spearman ρ（或 Kendall τ）。"
+        "散点近似直线且无高杠杆极值时，用 Pearson r。",
+        "单调弯曲、含离群点或有序等级时，改用 Spearman ρ（或 Kendall τ）。"
       ],
       "avoidWhen": [
-        "散点呈 U 形、倒 U 形或周期波动（非单调关系）：Pearson r 与 Spearman ρ 都可能接近 0，此时需改用非线性回归、分段建模或互信息/距离相关。",
-        "将多个不同子群体混在一起直接算总相关，忽略分组结构（可能因组间差异制造虚假强相关）。",
-        "把观测数据的 r 很高直接表述为“x 导致 y”。"
+        "U 形、倒 U 形或周期关系：r 与 ρ 均可近 0，改用非线性回归或距离相关。",
+        "混杂多子群体直接算总相关，忽略组间结构。",
+        "把观测高相关直接解读为“x 导致 y”。"
       ],
       "compareWith": [
         {
           "id": "linear-regression",
           "title": "线性回归",
-          "diff": "相关系数对称度量共变紧密度，不区分自变量与因变量且无量纲；线性回归区分 x → y 并给出带物理单位的斜率与预测方程。"
+          "diff": "相关无量纲且对称；回归区分 x→y，给出带物理单位的斜率与预测式。"
         },
         {
           "id": "experiment",
           "title": "观察研究与随机对照",
-          "diff": "相关系数只能刻画统计伴随；要确认因果效应，需要随机对照设计或严谨的因果识别策略来排除混杂因素。"
+          "diff": "相关仅刻画统计伴随；确认因果需随机对照或因果识别策略排混杂。"
         }
       ]
     },
     "coreCase": {
       "title": "17 点对称曲线与单调弯曲对照（与建模实验室同源）",
-      "scenario": "固定 17 个对称横坐标 x ∈ [-4, 4]（步长 0.5），分别生成四组曲线：线性 y = 2x、单调弯曲 y = x³/8、对称 U 形 y = x² − 8 与水平线 y = 3。",
-      "slice": "线性组 r = 1, ρ = 1；单调弯曲组虽然不是直线（r ≈ 0.919 < 1），但排序完全一致，故 ρ = 1；U 形组虽能由 x 精确算出 y，却因左右对称点偏差乘积正好抵消，导致 r = 0、ρ = 0；水平线组因 y 方差为零，两者均无定义。",
-      "takeaway": "r = 0 只能说明“没有线性趋势”，绝不能推出两个变量统计独立；计算相关系数前必须先画散点图。"
+      "scenario": "教学示例（与建模实验室同源）：固定 17 点 x ∈ [-4, 4]（步长 0.5），生成线性 y = 2x、单调弯曲 y = x³/8、对称 U 形 y = x² − 8 与水平线 y = 3。",
+      "slice": "线性组 r=1, ρ=1；单调弯曲组 r≈0.919, ρ=1；U 形组虽精确确定，因对称抵消 r=0, ρ=0；水平线组 y 方差为零，两者均无定义。",
+      "takeaway": "r = 0 仅说明无线性趋势，绝不代表独立；算相关系数前必画散点图。"
     },
     "pitfalls": [
       {
         "title": "把“r = 0”等同于“两变量独立”",
-        "detail": "独立一定推出线性相关为 0（在二阶矩存在前提下），但反过来完全不成立——对称非线性关系可以给出精确为 0 的相关系数。"
+        "detail": "独立（二阶矩存在时）必有 r=0，反之不成立，对称非线性也可得精确 0。"
       },
       {
-        "title": "单个极端离群点把无关散点拉出假高相关",
-        "detail": "在 15 个随机散点外加 1 个右上角极端点，Pearson r 可瞬间飙升到 0.8 以上，而 Spearman ρ 几乎不受影响。"
+        "title": "单个离群点拉出假高相关",
+        "detail": "随机散点加 1 个右上角极端点可令 r 飙升超 0.8，而 ρ 几乎不变。"
       },
       {
-        "title": "把相关系数显著（p < 0.05）等同于关系很强",
-        "detail": "当样本量 n = 10000 时，r = 0.03 也能给出极小的 p 值，却几乎没有实际解释力。"
+        "title": "把 p < 0.05 等同于关系很强",
+        "detail": "n = 10000 时 r = 0.03 亦极显著，却几乎无实际解释力。"
       }
     ],
     "transferPractice": {
       "skippable": true,
-      "scenario": "若把 U 形关系 y = x² − 8 的观测区间限制在右半支 x ∈ [0, 4]（共 9 个点），重新计算 Pearson r 和 Spearman ρ。",
-      "question": "这两个系数此时都会等于 1 吗？如果把其中一个点 y 误录为原值的 10 倍，哪个系数变化更剧烈？",
+      "scenario": "将 y = x² − 8 限定于右半支 x ∈ [0, 4]（9 点），重算 Pearson r 与 Spearman ρ。",
+      "question": "两者是否都等于 1？若把右端点 y=8 误录为 80，谁变化更剧烈？",
       "reasoningCollapsedByDefault": true,
-      "reasoning": "在 x ∈ [0, 4] 上 y = x² − 8 严格递增，排序完全一致，因此 Spearman ρ = 1；但 9 个点落在抛物线而非直线上，因此 Pearson r < 1（约为 0.96）。若某点 y 误录为 10 倍，Pearson r 会被平方偏差显著拉偏，而只要该点仍保持最大排序，Spearman ρ 仍保持为 1。",
-      "failureCase": "若误把 Spearman ρ = 1 当成“y 与 x 成正比直线关系”并拿去做线性外推，则在 x > 4 处会严重低估抛物线的加速增长。"
+      "reasoning": "右半支严格递增，故 ρ = 1；因轨迹弯曲非直线，r ≈ 0.962 < 1。若右端点误录为 80，r 骤降至约 0.661，而排序未变 ρ 仍为 1。",
+      "failureCase": "把 ρ = 1 当成正比直线外推，在 x > 4 处会严重低估抛物线的加速增长。"
     },
     "hasLab": true
   },
@@ -288,7 +288,7 @@ export const BATCH2_RICH_CARDS = {
       "summary": "1733 年 Abraham de Moivre 在计算抛硬币二项分布的高阶概率时，首次用指数函数逼近二项分布；1810 年 Pierre-Simon Laplace 将其推广到一般独立同分布随机变量之和，用于解释天文测量误差的聚合规律。1901 年 Aleksandr Lyapunov 给出首个严格证明，1920 年 George Pólya 将该定理命名为“中心极限定理（Central Limit Theorem）”——意指它在概率论中的核心地位，而非“向中心聚集”。",
       "source": "Abraham de Moivre (1733), Approximatio ad Summam Terminorum Binomii (a+b)^n in Seriem Expansi; P.-S. Laplace (1812), Théorie analytique des probabilités; George Pólya (1920), Mathematische Zeitschrift, 8, 171–181."
     },
-    "formula": "\\frac{\\bar{X}_n - \\mu}{\\sigma / \\sqrt{n}} \\xrightarrow{d} \\mathcal{N}(0, 1) \\quad (n \\to \\infty),\\qquad \\text{前提：}X_1,\\dots,X_n\\text{ 独立同分布且 }0 < \\sigma^2 < \\infty",
+    "formula": "\\begin{aligned} &\\frac{\\bar{X}_n - \\mu}{\\sigma / \\sqrt{n}} \\xrightarrow{d} \\mathcal{N}(0, 1) \\quad (n \\to \\infty) \\\\ &\\text{前提：}X_1,\\dots,X_n\\text{ 独立同分布且 }0 < \\sigma^2 < \\infty \\end{aligned}",
     "premises": [
       "随机变量 X_1,…,X_n 须独立同分布且总体方差有限（0 < σ² < ∞）。",
       "CLT 仅近似样本均值或总量的抽样分布，不改变单个观测本身形态。"
@@ -508,7 +508,7 @@ export const BATCH2_RICH_CARDS = {
     },
     "coreCase": {
       "title": "包装机平均装量是否偏离 100 克（与建模实验室同源）",
-      "scenario": "生产线标称每袋装量 100 克，已知单袋装量独立服从正态分布且总体标准差 σ = 10 克。抽检样本均值始终为 102 克（偏差 +2 克），分别考察样本量 n = 25 与 n = 100。",
+      "scenario": "教学示例（与建模实验室同源）：生产线标称每袋装量 100 克，已知单袋装量独立服从正态分布且总体标准差 σ = 10 克。抽检样本均值始终为 102 克（偏差 +2 克），分别考察样本量 n = 25 与 n = 100。",
       "slice": "当 n = 25 时，标准误为 10/√25 = 2 克，z = 1.0，双侧 p ≈ 0.3173（不拒绝 H₀）；当 n = 100 时，同样 +2 克偏差对应的标准误缩为 1 克，z = 2.0，双侧 p ≈ 0.0455（在 α = 0.05 下显著）。",
       "takeaway": "p 值同时混杂了“真实差异有多大”和“样本量有多大”两件事。即便大样本把 0.2 克的偏差检成 p < 0.01，是否停机换设备仍取决于允许公差与改造成本，而不是 p 值本身。"
     },
@@ -527,7 +527,7 @@ export const BATCH2_RICH_CARDS = {
       "scenario": "某电商将按钮颜色微调后做了每组 100 万次（共 200 万次）曝光的 A/B 实验，转化率从 3.00% 升至 3.07%，双侧检验 p ≈ 0.004。但改版需额外承担每年 80 万元的设计与维护成本，+0.07 个百分点的提升预计每年仅带来 25 万元毛利。",
       "question": "这项改动“统计显著”吗？应该直接上线吗？请说明判断依据。",
       "reasoningCollapsedByDefault": true,
-      "reasoning": "统计上显著（p ≈ 0.004 < 0.05），因为每组 100 万的超大样本让极小的 +0.07 个百分点变化也超出了随机波动（z ≈ 2.90）。但在业务上不应上线：效应量（+0.07 个百分点）对应的年化收益 25 万元低于 80 万元成本，属于“统计显著但经济不划算”。",
+      "reasoning": "统计上显著（p ≈ 0.004 < 0.05），因为每组 100 万的超大样本让极小的 +0.07 个百分点变化也超出了随机波动（合并标准误下 z ≈ 2.89，p ≈ 0.0039）。但在业务上不应上线：效应量（+0.07 个百分点）对应的年化收益 25 万元低于 80 万元成本，属于“统计显著但经济不划算”。",
       "failureCase": "若团队仅凭“p < 0.01 必须全量上线”的机械规定拍板，就会在统计显著的掩护下做出净亏损决策。"
     },
     "hasLab": true
@@ -536,83 +536,83 @@ export const BATCH2_RICH_CARDS = {
     "id": "power",
     "depth": "medium",
     "entryAngle": "painpoint",
-    "judgmentGoal": "在动手采样或开展实验之前，能根据最小重要效应、噪声标准差与 α/β 权衡估算所需样本量，避免做出注定“看不出效果”的低功效实验。",
+    "judgmentGoal": "采样前按最小重要效应、噪声标准差与 α/β 预算样本量，避免做出注定检不出的低功效实验。",
     "origin": {
       "angle": "现实痛点",
       "title": "花了大价钱做实验却得出“无显著差异”，究竟是真没效还是样本太少",
-      "summary": "在 Neyman 与 Pearson（1933）建立两类错误框架后，心理学家 Jacob Cohen 在 1962 年系统调查了领域内已发表的实证论文，震惊地发现大量研究的统计功效甚至不足 50%——意味着即便真实效应存在，做实验也和抛硬币一样大概率检不出来。Cohen 在 1988 年专著中确立了事前功效分析（a priori power analysis）的标准流程，把“先算样本量再采样”变成实验设计的必备门槛。",
-      "source": "J. Neyman & E. S. Pearson (1933); Jacob Cohen (1962), Journal of Abnormal and Social Psychology, 65(3), 145–153; Jacob Cohen (1988), Statistical Power Analysis for the Behavioral Sciences (2nd ed.)."
+      "summary": "Neyman 与 Pearson（1933）建立两类错误框架后，Cohen（1962）发现大量已发表研究功效不足 50%——即便真有效也极易漏检。Cohen（1988）确立了事前功效分析规范，使“先算样本量再采样”成为实验设计门槛。",
+      "source": "J. Neyman & E. S. Pearson (1933); J. Cohen (1962), J. Abnorm. Soc. Psychol., 65(3), 145–153; J. Cohen (1988), Statistical Power Analysis for the Behavioral Sciences (2nd ed.)."
     },
-    "formula": "\\text{Power} = 1 - \\beta = P(\\text{拒绝 } H_0 \\mid H_1 \\text{ 为真}), \\qquad n_{\\text{每组}} \\approx \\frac{2\\,(z_{1-\\alpha/2} + z_{1-\\beta})^2\\,\\sigma^2}{\\delta^2}",
+    "formula": "\\begin{aligned} \\text{Power} &= 1 - \\beta = P(\\text{拒绝 } H_0 \\mid H_1 \\text{ 为真}) \\\\ n_{\\text{每组}} &\\approx \\frac{2\\,(z_{1-\\alpha/2} + z_{1-\\beta})^2\\,\\sigma^2}{\\delta^2} \\end{aligned}",
     "premises": [
       "须在采样前基于业务容忍度与历史数据预估最小重要效应 δ 与标准差 σ。",
-      "近似样本量公式假设两组独立、方差相近且满足大样本正态近似。"
+      "近似公式假设两组独立、方差相近且满足大样本正态近似。"
     ],
     "symbols": [
       {
         "sym": "\\alpha, \\beta",
         "latex": "\\alpha,\\;\\beta",
-        "meaning": "第一类错误率（假阳性）与第二类错误率（假阴性）；常用基线 α = 0.05、功效 1−β = 0.80",
-        "scale": "无量纲概率，取值 (0, 1)；降低 α 或提高功效都会增大所需样本量"
+        "meaning": "假阳性率 α 与假阴性率 β（基线 α=0.05、功效 1−β=0.80）",
+        "scale": "无量纲 (0, 1)；压低 α 或提高功效均会增加样本量"
       },
       {
         "sym": "\\delta",
         "latex": "\\delta",
-        "meaning": "业务上认为值得检出的最小真实差异（Minimum Detectable Effect, MDE）",
-        "scale": "与观测指标同量纲；样本量与 δ² 成反比——想检出减半的效应，样本量需增至 4 倍"
+        "meaning": "最小可检出真实差异（MDE）",
+        "scale": "同指标量纲；样本量 ∝ 1/δ²，δ 减半需 4 倍样本"
       },
       {
         "sym": "\\sigma",
         "latex": "\\sigma",
-        "meaning": "单次观测的预期总体标准差（来自历史数据或预实验）",
-        "scale": "与观测指标同量纲；标准化效应量 Cohen's d = δ / σ 无量纲"
+        "meaning": "预期单次观测总体标准差",
+        "scale": "同指标量纲；标准化效应量 d = δ/σ 无量纲"
       }
     ],
     "boundaries": {
       "useWhen": [
-        "准备开展问卷调查、A/B 测试、工艺对比或教学对照实验之前，预算有限时用来评估“能凑到的样本量是否足以检出目标效应”。",
-        "需要向合作方解释“为什么 15 个样本不可能可靠检验出 3% 的转化率提升”。"
+        "开展问卷、A/B 测试或对照实验前，核验预算样本量能否检出目标效应。",
+        "向合作方论证“15 人小样本为何难可靠检出微弱提升”。"
       ],
       "avoidWhen": [
-        "实验结束后把“观测到的样本差异”代回公式算所谓“事后观测功效（observed post-hoc power）”——它是 p 值的一一对应函数，不提供任何新信息，不如直接看效应置信区间。",
-        "缺乏对 σ 或 δ 的任何现实依据，胡乱套用“d = 0.5”而不结合业务容忍度。"
+        "实验后用观测差异反算“事后功效”——它只是 p 值的映射，应改报置信区间。",
+        "毫无业务依据地机械套用 d = 0.5。"
       ],
       "compareWith": [
         {
           "id": "significance",
           "title": "假设检验、p 值与效应量",
-          "diff": "假设检验在拿到数据后回答“证据有多反常”；功效分析在采集数据前回答“需要多少样本才不至于漏掉真实效应”。"
+          "diff": "显著性检验在数据后评估反常度；功效分析在采样前控假阴性率 β。"
         },
         {
           "id": "experiment",
           "title": "观察研究与随机对照",
-          "diff": "功效分析决定样本规模；随机对照与区组配对则通过降低组内噪声 σ 或消除混杂，从源头提高功效。"
+          "diff": "功效决定样本规模；随机对照与区组配对通过降噪 σ 提升功效。"
         }
       ]
     },
     "coreCase": {
       "title": "教学改革试点班的样本量预算",
-      "scenario": "某课程希望检验新实验课能否将期末均分至少提高 δ = 5 分（历史成绩标准差 σ = 15 分，对应 d = 1/3），双侧 α = 0.05、目标功效 80%（z₀.₉₇₅ ≈ 1.96, z₀.₈₀ ≈ 0.84）。",
-      "slice": "代入两独立组近似公式：n_每组 ≈ 2 × (1.96 + 0.84)² × 15² / 5² ≈ 141 人，两组共需约 282 人。若学校只批准了每组 25 人的小班试点，在真提分 5 分的情况下，检出显著的概率（功效）仅约 21%。",
-      "takeaway": "每组 25 人去做 d = 1/3 的独立组对比，即使新方法真的有效，也有近 80% 的概率得到“不显著”；此时要么扩大样本，要么改用前后测配对设计压低方差。"
+      "scenario": "教学示例：检验新课能否将均分提高 δ=5 分（历史 σ=15 分，d=1/3），双侧 α=0.05、目标功效 80%（z₀.₉₇₅≈1.96, z₀.₈₀≈0.84）。",
+      "slice": "n_每组 ≈ 2×(1.96+0.84)²×15²/5² ≈ 141.1（向上取整 142 人/组，共 284 人；精确 z 得 141.3 同样取整 142）。若每组仅 25 人，真提分 5 分时精确 t 检验功效仅约 21.1%（正态近似 21.8%）。",
+      "takeaway": "小样本做 d=1/3 独立组对比近八成概率漏检；应扩容或改用配对设计压低方差。"
     },
     "pitfalls": [
       {
         "title": "忽略 δ² 的平方反比代价",
-        "detail": "把想检出的最小提升从 4 分收紧到 2 分，所需样本量不是翻倍，而是暴增为 4 倍。"
+        "detail": "想检出的最小提升从 4 分收紧至 2 分，样本量需增至 4 倍而非翻倍。"
       },
       {
-        "title": "把“事后功效低”当成“本来就有效只是样本不够”的借口",
-        "detail": "实验结束后应直接报告均值差的 95% 置信区间，看区间是否涵盖有业务意义的效应，而不是拿事后功效自圆其说。"
+        "title": "拿“事后功效低”为不显著辩解",
+        "detail": "实验后应直接报告均值差 95% 置信区间，判断区间是否涵盖业务重要效应。"
       }
     ],
     "transferPractice": {
       "skippable": true,
-      "scenario": "某咖啡馆想测试新配方能否把顾客评分（满分 10 分，历史标准差 σ = 1.6 分）提高 0.4 分，设定 α = 0.05、功效 80%。",
-      "question": "每组大约需要多少名独立试喝顾客？如果预算最多只够请每组 40 人，团队应如何调整设计而不是硬做？",
+      "scenario": "测新咖啡配方能否把评分（满分 10 分，σ=1.6 分）提高 0.4 分，α=0.05、功效 80%。",
+      "question": "每组约需多少名独立顾客？若预算仅够每组 40 人应如何调整？",
       "reasoningCollapsedByDefault": true,
-      "reasoning": "n_每组 ≈ 2 × (2.80)² × 1.6² / 0.4² ≈ 251 人（两组约 502 人）。每组 40 人远不够独立组检验；可行调整包括：改用同一批顾客随机顺序盲品两杯的“配对设计”以消去个体打分偏置，或诚实放宽最小可检出效应 MDE。",
-      "failureCase": "若明知每组只有 40 人仍按独立组强行测试，一旦碰巧出现 p < 0.05，往往会严重高估真实提分幅度（胜者诅咒 / Type M 误差）。"
+      "reasoning": "按 2.80 算得 250.9（取整 251 人/组，精确 z 得 251.2 取整 252 人/组，共约 502–504 人）。每组 40 人远不足；应改用同批人盲品两杯的配对设计去个体偏置，或诚实放宽 MDE。",
+      "failureCase": "明知不足仍强测，若偶得 p<0.05 会严重高估真实提分（胜者诅咒 / Type M 误差）。"
     },
     "hasLab": false
   },
@@ -620,83 +620,83 @@ export const BATCH2_RICH_CARDS = {
     "id": "multiplicity",
     "depth": "medium",
     "entryAngle": "counterexample",
-    "judgmentGoal": "在同时开展多项假设检验或指标筛选时，能计算家族错误率膨胀，并根据场景选择控制 FWER（Bonferroni / Holm）或 FDR（Benjamini–Hochberg）。",
+    "judgmentGoal": "多项检验或筛选时能估算家族错误率膨胀，按风险容忍度选用 FWER（Bonferroni/Holm）或 FDR（BH）。",
     "origin": {
       "angle": "反直觉反例",
       "title": "同时测 20 项完全无效的指标，出现“显著发现”的概率高达 64%",
-      "summary": "单次检验把假阳性率控在 α = 0.05 时，若对 20 项彼此独立且全部无效的指标各做一次检验，全部不误报的概率只有 0.95²⁰ ≈ 35.8%，至少误报一次的家族错误率（FWER）飙升至 64.2%。为此，Carlo Emilio Bonferroni 的不等式被用于最保守的 α/m 校正，Sture Holm（1979）给出更强效的逐步校正；而在基因表达与高维特征筛选中，Yoav Benjamini 与 Yosef Hochberg（1995）提出控制错误发现率（FDR），在检出能力与误报比例之间取得平衡。",
-      "source": "S. Holm (1979), Scandinavian Journal of Statistics, 6(2), 65–70; Y. Benjamini & Y. Hochberg (1995), Journal of the Royal Statistical Society: Series B, 57(1), 289–300."
+      "summary": "20 项独立无效检验均用 α=0.05 时，至少误报一次的家族错误率 FWER = 1−0.95²⁰ ≈ 64.2%。Bonferroni 取 α/m 保守控 FWER，Holm（1979）逐步校正更具功效；Benjamini 与 Hochberg（1995）提出控错误发现率 FDR，平衡检出率与误报比例。",
+      "source": "S. Holm (1979), Scand. J. Stat., 6(2), 65–70; Y. Benjamini & Y. Hochberg (1995), J. R. Stat. Soc. B, 57(1), 289–300."
     },
-    "formula": "\\mathrm{FWER} = 1 - (1 - \\alpha)^m \\quad (\\text{独立}), \\qquad \\alpha_{\\mathrm{Bonf}} = \\frac{\\alpha}{m}, \\qquad p_{(k)} \\le \\frac{k}{m} q \\;\\; (\\mathrm{BH\\text{-}FDR})",
+    "formula": "\\begin{aligned} \\mathrm{FWER} &= 1 - (1 - \\alpha)^m \\;\; (\\text{独立}), \\qquad \\alpha_{\\mathrm{Bonf}} = \\frac{\\alpha}{m} \\\\ p_{(k)} &\\le \\frac{k}{m} q \\;\; (\\mathrm{BH\\text{-}FDR}) \\end{aligned}",
     "premises": [
-      "校正总数 m 必须计入同一分析中全部实际执行过的检验（含未报告项）。",
-      "Bonferroni 不依赖检验独立；BH-FDR 要求检验独立或满足正回归依赖。"
+      "m 须计入同一分析中全部实际执行过的检验（含未报告项）。",
+      "Bonferroni 不要求独立；BH-FDR 要求独立或正回归依赖（PRDS）。"
     ],
     "symbols": [
       {
         "sym": "m",
         "latex": "m",
-        "meaning": "同一批分析中同时执行的假设检验总数",
-        "scale": "正整数；包括所有尝试过但未写入报告的隐性检验"
+        "meaning": "同一批分析实际执行的假设检验总数",
+        "scale": "正整数，含未写入报告的隐性检验"
       },
       {
         "sym": "\\alpha_{\\mathrm{Bonf}}",
         "latex": "\\alpha_{\\mathrm{Bonf}}",
-        "meaning": "Bonferroni 校正后的单次显著性门槛",
-        "scale": "无量纲概率；不依赖各检验独立，但 m 很大时过于保守、大幅牺牲功效"
+        "meaning": "Bonferroni 单次显著性门槛",
+        "scale": "无量纲概率；不依赖独立但 m 大时过保守"
       },
       {
         "sym": "p_{(k)}, q",
         "latex": "p_{(k)},\\;q",
-        "meaning": "按从小到大排序后的第 k 个 p 值，以及目标错误发现率（FDR）上限 q（如 0.05 或 0.10）",
-        "scale": "无量纲；BH 过程找满足 p_(k) ≤ (k/m)q 的最大序号 k*，拒绝前 k* 项"
+        "meaning": "排序第 k 个 p 值与目标 FDR 上限 q",
+        "scale": "无量纲；找最大 k* 满足 p_(k)≤(k/m)q，拒绝前 k* 项"
       }
     ],
     "boundaries": {
       "useWhen": [
-        "验证性结论对哪怕一次假阳性都零容忍（如多组临床终点、关键质量仲裁），且 m 较小时，使用 Holm–Bonferroni 控制 FWER。",
-        "探索性高维筛选（如从几百个特征或基因中挑候选名单，允许少量误报后续再复验），使用 Benjamini–Hochberg 控制 FDR。"
+        "验证性结论对假阳性零容忍且 m 较小时，用 Holm–Bonferroni 控 FWER。",
+        "探索性高维筛选（容忍少量误报待复验），用 BH 控 FDR。"
       ],
       "avoidWhen": [
-        "对同一组数据跑完 50 个子群切片，只在报告里写 p 最小的 1 个，却宣称“只做了 1 次检验无需校正”。",
-        "检验数成千上万时机械套用 Bonferroni，导致真正有价值的候选全部被一刀切杀掉。"
+        "跑完 50 个子群只报最小 p 值却宣称仅做 1 次检验。",
+        "成千上万项检验机械套用 Bonferroni，错杀全部候选。"
       ],
       "compareWith": [
         {
           "id": "anova",
           "title": "方差分析 ANOVA",
-          "diff": "比较 k 组均值时，先用 ANOVA 做一次全局 F 检验避免两两 t 检验的多重比较膨胀；全局显著后的事后两两比较仍需 Tukey 或 Holm 校正。"
+          "diff": "先用 ANOVA 全局 F 检验控膨胀；事后两两比较仍需 Tukey/Holm 校正。"
         },
         {
           "id": "validation",
           "title": "训练集、验证集与测试集",
-          "diff": "多重比较校正是在统计推断中防“挑中偶然显著”；留出独立测试集是在预测建模中防“调参过拟合”，本质都是抵御选择偏差。"
+          "diff": "多重校正防统计推断选出偶然显著；留测试集防建模过拟合，同属抗选择偏差。"
         }
       ]
     },
     "coreCase": {
       "title": "20 个用户分群里冒出的“唯一显著”促销效果",
-      "scenario": "教学模拟：某运营活动对整体转化率无提升（p = 0.62），团队随后按 20 个城市分别做独立检验，发现“丙城”p = 0.018，其余 19 城均大于 0.10。",
-      "slice": "按 Bonferroni 校正，单城门槛应为 0.05 / 20 = 0.0025；按 BH-FDR（q = 0.05），最小 p 值门槛同样是 (1/20)×0.05 = 0.0025。0.018 远未过线，极可能是 20 次抽样里自然冒出的假阳性。",
-      "takeaway": "在没有事前锁定假设的情况下，“翻遍子群找 p < 0.05”几乎必然能找到至少一个“显著”子群；必须按实际尝试的总次数 m 校正，或用新样本独立复验。"
+      "scenario": "教学模拟：整体转化率无提升（p=0.62），再按 20 城独立检验，仅丙城 p=0.018，其余均 > 0.10。",
+      "slice": "Bonferroni 门槛 0.05/20 = 0.0025；BH（q=0.05）最小 p 门槛亦为 (1/20)×0.05 = 0.0025。0.018 远未过线，极可能属假阳性。",
+      "takeaway": "翻遍子群找 p<0.05 几乎必然撞出误报；须按总尝试次数 m 校正或用新样本复验。"
     },
     "pitfalls": [
       {
-        "title": "只按“最后写进论文的 m”而非“实际跑过的 m”校正",
-        "detail": "如果先试了 30 个变量只挑 3 个放进表格，真实的多重比较压力来自 30 而非 3。"
+        "title": "按“写入报告的 m”而非“实际跑过的 m”校正",
+        "detail": "试 30 个变量只留 3 个入表，多重比较压力仍来自 m = 30。"
       },
       {
-        "title": "误以为 FDR = 0.05 意味着“完全没有假阳性”",
-        "detail": "FDR 控制的是“被宣称显著的发现中，假阳性所占的期望比例”不超过 5%，而不是至少出现一个假阳性的概率不超过 5%。"
+        "title": "把 FDR=0.05 误解为“无假阳性”",
+        "detail": "FDR 控的是被宣布显著项中假阳性的期望占比 ≤ 5%，而非零误报概率。"
       }
     ],
     "transferPractice": {
       "skippable": true,
-      "scenario": "一项探索性研究同时筛查 5 个候选指标，排序后的 p 值依次为：0.008、0.019、0.042、0.210、0.650。",
-      "question": "分别用 Bonferroni（α = 0.05）和 BH-FDR（q = 0.05）判定哪些指标显著？两者结果有何不同？",
+      "scenario": "探索筛查 5 项指标，排序 p 值：0.008、0.019、0.042、0.210、0.650。",
+      "question": "按 Bonferroni（α=0.05）与 BH-FDR（q=0.05）各有哪些显著？",
       "reasoningCollapsedByDefault": true,
-      "reasoning": "Bonferroni 门槛为 0.05/5 = 0.010，仅第 1 项（0.008）显著。BH-FDR 门槛依次为 0.010、0.020、0.030、0.040、0.050：第 1 项 0.008 ≤ 0.010、第 2 项 0.019 ≤ 0.020、第 3 项 0.042 > 0.030，最大满足序号 k* = 2，故前 2 项显著。BH 在允许 5% 期望误发现比例下比 Bonferroni 保留了更高的检出能力。",
-      "failureCase": "若这 5 个指标之间存在强烈负相关且样本量极小，标准 BH 理论保障会变弱，需改用更保守的 Benjamini–Yekutieli 校正。"
+      "reasoning": "Bonferroni 门槛 0.010 仅第 1 项显著；BH 门槛 [0.010, 0.020, 0.030, 0.040, 0.050]，前两项达标、第 3 项 0.042>0.030，故 k*=2，前 2 项显著，检出率高于 Bonferroni。",
+      "failureCase": "若 5 项强烈负相关且样本极小，标准 BH 保证减弱，须改用更保守的 Benjamini–Yekutieli 校正。"
     },
     "hasLab": false
   },
@@ -865,7 +865,7 @@ export const BATCH2_RICH_CARDS = {
       "scenario": "某研究对同一批 50 名学生在观看科普视频前后各问一次“是否愿意参与建模实践”：前后都愿意 20 人，前不愿后愿意 16 人，前愿意后不愿 4 人，前后都不愿 10 人。",
       "question": "能否把“观看前（24 愿意 / 26 不愿）”和“观看后（36 愿意 / 14 不愿）”拼成 2×2 表直接跑 Pearson 卡方检验？为什么？",
       "reasoningCollapsedByDefault": true,
-      "reasoning": "不能。这 100 个格次来自同一批 50 名学生的重复测量，违反了 Pearson 卡方“所有观测相互独立”的核心前提。应使用配对分类数据的 McNemar 检验，仅比较状态发生改变的两格（16 vs 4），对应精确双侧 p ≈ 0.012。",
+      "reasoning": "不能。这 100 个格次来自同一批 50 名学生的重复测量，违反了 Pearson 卡方“所有观测相互独立”的核心前提。应使用配对分类数据的 McNemar 检验，仅比较状态发生改变的两格（16 vs 4），对应二项精确双侧 p ≈ 0.012（0.0118）。",
       "failureCase": "若强行按 100 个独立样本做 Pearson 卡方，不仅违背独立性假设，还会丢失个体配对结构，导致 p 值失真。"
     },
     "hasLab": false
@@ -881,7 +881,7 @@ export const BATCH2_RICH_CARDS = {
       "summary": "1920 年代，Ronald Fisher 在英国洛桑农业试验站（Rothamsted Experimental Station）面对不同肥料、品种与地块的农作物产量数据，发现直接对多组均值做两两比较会导致假阳性失控。他在 1925 年提出“方差分析（Analysis of Variance, ANOVA）”：把总平方和正交拆解为“组间变异”与“组内随机误差”，用两者的均方比值 F 判断各组均值差异是否显著超过组内自然波动。",
       "source": "R. A. Fisher (1925), Statistical Methods for Research Workers; George W. Snedecor (1934), Calculation and Interpretation of Analysis of Variance and Covariance (以 F 命名致敬 Fisher)."
     },
-    "formula": "F = \\frac{\\mathrm{MSB}}{\\mathrm{MSW}} = \\frac{\\sum_{j=1}^{k} n_j (\\bar{y}_j - \\bar{y})^2 / (k - 1)}{\\sum_{j=1}^{k}\\sum_{i=1}^{n_j} (y_{ij} - \\bar{y}_j)^2 / (N - k)} \\sim F_{k-1,\\,N-k}",
+    "formula": "\\begin{aligned} F &= \\frac{\\mathrm{MSB}}{\\mathrm{MSW}} \\sim F_{k-1,\\,N-k} \\\\ \\mathrm{MSB} &= \\frac{1}{k - 1}\\sum_{j=1}^{k} n_j (\\bar{y}_j - \\bar{y})^2 \\\\ \\mathrm{MSW} &= \\frac{1}{N - k}\\sum_{j=1}^{k}\\sum_{i=1}^{n_j} (y_{ij} - \\bar{y}_j)^2 \\end{aligned}",
     "premises": [
       "k ≥ 3 组观测相互独立，且组内残差近似正态、各组方差大致齐性。",
       "方差悬殊且样本量不均改用 Welch ANOVA；严重偏态改用 Kruskal–Wallis 检验。"
@@ -966,7 +966,7 @@ export const BATCH2_RICH_CARDS = {
       "summary": "面对线性可分的两类数据，存在无穷多条分类超平面，微小噪声就可能让贴近样本点的边界失效。1995 年 Corinna Cortes 与 Vladimir Vapnik 基于统计学习理论提出软间隔支持向量机（Soft-Margin SVM）：专门寻找使两类最近样本（支持向量）之间几何间隔最大化的超平面，并借核技巧（Kernel Trick）映射至高维空间处理非线性边界；而多层神经网络（MLP）沿袭 Frank Rosenblatt（1958）感知机与 Rumelhart–Hinton–Williams（1986）反向传播算法，通过多层非线性复合函数直接学习复杂表征。",
       "source": "C. Cortes & V. Vapnik (1995), \"Support-Vector Networks\", Machine Learning, 20(3), 273–297; D. E. Rumelhart, G. E. Hinton, & R. J. Williams (1986), Nature, 323, 533–536."
     },
-    "formula": "\\min_{w,\\,b,\\,\\xi} \\; \\frac{1}{2}\\|w\\|_2^2 + C \\sum_{i=1}^{n}\\xi_i \\quad \\text{s.t.}\\;\\; y_i(w^\\top \\phi(x_i) + b) \\ge 1 - \\xi_i,\\;\\; \\xi_i \\ge 0",
+    "formula": "\\begin{aligned} \\min_{w,\\,b,\\,\\xi} \\quad &\\frac{1}{2}\\|w\\|_2^2 + C \\sum_{i=1}^{n}\\xi_i \\\\ \\text{s.t.} \\quad &y_i(w^\\top \\phi(x_i) + b) \\ge 1 - \\xi_i,\\;\\; \\xi_i \\ge 0 \\end{aligned}",
     "premises": [
       "训练前必须仅在训练集上完成连续特征标准化，防止大尺度特征主导内积与间隔。",
       "惩罚系数 C 与核参数 γ 须通过交叉验证在对数网格上联合调优。"
@@ -1044,84 +1044,84 @@ export const BATCH2_RICH_CARDS = {
     "id": "backtest",
     "depth": "medium",
     "entryAngle": "counterexample",
-    "judgmentGoal": "能为时间序列预测搭建严格按时间推进的滚动原点回测（Rolling-Origin Backtest），并依据业务对大错与非对称错的惩罚结构选用 MAE、RMSE 或分位数损失。",
+    "judgmentGoal": "搭建严格按时间推进的滚动原点回测，并按业务对大错与非对称错的惩罚选用 MAE、RMSE 或分位数损失。",
     "origin": {
       "angle": "反直觉反例",
       "title": "同一组预测，为何 MAE 说甲更准、RMSE 却说乙更准",
-      "summary": "在时间序列预测中，传统随机 K 折交叉验证会把未来观测混进训练集，制造虚高的“先知”精度；Leonard Tashman（2000）系统总结了滚动原点评估（rolling-origin evaluation）规范，要求始终只用过去信息预测未来窗口。同时，Rob Hyndman 与 Anne Koehler（2006）指出：不同误差指标隐含着不同的损失函数——MAE 对误差线性计价，RMSE 对大错平方重罚，而 MAPE 在真实值接近零时会直接爆炸。",
-      "source": "L. J. Tashman (2000), \"Out-of-sample tests of forecasting accuracy: an analysis and review\", International Journal of Forecasting, 16(4), 437–450; R. J. Hyndman & A. B. Koehler (2006), IJF, 22(4), 679–688."
+      "summary": "时间序列随机 K 折会把未来信息漏进训练。Tashman（2000）确立滚动原点评估规范，只用过去预测未来；Hyndman 与 Koehler（2006）指出不同误差指标隐含不同损失：MAE 线性计价，RMSE 平方重罚大错，MAPE 在真值近零时爆炸。",
+      "source": "L. J. Tashman (2000), IJF, 16(4), 437–450; R. J. Hyndman & A. B. Koehler (2006), IJF, 22(4), 679–688."
     },
-    "formula": "\\mathrm{MAE} = \\frac{1}{H}\\sum_{t=1}^{H}|y_t - \\hat{y}_t|, \\qquad \\mathrm{RMSE} = \\sqrt{\\frac{1}{H}\\sum_{t=1}^{H}(y_t - \\hat{y}_t)^2}, \\qquad \\mathrm{sMAPE} = \\frac{100\\%}{H}\\sum_{t=1}^{H}\\frac{2|y_t - \\hat{y}_t|}{|y_t| + |\\hat{y}_t|}",
+    "formula": "\\begin{aligned} \\mathrm{MAE} &= \\frac{1}{H}\\sum_{t=1}^{H}|y_t - \\hat{y}_t| \\\\ \\mathrm{RMSE} &= \\sqrt{\\frac{1}{H}\\sum_{t=1}^{H}(y_t - \\hat{y}_t)^2} \\\\ \\mathrm{sMAPE} &= \\frac{100\\%}{H}\\sum_{t=1}^{H}\\frac{2|y_t - \\hat{y}_t|}{|y_t| + |\\hat{y}_t|} \\end{aligned}",
     "premises": [
-      "训练与评估切分必须严格沿时间单向推进，禁止随机打乱或用全期统计量缩放。",
-      "跨多预测原点评估时须固定预测步长 H，并以季节朴素法为最低基线。"
+      "切分必须严格沿时间单向推进，禁止随机打乱或用全期统计量缩放。",
+      "多原点评估须固定步长 H，并以季节朴素法为最低基线。"
     ],
     "symbols": [
       {
         "sym": "y_t, \\hat{y}_t",
         "latex": "y_t,\\;\\hat{y}_t",
-        "meaning": "第 t 期的真实观测值与仅利用 t 之前历史信息生成的样本外预测值",
-        "scale": "与业务原指标同量纲（如件、兆瓦、万元）"
+        "meaning": "第 t 期真值与仅基于历史生成的样本外预测",
+        "scale": "同业务原量纲（件、兆瓦、万元）"
       },
       {
         "sym": "H",
         "latex": "H",
-        "meaning": "单次滚动测试窗口的预测步长（Forecast Horizon）",
-        "scale": "正整数；一步预测（H=1）的误差通常远小于多步预测（H=7 或 30），汇报时必须标明 H"
+        "meaning": "单次滚动测试窗口预测步长",
+        "scale": "正整数；汇报须标明 H（如 H=1 vs H=7）"
       },
       {
         "sym": "\\mathrm{MAE}, \\mathrm{RMSE}",
         "latex": "\\mathrm{MAE},\\;\\mathrm{RMSE}",
-        "meaning": "平均绝对误差与均方根误差；数学上恒有 RMSE ≥ MAE，差值越大说明存在个别极端大错",
-        "scale": "均与 y 同量纲；不可跨不同量纲的序列直接比较原始 MAE/RMSE"
+        "meaning": "平均绝对误差与均方根误差（恒有 RMSE ≥ MAE）",
+        "scale": "同 y 量纲；不可跨异量纲序列直比"
       }
     ],
     "boundaries": {
       "useWhen": [
-        "任何按时间顺序产生且存在自相关或趋势的预测任务（销量、负荷、客流、气象），必须使用扩展窗口或滑动窗口滚动回测，并与季节朴素法基线对照。",
-        "损失与偏差成线性正比时选 MAE；极端大错会引发断电、爆仓等灾难后果时选 RMSE；缺货与积压代价不对称时直接定义非对称加权损失。"
+        "存在自相关或趋势的时序预测，做多原点滚动回测并对标季节朴素法。",
+        "线性惩罚选 MAE，重罚大错选 RMSE，错配不对称用分位数损失。"
       ],
       "avoidWhen": [
-        "对时间序列做随机打乱（random shuffle）的 5 折交叉验证——模型偷看了紧邻的未来点，测试误差严重乐观失真。",
-        "真实值包含大量 0 或极小值（如低频备件日销量 0, 0, 1）却使用 MAPE = mean(|e_t / y_t|)——分母为 0 直接报错或无穷大。",
-        "只测单一预测原点（例如仅看最后一个月）就宣称模型最优——单一窗口极易受当月偶发事件支配。"
+        "对时序随机打乱做 5 折交叉验证，造成未来信息泄漏。",
+        "含零值低频序列硬用 MAPE，分母为零爆炸。",
+        "仅看单一末尾窗口评优，受偶发事件支配。"
       ],
       "compareWith": [
         {
           "id": "validation",
           "title": "训练集、验证集与测试集",
-          "diff": "普通独立同分布数据可用随机分层切分；时间序列因前后强依赖，必须改用严格单向时间推进的滚动原点切分。"
+          "diff": "独立数据可用随机切分；时序强依赖须用单向推进的滚动原点切分。"
         },
         {
           "id": "naive",
           "title": "朴素法与季节朴素法",
-          "diff": "滚动回测必须把季节朴素法作为最低基线——如果复杂模型在多原点滚动回测上连季节朴素法都打不过，就说明它没有学到有效信号。"
+          "diff": "复杂模型若在多原点回测打不过季节朴素基线，则未学到有效信号。"
         }
       ]
     },
     "coreCase": {
       "title": "三期需求预测：MAE 与 RMSE 给出相反排名",
-      "scenario": "教学示例：连续三期实际需求均为 10 件。模型甲预测为 [10, 10, 16]（两期零误差，第三期偏高 6 件）；模型乙预测为 [13, 13, 13]（每期稳定偏高 3 件）。",
-      "slice": "模型甲的 MAE = (0+0+6)/3 = 2.0 件，RMSE = √((0+0+36)/3) ≈ 3.46 件；模型乙的 MAE = 3.0 件，RMSE = 3.0 件。按 MAE 选甲（2.0 < 3.0），按 RMSE 却选乙（3.0 < 3.46）。",
-      "takeaway": "误差指标不是客观中立的裁判，而是业务损失偏好的数学代言人：选 MAE 还是 RMSE，取决于业务更能忍受“偶发一次大错”还是“每次都小错”。"
+      "scenario": "教学示例：连续三期真值均为 10 件。甲预测 [10, 10, 16]，乙预测 [13, 13, 13]。",
+      "slice": "甲 MAE = 2.0 件、RMSE ≈ 3.46 件；乙 MAE = 3.0 件、RMSE = 3.0 件。MAE 选甲，RMSE 选乙。",
+      "takeaway": "误差指标是业务损失偏好的代言：选 MAE 还是 RMSE 取决于更忌讳“偶发大错”还是“次次小错”。"
     },
     "pitfalls": [
       {
-        "title": "滚动回测时用全周期统计量做归一化或季节分解",
-        "detail": "如果先对整条时间序列做 STL 分解或标准化再切分窗口，未来趋势和均值已经泄漏进过去，回测结果失效。"
+        "title": "用全周期统计量做归一化或分解",
+        "detail": "先全期 STL 分解或标准化再切窗，会把未来均值/趋势泄漏进过去。"
       },
       {
-        "title": "忽略外生变量的“预测时可得性”",
-        "detail": "回测用“当天实际最高气温”去预测当天用电量，但在真正提前一天预测时只能拿到“天气预报气温”，这会造成线上误差远大于回测误差。"
+        "title": "忽略外生变量的预测时可得性",
+        "detail": "回测用“当天实际气温”而线上只能拿到“预报气温”，误差会被低估。"
       }
     ],
     "transferPractice": {
       "skippable": true,
-      "scenario": "某烘焙店提前一天预测次日法棍需求：每少烤 1 根（低估）损失 12 元毛利与顾客口碑，每多烤 1 根（高估）只损失 3 元面粉原料成本。",
-      "question": "若只看对称的 MAE 或 RMSE 来挑预测模型，会有什么问题？应如何构造贴合业务的非对称损失函数？",
+      "scenario": "烘焙店提前一天预测需求：少烤 1 根亏 12 元，多烤 1 根亏 3 元。",
+      "question": "对称 MAE/RMSE 有何缺陷？应构造何种非对称损失？",
       "reasoningCollapsedByDefault": true,
-      "reasoning": "对称的 MAE/RMSE 把“少烤 1 根”和“多烤 1 根”同等计价，选出的模型倾向于输出条件中位数或均值，导致断货频率偏高。应改用非对称分位数损失（Pinball Loss）：低估误差乘以 12、高估误差乘以 3，对应最优预测应落在需求分布的 12/(12+3) = 80% 分位数附近。",
-      "failureCase": "若在 5 年历史数据里只保留最后一周做单点评估，恰好碰上节假日暴雨，非对称损失也会因单周样本量太小而剧烈波动，必须跨至少多个完整季节周期做多原点滚动回测。"
+      "reasoning": "对称指标默认错配同价，易致断货偏高；应改用 Pinball Loss（低估权重 12、高估权重 3），最优预测落在 12/(12+3) = 80% 分位数附近。",
+      "failureCase": "只测最后一周恰好撞上暴雨，单窗样本太小导致非对称损失剧烈波动，须跨多季节多原点回测。"
     },
     "hasLab": false
   },
@@ -1136,7 +1136,7 @@ export const BATCH2_RICH_CARDS = {
       "summary": "Keeney 与 Raiffa（1976）确立评价五原则：完备、可操作、可分解、非冗余、最小规模；须先区分硬约束与软打分。",
       "source": "Keeney & Raiffa (1976)."
     },
-    "formula": "\\mathcal{F} = \\big\\{ a \\in \\mathcal{A} \\mid g_m(a) \\le b_m,\\;\\forall m=1,\\dots,M \\big\\}, \\qquad \\text{仅在 } \\mathcal{F} \\text{ 内构造评价向量 } \\mathbf{x}(a) = \\big(x_1(a),\\dots,x_p(a)\\big)",
+    "formula": "\\begin{aligned} \\mathcal{F} &= \\big\\{ a \\in \\mathcal{A} \\mid g_m(a) \\le b_m,\\;\\forall m=1,\\dots,M \\big\\} \\\\ \\mathbf{x}(a) &= \\big(x_1(a),\\dots,x_p(a)\\big), \\quad a \\in \\mathcal{F} \\end{aligned}",
     "premises": [
       "安全与法规红线须先一票否决筛选，评价指标须方向明确且不重复。"
     ],
@@ -1184,7 +1184,7 @@ export const BATCH2_RICH_CARDS = {
     },
     "coreCase": {
       "title": "停车点选址：先筛红线再建指标",
-      "scenario": "12 个备选点选 3 处，硬约束为不占消防通道且改造费 ≤ 5 万元。",
+      "scenario": "教学示例：12 个备选点选 3 处，硬约束为不占消防通道且改造费 ≤ 5 万元。",
       "slice": "先淘汰 3 处违约点；余下 9 处按日停放量、步行秒数、维护费建表，剔除重复的宿舍人数。",
       "takeaway": "不先淘汰红线会让违约低价点登顶；不剔重复项等于暗中翻倍权重。"
     },
@@ -1219,7 +1219,7 @@ export const BATCH2_RICH_CARDS = {
       "summary": "多指标合成前须先同向化再去量纲；但极差归一化受极值拉扯，增删无关劣势方案即可改写相对间距并引发排名翻转。",
       "source": "Hwang & Yoon (1981); Triantaphyllou (2000)."
     },
-    "formula": "x'_{ij} = \\frac{x_{ij} - \\min_i x_{ij}}{\\max_i x_{ij} - \\min_i x_{ij}} \\;\\;(\\text{极大型}), \\qquad x'_{ij} = \\frac{\\max_i x_{ij} - x_{ij}}{\\max_i x_{ij} - \\min_i x_{ij}} \\;\\;(\\text{极小型}), \\qquad S_i = \\sum_{j=1}^{p} w_j x'_{ij}",
+    "formula": "\\begin{aligned} x'_{ij} &= \\frac{x_{ij} - \\min_i x_{ij}}{\\max_i x_{ij} - \\min_i x_{ij}} \\quad (\\text{极大型}) \\\\ x'_{ij} &= \\frac{\\max_i x_{ij} - x_{ij}}{\\max_i x_{ij} - \\min_i x_{ij}} \\quad (\\text{极小型}) \\\\ S_i &= \\sum_{j=1}^{p} w_j x'_{ij} \\end{aligned}",
     "premises": [
       "异向指标须先同向化且 max > min，权重满足 w_j ≥ 0, Σw_j = 1。"
     ],
@@ -1267,7 +1267,7 @@ export const BATCH2_RICH_CARDS = {
     },
     "coreCase": {
       "title": "加入垫底方案致前两名排名反转",
-      "scenario": "两极大型指标等权：甲 (90,60)、乙 (80,75)，极差归一化下两者均得 0.50 打平。",
+      "scenario": "教学示例：两极大型指标等权，甲 (90,60)、乙 (80,75)，极差归一化下两者均得 0.50 打平。",
       "slice": "新增垫底丙 (10,58) 后，指标 1 跨度拉宽，重算得分变为 0.559 vs 0.938，乙反超甲。",
       "takeaway": "极差归一化受候选池极值支配，增删无关方案即改写权重效力，须固定标尺。"
     },
@@ -1295,83 +1295,83 @@ export const BATCH2_RICH_CARDS = {
     "id": "sensitivity",
     "depth": "medium",
     "entryAngle": "painpoint",
-    "judgmentGoal": "在权重或关键参数存在争议时，能先用帕累托支配淘汰严格劣势方案，再通过敏感性分析求出“首选翻转的临界阈值”，据此判断当前结论是否稳健。",
+    "judgmentGoal": "先用帕累托支配淘汰劣势方案，再求首选翻转的临界参数 w* 以检验结论稳健性。",
     "origin": {
       "angle": "现实痛点",
       "title": "专家对权重各执一词，结论究竟稳不稳",
-      "summary": "面对多个相互冲突的目标（如既要便利又要便宜），往往不存在所有维度都第一的完美方案。20 世纪初意大利经济学家 Vilfredo Pareto 在《政治经济学手册》（1906）中系统阐述了“帕累托最优（Pareto Optimality）”：不存在任何其他方案能在不使至少一个目标变差的前提下改进某个目标。在保留帕累托前沿之后，如果权重本身只是估算值，就必须借助敏感性分析（Sensitivity Analysis）找出让排名翻转的临界参数点，而不是把单一权重下的名次当成绝对真理。",
-      "source": "Vilfredo Pareto (1906), Manuale di economia politica; E. Triantaphyllou & A. Sánchez (1997), Decision Sciences, 28(1), 151–194; A. Saltelli et al. (2008), Global Sensitivity Analysis: The Primer, Wiley."
+      "summary": "多目标常相互冲突，Pareto（1906）界定了“无法在不损害他项下改进任一项”的帕累托前沿。权重为估计值时，须用敏感性分析反求令排名翻转的临界点，而非把单组权重结果当绝对真理。",
+      "source": "V. Pareto (1906), Manuale di economia politica; E. Triantaphyllou & A. Sánchez (1997), Decision Sci., 28(1), 151–194; A. Saltelli et al. (2008), Global Sensitivity Analysis, Wiley."
     },
     "formula": "S_A(w) = w\\,a_1 + (1-w)\\,a_2, \\qquad S_B(w) = w\\,b_1 + (1-w)\\,b_2, \\qquad w^* = \\frac{b_2 - a_2}{(a_1 - b_1) + (b_2 - a_2)}",
     "premises": [
-      "比较前须先剔除被帕累托支配的劣势方案，并对各指标完成同向规范化。",
+      "比较前须剔除被帕累托支配方案，并完成指标同向规范化。",
       "临界权重 w* 仅在其余评分固定时成立；多参数联动须做联合敏感性分析。"
     ],
     "symbols": [
       {
         "sym": "w, 1-w",
         "latex": "w,\\;1-w",
-        "meaning": "两目标权衡中第一项与第二项指标的权重",
-        "scale": "无量纲，w ∈ [0, 1]；多目标时推广为单纯形上的权重向量 Σ w_j = 1"
+        "meaning": "两目标权衡中第一、二项权重",
+        "scale": "无量纲 w ∈ [0,1]；多目标满足 Σw_j = 1"
       },
       {
         "sym": "w^*",
         "latex": "w^*",
-        "meaning": "方案 A 与方案 B 综合得分完全相等的临界翻转权重",
-        "scale": "无量纲；若 w* ∉ [0, 1]，说明其中一个方案在全权重范围内始终胜出（甚至被帕累托支配）"
+        "meaning": "方案 A 与 B 得分相等的临界翻转权重",
+        "scale": "无量纲；w* ∉ [0,1] 说明全权重范围内一方案恒胜"
       },
       {
         "sym": "\\text{帕累托支配}",
         "latex": "a \\succ b",
-        "meaning": "方案 a 在所有目标上不劣于 b，且至少在一个目标上严格优于 b",
-        "scale": "与单调尺度变换无关；被支配方案在任何正权重下都不可能成为唯一最优"
+        "meaning": "a 在所有目标不劣于 b 且至少一项严格更优",
+        "scale": "对单调变换不变；被支配者任何正权重下均非唯一最优"
       }
     ],
     "boundaries": {
       "useWhen": [
-        "模型参数（权重、折现率、单价、需求弹性）存在主观估计误差或未来不确定性，需要知道“结论能扛住多大偏离”。",
-        "多目标备选方案很多时，先做帕累托前沿筛选，向决策者直观展示“无法兼得的权衡边界”。"
+        "权重、折现率或弹性存不确定性，须定量评估结论耐受边界。",
+        "方案众多时先筛帕累托前沿，清晰呈现权衡边界。"
       ],
       "avoidWhen": [
-        "只做单因素局部微调（OAT，一次只改一个参数 ±5%），却忽略两个参数同时向不利方向变化时的叠加交互效应。",
-        "在参数合理区间明显跨过临界点 w* 时，仍硬性公布唯一“最优方案”而不提示条件分界。"
+        "只做单因素局部微调（OAT），忽略双参数同向恶化的交互效应。",
+        "参数合理区间跨过 w* 仍硬报唯一“最优”而不给条件分界。"
       ],
       "compareWith": [
         {
           "id": "weighted",
           "title": "同向化、归一化与加权和",
-          "diff": "加权和算出给定权重 w 下的名次；敏感性分析反过来求解“使名次保持不变的权重安全区间”。"
+          "diff": "加权和给单组权重排序；敏感性分析反求名次不变的安全权重区间。"
         },
         {
           "id": "scenarios",
           "title": "情景分析与误差传播",
-          "diff": "敏感性分析定位哪些参数最易翻转决策临界点；情景分析则把多个联动参数打包成“乐观/基准/悲观”成套外部环境做压力测试。"
+          "diff": "敏感性定位关键临界参数；情景分析打包成套外部环境做压力测试。"
         }
       ]
     },
     "coreCase": {
       "title": "两处自习室的便利与经济权重临界点（与建模实验室同源）",
-      "scenario": "两处自习室在便利、经济两项指标上的归一化得分分别为甲 (90, 60)、乙 (70, 80)。两者互不帕累托支配（甲更便利，乙更经济）。设便利权重为 w，经济权重为 1 − w。",
-      "slice": "两方案得分分别为 S_甲(w) = 60 + 30w，S_乙(w) = 80 − 10w。令两者相等得 40w = 20，临界权重 w* = 0.50。当 w 从 0.40 提到 0.60 时，首选从乙翻转为甲；但若调研确定同学对便利的权重稳定落在 [0.55, 0.65]，则区间内恒选甲。",
-      "takeaway": "敏感性分析把“争论权重到底是 0.58 还是 0.62”的无休止拉锯，转化为清晰可检验的问题：“真实权重是否跨过了 0.50 这条临界线？”"
+      "scenario": "教学示例（与建模实验室同源）：两处自习室便利与经济归一化得分甲 (90, 60)、乙 (70, 80)，互不支配。设便利权重 w、经济权重 1−w。",
+      "slice": "S_甲(w)=60+30w，S_乙(w)=80−10w，联立得临界 w*=0.50。w 从 0.40 升至 0.60 时首选由乙翻甲；若调研稳定落在 [0.55, 0.65] 则恒选甲。",
+      "takeaway": "敏感性分析把“权重争论 0.58 还是 0.62”转化为可核验问题：“是否跨过 0.50？”"
     },
     "pitfalls": [
       {
-        "title": "拿加权和去扫帕累托前沿，漏掉非凸前沿上的中间方案",
-        "detail": "如果三方案得分在目标空间构成凹折线，线性加权无论怎么调 w 都只能扫到两端点，会漏掉折线内凹处的帕累托有效方案（此时需用 ε-约束法）。"
+        "title": "加权和扫前沿漏掉非凸中间方案",
+        "detail": "三方案构成凹折线时，线性加权仅扫两端点，须改用 ε-约束法。"
       },
       {
-        "title": "忘了核对“评分本身也有测量误差”",
-        "detail": "即便权重安全区间 [0.55, 0.65] 未跨过 0.50，若甲的便利得分 90 本身有 ±10 分的打分误差，临界点也会随之移动。"
+        "title": "忽略评分本身也有测量误差",
+        "detail": "即使权重安全区未跨 0.50，若 90 分含 ±10 分误差，临界点也会漂移。"
       }
     ],
     "transferPractice": {
       "skippable": true,
-      "scenario": "在上面自习室案例中，新增丙自习室，便利与经济得分为 (85, 75)；同时丁自习室得分为 (65, 78)。",
-      "question": "1) 丙、丁两个方案中，有没有被帕累托支配的方案？2) 当便利权重 w = 0.5 时，甲、乙、丙三者谁得分最高？",
+      "scenario": "在甲 (90,60)、乙 (70,80) 外新增丙 (85,75) 与丁 (65,78)。",
+      "question": "丙、丁谁被帕累托支配？w = 0.5 时甲、乙、丙谁居首？",
       "reasoningCollapsedByDefault": true,
-      "reasoning": "1) 丁 (65, 78) 在两项指标上都严格差于乙 (70, 80)，被乙帕累托支配，无论正权重怎么选都不可能夺冠，可直接淘汰；甲 (90, 60)、乙 (70, 80)、丙 (85, 75) 三者互不支配，构成帕累托前沿。2) w = 0.5 时，S_甲 = 75，S_乙 = 75，S_丙 = 0.5×85 + 0.5×75 = 80，丙以均衡优势居首。",
-      "failureCase": "若把已被支配的丁留在极差归一化候选池中，丁虽拿不到第一，却会拉低便利指标的最小值从 70 降至 65，间接扭曲甲乙丙之间的归一化间距。"
+      "reasoning": "丁 (65,78) 两项均劣于乙 (70,80)，被支配应剔除；甲、乙、丙构成前沿。w=0.5 时 S_甲=75、S_乙=75、S_丙=80，丙居首。",
+      "failureCase": "若把被支配的丁留在极差归一化池中，它会把便利最小值拉低至 65，暗中扭曲甲乙丙间距。"
     },
     "hasLab": true
   },
@@ -1386,7 +1386,7 @@ export const BATCH2_RICH_CARDS = {
       "summary": "1939 年苏联数学家 Leonid Kantorovich 为解决列宁格勒胶合板工厂的机台最优排产问题，首次建立了线性规划模型并提出解乘子（即后来的影子价格）；1947 年美国数学家 George Dantzig 在空军后勤调度项目中独立提出高效的单纯形法（Simplex Method），John von Neumann 随即指出其背后的对偶定理。“规划（Programming）”一词源于军方“制定日程计划（program）”，而非写计算机程序。Kantorovich 与 Tjalling Koopmans 因资源最优配置理论获 1975 年诺贝尔经济学奖。",
       "source": "L. V. Kantorovich (1939), Mathematical Methods of Organizing and Planning Production; G. B. Dantzig (1963), Linear Programming and Extensions, Princeton University Press (simplex method formulated 1947)."
     },
-    "formula": "\\max_{x \\in \\mathbb{R}^n} \\; c^\\top x \\quad \\text{s.t.}\\;\\; A x \\le b,\\;\\; x \\ge 0 \\qquad \\Longleftrightarrow \\qquad \\min_{y \\in \\mathbb{R}^m} \\; b^\\top y \\quad \\text{s.t.}\\;\\; A^\\top y \\ge c,\\;\\; y \\ge 0",
+    "formula": "\\begin{aligned} \\text{原问题：}\\quad \\max_{x \\in \\mathbb{R}^n} \\; c^\\top x &\\quad \\text{s.t.}\\;\\; A x \\le b,\\;\\; x \\ge 0 \\\\ \\text{对偶问题：}\\quad \\min_{y \\in \\mathbb{R}^m} \\; b^\\top y &\\quad \\text{s.t.}\\;\\; A^\\top y \\ge c,\\;\\; y \\ge 0 \\end{aligned}",
     "premises": [
       "决策变量连续非负，目标函数与所有约束均严格满足线性比例与可加性。",
       "对偶影子价格仅在最优基不变的右端项容许区间内有效。"
@@ -1436,7 +1436,7 @@ export const BATCH2_RICH_CARDS = {
     },
     "coreCase": {
       "title": "甲乙两种原料连续配比与无穷多最优解（与建模实验室同源）",
-      "scenario": "甲、乙两种原料用量 x, y 可连续取值，满足总量 x + y ≤ 8，产能上限 0 ≤ x ≤ 5、0 ≤ y ≤ 6，目标最大化总收益 Z = a·x + 2y（乙单位收益固定为 2）。",
+      "scenario": "教学示例（与建模实验室同源）：甲、乙两种原料用量 x, y 可连续取值，满足总量 x + y ≤ 8，产能上限 0 ≤ x ≤ 5、0 ≤ y ≤ 6，目标最大化总收益 Z = a·x + 2y（乙单位收益固定为 2）。",
       "slice": "可行域五边形有五个顶点：(0,0)、(5,0)、(5,3)、(2,6)、(0,6)。当 a = 3（大于乙的 2）时，目标等值线推到最右上顶点 (5, 3)，最大收益 Z = 21；此时总量与甲上限为紧约束，乙上限 y ≤ 6 有 3 单位松弛（影子价格为 0）。当 a = 2 与乙相等时，目标等值线与边 x + y = 8 完全平行，从 (2, 6) 到 (5, 3) 整条线段上无穷多个点均达到最大收益 Z = 16。",
       "takeaway": "LP 的全局最优只需盯紧顶点与紧约束：松弛的资源（如还有 3 单位富余的乙上限）多给再多也不会提升利润，真正值钱的是影子价格大于 0 的紧约束。"
     },
@@ -1471,7 +1471,7 @@ export const BATCH2_RICH_CARDS = {
       "summary": "1975 年美国计算机科学家 John H. Holland 在专著《自然与人工系统中的适应性》中系统提出遗传算法（Genetic Algorithm, GA），受达尔文自然选择与孟德尔遗传机制启发：将每个候选解编码为染色体串，通过适应度评估筛选优良亲代，借助交叉（Crossover）重组不同方案的优良积木块，再以低概率变异（Mutation）维持种群多样性，跳出局部极值。",
       "source": "John H. Holland (1975), Adaptation in Natural and Artificial Systems, University of Michigan Press; David E. Goldberg (1989), Genetic Algorithms in Search, Optimization, and Machine Learning."
     },
-    "formula": "P_{\\text{select}}(i) = \\frac{f(x_i)}{\\sum_{j=1}^{M} f(x_j)}, \\qquad f_{\\text{pen}}(x) = f(x) - \\lambda \\max\\big(0,\\, g(x) - B\\big)",
+    "formula": "\\begin{aligned} P_{\\text{select}}(i) &= \\frac{f(x_i)}{\\sum_{j=1}^{M} f(x_j)} \\\\ f_{\\text{pen}}(x) &= f(x) - \\lambda \\max\\big(0,\\, g(x) - B\\big) \\end{aligned}",
     "premises": [
       "候选解须具备合法编码与快速可行性修复或罚函数机制，并固定评估预算 M × G。",
       "属随机启发式搜索，无法证明全局最优，须多种子复验并与精确解或下界对照。"
@@ -1521,8 +1521,8 @@ export const BATCH2_RICH_CARDS = {
     },
     "coreCase": {
       "title": "6 件物品 0-1 背包的精英保留与变异探索（与建模实验室同源）",
-      "scenario": "6 件物品重量依次为 [2, 3, 4, 5, 6, 7]，价值依次为 [4, 5, 8, 9, 12, 13]，背包容量上限 12。用 6 位 0/1 串编码，每代保留 1 名最优精英，从前 4 名选亲代做单点交叉与逐位变异，超重时随机移除物品直至可行。",
-      "slice": "采用精英保留（Elitism）保证历代最佳可行收益单调不降（不会因变异把已找到的好方案弄丢）；该小规模实例可穷举核对，最优组合如 [1, 0, 1, 0, 1, 0]（重 2+4+6=12，价值 4+8+12=24）。但若把变异率降为 0，种群很快全员雷同在次优解 22 附近停滞。",
+      "scenario": "教学示例（与建模实验室同源）：6 件物品重量依次为 [2, 3, 4, 5, 6, 7]，价值依次为 [4, 5, 8, 9, 12, 13]，背包容量上限 12。用 6 位 0/1 串编码，每代保留 1 名最优精英，从前 4 名选亲代做单点交叉与逐位变异，超重时随机移除物品直至可行。",
+      "slice": "采用精英保留（Elitism）保证历代最佳可行收益单调不降（不会因变异把已找到的好方案弄丢）；该小规模实例穷举 64 种组合核对，唯一最优组合为 [1, 0, 1, 0, 1, 0]（重 2+4+6=12，价值 4+8+12=24）。但若把变异率降为 0，种群很快全员雷同在次优解 22 附近停滞。",
       "takeaway": "“精英保留保证最好纪录不变差”与“已找到全局最优”是两回事；用遗传算法解题必须固定预算、多随机种子重复运行，并用小规模精确解或松弛上界做验算。"
     },
     "pitfalls": [
@@ -1556,7 +1556,7 @@ export const BATCH2_RICH_CARDS = {
       "summary": "1959 年 Dantzig 与 Ramser 研究油罐车配送时提出 VRP，推广了 TSP。客户从 10 增至 30 时回路数按 (n−1)!/2 暴涨至 10³⁰ 量级，暴力穷举失效，遂演化出“小规模精确割平面 + 大规模构造与 2-opt 改进 + 下界检验”范式。",
       "source": "G. B. Dantzig & J. H. Ramser (1959), \"The Truck Dispatching Problem\", Management Science, 6(1), 80–91; S. Lin (1965), Bell System Technical Journal, 44(10), 2245–2269 (k-opt)."
     },
-    "formula": "\\min \\sum_{k=1}^{K}\\sum_{i \\neq j} c_{ij} x_{ijk} \\quad \\text{s.t.}\\;\\; \\sum_{k}\\sum_{i} x_{ijk} = 1,\\;\\; \\sum_{j} d_j \\sum_{i} x_{ijk} \\le Q_k,\\;\\; \\text{消除子回路 (SECs)}",
+    "formula": "\\begin{aligned} \\min &\\sum_{k=1}^{K}\\sum_{i \\neq j} c_{ij} x_{ijk} \\\\ \\text{s.t.}\\;\\; &\\sum_{k}\\sum_{i} x_{ijk} = 1,\\;\\; \\sum_{j} d_j \\sum_{i} x_{ijk} \\le Q_k,\\;\\; \\text{消除子回路 (SECs)} \\end{aligned}",
     "premises": [
       "成本矩阵 c_ij 须对齐真实路网，单点需求不超单车上限（d_j ≤ Q_k）。",
       "整数规划须含子回路消除约束（SECs），并报告相对下界的间隙。"
@@ -1641,7 +1641,7 @@ export const BATCH2_RICH_CARDS = {
       "summary": "经典优化默认约束系数精确无误，往往把解紧紧压在多条边界的交点上——现实中参数稍偏 1% 就会导致断供或爆仓。1955 年 George Dantzig 提出两阶段随机规划（Stochastic Programming），在已知概率分布时优化期望总成本；而当分布难以准确估计时，Allen Soyster（1973）以及 Aharon Ben-Tal 与 Arkadi Nemirovski（1998）、Dimitris Bertsimas 与 Melvyn Sim（2004）建立了现代稳健优化（Robust Optimization），要求方案在给定“不确定集”内的所有扰动下均严格可行。",
       "source": "G. B. Dantzig (1955), Management Science, 1(3–4), 197–206; A. Ben-Tal & A. Nemirovski (1998), Mathematics of Operations Research, 23(4), 769–805; D. Bertsimas & M. Sim (2004), Operations Research, 52(1), 35–53."
     },
-    "formula": "\\text{随机规划：}\\min_{x} \\; c^\\top x + \\mathbb{E}_{\\xi}[Q(x, \\xi)], \\qquad \\text{稳健优化：}\\min_{x} \\; c^\\top x \\;\\; \\text{s.t.}\\;\\; a_i^\\top x \\le b_i,\\;\\forall a_i \\in \\mathcal{U}_i(\\Gamma)",
+    "formula": "\\begin{aligned} \\text{随机规划：}\\quad &\\min_{x} \\; c^\\top x + \\mathbb{E}_{\\xi}[Q(x, \\xi)] \\\\ \\text{稳健优化：}\\quad &\\min_{x} \\; c^\\top x \\quad \\text{s.t.}\\;\\; a_i^\\top x \\le b_i,\\;\\forall a_i \\in \\mathcal{U}_i(\\Gamma) \\end{aligned}",
     "premises": [
       "两阶段随机规划要求已知情景概率分布或充足代表性历史情景。",
       "稳健优化要求不确定集 U_i(Γ) 贴合实际波动，避免盒式极值过保守致无解。"

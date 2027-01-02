@@ -103,7 +103,7 @@ test('公式 ↔ 符号表双向交互高亮：全部 75 张大学卡零 KaTeX �
       assert.ok(res.html.includes('u-f-sym'), `${id} 缺少 u-f-sym 高亮类`)
     }
   }
-  assert.ok(linkedCards >= 60, `联动覆盖卡数过低：${linkedCards}/75`)
+  assert.ok(linkedCards >= 70, `联动覆盖卡数过低：${linkedCards}/75（要求 >= 70）`)
   assert.ok(totalLinkedSymbols >= 140, `联动符号总数过低：${totalLinkedSymbols}`)
 
   // 安全护栏：仅信任 \htmlClass，拒绝 \href 等不安全命令生成真实链接属性
