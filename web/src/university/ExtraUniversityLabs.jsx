@@ -1250,9 +1250,9 @@ function RegularizationLab({ onUseConclusion }) {
                 <path key={idx} d={d} className="xl-contour" />
               ))}
               {cur.l2Norm > 0.01 && (
-                <ellipse cx={gx(0)} cy={gy(0)} rx={l2Rx} ry={l2Ry} className="xl-region-l2" />
+                <ellipse cx={gx(0)} cy={gy(0)} rx={l2Rx} ry={l2Ry} className={'xl-region-l2' + (Math.abs(lambda) < 1e-9 ? ' is-unconstrained' : '')} />
               )}
-              {l1DiamondPath && <path d={l1DiamondPath} className="xl-region-l1" />}
+              {l1DiamondPath && <path d={l1DiamondPath} className={'xl-region-l1' + (Math.abs(lambda) < 1e-9 ? ' is-unconstrained' : '')} />}
               <circle cx={gx(REG_TRUE_BETA[0])} cy={gy(REG_TRUE_BETA[1])} r={4.5} className="xl-node-true" />
               {(() => {
                 const rawOlsX = gx(cur.ols[0])

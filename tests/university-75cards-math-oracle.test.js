@@ -1138,7 +1138,7 @@ registerOracle('linear-programming', () => {
   assert.equal(bestA2, 16)
   // TP: buying 5 units when slack cap is 3 wastes 2 units @ 1.5 = 3 yuan
   expectNear(2 * 1.5, 3, 1e-9, 'LP TP wasted cost')
-  for (const tok of ['Z = 21', 'Z = 16', '净亏 3 元']) expectTextHas('linear-programming', tok)
+  for (const tok of ['Z = 21', 'Z = 16', '净亏 3 万元']) expectTextHas('linear-programming', tok)
 })
 
 registerOracle('genetic-algorithm', () => {

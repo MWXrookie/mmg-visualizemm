@@ -152,7 +152,7 @@ export const RICH_CARDS_BATCH3 = {
         {
           "sym": "x_i, \\bar{x}",
           "meaning": "第 i 个观测值与样本均值",
-          "scale": "同原始测量单位（如分钟、元）；平移常数不改变 s，缩放 k 倍使 s 变为 |k|s、s² 变为 k²s²"
+          "scale": "同原物理量纲（如分钟、元）；平移常数不改变 s，缩放 k 倍使 s 变为 |k|s、s² 变为 k²s²"
         },
         {
           "sym": "n - 1",
@@ -192,7 +192,7 @@ export const RICH_CARDS_BATCH3 = {
       "kind": "example",
       "title": "两队平均都等 6 分钟，为何体验天差地别",
       "setup": "示例场景：甲队 5 人等待时间均为 [6, 6, 6, 6, 6] 分钟；乙队 5 人为 [1, 3, 6, 9, 11] 分钟。两队样本均值同为 6 分钟。",
-      "failureCase": "若仅报告平均等待时间 6 分钟，决策者会以为两队服务质量一致；但乙队样本标准差 s ≈ 4.12 分钟（方差 17 分钟²），两端拉开后高等待风险远高于甲队（s = 0）。",
+      "failureCase": "若仅报告平均等待时间 6 分钟，决策者会以为两队服务质量一致；但乙队样本标准差 s ≈ 4.12 分钟（方差 17 分钟²，按样本 n−1=4 计算；若按总体 N=5 计算，σ ≈ 3.69 分钟），两端拉开后高等待风险远高于甲队（s = 0）。",
       "takeaway": "均值只描述中心位置，标准差补齐「围绕中心的离散幅度」；把单位从分钟换成秒（×60）时，标准差放大 60 倍，方差放大 3600 倍。"
     },
     "pitfalls": [
@@ -291,8 +291,8 @@ export const RICH_CARDS_BATCH3 = {
       "source": "E. H. Simpson (1951), Journal of the Royal Statistical Society B, 13(2), 238–241; P. J. Bickel et al. (1975), Science, 187(4175), 398–404."
     },
     "formula": {
-      "expr": "P(B \\mid A) = \\frac{n_{AB}}{n_A}, \\qquad P(B \\mid A) = \\sum_{k} P(B \\mid A, Z=k)\\, P(Z=k \\mid A)",
-      "conditions": "全概率展开式要求分母 n_A > 0 且分层变量 Z 构成互斥完备划分；对比两群体总体比例时，须检查层权重 P(Z=k | A) 是否一致。",
+      "expr": "\\hat{P}(B \\mid A) = \\frac{n_{AB}}{n_A}, \\qquad \\hat{P}(B \\mid A) = \\sum_{k} \\hat{P}(B \\mid A, Z=k)\\, \\hat{P}(Z=k \\mid A)",
+      "conditions": "全概率展开式要求分母 n_A > 0 且分层变量 Z 构成互斥完备划分；对比两群体总体比例时，须检查层权重 P̂(Z=k | A) 是否一致；P̂ 表示样本比例，区别于理论概率 P。",
       "symbols": [
         {
           "sym": "n_{AB}, n_A",
@@ -300,14 +300,14 @@ export const RICH_CARDS_BATCH3 = {
           "scale": "非负整数计数；报告百分比时必须同时给出分母 n_A"
         },
         {
-          "sym": "P(B \\mid A, Z=k)",
-          "meaning": "在第 k 层（如第 k 个科室/难度组）内 A 组的达标条件比例",
+          "sym": "\\hat{P}(B \\mid A, Z=k)",
+          "meaning": "在第 k 层（如第 k 个科室/难度组）内 A 组的样本达标条件比例（理论条件概率的估计）",
           "scale": "无量纲比例，取值 [0, 1]"
         },
         {
-          "sym": "P(Z=k \\mid A)",
-          "meaning": "A 组样本落在第 k 层的构成权重",
-          "scale": "无量纲权重，Σ_k P(Z=k | A) = 1；权重差异是总体反转的代数根源"
+          "sym": "\\hat{P}(Z=k \\mid A)",
+          "meaning": "A 组样本落在第 k 层的构成权重（样本比例）",
+          "scale": "无量纲权重，Σ_k P̂(Z=k | A) = 1；权重差异是总体反转的代数根源"
         }
       ]
     },
@@ -442,7 +442,7 @@ export const RICH_CARDS_BATCH3 = {
     },
     "formula": {
       "expr": "\\begin{aligned} P(N(t)=k) &= \\frac{(\\lambda t)^k e^{-\\lambda t}}{k!}, \\quad f_T(x) = \\lambda e^{-\\lambda x}\\;(x \\ge 0) \\\\ \\mathbb{E}[N(t)] &= \\mathrm{Var}(N(t)) = \\lambda t, \\quad \\mathbb{E}[T] = \\frac{1}{\\lambda} \\end{aligned}",
-      "conditions": "要求事件相互独立、无成批到达，且到达率 λ 在时段 t 内恒定（齐次性）；换算时间单位时 λ 与 t 须同步对齐。",
+      "conditions": "齐次泊松过程要求不相交区间内为独立增量、无同时批量到达，且到达率 λ 在时段 t 内恒定（平稳性）；换算时间单位时 λ 与 t 须同步对齐。",
       "symbols": [
         {
           "sym": "\\lambda",
@@ -517,7 +517,7 @@ export const RICH_CARDS_BATCH3 = {
     },
     "formula": {
       "expr": "Z_n = \\frac{\\bar{X}_n - \\mu}{\\sigma / \\sqrt{n}} \\xrightarrow{d} \\mathcal{N}(0, 1) \\qquad (n \\to \\infty)",
-      "conditions": "经典林德伯格-莱维形式要求 X_1,…,X_n 独立同分布（i.i.d.），且期望 μ 与有限非零方差 σ² 存在（0 < σ² < ∞）。",
+      "conditions": "经典林德伯格-莱维形式要求 X_1,…,X_n 独立同分布（i.i.d.），且期望 μ 与有限非零方差 σ² 存在（0 < σ² < ∞）；独立但不同分布时，须满足 Lyapunov 或 Lindeberg 条件。",
       "symbols": [
         {
           "sym": "\\bar{X}_n",
@@ -957,7 +957,7 @@ export const RICH_CARDS_BATCH3 = {
     },
     "formula": {
       "expr": "d_i = x_i - y_i, \\qquad t = \\frac{\\bar{d} - \\mu_0}{s_d / \\sqrt{n}}, \\qquad \\mathrm{df} = n - 1",
-      "conditions": "配对差值 d_i 独立且近似正态（df = n - 1）；不要求原值各自同方差。",
+      "conditions": "配对差值 d_i 独立，小样本下要求 d_i 近似正态（df = n - 1）；不要求原值各自同方差。",
       "symbols": [
         {
           "sym": "d_i, \\bar{d}",
@@ -1032,7 +1032,7 @@ export const RICH_CARDS_BATCH3 = {
     },
     "formula": {
       "expr": "\\begin{aligned} \\Delta p &= \\hat{p}_2 - \\hat{p}_1, \\quad \\mathrm{RR} = \\frac{\\hat{p}_2}{\\hat{p}_1} \\\\ \\mathrm{SE}_{\\Delta p} &= \\sqrt{\\frac{\\hat{p}_1(1-\\hat{p}_1)}{n_1} + \\frac{\\hat{p}_2(1-\\hat{p}_2)}{n_2}} \\end{aligned}",
-      "conditions": "正态近似通常要求两组 np ≥ 5 且 n(1−p) ≥ 5（Wald 区间保守建议 ≥ 10）；接近 0/1 边界宜用 Wilson/Newcombe 区间，小样本改用 Fisher 精确检验。",
+      "conditions": "RR = p̂_2 / p̂_1 要求基线样本比例 p̂_1 > 0，此时 RR ∈ [0, +∞)；p̂_1 = 0 时 RR 未定义。正态近似通常要求两组 np ≥ 5 且 n(1−p) ≥ 5（Wald 区间保守建议 ≥ 10）；接近 0/1 边界宜用 Wilson/Newcombe 区间，小样本改用 Fisher 精确检验。",
       "symbols": [
         {
           "sym": "\\Delta p",
@@ -1042,7 +1042,7 @@ export const RICH_CARDS_BATCH3 = {
         {
           "sym": "\\mathrm{RR}",
           "meaning": "相对比例（增幅 RR−1）",
-          "scale": "正数；低基数时极敏感"
+          "scale": "RR ∈ [0, +∞)，要求 p̂_1 > 0；低基数时极敏感"
         },
         {
           "sym": "n_1, n_2",
@@ -1467,7 +1467,7 @@ export const RICH_CARDS_BATCH3 = {
     },
     "formula": {
       "expr": "\\begin{aligned} \\mathrm{MAE} &= \\frac{1}{H}\\sum_{h=1}^{H}|y_{t+h}-\\hat{y}_{t+h}|, \\quad \\mathrm{MASE} = \\frac{\\mathrm{MAE}}{\\mathrm{MAE}_{\\text{naive}}} \\\\ \\mathrm{RMSE} &= \\sqrt{\\frac{1}{H}\\sum_{h=1}^{H}(y_{t+h}-\\hat{y}_{t+h})^2} \\end{aligned}",
-      "conditions": "回测窗口必须严格按时间推进（训练集 ≤ t，验证集 t+1,…,t+H）；评估多个起源点 t_1 < t_2 < … < t_K 的平均误差与波动范围，而非只看单一测试段。",
+      "conditions": "回测窗口必须严格按时间推进（训练集 ≤ t，验证集 t+1,…,t+H）；评估多个起源点 t_1 < t_2 < … < t_K 的平均误差与波动范围，而非只看单一测试段；若使用 sMAPE，要求每个计入时点满足 |y_t| + |ŷ_t| > 0。",
       "symbols": [
         {
           "sym": "\\mathrm{MAE}",
@@ -1731,7 +1731,7 @@ export const RICH_CARDS_BATCH3 = {
     "coreCase": {
       "kind": "example",
       "title": "权重改变多少，首选物流方案就会发生翻转",
-      "setup": "示例场景：方案 A（快但贵：时效分 0.90、成本分 0.40）与方案 B（慢但省：时效分 0.60、成本分 0.85）。当前设时效权重 w = 0.65（成本权重 0.35），得 S_A = 0.725 > S_B = 0.6875，首选方案 A。解等式 0.90w + 0.40(1−w) = 0.60w + 0.85(1−w) 可得临界翻转点 w* = 0.60（此时两方案同为 0.70）。",
+      "setup": "示例场景：方案 A（快但贵：时效分 0.90、成本分 0.40）与方案 B（慢但省：时效分 0.60、成本分 0.85）。当前设时效权重 w = 0.65（成本权重 0.35），得 S_A = 0.725 > S_B = 0.6875，首选方案 A。解等式 0.90w + 0.40(1−w) = 0.60w + 0.85(1−w) 可得临界翻转点 w* = 0.60（此时两方案同为 0.70）；一般地，w* = (b_2 − a_2) / [(a_1 − b_1) + (b_2 − a_2)] 仅在分母 (a_1−b_1)+(b_2−a_2) ≠ 0 时有定义。",
       "failureCase": "若仅报告「在 w = 0.65 下推荐方案 A」而不做灵敏度分析，决策者不会知道临界翻转点就在 w* = 0.60——只要管理层对时效的偏好比 0.65 略低 0.05，首选方案立刻翻转为 B。",
       "takeaway": "把「临界翻转阈值 w* = 0.60」明确写给决策者，比争论「权重到底该是 0.62 还是 0.65」有价值得多：它把数学计算变成了清晰的偏好决策问题。"
     },
@@ -1808,7 +1808,7 @@ export const RICH_CARDS_BATCH3 = {
       "title": "总路程短 4 公里，为何反而是不可行方案",
       "setup": "示例场景（单向路网）：08:00 发车，A 窗 08:15–08:30（耗时 10 分），B 窗 08:00–09:30（耗时 8 分，B→A 6 分，各卸 10 分）。设单向里程「仓→B→A→仓」24 km、「仓→A→B→仓」28 km。",
       "failureCase": "选 24 km 的「仓→B→A→仓」，B 卸货若延长 8 分钟则 08:32 到 A，撞穿 08:30 硬时间窗致违约；先送 A 虽多跑 4 km 却留足缓冲。",
-      "takeaway": "目标不止里程最短，更在时间窗余量；启发式解须全约束核验，并用下界校核质量（如教学 4.6 km → 3.8 km (2-opt)，MST 下界 3.4 km）。"
+      "takeaway": "目标不止里程最短，更在时间窗余量；启发式解须全约束核验，并用下界校核质量（如教学 4.6 km → 3.8 km (2-opt)，MST 下界 3.4 km；仅在对称欧氏/度量距离 c_ij = c_ji 下，三角不等式才保证消除交叉的 2-opt 能缩短路程，本单向路网不适用该保证）。"
     },
     "pitfalls": [
       "把启发式单一局部最优当全局最优，不做多初解或下界比对。",
@@ -2092,7 +2092,7 @@ export const RICH_CARDS_BATCH3 = {
       "kind": "example",
       "title": "采样间隔不均匀时，直接把流速加起来为何算错总水量",
       "setup": "示例数据：某水泵在 t = 0, 10, 40, 60 分钟时测得流量为 [10, 14, 14, 6] 升/分钟。按不等距梯形法分段累加：0–10 分段 (10+14)/2×10 = 120 升，10–40 分段 (14+14)/2×30 = 420 升，40–60 分段 (14+6)/2×20 = 200 升，总水量 740 升。",
-      "failureCase": "若误把 4 个测点平均流量 11 升/分钟乘以 60 分钟，算出 660 升，凭空低估了 80 升（漏掉了高流量 14 升/分钟持续了整整 30 分钟的权重）；而若对含 ±0.5 升/分噪声的 1 秒高频流量直接用 h = 1 秒做差分算加速度，噪声项 ±0.5/1 会彻底淹没真实变化率。",
+      "failureCase": "若误把 4 个测点平均流量 11 升/分钟乘以 60 分钟，算出 660 升，凭空低估了 80 升（漏掉了高流量 14 升/分钟持续了整整 30 分钟的权重）；而若对含 ±0.5 升/分噪声的 1 秒高频流量直接用 h = 1 秒做差分计算流量变化率，前向差分中单个测点 ±0.5 升/分的噪声就会产生 ±0.5/(1 秒) = ±0.5 升/(分·秒) = ±30 升/分² 的误差，彻底淹没真实的流量变化率。",
       "takeaway": "数值积分能平滑噪声但必须按真实时间间距 Δt_i 加权；数值微分会按 1/h 放大噪声，带噪数据务必先滤波或拟合再求导。"
     },
     "pitfalls": [

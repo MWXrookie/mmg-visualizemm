@@ -36,7 +36,7 @@ export const BATCH2_RICH_CARDS = {
         "sym": "x_i, \\bar{x}",
         "latex": "x_i,\\;\\bar{x}",
         "meaning": "观测值与样本均值",
-        "scale": "同原物理量纲（分钟）"
+        "scale": "同原物理量纲（如分钟、元）"
       },
       {
         "sym": "n",
@@ -82,7 +82,7 @@ export const BATCH2_RICH_CARDS = {
     "coreCase": {
       "title": "同均等 6 分钟两队对照（同源）",
       "scenario": "甲队均等 6 分钟（[6,6,6,6,6]，σ=0）；实验室默认乙队 [3,5,6,7,9]，拉大对照 [2,5,6,7,10]。",
-      "slice": "默认乙队总体标准差 σ=2.00 分钟（方差 4.00 分钟²）；拉大两端后 σ 升至 2.61 分钟（方差 6.80 分钟²），波动显著加剧。",
+      "slice": "默认乙队总体标准差 σ=2.00 分钟（方差 4.00 分钟²，按总体 N=5 计算；若按样本 n−1=4 计算，s ≈ 2.24 分钟）；拉大两端后 σ 升至 2.61 分钟（方差 6.80 分钟²），波动显著加剧。",
       "takeaway": "均值相同不代表稳定；分钟换秒时标准差×60、方差×3600，必附单位。"
     },
     "pitfalls": [
@@ -116,9 +116,9 @@ export const BATCH2_RICH_CARDS = {
       "summary": "1973 年伯克利录取汇总男 44% 高于女 35%，按院系拆层后各院系女生多持平或略高：院系混杂引发辛普森（1951）悖论。",
       "source": "Bickel et al. (1975); Simpson (1951)."
     },
-    "formula": "P(A \\mid B) = \\frac{n_{AB}}{n_B} = \\sum_{k=1}^{K} P(A \\mid B, C_k)\\, P(C_k \\mid B)",
+    "formula": "\\hat{P}(A \\mid B) = \\frac{n_{AB}}{n_B} = \\sum_{k=1}^{K} \\hat{P}(A \\mid B, C_k)\\, \\hat{P}(C_k \\mid B)",
     "premises": [
-      "个体独立且互斥归格，报百分比必附分母 n_B；构成悬殊须先分层。"
+      "个体独立且互斥归格，报百分比必附分母 n_B；P̂ 表示样本比例，区别于理论概率 P。构成悬殊须先分层。"
     ],
     "symbols": [
       {
@@ -128,10 +128,10 @@ export const BATCH2_RICH_CARDS = {
         "scale": "非负整数；报比例附分母"
       },
       {
-        "sym": "P(A \\mid B)",
-        "latex": "P(A \\mid B)",
-        "meaning": "给定 B 下 A 的条件比例",
-        "scale": "无量纲 [0,1]；≠P(B|A)"
+        "sym": "\\hat{P}(A \\mid B)",
+        "latex": "\\hat{P}(A \\mid B)",
+        "meaning": "给定 B 下 A 的样本条件比例（理论条件概率 P(A | B) 的估计）",
+        "scale": "无量纲 [0,1]；分母 n_B > 0；≠P̂(B|A)"
       },
       {
         "sym": "C_k",
@@ -202,7 +202,7 @@ export const BATCH2_RICH_CARDS = {
     "formula": "\\begin{aligned} r &= \\frac{\\sum_{i=1}^{n}(x_i - \\bar{x})(y_i - \\bar{y})}{\\sqrt{\\sum_{i=1}^{n}(x_i - \\bar{x})^2 \\sum_{i=1}^{n}(y_i - \\bar{y})^2}} \\\\ \\rho_S &= r\\big(\\mathrm{rank}(x),\\, \\mathrm{rank}(y)\\big) \\end{aligned}",
     "premises": [
       "成对观测 (x_i, y_i) 须对应同一对象与时刻，且两列方差均非零。",
-      "Pearson 要求近似线性且无高杠杆极值；Spearman 仅要求单调关系。"
+      "只要两列方差均非零（且有限），Pearson r 即有定义；关系近似线性且无高杠杆极值时，r 才能如实反映关联强度。Spearman ρ 在两列秩的方差均非零时有定义，适合衡量单调关联。"
     ],
     "symbols": [
       {
@@ -288,9 +288,9 @@ export const BATCH2_RICH_CARDS = {
       "summary": "1733 年 Abraham de Moivre 在计算抛硬币二项分布的高阶概率时，首次用指数函数逼近二项分布；1810 年 Pierre-Simon Laplace 将其推广到一般独立同分布随机变量之和，用于解释天文测量误差的聚合规律。1901 年 Aleksandr Lyapunov 给出首个严格证明，1920 年 George Pólya 将该定理命名为“中心极限定理（Central Limit Theorem）”——意指它在概率论中的核心地位，而非“向中心聚集”。",
       "source": "Abraham de Moivre (1733), Approximatio ad Summam Terminorum Binomii (a+b)^n in Seriem Expansi; P.-S. Laplace (1812), Théorie analytique des probabilités; George Pólya (1920), Mathematische Zeitschrift, 8, 171–181."
     },
-    "formula": "\\begin{aligned} &\\frac{\\bar{X}_n - \\mu}{\\sigma / \\sqrt{n}} \\xrightarrow{d} \\mathcal{N}(0, 1) \\quad (n \\to \\infty) \\\\ &\\text{前提：}X_1,\\dots,X_n\\text{ 独立同分布且 }0 < \\sigma^2 < \\infty \\end{aligned}",
+    "formula": "\\begin{aligned} &\\frac{\\bar{X}_n - \\mu}{\\sigma / \\sqrt{n}} \\xrightarrow{d} \\mathcal{N}(0, 1) \\quad (n \\to \\infty) \\\\ &\\text{经典 Lindeberg–Lévy 前提：}X_1,\\dots,X_n\\text{ 独立同分布且 }0 < \\sigma^2 < \\infty \\end{aligned}",
     "premises": [
-      "随机变量 X_1,…,X_n 须独立同分布且总体方差有限（0 < σ² < ∞）。",
+      "经典 Lindeberg–Lévy 形式要求随机变量 X_1,…,X_n 独立同分布（i.i.d.）且总体方差有限（0 < σ² < ∞）；独立但不同分布时，须满足 Lyapunov 或 Lindeberg 条件。",
       "CLT 仅近似样本均值或总量的抽样分布，不改变单个观测本身形态。"
     ],
     "symbols": [
@@ -366,7 +366,7 @@ export const BATCH2_RICH_CARDS = {
     "id": "poisson",
     "depth": "medium",
     "entryAngle": "history",
-    "judgmentGoal": "能根据“独立、平稳、稀有计数”三条前提判断是否适用泊松分布与指数等待间隔，并能用“方差/均值比（过离散检验）”排查泊松假设是否破产。",
+    "judgmentGoal": "能根据“独立增量、到达率恒定、无同时批量到达”三条前提判断是否适用泊松分布与指数等待间隔，并能用“方差/均值比（过离散检验）”排查泊松假设是否破产。",
     "origin": {
       "angle": "数学史与名称由来",
       "title": "从法庭误判到普鲁士骑兵马踢事故",
@@ -375,7 +375,7 @@ export const BATCH2_RICH_CARDS = {
     },
     "formula": "\\begin{aligned} P(N = k) &= \\frac{\\lambda^k e^{-\\lambda}}{k!} \\quad (k = 0,1,2,\\dots) \\\\ f_T(t) &= \\mu e^{-\\mu t} \\quad (t \\ge 0,\\; \\lambda = \\mu \\Delta t) \\end{aligned}",
     "premises": [
-      "事件在连续时间或空间内独立、平稳随机发生，极短窗口内不同时到达。",
+      "齐次泊松过程要求不相交时间区间内的计数为独立增量、到达率恒定，且无同时批量到达（极短窗口内不出现两个及以上事件）。",
       "理论方差等于均值；若观测方差远大于均值（过离散）则泊松假设失效。"
     ],
     "symbols": [
@@ -727,7 +727,7 @@ export const BATCH2_RICH_CARDS = {
         "sym": "\\bar{d}, s_d",
         "latex": "\\bar{d},\\;s_d",
         "meaning": "差值均值与样本标准差",
-        "scale": "同原量纲；要求 d_i 近似正态"
+        "scale": "同原量纲；小样本下要求 d_i 近似正态"
       },
       {
         "sym": "n - 1",
@@ -883,14 +883,14 @@ export const BATCH2_RICH_CARDS = {
     },
     "formula": "\\begin{aligned} F &= \\frac{\\mathrm{MSB}}{\\mathrm{MSW}} \\sim F_{k-1,\\,N-k} \\\\ \\mathrm{MSB} &= \\frac{1}{k - 1}\\sum_{j=1}^{k} n_j (\\bar{y}_j - \\bar{y})^2 \\\\ \\mathrm{MSW} &= \\frac{1}{N - k}\\sum_{j=1}^{k}\\sum_{i=1}^{n_j} (y_{ij} - \\bar{y}_j)^2 \\end{aligned}",
     "premises": [
-      "k ≥ 3 组观测相互独立，且组内残差近似正态、各组方差大致齐性。",
+      "典型用于 k ≥ 3（数学上 k ≥ 2，k=2 退化为等方差两样本 t 检验）；各组观测相互独立，小样本下要求组内残差近似正态，且各组方差大致齐性。",
       "方差悬殊且样本量不均改用 Welch ANOVA；严重偏态改用 Kruskal–Wallis 检验。"
     ],
     "symbols": [
       {
         "sym": "k, n_j, N",
         "latex": "k,\\;n_j,\\;N",
-        "meaning": "分组数 k（k ≥ 3）、第 j 组样本量 n_j 与总样本量 N = Σ n_j",
+        "meaning": "分组数 k（典型用于 k ≥ 3；数学上 k ≥ 2，k=2 退化为等方差两样本 t 检验）、第 j 组样本量 n_j 与总样本量 N = Σ n_j",
         "scale": "正整数；各组观测须相互独立，且每组至少 n_j ≥ 2"
       },
       {
@@ -931,8 +931,8 @@ export const BATCH2_RICH_CARDS = {
     },
     "coreCase": {
       "title": "三种灌溉方案下的作物亩产比较",
-      "scenario": "教学模拟：将 30 块同质试验田随机均分为 3 组（每组 10 块），分别采用方案 A、B、C，测得平均亩产分别为 510、545、520 kg，组内标准差均约 20 kg。",
-      "slice": "组间均方 MSB = 10 × [(510−525)² + (545−525)² + (520−525)²] / 2 = 3250 kg²，组内均方 MSW ≈ 400 kg²，得 F(2, 27) ≈ 8.125（p ≈ 0.0017），η² ≈ 0.376。再做 Tukey HSD 事后检验，可定位主要是 B 显著高于 A（+35 kg）与 C（+25 kg），而 A 与 C 差异不显著。",
+      "scenario": "教学模拟：将 30 块同质试验田随机均分为 3 组（每组 10 块），分别采用方案 A、B、C，测得平均亩产分别为 510、545、520 kg/亩，组内标准差均约 20 kg/亩。",
+      "slice": "组间均方 MSB = 10 × [(510−525)² + (545−525)² + (520−525)²] / 2 = 3250 (kg/亩)²，组内均方 MSW ≈ 400 (kg/亩)²，得 F(2, 27) ≈ 8.125（p ≈ 0.0017），η² ≈ 0.376。再做 Tukey HSD 事后检验，可定位主要是 B 显著高于 A（+35 kg/亩）与 C（+25 kg/亩），而 A 与 C 差异不显著。",
       "takeaway": "ANOVA 用“组间方差 / 组内方差”一次判全局，既防住了两两比较的假阳性膨胀，又把“哪两对真正不同”留给有校正的事后检验。"
     },
     "pitfalls": [
@@ -968,7 +968,7 @@ export const BATCH2_RICH_CARDS = {
     },
     "formula": "\\begin{aligned} \\min_{w,\\,b,\\,\\xi} \\quad &\\frac{1}{2}\\|w\\|_2^2 + C \\sum_{i=1}^{n}\\xi_i \\\\ \\text{s.t.} \\quad &y_i(w^\\top \\phi(x_i) + b) \\ge 1 - \\xi_i,\\;\\; \\xi_i \\ge 0 \\end{aligned}",
     "premises": [
-      "训练前必须仅在训练集上完成连续特征标准化，防止大尺度特征主导内积与间隔。",
+      "训练标签编码为 y_i ∈ {-1, +1}（不是 {0, 1}）；训练前必须仅在训练集上完成连续特征标准化，防止大尺度特征主导内积与间隔。",
       "惩罚系数 C 与核参数 γ 须通过交叉验证在对数网格上联合调优。"
     ],
     "symbols": [
@@ -1054,7 +1054,7 @@ export const BATCH2_RICH_CARDS = {
     "formula": "\\begin{aligned} \\mathrm{MAE} &= \\frac{1}{H}\\sum_{t=1}^{H}|y_t - \\hat{y}_t| \\\\ \\mathrm{RMSE} &= \\sqrt{\\frac{1}{H}\\sum_{t=1}^{H}(y_t - \\hat{y}_t)^2} \\\\ \\mathrm{sMAPE} &= \\frac{100\\%}{H}\\sum_{t=1}^{H}\\frac{2|y_t - \\hat{y}_t|}{|y_t| + |\\hat{y}_t|} \\end{aligned}",
     "premises": [
       "切分必须严格沿时间单向推进，禁止随机打乱或用全期统计量缩放。",
-      "多原点评估须固定步长 H，并以季节朴素法为最低基线。"
+      "多原点评估须固定步长 H，并以季节朴素法为最低基线；sMAPE 要求每个计入的时点满足 |y_t| + |ŷ_t| > 0，若 y_t = ŷ_t = 0 须事先约定将该项记为 0 或剔除并说明。"
     ],
     "symbols": [
       {
@@ -1305,7 +1305,7 @@ export const BATCH2_RICH_CARDS = {
     "formula": "S_A(w) = w\\,a_1 + (1-w)\\,a_2, \\qquad S_B(w) = w\\,b_1 + (1-w)\\,b_2, \\qquad w^* = \\frac{b_2 - a_2}{(a_1 - b_1) + (b_2 - a_2)}",
     "premises": [
       "比较前须剔除被帕累托支配方案，并完成指标同向规范化。",
-      "临界权重 w* 仅在其余评分固定时成立；多参数联动须做联合敏感性分析。"
+      "临界权重 w* 仅在其余评分固定且分母 (a_1−b_1)+(b_2−a_2) ≠ 0 时成立；多参数联动须做联合敏感性分析。"
     ],
     "symbols": [
       {
@@ -1318,7 +1318,7 @@ export const BATCH2_RICH_CARDS = {
         "sym": "w^*",
         "latex": "w^*",
         "meaning": "方案 A 与 B 得分相等的临界翻转权重",
-        "scale": "无量纲；w* ∉ [0,1] 说明全权重范围内一方案恒胜"
+        "scale": "无量纲；要求分母 (a_1−b_1)+(b_2−a_2) ≠ 0，为零时两方案得分之差不随 w 变化（要么恒等、要么一方恒胜）；w* ∉ [0,1] 说明全权重范围内一方案恒胜"
       },
       {
         "sym": "\\text{帕累托支配}",
@@ -1388,7 +1388,7 @@ export const BATCH2_RICH_CARDS = {
     },
     "formula": "\\begin{aligned} \\text{原问题：}\\quad \\max_{x \\in \\mathbb{R}^n} \\; c^\\top x &\\quad \\text{s.t.}\\;\\; A x \\le b,\\;\\; x \\ge 0 \\\\ \\text{对偶问题：}\\quad \\min_{y \\in \\mathbb{R}^m} \\; b^\\top y &\\quad \\text{s.t.}\\;\\; A^\\top y \\ge c,\\;\\; y \\ge 0 \\end{aligned}",
     "premises": [
-      "决策变量连续非负，目标函数与所有约束均严格满足线性比例与可加性。",
+      "决策变量连续；x ≥ 0 是标准形式的写法，不受非负限制的自由变量可拆为 x = x⁺ − x⁻（x⁺ ≥ 0，x⁻ ≥ 0）。目标函数与所有约束均严格满足线性比例与可加性。",
       "对偶影子价格仅在最优基不变的右端项容许区间内有效。"
     ],
     "symbols": [
@@ -1436,8 +1436,8 @@ export const BATCH2_RICH_CARDS = {
     },
     "coreCase": {
       "title": "甲乙两种原料连续配比与无穷多最优解（与建模实验室同源）",
-      "scenario": "教学示例（与建模实验室同源）：甲、乙两种原料用量 x, y 可连续取值，满足总量 x + y ≤ 8，产能上限 0 ≤ x ≤ 5、0 ≤ y ≤ 6，目标最大化总收益 Z = a·x + 2y（乙单位收益固定为 2）。",
-      "slice": "可行域五边形有五个顶点：(0,0)、(5,0)、(5,3)、(2,6)、(0,6)。当 a = 3（大于乙的 2）时，目标等值线推到最右上顶点 (5, 3)，最大收益 Z = 21；此时总量与甲上限为紧约束，乙上限 y ≤ 6 有 3 单位松弛（影子价格为 0）。当 a = 2 与乙相等时，目标等值线与边 x + y = 8 完全平行，从 (2, 6) 到 (5, 3) 整条线段上无穷多个点均达到最大收益 Z = 16。",
+      "scenario": "教学示例（与建模实验室同源）：甲、乙两种原料用量 x, y（单位：吨）可连续取值，满足总量 x + y ≤ 8 吨，产能上限 0 ≤ x ≤ 5 吨、0 ≤ y ≤ 6 吨，目标最大化总收益 Z = a·x + 2y（单位：万元；a 与乙单位收益的单位均为万元/吨，乙单位收益固定为 2 万元/吨）。",
+      "slice": "可行域五边形有五个顶点（坐标单位：吨）：(0,0)、(5,0)、(5,3)、(2,6)、(0,6)。当 a = 3 万元/吨（大于乙的 2 万元/吨）时，目标等值线推到最右上顶点 x = 5 吨、y = 3 吨，最大收益 Z = 21 万元；此时总量与甲上限为紧约束，乙上限 y ≤ 6 吨有 3 吨松弛（影子价格为 0）。当 a = 2 万元/吨与乙相等时，目标等值线与边 x + y = 8 吨完全平行，从 (2, 6) 到 (5, 3) 整条线段上无穷多个点均达到最大收益 Z = 16 万元。",
       "takeaway": "LP 的全局最优只需盯紧顶点与紧约束：松弛的资源（如还有 3 单位富余的乙上限）多给再多也不会提升利润，真正值钱的是影子价格大于 0 的紧约束。"
     },
     "pitfalls": [
@@ -1452,11 +1452,11 @@ export const BATCH2_RICH_CARDS = {
     ],
     "transferPractice": {
       "skippable": true,
-      "scenario": "在上面原料案例中，固定 a = 3（唯一最优顶点 (5, 3)，Z = 21）。现市场允许以单价 1.5 元购买额外的总量配额（将 x + y ≤ 8 放宽为 8 + Δ），或以单价 0.5 元扩充乙原料上限（将 y ≤ 6 放宽为 6 + Δ）。",
+      "scenario": "在上面原料案例中，固定 a = 3（唯一最优顶点 (5, 3)，Z = 21）。现市场允许以单价 1.5 万元/吨购买额外的总量配额（将 x + y ≤ 8 放宽为 8 + Δ），或以单价 0.5 万元/吨扩充乙原料上限（将 y ≤ 6 放宽为 6 + Δ）。",
       "question": "哪一种扩充值得买？如果改为要求 x、y 必须按整箱（整数）采购，当 a = 2 时最优线段上还剩多少个可行整数解？",
       "reasoningCollapsedByDefault": true,
-      "reasoning": "在 (5, 3) 处，乙原料上限 y ≤ 6 尚未用满（3 < 6），其影子价格为 0，哪怕花 0.5 元扩充也毫无收益；而总量约束 x + y ≤ 8 每放宽 1 单位（在 Δ ≤ 3 范围内）可将解移向 (5, 3+Δ)，收益增加乙的单位收益 2 元，高于 1.5 元的配额成本，值得购买（净赚 0.5 元/单位，最多买 3 单位）。当 a = 2 且要求整数时，线段 x + y = 8（2 ≤ x ≤ 5）上仅剩 4 组整数解：(2,6)、(3,5)、(4,4)、(5,3)。",
-      "failureCase": "若在总配额扩充时一口气买了 5 单位（b 从 8 升到 13），超过 Δ = 3 后会撞上乙上限 y ≤ 6（顶点停在 (5, 6)），多买的最后 2 单位配额完全浪费、净亏 3 元。"
+      "reasoning": "在 (5, 3) 处，乙原料上限 y ≤ 6 尚未用满（3 < 6），其影子价格为 0，哪怕花 0.5 万元/吨扩充也毫无收益；而总量约束 x + y ≤ 8 每放宽 1 吨（在 Δ ≤ 3 范围内）可将解移向 (5, 3+Δ)，收益增加乙的单位收益 2 万元，高于 1.5 万元的配额成本，值得购买（净赚 0.5 万元/吨，最多买 3 吨）。当 a = 2 且要求整数时，线段 x + y = 8（2 ≤ x ≤ 5）上仅剩 4 组整数解：(2,6)、(3,5)、(4,4)、(5,3)。",
+      "failureCase": "若在总配额扩充时一口气买了 5 单位（b 从 8 升到 13），超过 Δ = 3 后会撞上乙上限 y ≤ 6（顶点停在 (5, 6)），多买的最后 2 单位配额完全浪费、净亏 3 万元。"
     },
     "hasLab": true
   },
@@ -1473,7 +1473,7 @@ export const BATCH2_RICH_CARDS = {
     },
     "formula": "\\begin{aligned} P_{\\text{select}}(i) &= \\frac{f(x_i)}{\\sum_{j=1}^{M} f(x_j)} \\\\ f_{\\text{pen}}(x) &= f(x) - \\lambda \\max\\big(0,\\, g(x) - B\\big) \\end{aligned}",
     "premises": [
-      "候选解须具备合法编码与快速可行性修复或罚函数机制，并固定评估预算 M × G。",
+      "候选解须具备合法编码与快速可行性修复或罚函数机制，并固定评估预算 M × G；轮盘赌选择要求所有个体 f(x_i) ≥ 0 且 sum_j f(x_j) > 0。",
       "属随机启发式搜索，无法证明全局最优，须多种子复验并与精确解或下界对照。"
     ],
     "symbols": [
@@ -1493,7 +1493,7 @@ export const BATCH2_RICH_CARDS = {
         "sym": "\\lambda",
         "latex": "\\lambda > 0",
         "meaning": "不可行解的罚函数系数（或改用修复算子直接把超重方案修回可行域）",
-        "scale": "量纲须与目标函数匹配；λ 过小会让算法停在违规不可行解上，λ 过大则会扼杀穿越边界的探索路径"
+        "scale": "单位为 [目标函数 f 单位 / 约束 g 单位]；λ 过小会让算法停在违规不可行解上，λ 过大则会扼杀穿越边界的探索路径"
       }
     ],
     "boundaries": {
@@ -1607,7 +1607,7 @@ export const BATCH2_RICH_CARDS = {
     "coreCase": {
       "title": "6 栋宿舍配送：贪心陷阱与 2-opt 解交叉",
       "scenario": "教学模拟：配送员从食堂覆盖 6 栋宿舍返回。最近邻贪心长途折返，总里程 4.6 km 且路线呈“X 形交叉”。",
-      "slice": "执行 2-opt（断交叉边、反转中间段）后由三角不等式保证必缩短，4.6 km → 3.8 km (2-opt)，省 17.4%；相对 MST 下界 3.4 km 间隙至多 11.8%。",
+      "slice": "在对称的欧氏/度量距离下（c_ij = c_ji 且满足三角不等式），消除回路两条边的交叉点后，反转中间段的 2-opt 由三角不等式保证必缩短，4.6 km → 3.8 km (2-opt)，省 17.4%；相对 MST 下界 3.4 km 间隙至多 11.8%。",
       "takeaway": "贪心只给起点，2-opt 局部改进与下界比对（Gap）才是方案可靠性的证据。"
     },
     "pitfalls": [

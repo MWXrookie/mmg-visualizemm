@@ -768,7 +768,7 @@ export function DynamicProgrammingLab({ onUseConclusion }) {
                       return (
                         <td key={w} className={cls}>
                           {val}
-                          {mark ? <small style={{ marginLeft: 3, opacity: 0.7 }}>{mark}</small> : null}
+                          {mark ? <small style={{ marginLeft: 3, color: 'var(--b2l-dp-mark, var(--b2l-muted))' }}>{mark}</small> : null}
                         </td>
                       )
                     })}
