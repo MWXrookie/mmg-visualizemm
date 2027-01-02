@@ -366,7 +366,7 @@ export const RICH_CARDS_BATCH3 = {
       "source": "C. Huygens (1657), De ratiociniis in ludo aleae; H. Markowitz (1952), \"Portfolio Selection\", Journal of Finance, 7(1), 77–91."
     },
     "formula": {
-      "expr": "\\mathbb{E}[aX + bY] = a\\mathbb{E}[X] + b\\mathbb{E}[Y], \\qquad \\mathrm{Var}(aX + bY) = a^2\\mathrm{Var}(X) + b^2\\mathrm{Var}(Y) + 2ab\\,\\mathrm{Cov}(X,Y)",
+      "expr": "\\begin{aligned} \\mathbb{E}[aX + bY] &= a\\mathbb{E}[X] + b\\mathbb{E}[Y] \\\\ \\mathrm{Var}(aX + bY) &= a^2\\mathrm{Var}(X) + b^2\\mathrm{Var}(Y) + 2ab\\,\\mathrm{Cov}(X,Y) \\end{aligned}",
       "conditions": "期望线性可加无须独立性假设（只要各自期望有限）；方差直接相加 Var(X+Y) = Var(X)+Var(Y) 需两两不相关即 Cov(X,Y)=0（独立是更强充分条件），存在相关时必须计入 2ab·Cov(X,Y)。",
       "symbols": [
         {
@@ -876,7 +876,7 @@ export const RICH_CARDS_BATCH3 = {
       "evidence": "根据检验总数 m 计算未校正时的至少一次误报概率 1−(1−α)^m，并比较 Bonferroni 与 Benjamini-Hochberg 校正后的显著集合。"
     },
     "origin": {
-      "title": "同时测二十个指标，无中生有为何几乎必然发生",
+      "title": "同时测二十个独立指标，至少误报一次的概率约为 64.2%",
       "body": "单次检验把误报率控制在 α = 0.05，但若对 20 个完全无效的独立指标逐一检验，至少出现 1 次假阳性的概率飙升至 1 − 0.95²⁰ ≈ 64.2%。20 世纪中叶卡洛·邦弗朗尼（Carlo Bonferroni）的不等式被用于严控至少一次误报（FWER）；1995 年本杰明尼与霍赫贝格（Benjamini & Hochberg）提出更适合高通量探索的错误发现率（FDR）控制程序，成为现代数据科学标配。",
       "source": "O. J. Dunn (1961), Journal of the American Statistical Association, 56(293), 52–64; Y. Benjamini & Y. Hochberg (1995), Journal of the Royal Statistical Society B, 57(1), 289–300."
     },
@@ -925,9 +925,9 @@ export const RICH_CARDS_BATCH3 = {
     },
     "coreCase": {
       "kind": "example",
-      "title": "同时测 20 个营销指标，为何总能挑出 1 个「p < 0.05」",
+      "title": "同时测 20 个营销指标，为何有约 64.2% 概率挑出至少 1 个「p < 0.05」",
       "setup": "示例场景：某活动上线后毫无真实效果，但团队一口气对比了 20 个独立指标（点击、停留、各年龄段转化等），发现其中「周三晚间复购率」p = 0.028。",
-      "failureCase": "未校正时至少出现 1 个假阳性的概率高达 64.2%，把 p = 0.028 当成核心亮点汇报会导致误判；改用 Bonferroni 阈值 0.05/20 = 0.0025，或用 BH 程序（最小 p_(1) = 0.028 > (1/20)×0.05 = 0.0025），该假阳性均被过滤。",
+      "failureCase": "未校正时至少出现 1 个假阳性的概率高达 64.2%，把 p = 0.028 当成核心亮点汇报会导致误判；改用 Bonferroni 阈值 0.05/20 = 0.0025，或用 BH 程序（最小 p_(1) = 0.028 > (1/20)×0.05 = 0.0025），该结果未通过多重检验校正门槛。",
       "takeaway": "多重检验校正的分母 m 必须是「实际搜索过的全部假设数」；探索阶段用 FDR 筛候选，确认阶段用 FWER 严控误报。"
     },
     "pitfalls": [
@@ -1032,7 +1032,7 @@ export const RICH_CARDS_BATCH3 = {
     },
     "formula": {
       "expr": "\\begin{aligned} \\Delta p &= \\hat{p}_2 - \\hat{p}_1, \\quad \\mathrm{RR} = \\frac{\\hat{p}_2}{\\hat{p}_1} \\\\ \\mathrm{SE}_{\\Delta p} &= \\sqrt{\\frac{\\hat{p}_1(1-\\hat{p}_1)}{n_1} + \\frac{\\hat{p}_2(1-\\hat{p}_2)}{n_2}} \\end{aligned}",
-      "conditions": "正态近似通常要求两组 np ≥ 5 且 n(1−p) ≥ 5（Wald 区间保守建议 ≥ 10）；接近 0/1 边界宜用 Wilson/Newcombe 区间，小样本改用 Fisher 精确检验。",
+      "conditions": "RR = p̂_2 / p̂_1 要求基线样本比例 p̂_1 > 0，此时 RR ∈ [0, +∞)；p̂_1 = 0 时 RR 未定义。正态近似通常要求两组 np ≥ 5 且 n(1−p) ≥ 5（Wald 区间保守建议 ≥ 10）；接近 0/1 边界宜用 Wilson/Newcombe 区间，小样本改用 Fisher 精确检验。",
       "symbols": [
         {
           "sym": "\\Delta p",
@@ -1042,7 +1042,7 @@ export const RICH_CARDS_BATCH3 = {
         {
           "sym": "\\mathrm{RR}",
           "meaning": "相对比例（增幅 RR−1）",
-          "scale": "正数；低基数时极敏感"
+          "scale": "RR ∈ [0, +∞)，要求 p̂_1 > 0；低基数时极敏感"
         },
         {
           "sym": "n_1, n_2",
@@ -1106,8 +1106,8 @@ export const RICH_CARDS_BATCH3 = {
       "source": "F. Wilcoxon (1945), Biometrics Bulletin, 1(6), 80–83; H. B. Mann & D. R. Whitney (1947), Annals of Mathematical Statistics, 18(1), 50–60."
     },
     "formula": {
-      "expr": "U = \\sum_{i=1}^{n_1}\\sum_{j=1}^{n_2} \\mathbb{I}(X_i > Y_j) + \\tfrac{1}{2}\\mathbb{I}(X_i = Y_j), \\qquad \\hat{P}(X > Y) = \\frac{U}{n_1 n_2}",
-      "conditions": "Mann-Whitney U 检验（两独立样本 Wilcoxon 秩和检验）一般检验随机优势 P(X > Y) = 0.5，仅在两组分布形状与离散度相近时才等价于中位数检验；配对版 Wilcoxon 符号秩检验另要求差值分布近似对称。",
+      "expr": "\\begin{aligned} U &= \\sum_{i=1}^{n_1}\\sum_{j=1}^{n_2}\\Bigl[\\mathbb{I}(X_i > Y_j) + \\tfrac{1}{2}\\mathbb{I}(X_i = Y_j)\\Bigr] \\\\[4pt] \\hat{A} &= \\frac{U}{n_1 n_2} = \\hat{P}(X > Y) + \\tfrac{1}{2}\\hat{P}(X = Y) \\end{aligned}",
+      "conditions": "标准 Mann–Whitney U 检验（两独立样本 Wilcoxon 秩和检验）基于独立样本与零假设下两组同分布（可交换性），仅在两组分布形状与离散度相近时才可将位置偏移解读为中位数差，不应把「任意不同形状分布下 P(X > Y) + 0.5P(X = Y) = 0.5」当成通用标准秩和检验的零假设（异分布下需改用 Brunner–Munzel 等广义检验）。仅当无平局（P(X = Y) = 0）时，U/(n₁n₂) 才等于 P̂(X > Y)；配对版 Wilcoxon 符号秩检验另要求差值分布近似对称。",
       "symbols": [
         {
           "sym": "U",
@@ -1115,9 +1115,9 @@ export const RICH_CARDS_BATCH3 = {
           "scale": "取值 [0, n_1 n_2]；只依赖相对大小顺序，对任意严格单调递增变换（如取对数）保持不变"
         },
         {
-          "sym": "\\hat{P}(X > Y)",
-          "meaning": "随机优势效应量（随机各抽一人，X 胜过 Y 的概率）",
-          "scale": "无量纲，取值 [0, 1]；0.5 表示无系统优势，比单纯报 p 值更具业务解释力"
+          "sym": "\\hat{A}",
+          "meaning": "Vargha–Delaney 随机优势效应量 P(X > Y) + 0.5P(X = Y)（平局记半分）",
+          "scale": "无量纲，取值 [0, 1]；0.5 表示无系统优势，比单纯报 p 值更具业务解释力。仅无平局时等于 P(X > Y)；平局反例：两组恒等于 5 时 U/(n₁n₂) = 0.5，而 P(X > Y) = 0"
         }
       ]
     },
@@ -1128,7 +1128,7 @@ export const RICH_CARDS_BATCH3 = {
       ],
       "avoidWhen": [
         "业务决策核心是「人均总成本/总收益」（均值差异），改用秩检验会丢失尾部大额数值的权重，可能得出与均值相反的方向。",
-        "数据中存在大量相同取值（大量平局 ties）且未做平局方差校正，或两组方差悬殊却把结果直接说成「中位数显著不同」。"
+        "数据中存在大量相同取值（ties）且未做平局方差校正或把含平局的 U/(n₁n₂) 误读为纯 P(X > Y)，或两组分布形状/方差悬殊却套用标准秩和检验并直接宣称「中位数显著不同」（异形分布宜改用 Brunner–Munzel 等广义检验）。"
       ],
       "compareWith": [
         {
@@ -1146,7 +1146,7 @@ export const RICH_CARDS_BATCH3 = {
     "coreCase": {
       "kind": "example",
       "title": "排序名次能替代原始分值吗：离群点与成本核算的一体两面",
-      "setup": "示例数据：两种客服流程处理时长（分钟），甲组 [4, 5, 6, 7, 8]，乙组 [9, 10, 11, 12, 13]。若甲组第 5 单突发系统故障耗时 120 分钟，甲组均值从 6 分钟飙升至 28.4 分钟（反超乙组 11 分钟），但排序中甲组仍占前四名（顺序优势 P̂(甲<乙) = 20/25 = 0.80；因 n=5 小样本，双侧精确 p = 38/252 ≈ 0.151，方向与均值结论相反）。",
+      "setup": "示例数据：两种客服流程处理时长（分钟），甲组 [4, 5, 6, 7, 8]，乙组 [9, 10, 11, 12, 13]。若甲组第 5 单突发系统故障耗时 120 分钟，甲组均值从 6 分钟飙升至 28.4 分钟（反超乙组 11 分钟），但排序中甲组仍占前四名（本例无平局，顺序优势 P̂(甲<乙) + 0.5P̂(甲=乙) = 20/25 = 0.80，此时恰等于 P̂(甲<乙)；双侧精确 p = 38/252 ≈ 0.151，方向与均值结论相反）。",
       "failureCase": "如果只看秩和检验就认为甲组更省总工时，会漏掉那次 120 分钟故障带来的真实工时成本；反过来如果只看均值 t 检验，单次故障又会掩盖甲组在 80% 常规单上的速度优势。",
       "takeaway": "秩变换把极端值的数值影响压缩到「只占一个名次」，适合比较典型顺序优势与有序量表；但需要核算总量或评估极端损失时，不能用秩替代原始数值。"
     },
@@ -1836,7 +1836,7 @@ export const RICH_CARDS_BATCH3 = {
       "source": "A.-L. Lavoisier (1789), Traité élémentaire de chimie; J. D. Sterman (2000), Business Dynamics; 姜启源等，《数学模型》."
     },
     "formula": {
-      "expr": "S_{t+1} = S_t + I_t - O_t + G_t - L_t, \\qquad \\text{稳态条件：}\\; \\Delta S_t = 0 \\iff I_t + G_t = O_t + L_t",
+      "expr": "\\begin{aligned} S_{t+1} &= S_t + I_t - O_t + G_t - L_t \\\\ \\text{稳态条件：}\\; \\Delta S_t &= 0 \\iff I_t + G_t = O_t + L_t \\end{aligned}",
       "conditions": "同一固定边界与步长 Δt 内核算；速率 r（如 箱/小时）须乘 Δt 换算为当期总量。",
       "symbols": [
         {
@@ -2092,7 +2092,7 @@ export const RICH_CARDS_BATCH3 = {
       "kind": "example",
       "title": "采样间隔不均匀时，直接把流速加起来为何算错总水量",
       "setup": "示例数据：某水泵在 t = 0, 10, 40, 60 分钟时测得流量为 [10, 14, 14, 6] 升/分钟。按不等距梯形法分段累加：0–10 分段 (10+14)/2×10 = 120 升，10–40 分段 (14+14)/2×30 = 420 升，40–60 分段 (14+6)/2×20 = 200 升，总水量 740 升。",
-      "failureCase": "若误把 4 个测点平均流量 11 升/分钟乘以 60 分钟，算出 660 升，凭空低估了 80 升（漏掉了高流量 14 升/分钟持续了整整 30 分钟的权重）；而若对含 ±0.5 升/分噪声的 1 秒高频流量直接用 h = 1 秒做差分算加速度，噪声项 ±0.5/1 会彻底淹没真实变化率。",
+      "failureCase": "若误把 4 个测点平均流量 11 升/分钟乘以 60 分钟，算出 660 升，凭空低估了 80 升（漏掉了高流量 14 升/分钟持续了整整 30 分钟的权重）；而若对含 ±0.5 升/分噪声的 1 秒高频流量直接用 h = 1 秒做差分计算流量变化率，前向差分中单个测点 ±0.5 升/分的噪声就会产生 ±0.5/(1 秒) = ±0.5 升/(分·秒) = ±30 升/分² 的误差，彻底淹没真实的流量变化率。",
       "takeaway": "数值积分能平滑噪声但必须按真实时间间距 Δt_i 加权；数值微分会按 1/h 放大噪声，带噪数据务必先滤波或拟合再求导。"
     },
     "pitfalls": [

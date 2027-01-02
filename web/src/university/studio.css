@@ -3,7 +3,7 @@
   --u-ink: var(--fg);
   --u-teal: #066e64;
   --u-on-teal: #ffffff;
-  --u-amber: #c76b14;
+  --u-amber: #9a4d08;
   --u-wash: color-mix(in srgb, var(--u-teal) 6.5%, var(--u-paper));
   --u-wash-strong: color-mix(in srgb, var(--u-teal) 12%, var(--u-paper));
   --u-bench-bg: color-mix(in srgb, var(--u-ink) 2.5%, var(--u-paper));

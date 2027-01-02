@@ -481,8 +481,8 @@ export const RICH_CARDS_STATS = {
       "optional": true,
       "defaultCollapsed": true,
       "outcomeKind": "unchanged",
-      "prompt": "（选做·可跳过）沿用 1000 人筛查默认参数（先验 1%、灵敏度 95%、假阳性率 5%）：若某受检者初筛呈阳性（后验升至 16.1%），随后换用另一批号且与初筛误差条件独立的试剂复检却呈阴性，后验患病概率会变为多少？",
-      "reasoning": "把 16.1% 作为新先验，阴性似然比 LR− = (1 − 0.95) / (1 − 0.05) = 0.05 / 0.95 = 1/19，与首次阳性似然比 LR+ = 19 恰好互为倒数！因此一阳一阴之后，后验概率精确回落到 1.0%，与检测前的先验基准率保持不变。"
+      "prompt": "（选做·可跳过）沿用 1000 人筛查默认参数（先验 1%、灵敏度 95%、假阳性率 5%）：若某受检者初筛呈阳性（后验升至 9.5/59 ≈ 16.1%），随后换用另一批号且与初筛误差条件独立的试剂复检却呈阴性，后验患病概率会变为多少？",
+      "reasoning": "把精确后验概率 9.5/59（≈ 16.1%）作为新先验，阴性似然比 LR− = (1 − 0.95) / (1 − 0.05) = 0.05 / 0.95 = 1/19，与首次阳性似然比 LR+ = 19 恰好互为倒数！因此一阳一阴之后，后验概率精确回落到 1.0%，与检测前的先验基准率保持不变；若直接用四舍五入后的 16.1% 计算，结果约为 0.9999%，仅有约 0.0001 个百分点的舍入差异。"
     }
   },
   "binomial": {
@@ -495,7 +495,7 @@ export const RICH_CARDS_STATS = {
       "source": "Jacob Bernoulli (1713), Ars Conjectandi, Basel: Thurnisius."
     },
     "formula": {
-      "expr": "P(X = k) = \\binom{n}{k} p^k (1 - p)^{n-k}, \\qquad \\mathbb{E}[X] = np, \\quad \\mathrm{Var}(X) = np(1-p)",
+      "expr": "\\begin{aligned} P(X = k) &= \\binom{n}{k} p^k (1 - p)^{n-k} \\\\ \\mathbb{E}[X] &= np, \\qquad \\mathrm{Var}(X) = np(1-p) \\end{aligned}",
       "symbols": [
         {
           "sym": "n",

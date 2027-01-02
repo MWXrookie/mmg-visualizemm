@@ -530,13 +530,13 @@ print(f"残差平方和 {sum(e**2 for e in errors):.2f}")
 print("最优直线", linear_regression(x, y))`}
     >
       {tool.receipt}
-      <Slider label="斜率 a" value={a} onChange={a=>adjust({a})} min={0} max={10} step={0.1} />
-      <Slider label="截距 b" value={b} onChange={b=>adjust({b})} min={25} max={65} step={0.1} />
+      <Slider label="斜率 a" value={a} onChange={a=>adjust({a})} min={0} max={10} step={0.1} unit=" 分/小时" />
+      <Slider label="截距 b" value={b} onChange={b=>adjust({b})} min={25} max={65} step={0.1} unit=" 分" />
       <div className="u-row">
-        <button onClick={() => tool.manual({ a:+slope.toFixed(1), b:+intercept.toFixed(1), lineSource:'fit' })}>
+        <button type="button" onClick={() => tool.manual({ a:+slope.toFixed(1), b:+intercept.toFixed(1), lineSource:'fit' })}>
           拟合最优直线
         </button>
-        <button aria-pressed={out} onClick={() => { setManualPoint(true); tool.manual({ point:out ? 76 : 91 }) }}>
+        <button type="button" aria-pressed={out} onClick={() => { setManualPoint(true); tool.manual({ point:out ? 76 : 91 }) }}>
           {out ? '还原第 5 点' : '把第 5 点移到 91 分'}
         </button>
       </div>
@@ -607,7 +607,7 @@ p = erfc(abs(z) / sqrt(2))
 print(round(p, 4), p < ${alpha})`}
     >
       {tool.receipt}
-      <Slider label="样本量" min={4} max={100} value={n} onChange={n=>tool.manual({n})} />
+      <Slider label="样本量" min={4} max={100} value={n} onChange={n=>tool.manual({n})} unit=" 次" />
       <Slider label="样本均值" min={96} max={104} step={0.1} value={mean} onChange={mean=>tool.manual({mean})} unit=" 克" />
       <Choices label="显著性水平" options={['α = 0.05', 'α = 0.01']} value={strict} set={i=>tool.manual({alpha:i ? 0.01 : 0.05})} />
     </Lab>
@@ -668,7 +668,7 @@ print([p for p,s in zip(points, scores)
       {tool.receipt}
       <Slider label="甲的单位收益" value={a} onChange={a=>tool.manual({a})} min={1} max={4} step={0.5} />
       <Slider label="目标值 z" value={z} onChange={z=>tool.manual({z})} min={0} max={28} step={0.5} />
-      <button onClick={() => tool.manual({z:optimum.z})}>推到最优位置</button>
+      <button type="button" onClick={() => tool.manual({z:optimum.z})}>推到最优位置</button>
     </Lab>
   )
 }
@@ -740,13 +740,14 @@ print(max(total(bits,v)
         <button type="button" onClick={() => change({ gen: 0 })}>重置代数</button>
       </div>
       <div className="u-row">
-        <button disabled={gen >= 100} onClick={() => change({ gen: gen + 1 })}>
+        <button type="button" disabled={gen >= 100} onClick={() => change({ gen: gen + 1 })}>
           进化一代
         </button>
-        <button disabled={gen >= 100} onClick={() => change({ gen: Math.min(100, gen + 10) })}>
+        <button type="button" disabled={gen >= 100} onClick={() => change({ gen: Math.min(100, gen + 10) })}>
           进化十代
         </button>
         <button
+          type="button"
           onClick={() => change({ seed: seed + 1, gen: 0 })}
         >
           更换初代
@@ -801,7 +802,7 @@ print(90*w + 60*(1-w), 70*w + 80*(1-w))`}
     >
       {tool.receipt}
       <Slider label="便利权重" value={w} onChange={w=>tool.manual({w})} min={0} max={100} unit="%" />
-      <button onClick={() => tool.manual({w:50})}>对齐交点</button>
+      <button type="button" onClick={() => tool.manual({w:50})}>对齐交点</button>
     </Lab>
   )
 }

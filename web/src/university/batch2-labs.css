@@ -367,6 +367,11 @@
   font-weight: 650;
 }
 
+/* 高亮底色上的动态规划标记使用正文色，确保对比度达到 WCAG AA */
+.b2l-table td:is(.is-current, .is-dep-skip, .is-dep-take, .is-changed) {
+  --b2l-dp-mark: var(--b2l-ink);
+}
+
 .b2l-table td.is-current {
   background: color-mix(in srgb, var(--b2l-accent) 22%, var(--b2l-surface));
   outline: 2px solid var(--b2l-accent);

@@ -131,6 +131,10 @@ export function isPointFeasible2D(x1, x2, constraints, eps = 1e-8) {
   return true
 }
 
+function infeasibleLp() {
+  return { feasible: false, x1: null, x2: null, obj: null, polygon: [] }
+}
+
 export function solveLP2D(c1, c2, constraints) {
   const eps = 1e-8
   const rawPts = []
@@ -153,7 +157,7 @@ export function solveLP2D(c1, c2, constraints) {
     if (!dup) unique.push(pt)
   }
   if (unique.length === 0) {
-    return { feasible: false, x1: NaN, x2: NaN, obj: -Infinity, polygon: [] }
+    return infeasibleLp()
   }
   const cx = unique.reduce((s, p) => s + p.x1, 0) / unique.length
   const cy = unique.reduce((s, p) => s + p.x2, 0) / unique.length
@@ -272,11 +276,11 @@ export function solveBranchAndBound2D(params, maxNodes = 45) {
         const leftLp =
           leftBounds.xMin <= leftBounds.xMax
             ? solveLP2D(params.c1, params.c2, buildIpConstraints(params, leftBounds))
-            : { feasible: false, x1: NaN, x2: NaN, obj: -Infinity, polygon: [] }
+            : infeasibleLp()
         const rightLp =
           rightBounds.xMin <= rightBounds.xMax
             ? solveLP2D(params.c1, params.c2, buildIpConstraints(params, rightBounds))
-            : { feasible: false, x1: NaN, x2: NaN, obj: -Infinity, polygon: [] }
+            : infeasibleLp()
         queue.push({
           id: nextId++,
           parentId: cur.id,
@@ -304,11 +308,11 @@ export function solveBranchAndBound2D(params, maxNodes = 45) {
         const leftLp =
           leftBounds.yMin <= leftBounds.yMax
             ? solveLP2D(params.c1, params.c2, buildIpConstraints(params, leftBounds))
-            : { feasible: false, x1: NaN, x2: NaN, obj: -Infinity, polygon: [] }
+            : infeasibleLp()
         const rightLp =
           rightBounds.yMin <= rightBounds.yMax
             ? solveLP2D(params.c1, params.c2, buildIpConstraints(params, rightBounds))
-            : { feasible: false, x1: NaN, x2: NaN, obj: -Infinity, polygon: [] }
+            : infeasibleLp()
         queue.push({
           id: nextId++,
           parentId: cur.id,
@@ -475,7 +479,12 @@ export const SIR_PRESETS = [
   },
 ]
 
+const MAX_SIR_STEPS = 20000
+
 function sirDeriv(S, I, R, beta, gamma, N) {
+  if (!(N > 0) || !Number.isFinite(N)) {
+    return { dS: 0, dI: 0, dR: 0 }
+  }
   const inf = (beta * S * I) / N
   const rec = gamma * I
   return {
@@ -485,10 +494,45 @@ function sirDeriv(S, I, R, beta, gamma, N) {
   }
 }
 
-export function solveSirEuler({ N = 1000, I0 = 20, R0Init = 0, beta = 0.5, gamma = 0.15, dt = 1.0, horizon = 50 }) {
-  const step = Math.max(0.05, Number(dt))
-  const steps = Math.max(1, Math.round(horizon / step))
-  let S = N - I0 - R0Init
+function sanitizeSirParams(params = {}, minStep = 0.02, defaultDt = 1.0) {
+  const src = params && typeof params === 'object' ? params : {}
+  const rawN = Number(src.N)
+  const N = Number.isFinite(rawN) && rawN >= 1 ? rawN : 1000
+
+  const rawHorizon = Number(src.horizon)
+  const horizon = Number.isFinite(rawHorizon) && rawHorizon > 0 ? rawHorizon : 50
+
+  const rawDt = Number(src.dt)
+  const fallbackDt = Number.isFinite(defaultDt) ? defaultDt : 1.0
+  const dtBase = Number.isFinite(rawDt) ? rawDt : fallbackDt
+  const maxAllowedStep = Math.max(minStep, horizon)
+  const step = Math.min(maxAllowedStep, Math.max(minStep, dtBase))
+  const steps = Math.min(MAX_SIR_STEPS, Math.max(1, Math.round(horizon / step)))
+
+  const rawBeta = src.beta === undefined ? 0.5 : Number(src.beta)
+  const beta = Number.isFinite(rawBeta) ? Math.max(0, rawBeta) : 0.5
+
+  const rawGamma = src.gamma === undefined ? 0.15 : Number(src.gamma)
+  const gamma = Number.isFinite(rawGamma) ? Math.max(0, rawGamma) : 0.15
+
+  const rawI0 = src.I0 === undefined ? 20 : Number(src.I0)
+  const rawR0Init = src.R0Init === undefined ? 0 : Number(src.R0Init)
+  let I0 = Number.isFinite(rawI0) && rawI0 > 0 ? rawI0 : 0
+  let R0Init = Number.isFinite(rawR0Init) && rawR0Init > 0 ? rawR0Init : 0
+  if (I0 + R0Init > N) {
+    const scale = N / (I0 + R0Init)
+    I0 *= scale
+    R0Init *= scale
+  }
+
+  const r0 = gamma <= 0 ? (beta > 0 ? Infinity : 0) : beta / gamma
+
+  return { N, I0, R0Init, beta, gamma, step, steps, horizon, r0 }
+}
+
+export function solveSirEuler(params = {}) {
+  const { N, I0, R0Init, beta, gamma, step, steps, r0 } = sanitizeSirParams(params, 0.05, 1.0)
+  let S = Math.max(0, N - I0 - R0Init)
   let I = I0
   let R = R0Init
   const points = [{ t: 0, S, I, R, total: S + I + R }]
@@ -535,7 +579,7 @@ export function solveSirEuler({ N = 1000, I0 = 20, R0Init = 0, beta = 0.5, gamma
   return {
     method: 'euler',
     dt: step,
-    r0: beta / gamma,
+    r0,
     points,
     diverged,
     firstNegativeTime,
@@ -547,10 +591,9 @@ export function solveSirEuler({ N = 1000, I0 = 20, R0Init = 0, beta = 0.5, gamma
   }
 }
 
-export function solveSirRK4({ N = 1000, I0 = 20, R0Init = 0, beta = 0.5, gamma = 0.15, dt = 1.0, horizon = 50 }) {
-  const step = Math.max(0.02, Number(dt))
-  const steps = Math.max(1, Math.round(horizon / step))
-  let S = N - I0 - R0Init
+export function solveSirRK4(params = {}) {
+  const { N, I0, R0Init, beta, gamma, step, steps, r0 } = sanitizeSirParams(params, 0.02, 1.0)
+  let S = Math.max(0, N - I0 - R0Init)
   let I = I0
   let R = R0Init
   const points = [{ t: 0, S, I, R, total: S + I + R }]
@@ -574,7 +617,7 @@ export function solveSirRK4({ N = 1000, I0 = 20, R0Init = 0, beta = 0.5, gamma =
     I = I + (step / 6) * (k1.dI + 2 * k2.dI + 2 * k3.dI + k4.dI)
     R = R + (step / 6) * (k1.dR + 2 * k2.dR + 2 * k3.dR + k4.dR)
 
-    if (!Number.isFinite(S) || !Number.isFinite(I) || !Number.isFinite(R) || Math.abs(S) > N * 50) {
+    if (!Number.isFinite(S) || !Number.isFinite(I) || !Number.isFinite(R) || Math.abs(S) > N * 50 || Math.abs(I) > N * 50) {
       diverged = true
       break
     }
@@ -596,7 +639,7 @@ export function solveSirRK4({ N = 1000, I0 = 20, R0Init = 0, beta = 0.5, gamma =
   return {
     method: 'rk4',
     dt: step,
-    r0: beta / gamma,
+    r0,
     points,
     diverged,
     firstNegativeTime,
@@ -629,10 +672,19 @@ function interpolateSeries(points, t) {
   }
 }
 
-export function compareSirSolvers(params) {
-  const ref = solveSirRK4({ ...params, dt: 0.05 })
-  const euler = solveSirEuler(params)
-  const rk4 = solveSirRK4(params)
+export function compareSirSolvers(params = {}) {
+  const clean = sanitizeSirParams(params, 0.02, 1.0)
+  const baseParams = {
+    N: clean.N,
+    I0: clean.I0,
+    R0Init: clean.R0Init,
+    beta: clean.beta,
+    gamma: clean.gamma,
+    horizon: clean.horizon,
+  }
+  const ref = solveSirRK4({ ...baseParams, dt: 0.05 })
+  const euler = solveSirEuler({ ...baseParams, dt: clean.step })
+  const rk4 = solveSirRK4({ ...baseParams, dt: clean.step })
 
   let eulerMaxErrI = 0
   for (const pt of euler.points) {
@@ -648,7 +700,7 @@ export function compareSirSolvers(params) {
   }
 
   return {
-    r0: params.beta / params.gamma,
+    r0: clean.r0,
     ref,
     euler,
     rk4,
@@ -783,37 +835,105 @@ function sampleExp(rng, rate) {
   return -Math.log(u) / Math.max(1e-9, rate)
 }
 
-export function simulateTandemEvents({
-  lambda = 18,
-  mu1 = 20,
-  c1 = 1,
-  mu2 = 30,
-  c2 = 1,
-  horizon = 8,
-  seed = 42,
-  shiftMode = 'none',
-  shiftStartHour = 2.0,
-  shiftDurationMin = 10,
-  urgentRatio = 0,
-}) {
+const MAX_TANDEM_EVENTS = 50000
+
+function invalidTandemResult(seed, horizon, invalidParams) {
+  return {
+    valid: false,
+    truncated: false,
+    invalidParams,
+    seed,
+    horizon: Number.isFinite(horizon) && horizon > 0 ? horizon : 0,
+    arrived: 0,
+    completed: 0,
+    inSystemEnd: 0,
+    conservationOk: false,
+    rho1: null,
+    rho2: null,
+    empiricalUtil1: 0,
+    empiricalUtil2: 0,
+    avgQ1: 0,
+    avgQ2: 0,
+    maxQ1: 0,
+    maxQ2: 0,
+    avgWait1Min: 0,
+    avgWait2Min: 0,
+    avgTotalWaitMin: 0,
+    avgSystemMin: 0,
+    normalP90WaitMin: 0,
+    urgentAvgWaitMin: 0,
+    throughputPerHour: 0,
+    bottleneck: 'invalid',
+    timeline: [
+      {
+        idx: 0,
+        t: 0,
+        type: 'INVALID',
+        label: '参数不合法，未执行仿真（' + invalidParams.join('、') + '）',
+        q1: 0,
+        q2: 0,
+        busy1: 0,
+        busy2: 0,
+        arrived: 0,
+        completed: 0,
+      },
+    ],
+  }
+}
+
+export function simulateTandemEvents(params = {}) {
+  const {
+    lambda = 18,
+    mu1 = 20,
+    c1 = 1,
+    mu2 = 30,
+    c2 = 1,
+    horizon = 8,
+    seed = 42,
+    shiftMode = 'none',
+    shiftStartHour = 2.0,
+    shiftDurationMin = 10,
+    urgentRatio = 0,
+  } = params && typeof params === 'object' ? params : {}
+
+  const invalidParams = []
+  if (!(Number.isFinite(lambda) && lambda >= 0)) invalidParams.push('lambda')
+  if (!(Number.isFinite(mu1) && mu1 > 0)) invalidParams.push('mu1')
+  if (!(Number.isFinite(c1) && Number.isInteger(c1) && c1 >= 1)) invalidParams.push('c1')
+  if (!(Number.isFinite(mu2) && mu2 > 0)) invalidParams.push('mu2')
+  if (!(Number.isFinite(c2) && Number.isInteger(c2) && c2 >= 1)) invalidParams.push('c2')
+  if (!(Number.isFinite(horizon) && horizon > 0)) invalidParams.push('horizon')
+  if (!(Number.isFinite(urgentRatio) && urgentRatio >= 0 && urgentRatio <= 1)) invalidParams.push('urgentRatio')
+  const hasShift = shiftMode === 'simultaneous' || shiftMode === 'staggered'
+  if (hasShift) {
+    if (!Number.isFinite(shiftStartHour)) invalidParams.push('shiftStartHour')
+    if (!(Number.isFinite(shiftDurationMin) && shiftDurationMin > 0)) invalidParams.push('shiftDurationMin')
+  }
+  if (invalidParams.length > 0) {
+    return invalidTandemResult(seed, horizon, invalidParams)
+  }
+
   // 采用公共随机数（CRN）拆分到达流、急单判定与两站服务流，确保同一 seed 下不同换班策略面对同一批顾客
   const arrRng = createSeededRng(seed)
   const urgRng = createSeededRng(seed + 10007)
   const svc1Rng = createSeededRng(seed + 20011)
   const svc2Rng = createSeededRng(seed + 30013)
-  const cap1 = Math.max(1, Math.round(c1))
-  const cap2 = Math.max(1, Math.round(c2))
-  const T = Math.max(1, Number(horizon))
+  const cap1 = c1
+  const cap2 = c2
+  const T = horizon
 
   // Min-heap substitute (small active event set <= c1 + c2 + 1)
   const futureEvents = []
   let nextCustomerId = 1
-  const firstArr = sampleExp(arrRng, lambda)
-  if (firstArr <= T) {
-    futureEvents.push({ t: firstArr, type: 'ARRIVAL_S1', cid: nextCustomerId++ })
+  if (lambda > 0) {
+    const firstArr = sampleExp(arrRng, lambda)
+    if (firstArr <= T) {
+      futureEvents.push({ t: firstArr, type: 'ARRIVAL_S1', cid: nextCustomerId++ })
+    }
   }
   // Schedule Stage-1 shift handover events if enabled
-  const shiftDurH = Math.max(1, Number(shiftDurationMin)) / 60
+  const shiftDurH = Math.max(1, shiftDurationMin) / 60
+  let truncated = false
   if (shiftMode === 'simultaneous' && shiftStartHour > 0 && shiftStartHour < T) {
     futureEvents.push({ t: shiftStartHour, type: 'SHIFT_DOWN', delta: cap1, winLabel: '全员' })
     if (shiftStartHour + shiftDurH <= T) {
@@ -821,6 +941,10 @@ export function simulateTandemEvents({
     }
   } else if (shiftMode === 'staggered' && shiftStartHour > 0 && shiftStartHour < T) {
     for (let w = 0; w < cap1; w++) {
+      if (futureEvents.length >= MAX_TANDEM_EVENTS) {
+        truncated = true
+        break
+      }
       const tDown = shiftStartHour + w * shiftDurH
       const tUp = tDown + shiftDurH
       if (tDown < T) {
@@ -855,6 +979,7 @@ export function simulateTandemEvents({
   let countWait2 = 0
   let totalSystemTime = 0
   let conservationOk = true
+  let eventCount = 0
 
   const timeline = [
     {
@@ -872,6 +997,11 @@ export function simulateTandemEvents({
   ]
 
   while (futureEvents.length > 0) {
+    if (eventCount >= MAX_TANDEM_EVENTS) {
+      truncated = true
+      break
+    }
+    eventCount += 1
     futureEvents.sort((a, b) => a.t - b.t)
     const ev = futureEvents.shift()
     if (ev.t > T) break
@@ -1020,6 +1150,8 @@ export function simulateTandemEvents({
   else if (rho2 - rho1 > 0.08 || (avgQ2 > avgQ1 * 1.4 && avgQ2 >= 0.8)) bottleneck = 'stage2'
 
   return {
+    valid: true,
+    truncated,
     seed,
     horizon: T,
     arrived,
@@ -1046,12 +1178,14 @@ export function simulateTandemEvents({
   }
 }
 
-export function runTandemEnsemble(params) {
-  const numRuns = Math.max(1, Math.min(30, Math.round(params.numRuns || 12)))
-  const baseSeed = Math.floor(Number(params.seed) || 42)
+export function runTandemEnsemble(params = {}) {
+  const src = params && typeof params === 'object' ? params : {}
+  const rawNumRuns = Number(src.numRuns)
+  const numRuns = Number.isFinite(rawNumRuns) && rawNumRuns > 0 ? Math.max(1, Math.min(30, Math.round(rawNumRuns))) : 12
+  const baseSeed = Math.floor(Number(src.seed) || 42)
   const runs = []
   for (let i = 0; i < numRuns; i++) {
-    runs.push(simulateTandemEvents({ ...params, seed: baseSeed + i * 17 }))
+    runs.push(simulateTandemEvents({ ...src, seed: baseSeed + i * 17 }))
   }
   const waitStats = summarizeNumbers(runs.map((r) => r.avgTotalWaitMin))
   const normalP90Stats = summarizeNumbers(runs.map((r) => r.normalP90WaitMin))
@@ -1063,6 +1197,8 @@ export function runTandemEnsemble(params) {
   for (const r of runs) bottleneckCounts[r.bottleneck] = (bottleneckCounts[r.bottleneck] || 0) + 1
 
   return {
+    valid: runs.every((r) => r.valid !== false),
+    truncated: runs.some((r) => r.truncated === true),
     primary: runs[0],
     runs,
     waitStats,

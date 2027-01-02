@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   KMEANS_DATASETS,
   runKMeansTrace,
@@ -768,7 +768,7 @@ export function DynamicProgrammingLab({ onUseConclusion }) {
                       return (
                         <td key={w} className={cls}>
                           {val}
-                          {mark ? <small style={{ marginLeft: 3, opacity: 0.7 }}>{mark}</small> : null}
+                          {mark ? <small style={{ marginLeft: 3, color: 'var(--b2l-dp-mark, var(--b2l-muted))' }}>{mark}</small> : null}
                         </td>
                       )
                     })}
@@ -928,6 +928,7 @@ export function DynamicProgrammingLab({ onUseConclusion }) {
  * ========================================================================== */
 
 export function ShortestPathLab({ onUseConclusion }) {
+  const arrowId = useId()
   const [state, update, reset] = useBatch2PersistedState('shortest-path', () => ({
     presetId: 'negativeTrap',
     source: SP_PRESETS.negativeTrap.source,
@@ -1085,7 +1086,7 @@ export function ShortestPathLab({ onUseConclusion }) {
           </div>
           <svg viewBox="0 0 450 256" className="b2l-svg" role="img" aria-label="最短路有向图松弛过程可视化">
             <defs>
-              <marker id="b2l-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <marker id={arrowId} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
                 <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="currentColor" />
               </marker>
             </defs>
@@ -1130,7 +1131,7 @@ export function ShortestPathLab({ onUseConclusion }) {
                     strokeWidth={isActive ? 3.2 : isBfPath ? 2.4 : 1.7}
                     strokeOpacity={isActive || isBfPath || e.weight < 0 ? 0.95 : 0.48}
                     strokeDasharray={isBfPath && !isActive ? '5 3' : undefined}
-                    markerEnd="url(#b2l-arrow)"
+                    markerEnd={'url(#' + arrowId + ')'}
                   />
                   <rect x={mx - 14} y={my - 9} width="28" height="18" rx="4" fill="var(--b2l-surface)" stroke={stroke} strokeOpacity="0.45" />
                   <text x={mx} y={my + 4} textAnchor="middle" fontSize="11.5" fontWeight="700" fill={stroke}>
@@ -1369,9 +1370,14 @@ export function Batch2UniversityLabView({ cardId, onReturnToCard, onUseConclusio
           <p>{meta.summary}</p>
         </div>
         {onReturnToCard && (
-          <button type="button" className="b2l-btn" onClick={onReturnToCard}>
-            ← 返回知识卡片查看公式
-          </button>
+          <div className="b2l-btn-group">
+            <button type="button" className="b2l-btn" onClick={() => onReturnToCard('#rich-formula')}>
+              ← 返回知识卡片查看公式
+            </button>
+            <button type="button" className="b2l-btn" onClick={() => onReturnToCard('#rich-boundaries')}>
+              查阅选型边界
+            </button>
+          </div>
         )}
       </header>
       <LabComponent onUseConclusion={onUseConclusion} />

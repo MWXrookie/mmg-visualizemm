@@ -132,19 +132,59 @@ export const KMEANS_DATASETS = {
   },
 }
 
-export function standardizePoints(points) {
-  if (!Array.isArray(points) || points.length === 0) {
-    return { points: [], meanX: 0, meanY: 0, stdX: 1, stdY: 1 }
+function toFiniteCoord(value) {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : null
   }
-  const n = points.length
-  const meanX = points.reduce((s, p) => s + p.x, 0) / n
-  const meanY = points.reduce((s, p) => s + p.y, 0) / n
-  const varX = points.reduce((s, p) => s + (p.x - meanX) ** 2, 0) / n
-  const varY = points.reduce((s, p) => s + (p.y - meanY) ** 2, 0) / n
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (trimmed === '') return null
+    const parsed = Number(trimmed)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  return null
+}
+
+function filterValidPoints(points) {
+  if (!Array.isArray(points)) {
+    return { valid: [], dropped: 0 }
+  }
+  const valid = []
+  let dropped = 0
+  for (const p of points) {
+    if (!p || typeof p !== 'object') {
+      dropped += 1
+      continue
+    }
+    const x = toFiniteCoord(p.x)
+    const y = toFiniteCoord(p.y)
+    if (x === null || y === null) {
+      dropped += 1
+      continue
+    }
+    valid.push({ ...p, x, y })
+  }
+  return { valid, dropped }
+}
+
+export function standardizePoints(points) {
+  const warnings = []
+  const { valid, dropped } = filterValidPoints(points)
+  if (dropped > 0) {
+    warnings.push(`已忽略 ${dropped} 个含 NaN/Infinity/null/空值/布尔值等非法坐标的样本点。`)
+  }
+  if (valid.length === 0) {
+    return { points: [], meanX: 0, meanY: 0, stdX: 1, stdY: 1, warnings }
+  }
+  const n = valid.length
+  const meanX = valid.reduce((s, p) => s + p.x, 0) / n
+  const meanY = valid.reduce((s, p) => s + p.y, 0) / n
+  const varX = valid.reduce((s, p) => s + (p.x - meanX) ** 2, 0) / n
+  const varY = valid.reduce((s, p) => s + (p.y - meanY) ** 2, 0) / n
   const stdX = Math.sqrt(varX) > 1e-9 ? Math.sqrt(varX) : 1
   const stdY = Math.sqrt(varY) > 1e-9 ? Math.sqrt(varY) : 1
   return {
-    points: points.map((p) => ({
+    points: valid.map((p) => ({
       ...p,
       rawX: p.x,
       rawY: p.y,
@@ -155,6 +195,7 @@ export function standardizePoints(points) {
     meanY,
     stdX,
     stdY,
+    warnings,
   }
 }
 
@@ -247,10 +288,16 @@ export function runKMeansTrace({
   maxIter = 20,
 } = {}) {
   const warnings = []
-  if (!Array.isArray(points) || points.length === 0) {
+  const { valid: finitePoints, dropped } = filterValidPoints(points)
+  if (dropped > 0) {
+    warnings.push(`已忽略 ${dropped} 个含 NaN/Infinity/null/空值/布尔值等非法坐标的样本点。`)
+  }
+  points = finitePoints
+  if (points.length === 0) {
+    warnings.push('样本点为空，无法执行 K-Means 聚类。')
     return {
       valid: false,
-      warnings: ['样本点为空，无法执行 K-Means 聚类。'],
+      warnings,
       steps: [],
       finalSSE: 0,
       iterations: 0,
@@ -559,28 +606,62 @@ export const DP_PRESETS = {
   },
 }
 
-export function solveKnapsackDP(items = [], rawCapacity = 0) {
+const MAX_KNAPSACK_CAPACITY = 24
+
+function sanitizeKnapsackInputs(items = [], rawCapacity = 0) {
   const warnings = []
-  let capacity = Math.floor(Number(rawCapacity))
-  if (!Number.isFinite(capacity) || capacity < 0) {
-    warnings.push('容量不能为负数，已修正为 0。')
+  const rawCapNum = Number(rawCapacity)
+  let capacity
+  if (!Number.isFinite(rawCapNum)) {
+    warnings.push('容量不是有效有限数值，已修正为 0。')
     capacity = 0
-  }
-  if (capacity > 24) {
-    warnings.push('为保证状态表清晰可读，演示容量上限截断为 24。')
-    capacity = 24
+  } else {
+    capacity = Math.floor(rawCapNum)
+    if (capacity < 0) {
+      warnings.push('容量不能为负数，已修正为 0。')
+      capacity = 0
+    } else if (capacity > MAX_KNAPSACK_CAPACITY) {
+      warnings.push(`为保证状态表清晰可读，演示容量上限截断为 ${MAX_KNAPSACK_CAPACITY}。`)
+      capacity = MAX_KNAPSACK_CAPACITY
+    }
   }
 
-  const cleanItems = (Array.isArray(items) ? items : []).map((it, idx) => {
-    const weight = Math.max(1, Math.floor(Number(it.weight) || 1))
-    const value = Math.max(0, Number(it.value) || 0)
-    return {
-      id: it.id || String.fromCharCode(65 + idx),
-      name: it.name || `项目 ${idx + 1}`,
-      weight,
-      value,
+  const sourceItems = Array.isArray(items) ? items : []
+  if (!Array.isArray(items)) {
+    warnings.push('项目列表格式无效，已按空列表处理。')
+  }
+
+  const cleanItems = []
+  sourceItems.forEach((it, idx) => {
+    if (!it || typeof it !== 'object') {
+      warnings.push(`第 ${idx + 1} 项不是有效对象，已忽略。`)
+      return
     }
+    const id = it.id || String.fromCharCode(65 + idx)
+    const name = it.name || `项目 ${idx + 1}`
+
+    const rawWeight = Number(it.weight)
+    let weight = Math.floor(rawWeight)
+    if (!Number.isFinite(rawWeight) || weight < 1) {
+      warnings.push(`项目 ${id} 成本无效或小于 1，已修正为 1。`)
+      weight = 1
+    }
+
+    const rawValue = Number(it.value)
+    let value = rawValue
+    if (!Number.isFinite(rawValue) || value < 0) {
+      warnings.push(`项目 ${id} 收益无效或为负数，已修正为 0。`)
+      value = 0
+    }
+
+    cleanItems.push({ id, name, weight, value })
   })
+
+  return { capacity, cleanItems, warnings }
+}
+
+export function solveKnapsackDP(items = [], rawCapacity = 0) {
+  const { capacity, cleanItems, warnings } = sanitizeKnapsackInputs(items, rawCapacity)
 
   const n = cleanItems.length
   const dp = Array.from({ length: n + 1 }, () => new Array(capacity + 1).fill(0))
@@ -670,13 +751,7 @@ export function solveKnapsackDP(items = [], rawCapacity = 0) {
 }
 
 export function solveKnapsackGreedy(items = [], rawCapacity = 0, strategy = 'ratio') {
-  const capacity = Math.max(0, Math.floor(Number(rawCapacity) || 0))
-  const cleanItems = (Array.isArray(items) ? items : []).map((it, idx) => ({
-    id: it.id || String.fromCharCode(65 + idx),
-    name: it.name || `项目 ${idx + 1}`,
-    weight: Math.max(1, Math.floor(Number(it.weight) || 1)),
-    value: Math.max(0, Number(it.value) || 0),
-  }))
+  const { capacity, cleanItems, warnings } = sanitizeKnapsackInputs(items, rawCapacity)
 
   const ranked = [...cleanItems].sort((a, b) => {
     if (strategy === 'value') return b.value - a.value || a.weight - b.weight
@@ -713,11 +788,13 @@ export function solveKnapsackGreedy(items = [], rawCapacity = 0, strategy = 'rat
 
   return {
     strategy,
+    capacity,
     selectedItems,
     totalWeight: selectedItems.reduce((s, it) => s + it.weight, 0),
     totalValue: selectedItems.reduce((s, it) => s + it.value, 0),
     remaining,
     trace,
+    warnings,
   }
 }
 
@@ -840,8 +917,31 @@ function reconstructPath(prev, source, target, maxSteps = 20) {
   return path.reverse()
 }
 
+function sanitizeShortestPathGraph(nodes, edges) {
+  const rawNodes = Array.isArray(nodes) ? nodes : []
+  const rawEdges = Array.isArray(edges) ? edges : []
+  const nodeIds = []
+  const nodeSet = new Set()
+  for (const n of rawNodes) {
+    if (!n || typeof n !== 'object' || n.id == null) continue
+    if (!nodeSet.has(n.id)) {
+      nodeSet.add(n.id)
+      nodeIds.push(n.id)
+    }
+  }
+  const cleanEdges = []
+  for (const edge of rawEdges) {
+    if (!edge || typeof edge !== 'object') continue
+    const weight = Number(edge.weight)
+    if (!Number.isFinite(weight)) continue
+    if (!nodeSet.has(edge.from) || !nodeSet.has(edge.to)) continue
+    cleanEdges.push({ ...edge, weight })
+  }
+  return { nodeIds, nodeSet, cleanEdges }
+}
+
 export function runDijkstraTrace(nodes, edges, source = 'S', target = 'T') {
-  const nodeIds = nodes.map((n) => n.id)
+  const { nodeIds, nodeSet, cleanEdges } = sanitizeShortestPathGraph(nodes, edges)
   const dist = {}
   const prev = {}
   for (const id of nodeIds) {
@@ -851,7 +951,7 @@ export function runDijkstraTrace(nodes, edges, source = 'S', target = 'T') {
   const settled = new Set()
   const steps = []
   const missedUpdates = []
-  const hasNegativeEdge = edges.some((e) => Number(e.weight) < 0)
+  const hasNegativeEdge = cleanEdges.some((e) => e.weight < 0)
 
   const snapshot = (payload) => {
     steps.push({
@@ -894,10 +994,10 @@ export function runDijkstraTrace(nodes, edges, source = 'S', target = 'T') {
       note: `弹出并永久锁定节点 ${u}（当前最短估计 dist[${u}] = ${dist[u]}）。`,
     })
 
-    const outgoing = edges.filter((e) => e.from === u)
+    const outgoing = cleanEdges.filter((e) => e.from === u)
     for (const edge of outgoing) {
       const v = edge.to
-      const w = Number(edge.weight)
+      const w = edge.weight
       const cand = dist[u] + w
       if (settled.has(v)) {
         if (cand < dist[v]) {
@@ -945,7 +1045,9 @@ export function runDijkstraTrace(nodes, edges, source = 'S', target = 'T') {
     }
   }
 
-  const reachable = Number.isFinite(dist[target])
+  const hasTarget = nodeSet.has(target)
+  const targetDist = hasTarget ? dist[target] : Infinity
+  const reachable = hasTarget && Number.isFinite(dist[target])
   const path = reachable ? reconstructPath(prev, source, target, nodeIds.length + 2) : []
 
   snapshot({
@@ -955,7 +1057,7 @@ export function runDijkstraTrace(nodes, edges, source = 'S', target = 'T') {
     relaxed: false,
     skippedSettledNegative: false,
     note: reachable
-      ? `Dijkstra 结束：输出 ${source}→${target} 路径 ${path.join(' → ')}，总代价 ${dist[target]}。`
+      ? `Dijkstra 结束：输出 ${source}→${target} 路径 ${path.join(' → ')}，总代价 ${targetDist}。`
       : `Dijkstra 结束：从 ${source} 无法到达 ${target}（dist[${target}] = ∞）。`,
   })
 
@@ -964,7 +1066,7 @@ export function runDijkstraTrace(nodes, edges, source = 'S', target = 'T') {
     finalDist: dist,
     finalPrev: prev,
     path,
-    targetDist: dist[target],
+    targetDist,
     reachable,
     hasNegativeEdge,
     missedUpdates,
@@ -972,7 +1074,7 @@ export function runDijkstraTrace(nodes, edges, source = 'S', target = 'T') {
 }
 
 export function runBellmanFordCheck(nodes, edges, source = 'S', target = 'T') {
-  const nodeIds = nodes.map((n) => n.id)
+  const { nodeIds, nodeSet, cleanEdges } = sanitizeShortestPathGraph(nodes, edges)
   const dist = {}
   const prev = {}
   for (const id of nodeIds) {
@@ -982,8 +1084,8 @@ export function runBellmanFordCheck(nodes, edges, source = 'S', target = 'T') {
 
   for (let round = 1; round <= nodeIds.length - 1; round++) {
     let updated = false
-    for (const edge of edges) {
-      const w = Number(edge.weight)
+    for (const edge of cleanEdges) {
+      const w = edge.weight
       if (Number.isFinite(dist[edge.from]) && dist[edge.from] + w < dist[edge.to]) {
         dist[edge.to] = dist[edge.from] + w
         prev[edge.to] = edge.from
@@ -995,8 +1097,8 @@ export function runBellmanFordCheck(nodes, edges, source = 'S', target = 'T') {
 
   let hasNegativeCycle = false
   const cycleNodes = new Set()
-  for (const edge of edges) {
-    const w = Number(edge.weight)
+  for (const edge of cleanEdges) {
+    const w = edge.weight
     if (Number.isFinite(dist[edge.from]) && dist[edge.from] + w < dist[edge.to]) {
       hasNegativeCycle = true
       cycleNodes.add(edge.from)
@@ -1004,14 +1106,16 @@ export function runBellmanFordCheck(nodes, edges, source = 'S', target = 'T') {
     }
   }
 
-  const reachable = !hasNegativeCycle && Number.isFinite(dist[target])
+  const hasTarget = nodeSet.has(target)
+  const reachable = hasTarget && !hasNegativeCycle && Number.isFinite(dist[target])
   const path = reachable ? reconstructPath(prev, source, target, nodeIds.length + 2) : []
+  const targetDist = !hasTarget ? Infinity : hasNegativeCycle ? -Infinity : dist[target]
 
   return {
     dist,
     prev,
     path,
-    targetDist: hasNegativeCycle ? -Infinity : dist[target],
+    targetDist,
     reachable,
     hasNegativeCycle,
     cycleNodes: [...cycleNodes],

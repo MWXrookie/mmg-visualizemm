@@ -302,8 +302,11 @@ function factorial(n) {
 }
 
 export function computeMMcSteadyState(lambda, mu, c = 1) {
-  const servers = Math.max(1, Math.min(6, Math.round(c)))
-  if (!(lambda >= 0) || !(mu > 0)) {
+  const validLambda = Number.isFinite(lambda) && lambda >= 0
+  const validMu = Number.isFinite(mu) && mu > 0
+  const validServers = Number.isFinite(c) && Number.isInteger(c) && c >= 1
+  const servers = validServers ? Math.min(6, c) : null
+  if (!(validLambda && validMu && validServers)) {
     return {
       stable: false,
       diverged: true,
@@ -311,7 +314,7 @@ export function computeMMcSteadyState(lambda, mu, c = 1) {
       mu,
       c: servers,
       rho: Infinity,
-      reason: '到达率或服务率参数不合法（需满足 λ ≥ 0 且 μ > 0）。',
+      reason: '到达率、服务率或服务台数量不合法（需满足 λ ≥ 0、μ > 0 且 c 为正整数，且均为有限数值）。',
     }
   }
 
@@ -696,6 +699,27 @@ export function preparePcaData(datasetId, standardize = false) {
   }
 }
 
+function computeMean2D(points) {
+  const n = points.length
+  if (n === 0) return { meanX: 0, meanY: 0 }
+  const x0 = points[0].x
+  const y0 = points[0].y
+  let sumX = 0
+  let sumY = 0
+  let constX = true
+  let constY = true
+  for (const p of points) {
+    if (p.x !== x0) constX = false
+    if (p.y !== y0) constY = false
+    sumX += p.x
+    sumY += p.y
+  }
+  return {
+    meanX: constX ? x0 : sumX / n,
+    meanY: constY ? y0 : sumY / n,
+  }
+}
+
 export function computePca2D(points) {
   const n = points.length
   if (n < 2) {
@@ -712,13 +736,16 @@ export function computePca2D(points) {
     }
   }
 
+  const { meanX, meanY } = computeMean2D(points)
   let sxx = 0
   let syy = 0
   let sxy = 0
   for (const p of points) {
-    sxx += p.x * p.x
-    syy += p.y * p.y
-    sxy += p.x * p.y
+    const dx = p.x - meanX
+    const dy = p.y - meanY
+    sxx += dx * dx
+    syy += dy * dy
+    sxy += dx * dy
   }
   sxx /= n - 1
   syy /= n - 1
@@ -775,15 +802,18 @@ export function evaluateProjectionAngle(points, thetaDeg) {
   const uy = Math.sin(rad)
   const n = points.length
   const denom = Math.max(1, n - 1)
+  const { meanX, meanY } = computeMean2D(points)
 
   let sumProjSq = 0
   let sumReconSq = 0
   const projected = points.map((p) => {
-    const t = p.x * ux + p.y * uy
-    const rx = t * ux
-    const ry = t * uy
-    const ex = p.x - rx
-    const ey = p.y - ry
+    const dx = p.x - meanX
+    const dy = p.y - meanY
+    const t = dx * ux + dy * uy
+    const rx = meanX + t * ux
+    const ry = meanY + t * uy
+    const ex = dx - t * ux
+    const ey = dy - t * uy
     sumProjSq += t * t
     sumReconSq += ex * ex + ey * ey
     return {

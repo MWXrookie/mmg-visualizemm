@@ -180,7 +180,7 @@ function IntegerProgrammingLab({ onUseConclusion, reducedMotion }) {
   // SVG coordinates for 2D feasible region
   const W = 380
   const H = 320
-  const pad = { l: 42, r: 20, t: 18, b: 36 }
+  const pad = { l: 44, r: 20, t: 28, b: 38 }
   const xMax = state.xMax || 6
   const yMax = state.yMax || 6
   const sx = (x) => pad.l + (x / xMax) * (W - pad.l - pad.r)
@@ -443,7 +443,7 @@ function IntegerProgrammingLab({ onUseConclusion, reducedMotion }) {
             <line x1={pad.l} y1={H - pad.b} x2={W - pad.r} y2={H - pad.b} className="b4-axis" />
             <line x1={pad.l} y1={pad.t} x2={pad.l} y2={H - pad.b} className="b4-axis" />
             <text x={W - pad.r} y={H - 6} textAnchor="end" className="b4-axis-text">x₁</text>
-            <text x={pad.l - 26} y={pad.t + 8} className="b4-axis-text">x₂</text>
+            <text x={pad.l} y={14} textAnchor="start" className="b4-axis-text">x₂</text>
 
             {/* Root LP feasible polygon */}
             {result.rootLp.polygon.length >= 3 && (
@@ -757,8 +757,8 @@ function DifferentialEquationLab({ onUseConclusion, reducedMotion }) {
 
   // SVG plot dimensions
   const W = 420
-  const H = 290
-  const pad = { l: 48, r: 16, t: 16, b: 34 }
+  const H = 302
+  const pad = { l: 58, r: 16, t: 18, b: 44 }
   const yMinVal = Math.min(0, Math.floor(Math.min(comp.euler.minS, comp.euler.minI) / 100) * 100)
   const yMaxVal = Math.max(state.N, Math.ceil(Math.max(comp.euler.maxI, state.N) / 100) * 100)
   const tx = (t) => pad.l + (t / state.horizon) * (W - pad.l - pad.r)
@@ -977,6 +977,18 @@ function DifferentialEquationLab({ onUseConclusion, reducedMotion }) {
                 {val}
               </text>
             ))}
+            <text
+              x="15"
+              y={pad.t + (H - pad.t - pad.b) / 2}
+              textAnchor="middle"
+              transform={'rotate(-90 15 ' + (pad.t + (H - pad.t - pad.b) / 2) + ')'}
+              className="b4-axis-text"
+            >
+              人数
+            </text>
+            <text x={pad.l + (W - pad.l - pad.r) / 2} y={H - 8} textAnchor="middle" className="b4-axis-text">
+              时间 t（天）
+            </text>
 
             {/* Snapshot I(t) overlay */}
             {state.snapshot && (
@@ -1202,8 +1214,8 @@ function DiscreteEventsLab({ onUseConclusion, reducedMotion }) {
 
   // Timeline SVG
   const W = 420
-  const H = 260
-  const pad = { l: 42, r: 16, t: 16, b: 34 }
+  const H = 272
+  const pad = { l: 48, r: 16, t: 18, b: 44 }
   const maxQPlot = Math.max(5, ens.primary.maxQ1, ens.primary.maxQ2)
   const tx = (t) => pad.l + (t / state.horizon) * (W - pad.l - pad.r)
   const qy = (q) => H - pad.b - (q / maxQPlot) * (H - pad.t - pad.b)
@@ -1481,9 +1493,21 @@ function DiscreteEventsLab({ onUseConclusion, reducedMotion }) {
                 </g>
               )
             })}
-            {[0, Math.round(maxQPlot / 2), maxQPlot].map((q, i) => (
-              <text key={i} x={pad.l - 8} y={qy(q) + 4} textAnchor="end" className="b4-axis-text">{q}</text>
+            {Array.from(new Set([0, Math.round(maxQPlot / 2), Math.round(maxQPlot)])).map((q) => (
+              <text key={q} x={pad.l - 8} y={qy(q) + 4} textAnchor="end" className="b4-axis-text">{q}</text>
             ))}
+            <text
+              x="14"
+              y={pad.t + (H - pad.t - pad.b) / 2}
+              textAnchor="middle"
+              transform={'rotate(-90 14 ' + (pad.t + (H - pad.t - pad.b) / 2) + ')'}
+              className="b4-axis-text"
+            >
+              排队人数
+            </text>
+            <text x={pad.l + (W - pad.l - pad.r) / 2} y={H - 8} textAnchor="middle" className="b4-axis-text">
+              时间 t（小时）
+            </text>
             <path d={buildStepPath('q1')} fill="none" stroke="var(--u-teal)" strokeWidth="2" />
             <path d={buildStepPath('q2')} fill="none" stroke="var(--u-amber)" strokeWidth="2" />
           </svg>
@@ -1639,17 +1663,24 @@ function DecisionTreeLab({ onUseConclusion, reducedMotion }) {
 
   // 2D decision boundary SVG
   const W = 360
-  const H = 300
-  const pad = { l: 38, r: 16, t: 16, b: 32 }
+  const H = 312
+  const pad = { l: 46, r: 16, t: 18, b: 42 }
   const fx = (x) => pad.l + (x / 10) * (W - pad.l - pad.r)
   const fy = (y) => H - pad.b - (y / 10) * (H - pad.t - pad.b)
 
   // Complexity curve SVG
   const cW = 360
-  const cH = 210
-  const cPad = { l: 44, r: 18, t: 16, b: 30 }
+  const cH = 224
+  const cPad = { l: 46, r: 18, t: 18, b: 44 }
+  const minAcc = Math.min(...curveData.rows.flatMap((r) => [r.trainAcc, r.valAcc]))
+  const yMin = Math.min(0.4, Math.max(0, Math.floor(minAcc * 5) / 5))
+  const yTicks = []
+  for (let v = yMin; v <= 1.001; v += 0.2) {
+    yTicks.push(Number(v.toFixed(1)))
+  }
   const cx = (d) => cPad.l + ((d - 1) / 5) * (cW - cPad.l - cPad.r)
-  const cy = (acc) => cH - cPad.b - ((Math.max(0.4, Math.min(1, acc)) - 0.4) / 0.6) * (cH - cPad.t - cPad.b)
+  const cy = (acc) =>
+    cH - cPad.b - ((Math.max(yMin, Math.min(1, acc)) - yMin) / Math.max(0.2, 1 - yMin)) * (cH - cPad.t - cPad.b)
 
   return (
     <div className="b4-root">
@@ -1922,10 +1953,22 @@ function DecisionTreeLab({ onUseConclusion, reducedMotion }) {
                 <text x={pad.l - 8} y={fy(v) + 4} textAnchor="end" className="b4-axis-text">{v}</text>
               </g>
             ))}
+            <text
+              x="14"
+              y={pad.t + (H - pad.t - pad.b) / 2}
+              textAnchor="middle"
+              transform={'rotate(-90 14 ' + (pad.t + (H - pad.t - pad.b) / 2) + ')'}
+              className="b4-axis-text"
+            >
+              x₂
+            </text>
+            <text x={pad.l + (W - pad.l - pad.r) / 2} y={H - 8} textAnchor="middle" className="b4-axis-text">
+              x₁
+            </text>
           </svg>
           <div className="b4-legend">
-            <span><i className="b4-swatch" style={{ background: 'var(--u-teal)' }} />类别 1（实心训练 / 空心验证）</span>
-            <span><i className="b4-swatch" style={{ background: 'var(--u-amber)' }} />类别 0（实心训练 / 空心验证）</span>
+            <span><i className="b4-swatch" style={{ background: 'var(--u-teal)' }} />类别 1（实心训练点）</span>
+            <span><i className="b4-swatch" style={{ background: 'var(--u-amber)' }} />类别 0（实心训练点）</span>
             {state.showVal && (
               <span><i className="b4-swatch is-hollow" style={{ borderColor: 'var(--u-teal)' }} />空心验证点（类别 1）</span>
             )}
@@ -1946,17 +1989,20 @@ function DecisionTreeLab({ onUseConclusion, reducedMotion }) {
           <svg viewBox={'0 0 ' + cW + ' ' + cH} className="b4-svg" role="img" aria-label="决策树深度与准确率曲线">
             <line x1={cPad.l} y1={cH - cPad.b} x2={cW - cPad.r} y2={cH - cPad.b} className="b4-axis" />
             <line x1={cPad.l} y1={cPad.t} x2={cPad.l} y2={cH - cPad.b} className="b4-axis" />
-            {[0.4, 0.6, 0.8, 1.0].map((a) => (
+            {yTicks.map((a) => (
               <g key={a}>
                 <line x1={cPad.l} y1={cy(a)} x2={cW - cPad.r} y2={cy(a)} className="b4-grid-line" />
-                <text x={cPad.l - 8} y={cy(a) + (a === 0.4 ? 1 : 4)} textAnchor="end" className="b4-axis-text">{Math.round(a * 100)}%</text>
+                <text x={cPad.l - 8} y={cy(a) + (a === yMin ? 1 : 4)} textAnchor="end" className="b4-axis-text">{Math.round(a * 100)}%</text>
               </g>
             ))}
             {curveData.rows.map((r) => (
-              <text key={r.depth} x={r.depth === 1 ? cx(r.depth) + 1 : cx(r.depth)} y={cH - cPad.b + 18} textAnchor={r.depth === 1 ? 'start' : 'middle'} className="b4-axis-text">
+              <text key={r.depth} x={r.depth === 1 ? cx(r.depth) + 1 : cx(r.depth)} y={cH - cPad.b + 16} textAnchor={r.depth === 1 ? 'start' : 'middle'} className="b4-axis-text">
                 d={r.depth}
               </text>
             ))}
+            <text x={cPad.l + (cW - cPad.l - cPad.r) / 2} y={cH - 8} textAnchor="middle" className="b4-axis-text">
+              最大深度 d
+            </text>
             <line
               x1={cx(effectiveDepth)}
               y1={cPad.t}
@@ -1996,8 +2042,8 @@ function DecisionTreeLab({ onUseConclusion, reducedMotion }) {
                 <tr>
                   <th>深度</th>
                   <th>叶节点</th>
-                  <th>训练准确率</th>
-                  <th>验证准确率</th>
+                  <th>训练</th>
+                  <th>验证</th>
                   <th>泛化差</th>
                 </tr>
               </thead>
@@ -2140,9 +2186,19 @@ export function Batch4UniversityLabView({ cardId, onReturnToCard, onUseConclusio
             {motion.reducedMotion ? '静态对照模式：开' : '静态对照模式：关'}
           </button>
           {onReturnToCard && (
-            <button type="button" className="b4-return-card-btn" onClick={onReturnToCard}>
-              ← 返回知识卡片查看公式
-            </button>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+              <button type="button" className="b4-return-card-btn" onClick={() => onReturnToCard('#rich-formula')}>
+                ← 返回知识卡片查看公式
+              </button>
+              <button
+                type="button"
+                className="b4-tool-btn"
+                style={{ minHeight: 32, fontSize: '12.5px', padding: '5px 11px' }}
+                onClick={() => onReturnToCard('#rich-boundaries')}
+              >
+                查阅选型边界
+              </button>
+            </div>
           )}
         </div>
       </header>

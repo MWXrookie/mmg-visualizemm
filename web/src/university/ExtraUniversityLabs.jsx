@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   BAYES_PRESETS,
   computeBayesSequence,
@@ -706,12 +706,16 @@ function BayesianLab({ onUseConclusion }) {
               const cy = yAt(pt.posterior)
               const isActive = pt.step === clampedStep
               const labelY = cy < 42 ? cy + 18 : cy - 10
+              const isFirst = pt.step === 0
+              const isLast = pt.step === evidence.timeline.length - 1
+              const labelX = isFirst ? cx + 8 : (isLast ? cx - 6 : cx)
+              const anchor = isFirst ? 'start' : (isLast ? 'end' : 'middle')
               return (
                 <g key={pt.step}>
                   {isActive && <circle cx={cx} cy={cy} r={9} className="xl-node-halo" />}
                   <circle cx={cx} cy={cy} r={isActive ? 5.8 : 4.2} className={pt.event === '-' ? 'xl-node-amber' : 'xl-node-teal'} />
-                  {(isActive || pt.step === 0 || pt.step === evidence.timeline.length - 1 || evidence.timeline.length <= 4) && (
-                    <text x={cx} y={labelY} textAnchor="middle" className="xl-value-label">
+                  {(isActive || isFirst || isLast || evidence.timeline.length <= 4) && (
+                    <text x={labelX} y={labelY} textAnchor={anchor} className="xl-value-label">
                       {fmtPct(pt.posterior, 1)}
                     </text>
                   )}
@@ -721,14 +725,24 @@ function BayesianLab({ onUseConclusion }) {
                 </g>
               )
             })}
-            {events.join('').startsWith('++') && (
-              <g>
-                <circle cx={xAt(2)} cy={yAt(seq.afterPosThenNeg)} r={4.2} className="xl-node-amber" />
-                <text x={xAt(2) + 8} y={yAt(seq.afterPosThenNeg) + 4} textAnchor="start" className="xl-value-label amber">
-                  1阳后1阴：{fmtPct(seq.afterPosThenNeg, 1)}
-                </text>
-              </g>
-            )}
+            {events.join('').startsWith('++') && (() => {
+              const negCy = yAt(seq.afterPosThenNeg)
+              const pt2 = evidence.timeline[2]
+              const pt2Cy = pt2 ? yAt(pt2.posterior) : -999
+              const pt2LabelY = pt2Cy < 42 ? pt2Cy + 18 : pt2Cy - 10
+              let negLabelY = negCy + 4
+              if (Math.abs(negLabelY - pt2LabelY) < 18) {
+                negLabelY = pt2LabelY + 18 <= H - pad.b - 6 ? pt2LabelY + 18 : Math.max(pad.t + 14, pt2LabelY - 18)
+              }
+              return (
+                <g>
+                  <circle cx={xAt(2)} cy={negCy} r={4.2} className="xl-node-amber" />
+                  <text x={xAt(2) + 8} y={negLabelY} textAnchor="start" className="xl-value-label amber">
+                    1阳后1阴：{fmtPct(seq.afterPosThenNeg, 1)}
+                  </text>
+                </g>
+              )
+            })()}
           </svg>
 
           <p className="xl-step-callout">
@@ -954,6 +968,7 @@ const REG_DEFAULT = () => ({
 })
 
 function RegularizationLab({ onUseConclusion }) {
+  const regGeoClipId = useId()
   const [state, setState, reset, undo, canUndo] = usePersistedLabState('ridge', REG_DEFAULT)
   const {
     lambda,
@@ -1017,11 +1032,17 @@ function RegularizationLab({ onUseConclusion }) {
   const pxPerUnitY = (geoH - 54) / (yMax - yMin)
   const l2Rx = cur.l2Norm * pxPerUnitX
   const l2Ry = cur.l2Norm * pxPerUnitY
+  const isInGeoBox = (pt) => pt[0] >= xMin && pt[0] <= xMax && pt[1] >= yMin && pt[1] <= yMax
+  const geoOutTags = [
+    { key: 'OLS', pt: cur.ols },
+    { key: 'L2', pt: cur.l2 },
+    { key: 'L1', pt: cur.l1 },
+  ].filter((item) => !isInGeoBox(item.pt))
 
   // 2) 系数收缩路径图
   const pW = 380
-  const pH = 290
-  const pPad = { l: 44, r: 18, t: 22, b: 34 }
+  const pH = 296
+  const pPad = { l: 48, r: 18, t: 28, b: 38 }
   const pMaxY = Math.max(3.6, Math.ceil(Math.abs(cur.ols[0]) + 0.4))
   const pMinY = Math.min(-1.5, Math.floor(cur.ols[1] - 0.3))
   const pxAt = (lam) => pPad.l + (lam / 10) * (pW - pPad.l - pPad.r)
@@ -1033,15 +1054,24 @@ function RegularizationLab({ onUseConclusion }) {
 
   // 3) 训练 vs 验证 MSE U 形曲线
   const mW = 760
-  const mH = 190
-  const mPad = { l: 52, r: 22, t: 18, b: 32 }
-  const maxMse = useMemo(() => {
+  const mH = 206
+  const mPad = { l: 58, r: 24, t: 28, b: 42 }
+  const { rawMaxMse, maxMse, peakPt } = useMemo(() => {
     let m = 1.2
+    let bestPt = pathData.points[0] || null
+    let bestVal = 0
     for (const pt of pathData.points) {
-      m = Math.max(m, pt.mseL2.train, pt.mseL2.val, pt.mseL1.val)
+      const localMax = Math.max(pt.mseL2.train, pt.mseL2.val, pt.mseL1.val)
+      if (localMax > bestVal) {
+        bestVal = localMax
+        bestPt = pt
+      }
+      m = Math.max(m, localMax)
     }
-    return Math.min(12, Math.ceil(m * 10) / 10)
+    const raw = Math.ceil(m * 10) / 10
+    return { rawMaxMse: raw, maxMse: Math.min(12, raw), peakPt: bestPt }
   }, [pathData.points])
+  const mseTruncated = rawMaxMse > 12
   const mxAt = (lam) => mPad.l + (lam / 10) * (mW - mPad.l - mPad.r)
   const myAt = (val) => mPad.t + (1 - Math.min(val, maxMse) / maxMse) * (mH - mPad.t - mPad.b)
   const buildMsePath = (getter) =>
@@ -1229,28 +1259,36 @@ function RegularizationLab({ onUseConclusion }) {
           </div>
           <svg viewBox={'0 0 ' + geoW + ' ' + geoH} className="xl-svg" role="img" aria-label="二维参数空间等高线与约束几何图">
             <defs>
-              <clipPath id="reg-geo-clip">
+              <clipPath id={regGeoClipId}>
                 <rect x={38} y={20} width={geoW - 56} height={geoH - 54} />
               </clipPath>
             </defs>
             <line x1={38} y1={gy(0)} x2={geoW - 18} y2={gy(0)} className="xl-axis-line" />
             <line x1={gx(0)} y1={20} x2={gx(0)} y2={geoH - 34} className="xl-axis-line" />
-            <g clipPath="url(#reg-geo-clip)">
+            <g clipPath={'url(#' + regGeoClipId + ')'}>
               {contourEllipses.map((d, idx) => (
                 <path key={idx} d={d} className="xl-contour" />
               ))}
               {cur.l2Norm > 0.01 && (
-                <ellipse cx={gx(0)} cy={gy(0)} rx={l2Rx} ry={l2Ry} className="xl-region-l2" />
+                <ellipse cx={gx(0)} cy={gy(0)} rx={l2Rx} ry={l2Ry} className={'xl-region-l2' + (Math.abs(lambda) < 1e-9 ? ' is-unconstrained' : '')} />
               )}
-              {l1DiamondPath && <path d={l1DiamondPath} className="xl-region-l1" />}
+              {l1DiamondPath && <path d={l1DiamondPath} className={'xl-region-l1' + (Math.abs(lambda) < 1e-9 ? ' is-unconstrained' : '')} />}
               <circle cx={gx(REG_TRUE_BETA[0])} cy={gy(REG_TRUE_BETA[1])} r={4.5} className="xl-node-true" />
-              <circle cx={gx(cur.ols[0])} cy={gy(cur.ols[1])} r={5} className="xl-node-ols" />
-              <circle cx={gx(cur.l2[0])} cy={gy(cur.l2[1])} r={5.5} className="xl-node-teal" />
-              <circle cx={gx(cur.l1[0])} cy={gy(cur.l1[1])} r={5.5} className="xl-node-amber" />
-              <text x={gx(cur.ols[0]) + 7} y={gy(cur.ols[1]) - 6} className="xl-tag-text">OLS</text>
-              <text x={gx(cur.l2[0]) - 18} y={gy(cur.l2[1]) - 8} className="xl-tag-text teal">L2</text>
-              <text x={gx(cur.l1[0]) + 8} y={gy(cur.l1[1]) + 14} className="xl-tag-text amber">L1</text>
+              {isInGeoBox(cur.ols) && <circle cx={gx(cur.ols[0])} cy={gy(cur.ols[1])} r={5} className="xl-node-ols" />}
+              {isInGeoBox(cur.l2) && <circle cx={gx(cur.l2[0])} cy={gy(cur.l2[1])} r={5.5} className="xl-node-teal" />}
+              {isInGeoBox(cur.l1) && <circle cx={gx(cur.l1[0])} cy={gy(cur.l1[1])} r={5.5} className="xl-node-amber" />}
+              {isInGeoBox(cur.ols) && <text x={gx(cur.ols[0]) + 7} y={gy(cur.ols[1]) - 6} className="xl-tag-text">OLS</text>}
+              {isInGeoBox(cur.l2) && <text x={gx(cur.l2[0]) - 18} y={gy(cur.l2[1]) - 8} className="xl-tag-text teal">L2</text>}
+              {isInGeoBox(cur.l1) && <text x={gx(cur.l1[0]) + 8} y={gy(cur.l1[1]) + 14} className="xl-tag-text amber">L1</text>}
             </g>
+            {geoOutTags.length > 0 && (
+              <g aria-label="超出绘图区解提示">
+                <rect x={geoW - 196} y={geoH - 58} width={174} height={20} rx={4} fill="var(--xl-surface, #fff)" fillOpacity={0.92} stroke="var(--xl-amber, #b45309)" strokeWidth={1} />
+                <text x={geoW - 109} y={geoH - 44} textAnchor="middle" className="xl-axis-text" fill="var(--xl-amber, #b45309)">
+                  {'↘ 越界：' + geoOutTags.map((t) => t.key).join('/') + ' (' + geoOutTags[0].pt[0].toFixed(1) + ', ' + geoOutTags[0].pt[1].toFixed(1) + ')'}
+                </text>
+              </g>
+            )}
             <text x={geoW - 18} y={gy(0) - 6} textAnchor="end" className="xl-axis-text">β₁</text>
             <text x={gx(0) + 6} y={32} textAnchor="start" className="xl-axis-text">β₂</text>
           </svg>
@@ -1268,6 +1306,7 @@ function RegularizationLab({ onUseConclusion }) {
             <span>λ ∈ [0, 10]</span>
           </div>
           <svg viewBox={'0 0 ' + pW + ' ' + pH} className="xl-svg" role="img" aria-label="系数随惩罚强度 lambda 变化的收缩路径">
+            <text x={pPad.l - 8} y={14} textAnchor="end" className="xl-axis-text">βᵢ</text>
             <line x1={pPad.l} y1={pyAt(0)} x2={pW - pPad.r} y2={pyAt(0)} className="xl-axis-line" />
             {[0, 2, 4, 6, 8, 10].map((t) => (
               <g key={t}>
@@ -1276,7 +1315,10 @@ function RegularizationLab({ onUseConclusion }) {
               </g>
             ))}
             <text x={pPad.l - 8} y={pyAt(0) + 4} textAnchor="end" className="xl-axis-text">0</text>
-            <text x={pPad.l - 8} y={pPad.t + 8} textAnchor="end" className="xl-axis-text">{pMaxY.toFixed(0)}</text>
+            <text x={pPad.l - 8} y={pyAt(pMaxY) + 4} textAnchor="end" className="xl-axis-text">{pMaxY.toFixed(0)}</text>
+            {pyAt(pMinY) - pyAt(0) > 14 && (
+              <text x={pPad.l - 8} y={pyAt(pMinY) + 4} textAnchor="end" className="xl-axis-text">{pMinY.toFixed(0)}</text>
+            )}
             <path d={buildPath((pt) => pt.l2[0])} className="xl-curve-teal" />
             <path d={buildPath((pt) => pt.l2[1])} className="xl-curve-slate" />
             <path d={buildPath((pt) => pt.l1[0])} className="xl-curve-amber dashed" />
@@ -1301,6 +1343,12 @@ function RegularizationLab({ onUseConclusion }) {
           <span>L2 最优验证 λ* ≈ {pathData.bestL2.lambda.toFixed(1)} · L1 最优 λ* ≈ {pathData.bestL1.lambda.toFixed(1)}</span>
         </div>
         <svg viewBox={'0 0 ' + mW + ' ' + mH} className="xl-svg wide" role="img" aria-label="训练误差与验证误差随惩罚强度变化曲线">
+          <text x={mPad.l - 8} y={14} textAnchor="end" className="xl-axis-text">MSE</text>
+          {mseTruncated && (
+            <text x={mW - mPad.r} y={14} textAnchor="end" className="xl-tag-text">
+              纵轴截断于 12.0（真实峰值 {rawMaxMse.toFixed(1)}）
+            </text>
+          )}
           {[0, 0.5, 1].map((frac) => {
             const val = maxMse * frac
             return (
@@ -1311,14 +1359,35 @@ function RegularizationLab({ onUseConclusion }) {
             )
           })}
           {[0, 2, 4, 6, 8, 10].map((t) => (
-            <text key={t} x={mxAt(t)} y={mH - 10} textAnchor="middle" className="xl-axis-text">λ = {t}</text>
+            <text key={t} x={mxAt(t)} y={mH - 22} textAnchor="middle" className="xl-axis-text">λ = {t}</text>
           ))}
+          <text x={(mPad.l + mW - mPad.r) / 2} y={mH - 6} textAnchor="middle" className="xl-axis-text">惩罚强度 λ</text>
           <path d={buildMsePath((pt) => pt.mseL2.train)} className="xl-curve-slate dashed" />
           <path d={buildMsePath((pt) => pt.mseL2.val)} className="xl-curve-teal" />
           <path d={buildMsePath((pt) => pt.mseL1.val)} className="xl-curve-amber" />
           <line x1={mxAt(lambda)} y1={mPad.t} x2={mxAt(lambda)} y2={mH - mPad.b} className="xl-cursor-line" />
           <circle cx={mxAt(lambda)} cy={myAt(cur.mseL2.val)} r={4.5} className="xl-node-teal" />
           <circle cx={mxAt(lambda)} cy={myAt(cur.mseL1.val)} r={4.5} className="xl-node-amber" />
+          {mseTruncated && peakPt && (
+            <g>
+              <text
+                x={mxAt(peakPt.lambda)}
+                y={mPad.t + 2}
+                textAnchor={peakPt.lambda <= 0.5 ? 'start' : peakPt.lambda >= 9.5 ? 'end' : 'middle'}
+                className="xl-tag-text"
+              >
+                ▲
+              </text>
+              <text
+                x={peakPt.lambda <= 0.5 ? mxAt(peakPt.lambda) + 12 : peakPt.lambda >= 9.5 ? mxAt(peakPt.lambda) - 12 : mxAt(peakPt.lambda) + 10}
+                y={14}
+                textAnchor={peakPt.lambda >= 9.5 ? 'end' : 'start'}
+                className="xl-tag-text"
+              >
+                {peakPt.lambda === 0 ? '↑ OLS ' + cur.mseOls.val.toFixed(1) : '↑ ' + rawMaxMse.toFixed(1)}
+              </text>
+            </g>
+          )}
         </svg>
         <div className="xl-legend-inline">
           <span><i className="xl-swatch is-tp" />L2 验证 MSE</span>
@@ -1484,6 +1553,7 @@ const MARKOV_DEFAULT = () => ({
 })
 
 function MarkovChainLab({ onUseConclusion }) {
+  const arrowId = useId()
   const [state, setState, reset, undo, canUndo] = usePersistedLabState('markov-chain', MARKOV_DEFAULT)
   const {
     presetId,
@@ -1893,7 +1963,7 @@ function MarkovChainLab({ onUseConclusion }) {
           </div>
           <svg viewBox="0 0 390 272" className="xl-svg" role="img" aria-label="三状态马尔可夫链有向转移图">
             <defs>
-              <marker id="xl-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <marker id={arrowId} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
                 <path d="M0 1 L10 5 L0 9 z" className="xl-arrow-fill" />
               </marker>
             </defs>
@@ -1909,7 +1979,7 @@ function MarkovChainLab({ onUseConclusion }) {
                       d={d}
                       className="xl-edge-path"
                       style={{ strokeWidth: (1.1 + prob * 4.2).toFixed(1), opacity: (0.35 + prob * 0.65).toFixed(2) }}
-                      markerEnd="url(#xl-arrow)"
+                      markerEnd={'url(#' + arrowId + ')'}
                     />
                     <text x={lx} y={ly} textAnchor="middle" className="xl-edge-label">
                       {Math.round(prob * 100)}%

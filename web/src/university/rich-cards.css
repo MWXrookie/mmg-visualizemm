@@ -750,6 +750,11 @@
   transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 
+.u-rich-equation .katex-html .vlist-r,
+.u-rich-equation .katex-html .vlist,
+.u-rich-equation .katex-html .pstrut { pointer-events: none; }
+.u-rich-equation .u-f-sym { position: relative; z-index: 2; pointer-events: auto; }
+
 .u-rich-equation .u-f-sym:hover,
 .u-rich-equation .u-f-sym.is-linked {
   background: color-mix(in srgb, var(--u-teal) 24%, transparent);

@@ -168,12 +168,12 @@ function MonteCarloLab({ onUseConclusion, reducedMotion }) {
     }))
   }
 
-  const svgW = 360
-  const svgH = 210
-  const padL = 42
+  const svgW = 376
+  const svgH = 228
+  const padL = 52
   const padR = 14
-  const padT = 16
-  const padB = 28
+  const padT = 18
+  const padB = 42
   const plotW = svgW - padL - padR
   const plotH = svgH - padT - padB
   const trueVal = ensemble.trueValue
@@ -203,14 +203,16 @@ function MonteCarloLab({ onUseConclusion, reducedMotion }) {
       .join(' ')
   }
 
+  const scatterOx = 36
+  const scatterOy = 16
   const boundarySvgPath = useMemo(() => {
     if (state.scenarioId === 'quarter-circle') {
       const r = state.param
       const pts = []
       for (let i = 0; i <= 48; i++) {
         const th = (i / 48) * (Math.PI / 2)
-        const px = 20 + r * Math.cos(th) * 200
-        const py = 220 - r * Math.sin(th) * 200
+        const px = scatterOx + r * Math.cos(th) * 200
+        const py = scatterOy + 200 - r * Math.sin(th) * 200
         pts.push((i === 0 ? 'M ' : 'L ') + px.toFixed(1) + ' ' + py.toFixed(1))
       }
       return pts.join(' ')
@@ -223,7 +225,7 @@ function MonteCarloLab({ onUseConclusion, reducedMotion }) {
         const rad = a * 0.42 * (1 + 0.28 * Math.cos(3 * th) - 0.14 * Math.sin(2 * th))
         const x = 0.48 + rad * Math.cos(th)
         const y = 0.5 + rad * Math.sin(th)
-        pts.push((i === 0 ? 'M ' : 'L ') + (20 + x * 200).toFixed(1) + ' ' + (220 - y * 200).toFixed(1))
+        pts.push((i === 0 ? 'M ' : 'L ') + (scatterOx + x * 200).toFixed(1) + ' ' + (scatterOy + 200 - y * 200).toFixed(1))
       }
       return pts.join(' ') + ' Z'
     }
@@ -233,13 +235,13 @@ function MonteCarloLab({ onUseConclusion, reducedMotion }) {
     const p2y = (120 - 40) / 80
     return (
       'M ' +
-      (20 + p1x * 200).toFixed(1) +
+      (scatterOx + p1x * 200).toFixed(1) +
       ' ' +
-      (220 - p1y * 200).toFixed(1) +
+      (scatterOy + 200 - p1y * 200).toFixed(1) +
       ' L ' +
-      (20 + p2x * 200).toFixed(1) +
+      (scatterOx + p2x * 200).toFixed(1) +
       ' ' +
-      (220 - p2y * 200).toFixed(1)
+      (scatterOy + 200 - p2y * 200).toFixed(1)
     )
   }, [state.scenarioId, state.param])
 
@@ -450,23 +452,32 @@ function MonteCarloLab({ onUseConclusion, reducedMotion }) {
               命中 {visibleHits} / {effectiveVisibleN}（{fmtPct(visibleEst, 2)}）
             </span>
           </div>
-          <svg className="b3-svg" viewBox="0 0 240 240" role="img" aria-label="蒙特卡洛二维抽样画布">
-            <rect x="20" y="20" width="200" height="200" fill="none" className="b3-axis-line" />
+          <svg className="b3-svg" viewBox="0 0 256 244" role="img" aria-label="蒙特卡洛二维抽样画布">
+            <rect x={scatterOx} y={scatterOy} width="200" height="200" fill="none" className="b3-axis-line" />
             <path d={boundarySvgPath} fill="none" stroke="var(--u-teal)" strokeWidth="1.8" strokeDasharray="5 3" />
             {visiblePoints.map((pt) => {
               const isNew = pt.index > prevVisibleN && !reducedMotion
               return (
                 <circle
                   key={pt.index}
-                  cx={(20 + pt.x * 200).toFixed(1)}
-                  cy={(220 - pt.y * 200).toFixed(1)}
+                  cx={(scatterOx + pt.x * 200).toFixed(1)}
+                  cy={(scatterOy + 200 - pt.y * 200).toFixed(1)}
                   r={isNew ? 2.8 : 1.9}
                   fill={pt.inside ? 'var(--u-teal)' : 'var(--b3-slate)'}
                   fillOpacity={isNew ? 0.95 : pt.inside ? 0.72 : 0.38}
                 />
               )
             })}
-            <text x="120" y="236" textAnchor="middle" className="b3-axis-text">
+            <text
+              x="14"
+              y={scatterOy + 100}
+              textAnchor="middle"
+              transform={'rotate(-90 14 ' + (scatterOy + 100) + ')'}
+              className="b3-axis-text"
+            >
+              {state.scenarioId === 'engineering-risk' ? '结构荷载 S（归一化）' : '坐标 y ∈ [0, 1]'}
+            </text>
+            <text x={scatterOx + 100} y="234" textAnchor="middle" className="b3-axis-text">
               {state.scenarioId === 'engineering-risk' ? '结构抗力 R（归一化）' : '坐标 x ∈ [0, 1]'}
             </text>
           </svg>
@@ -529,14 +540,36 @@ function MonteCarloLab({ onUseConclusion, reducedMotion }) {
               strokeWidth="2.2"
               className="b3-smooth-line"
             />
+            <text
+              x="14"
+              y={padT + plotH / 2}
+              textAnchor="middle"
+              transform={'rotate(-90 14 ' + (padT + plotH / 2) + ')'}
+              className="b3-axis-text"
+            >
+              估计值
+            </text>
+            {Math.abs(mapY(trueVal) - mapY(yMax)) > 14 && (
+              <text x={padL - 5} y={mapY(yMax) + 3} textAnchor="end" className="b3-axis-text">
+                {yMax.toFixed(2)}
+              </text>
+            )}
             <text x={padL - 5} y={mapY(trueVal) + 3} textAnchor="end" className="b3-axis-text">
               {trueVal.toFixed(2)}
             </text>
-            <text x={padL + plotW} y={svgH - 6} textAnchor="end" className="b3-axis-text">
+            {Math.abs(mapY(yMin) - mapY(trueVal)) > 14 && (
+              <text x={padL - 5} y={mapY(yMin) + 3} textAnchor="end" className="b3-axis-text">
+                {yMin.toFixed(2)}
+              </text>
+            )}
+            <text x={padL + plotW} y={padT + plotH + 15} textAnchor="end" className="b3-axis-text">
               N = {state.n}
             </text>
-            <text x={padL} y={svgH - 6} textAnchor="start" className="b3-axis-text">
+            <text x={padL} y={padT + plotH + 15} textAnchor="start" className="b3-axis-text">
               N = 10
+            </text>
+            <text x={padL + plotW / 2} y={svgH - 8} textAnchor="middle" className="b3-axis-text">
+              抽样次数 N
             </text>
           </svg>
           <div className="b3-legend">
@@ -689,12 +722,12 @@ function QueuingTheoryLab({ onUseConclusion, reducedMotion }) {
     }))
   }
 
-  const svgW = 360
-  const svgH = 210
-  const padL = 38
+  const svgW = 376
+  const svgH = 228
+  const padL = 52
   const padR = 14
-  const padT = 16
-  const padB = 28
+  const padT = 18
+  const padB = 42
   const plotW = svgW - padL - padR
   const plotH = svgH - padT - padB
   const maxQ = Math.max(
@@ -1000,14 +1033,29 @@ function QueuingTheoryLab({ onUseConclusion, reducedMotion }) {
             )}
             <path d={primaryPath} fill="none" stroke="var(--b3-rose)" strokeWidth="1.8" />
             <circle cx={mapX(curEvent.t)} cy={mapY(curEvent.queueLen)} r="4" fill="var(--b3-rose)" />
+            <text
+              x="14"
+              y={padT + plotH / 2}
+              textAnchor="middle"
+              transform={'rotate(-90 14 ' + (padT + plotH / 2) + ')'}
+              className="b3-axis-text"
+            >
+              排队人数
+            </text>
             <text x={padL - 5} y={padT + 4} textAnchor="end" className="b3-axis-text">
               {Math.round(maxQ)}人
             </text>
-            <text x={padL - 5} y={padT + plotH} textAnchor="end" className="b3-axis-text">
+            <text x={padL - 5} y={padT + plotH + 3} textAnchor="end" className="b3-axis-text">
               0
             </text>
-            <text x={padL + plotW} y={svgH - 6} textAnchor="end" className="b3-axis-text">
+            <text x={padL} y={padT + plotH + 15} textAnchor="start" className="b3-axis-text">
+              t = 0
+            </text>
+            <text x={padL + plotW} y={padT + plotH + 15} textAnchor="end" className="b3-axis-text">
               t = {state.horizon}h
+            </text>
+            <text x={padL + plotW / 2} y={svgH - 8} textAnchor="middle" className="b3-axis-text">
+              运行时间 t（小时）
             </text>
           </svg>
           <div className="b3-legend">
@@ -1210,26 +1258,26 @@ function PcaLab({ onUseConclusion, reducedMotion }) {
     }))
   }
 
-  const scatterSize = 250
+  const scatterSize = 260
   const center = scatterSize / 2
   const maxAbs = Math.max(
     1e-6,
     ...prepared.points.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y))),
   )
-  const scale = 96 / maxAbs
+  const scale = 92 / maxAbs
   const toSx = (x) => center + x * scale
   const toSy = (y) => center - y * scale
-  const axisLen = 108
+  const axisLen = 102
   const rad = (state.thetaDeg * Math.PI) / 180
   const ux = Math.cos(rad)
   const uy = Math.sin(rad)
 
-  const cW = 360
-  const cH = 200
-  const pL = 40
+  const cW = 376
+  const cH = 224
+  const pL = 54
   const pR = 14
-  const pT = 16
-  const pB = 28
+  const pT = 18
+  const pB = 42
   const cw = cW - pL - pR
   const ch = cH - pT - pB
   const cMapX = (deg) => pL + (deg / 180) * cw
@@ -1441,8 +1489,8 @@ function PcaLab({ onUseConclusion, reducedMotion }) {
             role="img"
             aria-label="PCA 二维散点与正交投影图"
           >
-            <line x1="16" y1={center} x2={scatterSize - 16} y2={center} className="b3-grid-line" />
-            <line x1={center} y1="16" x2={center} y2={scatterSize - 16} className="b3-grid-line" />
+            <line x1="24" y1={center} x2={scatterSize - 24} y2={center} className="b3-grid-line" />
+            <line x1={center} y1="24" x2={center} y2={scatterSize - 24} className="b3-grid-line" />
             <line
               x1={center - pca.v1[0] * axisLen}
               y1={center + pca.v1[1] * axisLen}
@@ -1483,11 +1531,27 @@ function PcaLab({ onUseConclusion, reducedMotion }) {
                 />
               </g>
             ))}
-            <text x={scatterSize - 18} y={center - 5} textAnchor="end" className="b3-axis-text">
-              {state.standardize ? 'z₁' : prepared.dataset.xLabel}
+            <text
+              x={center}
+              y={scatterSize - 6}
+              textAnchor="middle"
+              className="b3-axis-text"
+              paintOrder="stroke"
+              stroke="var(--b3-surface)"
+              strokeWidth="3"
+            >
+              {state.standardize ? 'z₁' : prepared.dataset.xLabel} →
             </text>
-            <text x={center + 6} y="24" textAnchor="start" className="b3-axis-text">
-              {state.standardize ? 'z₂' : prepared.dataset.yLabel}
+            <text
+              x={center}
+              y="14"
+              textAnchor="middle"
+              className="b3-axis-text"
+              paintOrder="stroke"
+              stroke="var(--b3-surface)"
+              strokeWidth="3"
+            >
+              ↑ {state.standardize ? 'z₂' : prepared.dataset.yLabel}
             </text>
           </svg>
           <div className="b3-legend">
@@ -1533,23 +1597,35 @@ function PcaLab({ onUseConclusion, reducedMotion }) {
             <path d={errCurvePath} fill="none" stroke="var(--b3-rose)" strokeWidth="1.8" strokeDasharray="5 3" />
             <circle cx={cMapX(state.thetaDeg)} cy={cMapY(proj.explainedRatio)} r="4.5" fill="var(--u-teal)" />
             <circle cx={cMapX(state.thetaDeg)} cy={cMapY(1 - proj.explainedRatio)} r="4" fill="var(--b3-rose)" />
+            <text
+              x="14"
+              y={pT + ch / 2}
+              textAnchor="middle"
+              transform={'rotate(-90 14 ' + (pT + ch / 2) + ')'}
+              className="b3-axis-text"
+            >
+              方差占比
+            </text>
             <text x={pL - 5} y={pT + 4} textAnchor="end" className="b3-axis-text">
               100%
             </text>
             <text x={pL - 5} y={cMapY(0.5) + 3} textAnchor="end" className="b3-axis-text">
               50%
             </text>
-            <text x={pL - 5} y={pT + ch} textAnchor="end" className="b3-axis-text">
+            <text x={pL - 5} y={pT + ch + 3} textAnchor="end" className="b3-axis-text">
               0%
             </text>
-            <text x={pL} y={cH - 6} textAnchor="start" className="b3-axis-text">
+            <text x={pL} y={pT + ch + 15} textAnchor="start" className="b3-axis-text">
               0°
             </text>
-            <text x={cMapX(90)} y={cH - 6} textAnchor="middle" className="b3-axis-text">
+            <text x={cMapX(90)} y={pT + ch + 15} textAnchor="middle" className="b3-axis-text">
               90°
             </text>
-            <text x={pL + cw} y={cH - 6} textAnchor="end" className="b3-axis-text">
+            <text x={pL + cw} y={pT + ch + 15} textAnchor="end" className="b3-axis-text">
               180°
+            </text>
+            <text x={pL + cw / 2} y={cH - 8} textAnchor="middle" className="b3-axis-text">
+              投影方向角 θ
             </text>
           </svg>
           <div className="b3-legend">
@@ -1681,9 +1757,19 @@ export function Batch3UniversityLabView({ cardId, onReturnToCard, onUseConclusio
             {motion.reducedMotion ? '静态对照模式：开' : '静态对照模式：关'}
           </button>
           {onReturnToCard && (
-            <button type="button" className="b3-return-card-btn" onClick={onReturnToCard}>
-              ← 返回知识卡片查看公式
-            </button>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center' }}>
+              <button type="button" className="b3-return-card-btn" onClick={() => onReturnToCard('#rich-formula')}>
+                ← 返回知识卡片查看公式
+              </button>
+              <button
+                type="button"
+                className="b3-tool-btn"
+                style={{ minHeight: 32, fontSize: '12.5px', padding: '5px 11px' }}
+                onClick={() => onReturnToCard('#rich-boundaries')}
+              >
+                查阅选型边界
+              </button>
+            </div>
           )}
         </div>
       </header>

@@ -446,6 +446,14 @@
   stroke-width: 1.6;
 }
 
+/* λ ≈ 0 时无约束惩罚，仅保留虚线边界，避免重叠色块遮住等高线 */
+.xl-region-l2.is-unconstrained,
+.xl-region-l1.is-unconstrained {
+  fill: none;
+  stroke-dasharray: 5 4;
+  stroke-width: 1.2;
+}
+
 .xl-tag-text {
   fill: var(--xl-rose);
   font-size: 11px;

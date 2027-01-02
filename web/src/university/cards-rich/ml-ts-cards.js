@@ -423,7 +423,7 @@ export const RICH_CARDS_ML_TS = {
       "source": "二战雷达信号检测理论与 James P. Egan (1975), Signal Detection Theory and ROC Analysis；C. J. van Rijsbergen (1979), Information Retrieval (2nd ed., Butterworths)"
     },
     "formula": {
-      "expr": "\\begin{aligned} \\mathrm{Precision} &= \\frac{\\mathrm{TP}}{\\mathrm{TP}+\\mathrm{FP}}, \\qquad \\mathrm{Recall} = \\frac{\\mathrm{TP}}{\\mathrm{TP}+\\mathrm{FN}} \\\\[4pt] F_1 &= \\frac{2\\,\\mathrm{Precision}\\cdot\\mathrm{Recall}}{\\mathrm{Precision}+\\mathrm{Recall}} \\end{aligned}",
+      "expr": "\\begin{aligned} \\mathrm{Precision} &= \\frac{\\mathrm{TP}}{\\mathrm{TP}+\\mathrm{FP}}, \\qquad \\mathrm{Recall} = \\frac{\\mathrm{TP}}{\\mathrm{TP}+\\mathrm{FN}} \\\\[4pt] F_1 &= \\frac{2\\,\\mathrm{Precision}\\cdot\\mathrm{Recall}}{\\mathrm{Precision}+\\mathrm{Recall}} \\\\[4pt] &= \\frac{2\\,\\mathrm{TP}}{2\\,\\mathrm{TP}+\\mathrm{FP}+\\mathrm{FN}} \\end{aligned}",
       "symbols": [
         {
           "sym": "TP, FP, FN, TN",
@@ -441,7 +441,7 @@ export const RICH_CARDS_ML_TS = {
           "scale": "无量纲 [0, 1]；极不平衡时 PR-AUC 对误报更敏感"
         }
       ],
-      "conditions": "成立前提：指标基于固定阈值下的混淆矩阵，分母 TP+FP、TP+FN 须大于 0（若 TP+FP = 0 则 Precision 与 F1 严格未定义）；比较模型须统一业务代价口径。"
+      "conditions": "成立前提：指标基于固定阈值下的混淆矩阵。Precision 要求分母 TP+FP > 0，Recall 要求分母 TP+FN > 0；计数式 F_1 = 2TP/(2TP+FP+FN) 仅在 TP=FP=FN=0 时分母为零（例如 TP=FP=0, FN=5 时 Precision 未定义，调和式因 Precision 未定义不可直接代入，但计数式给出 F_1 = 0；若采用 scikit-learn zero_division=0 等库约定须另行注明）；比较模型须统一业务代价口径。"
     },
     "boundaries": {
       "useWhen": [
@@ -467,7 +467,7 @@ export const RICH_CARDS_ML_TS = {
     },
     "coreCase": {
       "title": "“99% 准确率”的零作用故障检测器",
-      "setup": "（教学示例）1000 件产品含 10 件缺陷品（1%）。全判“合格”的模型四格为 TP = 0, FP = 0, FN = 10, TN = 990，准确率 99%，召回率 0%；此时 TP + FP = 0，精确率未定义（2·TP/(2·TP+FP+FN) 口径下 F_1 = 0，严格按 Precision/Recall 公式则为 0/0 未定义）。",
+      "setup": "（教学示例）1000 件产品含 10 件缺陷品（1%）。全判“合格”的模型四格为 TP = 0, FP = 0, FN = 10, TN = 990，准确率 99%，召回率 0%；此时 TP + FP = 0，Precision 未定义，调和式因 Precision 未定义不可直接代入（若用库约定如 scikit-learn zero_division=0 须另行注明），而计数式给出 F_1 = 2·0/(2·0+0+10) = 0/10 = 0。",
       "takeaway": "指标先服从代价：漏放损失大则保召回率，误报代价高则严控精确率。",
       "caseKind": "teaching-example"
     },
@@ -584,7 +584,7 @@ export const RICH_CARDS_ML_TS = {
           "scale": "ε 与缩放后距离同量纲，可借 k-距离排序图拐点初选；MinPts 常取 ≥ 维度 + 1"
         }
       ],
-      "conditions": "成立前提：K-means 依赖欧氏距离与球形簇假设，聚类前必须对异量纲特征做标准化并多次随机初始化；DBSCAN 要求不同簇具有相近密度，ε 与 MinPts 需配合 k-距离拐点图选定。"
+      "conditions": "成立前提：经典 K-means 以欧氏距离度量样本差异，特征量纲不同时必须先标准化，并建议多次随机初始化以降低陷入局部最优的风险；簇近似球形是其聚类效果较好的有利条件，并非算法成立的必要条件。DBSCAN 基于密度划分样本，不同簇密度相近时效果更好（有利条件），密度差异很大时单一阈值可能失效；ε 与 MinPts 需配合 k-距离拐点图选定。"
     },
     "boundaries": {
       "useWhen": [
@@ -717,7 +717,7 @@ export const RICH_CARDS_ML_TS = {
       "source": "Warren M. Persons (1919), Review of Economic Statistics；Robert B. Cleveland, William S. Cleveland, Jean E. McRae & Irma Terpenning (1990), \"STL: A Seasonal-Trend Decomposition Procedure Based on Loess\", Journal of Official Statistics, Vol. 6, No. 1, pp. 3–73"
     },
     "formula": {
-      "expr": "y_t = T_t + S_t + R_t \\quad (\\text{additive}), \\qquad y_t = T_t \\cdot S_t \\cdot R_t \\iff \\ln y_t = \\ln T_t + \\ln S_t + \\ln R_t",
+      "expr": "\\begin{aligned} y_t &= T_t + S_t + R_t \\quad (\\text{additive}) \\\\ y_t &= T_t \\cdot S_t \\cdot R_t \\iff \\ln y_t = \\ln T_t + \\ln S_t + \\ln R_t \\end{aligned}",
       "symbols": [
         {
           "sym": "T_t",
@@ -859,7 +859,7 @@ export const RICH_CARDS_ML_TS = {
       "source": "G. Udny Yule (1927), \"On a Method of Investigating Periodicities in Disturbed Series, with Special Reference to Wolfer's Sunspot Numbers\", Phil. Trans. R. Soc. A；George E. P. Box & Gwilym M. Jenkins (1970), Time Series Analysis: Forecasting and Control (Holden-Day)"
     },
     "formula": {
-      "expr": "\\phi(B)(1 - B)^d y_t = c + \\theta(B)\\varepsilon_t, \\qquad \\phi(B) = 1 - \\sum_{i=1}^{p}\\phi_i B^i, \\qquad \\theta(B) = 1 + \\sum_{j=1}^{q}\\theta_j B^j",
+      "expr": "\\begin{aligned} \\phi(B)(1 - B)^d y_t &= c + \\theta(B)\\varepsilon_t \\\\ \\phi(B) = 1 - \\sum_{i=1}^{p}\\phi_i B^i, &\\quad \\theta(B) = 1 + \\sum_{j=1}^{q}\\theta_j B^j \\end{aligned}",
       "symbols": [
         {
           "sym": "d",

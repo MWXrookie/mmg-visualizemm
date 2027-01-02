@@ -4,9 +4,11 @@
  */
 
 function clamp(value, min, max) {
+  const lo = Math.min(min, max)
+  const hi = Math.max(min, max)
   const n = Number(value)
-  if (!Number.isFinite(n)) return min
-  return Math.min(max, Math.max(min, n))
+  if (Number.isNaN(n)) return lo
+  return Math.min(hi, Math.max(lo, n))
 }
 
 /**
@@ -70,18 +72,15 @@ export const BAYES_PRESETS = [
   },
 ]
 
-export function computeBayesUpdate(prior, tpr, fpr) {
-  const p0 = clamp(prior, 0.0001, 0.9999)
-  const sens = clamp(tpr, 0.01, 0.9999)
-  const falsePos = clamp(fpr, 0.0001, 0.99)
-  const pPos = p0 * sens + (1 - p0) * falsePos
-  const pNeg = p0 * (1 - sens) + (1 - p0) * (1 - falsePos)
-  const posteriorPos = pPos > 0 ? (p0 * sens) / pPos : 0
-  const posteriorNeg = pNeg > 0 ? (p0 * (1 - sens)) / pNeg : 0
+function bayesStepUnclamped(p, sens, falsePos) {
+  const pPos = p * sens + (1 - p) * falsePos
+  const pNeg = p * (1 - sens) + (1 - p) * (1 - falsePos)
+  const posteriorPos = pPos > 0 ? (p * sens) / pPos : 0
+  const posteriorNeg = pNeg > 0 ? (p * (1 - sens)) / pNeg : 0
   const lrPos = sens / falsePos
   const lrNeg = (1 - sens) / (1 - falsePos)
   return {
-    prior: p0,
+    prior: p,
     tpr: sens,
     fpr: falsePos,
     pPos,
@@ -93,8 +92,15 @@ export function computeBayesUpdate(prior, tpr, fpr) {
   }
 }
 
+export function computeBayesUpdate(prior, tpr, fpr) {
+  const p0 = clamp(prior, 0.0001, 0.9999)
+  const sens = clamp(tpr, 0.01, 0.9999)
+  const falsePos = clamp(fpr, 0.0001, 0.99)
+  return bayesStepUnclamped(p0, sens, falsePos)
+}
+
 export function computeBayesSequence(prior, tpr, fpr, maxPositive = 3) {
-  const stepsCount = Math.max(1, Math.min(6, Math.round(maxPositive)))
+  const stepsCount = Math.max(1, Math.min(6, Math.round(Number(maxPositive) || 3)))
   const p0 = clamp(prior, 0.0001, 0.9999)
   const sens = clamp(tpr, 0.01, 0.9999)
   const falsePos = clamp(fpr, 0.0001, 0.99)
@@ -102,7 +108,7 @@ export function computeBayesSequence(prior, tpr, fpr, maxPositive = 3) {
   const positiveChain = [{ step: 0, label: '先验 p₀', posterior: p0 }]
   let current = p0
   for (let k = 1; k <= stepsCount; k++) {
-    const upd = computeBayesUpdate(current, sens, falsePos)
+    const upd = bayesStepUnclamped(current, sens, falsePos)
     current = upd.posteriorPos
     positiveChain.push({
       step: k,
@@ -113,7 +119,7 @@ export function computeBayesSequence(prior, tpr, fpr, maxPositive = 3) {
 
   // 对照分支：第 1 次阳性后，第 2 次独立复检为阴性
   const afterOnePos = positiveChain[1].posterior
-  const afterPosThenNeg = computeBayesUpdate(afterOnePos, sens, falsePos).posteriorNeg
+  const afterPosThenNeg = bayesStepUnclamped(afterOnePos, sens, falsePos).posteriorNeg
 
   return {
     positiveChain,
@@ -147,7 +153,7 @@ export function computeBayesEvidenceTimeline(prior, tpr, fpr, events = ['+', '+'
   let current = p0
   for (let i = 0; i < list.length; i++) {
     const ev = list[i] === '-' ? '-' : '+'
-    const upd = computeBayesUpdate(current, sens, falsePos)
+    const upd = bayesStepUnclamped(current, sens, falsePos)
     const next = ev === '+' ? upd.posteriorPos : upd.posteriorNeg
     timeline.push({
       step: i + 1,
@@ -521,9 +527,18 @@ export const MARKOV_PRESETS = [
 ]
 
 export function normalizeRow(row) {
-  const safe = [0, 1, 2].map((i) => Math.max(0, Number(row?.[i]) || 0))
+  const safe = [0, 1, 2].map((i) => {
+    const v = Number(row?.[i])
+    return Number.isFinite(v) && v > 0 ? v : 0
+  })
   const sum = safe[0] + safe[1] + safe[2]
   if (sum <= 1e-12) return [1, 0, 0]
+  if (!Number.isFinite(sum)) {
+    const maxVal = Math.max(safe[0], safe[1], safe[2])
+    const scaled = [safe[0] / maxVal, safe[1] / maxVal, safe[2] / maxVal]
+    const s = scaled[0] + scaled[1] + scaled[2]
+    return [scaled[0] / s, scaled[1] / s, scaled[2] / s]
+  }
   return [safe[0] / sum, safe[1] / sum, safe[2] / sum]
 }
 
@@ -634,25 +649,32 @@ export function simulateMarkovTrajectories(pi0, matrix, steps = 25, numTrajector
 }
 
 export function computeSteadyState(matrix, maxIter = 400, tol = 1e-6) {
+  const rawIter = Number(maxIter)
+  const iters = Number.isFinite(rawIter) ? Math.max(1, Math.floor(rawIter) || 400) : 400
+  const rawTol = Number(tol)
+  const eps = Number.isFinite(rawTol) && rawTol > 0 ? rawTol : 1e-6
   const P = normalizeMatrix(matrix)
   const absorbingStates = []
   for (let i = 0; i < 3; i++) {
     if (P[i][i] >= 0.999999) absorbingStates.push(i)
   }
 
+  const l1 = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])
+
   const runFrom = (start) => {
     let cur = normalizeRow(start)
     let convergedAt = null
-    for (let t = 1; t <= maxIter; t++) {
+    for (let t = 1; t <= iters; t++) {
       const next = stepDistribution(cur, P)
-      const diff = Math.abs(next[0] - cur[0]) + Math.abs(next[1] - cur[1]) + Math.abs(next[2] - cur[2])
+      const diff = l1(next, cur)
       cur = next
-      if (diff < tol && convergedAt === null) {
+      if (diff < eps && convergedAt === null) {
         convergedAt = t
         break
       }
     }
-    return { pi: cur, convergedAt }
+    const residual = l1(stepDistribution(cur, P), cur)
+    return { pi: cur, convergedAt, residual }
   }
 
   const from0 = runFrom([1, 0, 0])
@@ -660,17 +682,24 @@ export function computeSteadyState(matrix, maxIter = 400, tol = 1e-6) {
   const from2 = runFrom([0, 0, 1])
 
   const maxGap = Math.max(
-    Math.abs(from0.pi[0] - from2.pi[0]) + Math.abs(from0.pi[1] - from2.pi[1]) + Math.abs(from0.pi[2] - from2.pi[2]),
-    Math.abs(from0.pi[0] - from1.pi[0]) + Math.abs(from0.pi[1] - from1.pi[1]) + Math.abs(from0.pi[2] - from1.pi[2]),
+    l1(from0.pi, from2.pi),
+    l1(from0.pi, from1.pi),
+    l1(from1.pi, from2.pi),
   )
 
-  const converged = from0.convergedAt !== null && from2.convergedAt !== null
+  const converged =
+    from0.convergedAt !== null &&
+    from1.convergedAt !== null &&
+    from2.convergedAt !== null &&
+    from0.residual < eps &&
+    from1.residual < eps &&
+    from2.residual < eps
   const isInitialIndependent = converged && maxGap < 1e-3
 
   return {
     steadyState: from0.pi,
     converged,
-    stepsToConverge: from0.convergedAt ?? maxIter,
+    stepsToConverge: from0.convergedAt ?? iters,
     isInitialIndependent,
     absorbingStates,
   }

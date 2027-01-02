@@ -379,13 +379,13 @@ button.b4-return-card-btn:hover {
 .b4-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
 .b4-table th,
 .b4-table td {
-  padding: 7px 9px;
+  padding: 6px 6px;
   text-align: right;
   border-bottom: 1px solid var(--u-rule);
   white-space: nowrap;

@@ -109,10 +109,10 @@ export const RICH_CARDS_OPT_SIM = {
         {
           "sym": "w_j, C_i",
           "meaning": "指标权重与相对贴近度",
-          "scale": "w_j ≥ 0、sum(w_j) = 1；C_i ∈ [0,1]，越大越优"
+          "scale": "w_j ≥ 0、sum(w_j) = 1；C_i 要求分母 D_i⁺ + D_i⁻ > 0，此时 C_i ∈ [0,1]，越大越优"
         }
       ],
-      "conditions": "成立前提：指标须先同向化（极小型如成本用 max−x 或 1/x 正向化、区间型按理想区间转换）并规范化，w_j ≥ 0 且 sum(w_j) = 1；默认理想解取自当前集合极值，仅作集合内相对排序，跨批次须改用外生固定标杆以防逆序。"
+      "conditions": "成立前提：指标须先同向化（极小型如成本用 max−x 或 1/x 正向化、区间型按理想区间转换）并规范化，w_j ≥ 0 且 sum(w_j) = 1，并要求 D_i⁺ + D_i⁻ > 0（若所有方案完全相同，分母为 0，C_i 未定义）；默认理想解取自当前集合极值，仅作集合内相对排序，跨批次须改用外生固定标杆以防逆序。"
     },
     "boundaries": {
       "useWhen": [
@@ -383,7 +383,7 @@ export const RICH_CARDS_OPT_SIM = {
     "coreCase": {
       "title": "同一约束下，凸目标“一锤定音”与非凸目标“多起点落入不同谷底”",
       "setup": "（教学数值模拟）在总预算 x_1 + x_2 ≤ 10、x_1, x_2 ≥ 0 下分配两项投放预算。若总损耗为凸函数 f(x) = (x_1 − 4)^2 + 2(x_2 − 3)^2（Hessian 为对角阵 diag(2, 4)，特征值恒正），从任意初值出发，内点法都收敛到唯一全局最优 (4, 3) 且预算约束未紧绷（λ = 0）；若因阶梯折扣出现非凸项 −3 cos(2x_1) + 5，从 (1, 1) 与 (7, 1) 出发的局部梯度法会分别落入 (3.27, 3)（目标值约 2.63）与 (5.93, 3)（目标值约 6.44）两个不同局部谷底。",
-      "takeaway": "动手调求解器前先花两分钟判别凸性：确认为凸问题，即可安心追求全局唯一解；若为非凸问题，必须采用多初值重启、变量缩放与约束残差核验，并如实报告为“当前最优可行解”。",
+      "takeaway": "动手调求解器前先花两分钟判别凸性：确认为凸问题，即可安心追求全局最优解（若目标函数进一步严格凸，则全局最优解唯一）；若为非凸问题，必须采用多初值重启、变量缩放与约束残差核验，并如实报告为“当前最优可行解”。",
       "caseKind": "teaching-simulation"
     },
     "pitfalls": [
@@ -410,7 +410,7 @@ export const RICH_CARDS_OPT_SIM = {
       "source": "E. W. Dijkstra (1959), Numerische Mathematik; L. R. Ford & D. R. Fulkerson (1956), Canadian Journal of Mathematics."
     },
     "formula": {
-      "expr": "\\text{最短路: } d(v) = \\min_{(u,v)\\in E}\\{d(u)+c_{uv}\\};\\quad \\text{流守恒: } \\sum_{v} f_{uv} - \\sum_{v} f_{vu} = b_u,\\; 0 \\le f_{uv} \\le u_{uv}",
+      "expr": "\\begin{aligned} \\text{最短路：} &\\; d(v) = \\min_{(u,v)\\in E}\\{d(u)+c_{uv}\\} \\\\ \\text{流守恒：} &\\; \\sum_{v} f_{uv} - \\sum_{v} f_{vu} = b_u,\\quad 0 \\le f_{uv} \\le u_{uv} \\end{aligned}",
       "symbols": [
         {
           "sym": "c_{uv}",
@@ -693,7 +693,7 @@ export const RICH_CARDS_OPT_SIM = {
       "defaultCollapsed": true,
       "outcomeKind": "failure",
       "prompt": "（选做·可跳过）用显式欧拉法数值求解校园 SIR 模型（γ = 0.2 天^−1, β = 0.48 天^−1）时，为了省算力把时间步长设成 Δt = 5 天，模拟曲线会出现什么异常？",
-      "reasoning": "显式欧拉法步长 Δt = 5 天时 γ·Δt = 1，处于稳定边界，会把感染峰值严重高估至约 2,889 人并推迟到第 40 天（RK4 准确值为第 25.8 天约 2,190 人）；若步长进一步加大或初始感染人数更高，还会出现剧烈振荡甚至负人数。应缩小步长（如 Δt ≤ 0.1 天）或改用 RK4 并做步长减半复核。"
+      "reasoning": "显式欧拉法步长 Δt = 5 天时 γ·Δt = 1，处于稳定边界，会把感染峰值严重高估至约 2,888 人并推迟到第 40 天（RK4 准确值为第 25.8 天约 2,190 人）；若步长进一步加大或初始感染人数更高，还会出现剧烈振荡甚至负人数。应缩小步长（如 Δt ≤ 0.1 天）或改用 RK4 并做步长减半复核。"
     }
   },
   "markov-chain": {
@@ -706,7 +706,7 @@ export const RICH_CARDS_OPT_SIM = {
       "source": "Andrey A. Markov (1906), Izvestiya Fiziko-Matematicheskogo Obshchestva pri Kazanskom Universitete; Markov (1913), \"An Example of Statistical Investigation of the Text Eugene Onegin Concerning the Connection of Samples in Chains\", Bulletin of the Imperial Academy of Sciences of St. Petersburg."
     },
     "formula": {
-      "expr": "\\mathbb{P}(X_{t+1} = j \\mid X_t = i, X_{t-1}, \\dots, X_0) = P_{ij},\\quad \\sum_{j=1}^K P_{ij} = 1,\\quad \\pi^{(t)} = \\pi^{(0)} P^t,\\quad \\pi^* P = \\pi^*",
+      "expr": "\\begin{aligned} \\mathbb{P}(X_{t+1} = j \\mid X_t = i, X_{t-1}, \\dots, X_0) &= P_{ij}, \\qquad \\sum_{j=1}^K P_{ij} = 1 \\\\ \\pi^{(t)} = \\pi^{(0)} P^t, &\\qquad \\pi^* P = \\pi^* \\end{aligned}",
       "symbols": [
         {
           "sym": "P = (P_{ij})_{K\\times K}",
@@ -864,7 +864,7 @@ export const RICH_CARDS_OPT_SIM = {
       "source": "A. K. Erlang (1909), Nyt Tidsskrift for Matematik; J. D. C. Little (1961), Operations Research."
     },
     "formula": {
-      "expr": "L = \\lambda W,\\quad L_q = \\lambda W_q,\\quad W = W_q + \\frac{1}{\\mu};\\qquad \\text{M/M/1 稳态}(\\rho=\\tfrac{\\lambda}{\\mu}<1):\\; W_q = \\frac{\\rho}{\\mu(1 - \\rho)}",
+      "expr": "\\begin{aligned} &L = \\lambda W,\\quad L_q = \\lambda W_q,\\quad W = W_q + \\frac{1}{\\mu} \\\\ &\\text{M/M/1 稳态}(\\rho=\\tfrac{\\lambda}{\\mu}<1):\\; W_q = \\frac{\\rho}{\\mu(1 - \\rho)} \\end{aligned}",
       "symbols": [
         {
           "sym": "\\lambda, \\mu",
