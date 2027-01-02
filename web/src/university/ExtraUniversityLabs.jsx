@@ -9,6 +9,7 @@ import {
   REG_TRUE_BETA,
   computeRegularizationPoint,
   computeRegularizationPath,
+  computeRidgeMseAxisBounds,
   computeContourEllipse,
   MARKOV_STATES,
   MARKOV_INIT_DISTRIBUTIONS,
@@ -706,12 +707,16 @@ function BayesianLab({ onUseConclusion }) {
               const cy = yAt(pt.posterior)
               const isActive = pt.step === clampedStep
               const labelY = cy < 42 ? cy + 18 : cy - 10
+              const isFirst = pt.step === 0
+              const isLast = pt.step === evidence.timeline.length - 1
+              const labelX = isFirst ? cx + 8 : (isLast ? cx - 6 : cx)
+              const anchor = isFirst ? 'start' : (isLast ? 'end' : 'middle')
               return (
                 <g key={pt.step}>
                   {isActive && <circle cx={cx} cy={cy} r={9} className="xl-node-halo" />}
                   <circle cx={cx} cy={cy} r={isActive ? 5.8 : 4.2} className={pt.event === '-' ? 'xl-node-amber' : 'xl-node-teal'} />
-                  {(isActive || pt.step === 0 || pt.step === evidence.timeline.length - 1 || evidence.timeline.length <= 4) && (
-                    <text x={cx} y={labelY} textAnchor="middle" className="xl-value-label">
+                  {(isActive || isFirst || isLast || evidence.timeline.length <= 4) && (
+                    <text x={labelX} y={labelY} textAnchor={anchor} className="xl-value-label">
                       {fmtPct(pt.posterior, 1)}
                     </text>
                   )}
@@ -721,14 +726,24 @@ function BayesianLab({ onUseConclusion }) {
                 </g>
               )
             })}
-            {events.join('').startsWith('++') && (
-              <g>
-                <circle cx={xAt(2)} cy={yAt(seq.afterPosThenNeg)} r={4.2} className="xl-node-amber" />
-                <text x={xAt(2) + 8} y={yAt(seq.afterPosThenNeg) + 4} textAnchor="start" className="xl-value-label amber">
-                  1阳后1阴：{fmtPct(seq.afterPosThenNeg, 1)}
-                </text>
-              </g>
-            )}
+            {events.join('').startsWith('++') && (() => {
+              const negCy = yAt(seq.afterPosThenNeg)
+              const pt2 = evidence.timeline[2]
+              const pt2Cy = pt2 ? yAt(pt2.posterior) : -999
+              const pt2LabelY = pt2Cy < 42 ? pt2Cy + 18 : pt2Cy - 10
+              let negLabelY = negCy + 4
+              if (Math.abs(negLabelY - pt2LabelY) < 18) {
+                negLabelY = pt2LabelY + 18 <= H - pad.b - 6 ? pt2LabelY + 18 : Math.max(pad.t + 14, pt2LabelY - 18)
+              }
+              return (
+                <g>
+                  <circle cx={xAt(2)} cy={negCy} r={4.2} className="xl-node-amber" />
+                  <text x={xAt(2) + 8} y={negLabelY} textAnchor="start" className="xl-value-label amber">
+                    1阳后1阴：{fmtPct(seq.afterPosThenNeg, 1)}
+                  </text>
+                </g>
+              )
+            })()}
           </svg>
 
           <p className="xl-step-callout">
@@ -1035,13 +1050,8 @@ function RegularizationLab({ onUseConclusion }) {
   const mW = 760
   const mH = 190
   const mPad = { l: 52, r: 22, t: 18, b: 32 }
-  const maxMse = useMemo(() => {
-    let m = 1.2
-    for (const pt of pathData.points) {
-      m = Math.max(m, pt.mseL2.train, pt.mseL2.val, pt.mseL1.val)
-    }
-    return Math.min(12, Math.ceil(m * 10) / 10)
-  }, [pathData.points])
+  const mseBounds = useMemo(() => computeRidgeMseAxisBounds(pathData.points, 12), [pathData.points])
+  const maxMse = mseBounds.displayMax
   const mxAt = (lam) => mPad.l + (lam / 10) * (mW - mPad.l - mPad.r)
   const myAt = (val) => mPad.t + (1 - Math.min(val, maxMse) / maxMse) * (mH - mPad.t - mPad.b)
   const buildMsePath = (getter) =>
@@ -1244,12 +1254,30 @@ function RegularizationLab({ onUseConclusion }) {
               )}
               {l1DiamondPath && <path d={l1DiamondPath} className="xl-region-l1" />}
               <circle cx={gx(REG_TRUE_BETA[0])} cy={gy(REG_TRUE_BETA[1])} r={4.5} className="xl-node-true" />
-              <circle cx={gx(cur.ols[0])} cy={gy(cur.ols[1])} r={5} className="xl-node-ols" />
-              <circle cx={gx(cur.l2[0])} cy={gy(cur.l2[1])} r={5.5} className="xl-node-teal" />
-              <circle cx={gx(cur.l1[0])} cy={gy(cur.l1[1])} r={5.5} className="xl-node-amber" />
-              <text x={gx(cur.ols[0]) + 7} y={gy(cur.ols[1]) - 6} className="xl-tag-text">OLS</text>
-              <text x={gx(cur.l2[0]) - 18} y={gy(cur.l2[1]) - 8} className="xl-tag-text teal">L2</text>
-              <text x={gx(cur.l1[0]) + 8} y={gy(cur.l1[1]) + 14} className="xl-tag-text amber">L1</text>
+              {(() => {
+                const rawOlsX = gx(cur.ols[0])
+                const rawOlsY = gy(cur.ols[1])
+                const olsOut = rawOlsX < 42 || rawOlsX > geoW - 22 || rawOlsY < 24 || rawOlsY > geoH - 38
+                const olsX = Math.max(44, Math.min(geoW - 26, rawOlsX))
+                const olsY = Math.max(28, Math.min(geoH - 42, rawOlsY))
+                const olsTx = olsX > geoW - 64 ? olsX - 8 : olsX + 7
+                const olsAnchor = olsX > geoW - 64 ? 'end' : 'start'
+                const olsTy = Math.max(32, Math.min(geoH - 40, olsY - 6))
+                const l2Tx = Math.max(44, Math.min(geoW - 40, gx(cur.l2[0]) - 18))
+                const l2Ty = Math.max(32, Math.min(geoH - 40, gy(cur.l2[1]) - 8))
+                const l1Tx = Math.max(44, Math.min(geoW - 40, gx(cur.l1[0]) + 8))
+                const l1Ty = Math.max(32, Math.min(geoH - 40, gy(cur.l1[1]) + 14))
+                return (
+                  <>
+                    <circle cx={olsX} cy={olsY} r={5} className="xl-node-ols" />
+                    <circle cx={gx(cur.l2[0])} cy={gy(cur.l2[1])} r={5.5} className="xl-node-teal" />
+                    <circle cx={gx(cur.l1[0])} cy={gy(cur.l1[1])} r={5.5} className="xl-node-amber" />
+                    <text x={olsTx} y={olsTy} textAnchor={olsAnchor} className="xl-tag-text">{olsOut ? 'OLS↗' : 'OLS'}</text>
+                    <text x={l2Tx} y={l2Ty} className="xl-tag-text teal">L2</text>
+                    <text x={l1Tx} y={l1Ty} className="xl-tag-text amber">L1</text>
+                  </>
+                )
+              })()}
             </g>
             <text x={geoW - 18} y={gy(0) - 6} textAnchor="end" className="xl-axis-text">β₁</text>
             <text x={gx(0) + 6} y={32} textAnchor="start" className="xl-axis-text">β₂</text>
@@ -1295,18 +1323,36 @@ function RegularizationLab({ onUseConclusion }) {
         </section>
       </div>
 
-      <section className="xl-chart-card" aria-label="训练误差与验证误差 U 形权衡曲线">
+      <section
+        className="xl-chart-card"
+        aria-label="训练误差与验证误差 U 形权衡曲线"
+        data-mse-truncated={mseBounds.truncated ? 'true' : 'false'}
+        data-raw-max-mse={mseBounds.rawMax.toFixed(2)}
+      >
         <div className="xl-chart-head">
           <h4>偏差-方差权衡：训练 MSE vs 验证 MSE（U 形曲线）</h4>
-          <span>L2 最优验证 λ* ≈ {pathData.bestL2.lambda.toFixed(1)} · L1 最优 λ* ≈ {pathData.bestL1.lambda.toFixed(1)}</span>
+          <span>
+            L2 最优验证 λ* ≈ {pathData.bestL2.lambda.toFixed(1)} · L1 最优 λ* ≈ {pathData.bestL1.lambda.toFixed(1)}
+            {mseBounds.truncated ? ' · 峰值截断：实际最大 MSE = ' + mseBounds.rawMax.toFixed(2) + '（纵轴上限 ' + maxMse.toFixed(1) + '）' : ''}
+          </span>
         </div>
         <svg viewBox={'0 0 ' + mW + ' ' + mH} className="xl-svg wide" role="img" aria-label="训练误差与验证误差随惩罚强度变化曲线">
           {[0, 0.5, 1].map((frac) => {
             const val = maxMse * frac
+            const isCapLine = frac === 1 && mseBounds.truncated
             return (
               <g key={frac}>
-                <line x1={mPad.l} y1={myAt(val)} x2={mW - mPad.r} y2={myAt(val)} className="xl-grid-line" />
-                <text x={mPad.l - 8} y={myAt(val) + 4} textAnchor="end" className="xl-axis-text">{val.toFixed(1)}</text>
+                <line
+                  x1={mPad.l}
+                  y1={myAt(val)}
+                  x2={mW - mPad.r}
+                  y2={myAt(val)}
+                  className={isCapLine ? 'xl-grid-line is-cap' : 'xl-grid-line'}
+                  strokeDasharray={isCapLine ? '5 4' : undefined}
+                />
+                <text x={mPad.l - 8} y={myAt(val) + 4} textAnchor="end" className="xl-axis-text">
+                  {isCapLine ? '≥' + val.toFixed(1) : val.toFixed(1)}
+                </text>
               </g>
             )
           })}

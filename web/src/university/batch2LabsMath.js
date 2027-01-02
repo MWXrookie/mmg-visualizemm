@@ -133,23 +133,26 @@ export const KMEANS_DATASETS = {
 }
 
 export function standardizePoints(points) {
-  if (!Array.isArray(points) || points.length === 0) {
+  const valid = (Array.isArray(points) ? points : []).filter(
+    (p) => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y)),
+  )
+  if (!valid.length) {
     return { points: [], meanX: 0, meanY: 0, stdX: 1, stdY: 1 }
   }
-  const n = points.length
-  const meanX = points.reduce((s, p) => s + p.x, 0) / n
-  const meanY = points.reduce((s, p) => s + p.y, 0) / n
-  const varX = points.reduce((s, p) => s + (p.x - meanX) ** 2, 0) / n
-  const varY = points.reduce((s, p) => s + (p.y - meanY) ** 2, 0) / n
+  const n = valid.length
+  const meanX = valid.reduce((s, p) => s + Number(p.x), 0) / n
+  const meanY = valid.reduce((s, p) => s + Number(p.y), 0) / n
+  const varX = valid.reduce((s, p) => s + (Number(p.x) - meanX) ** 2, 0) / n
+  const varY = valid.reduce((s, p) => s + (Number(p.y) - meanY) ** 2, 0) / n
   const stdX = Math.sqrt(varX) > 1e-9 ? Math.sqrt(varX) : 1
   const stdY = Math.sqrt(varY) > 1e-9 ? Math.sqrt(varY) : 1
   return {
-    points: points.map((p) => ({
+    points: valid.map((p) => ({
       ...p,
-      rawX: p.x,
-      rawY: p.y,
-      x: (p.x - meanX) / stdX,
-      y: (p.y - meanY) / stdY,
+      rawX: Number(p.x),
+      rawY: Number(p.y),
+      x: (Number(p.x) - meanX) / stdX,
+      y: (Number(p.y) - meanY) / stdY,
     })),
     meanX,
     meanY,
@@ -247,7 +250,14 @@ export function runKMeansTrace({
   maxIter = 20,
 } = {}) {
   const warnings = []
-  if (!Array.isArray(points) || points.length === 0) {
+  const finitePoints = (Array.isArray(points) ? points : []).filter(
+    (p) => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y)),
+  ).map((p) => ({ ...p, x: Number(p.x), y: Number(p.y) }))
+  if (Array.isArray(points) && finitePoints.length < points.length) {
+    warnings.push(`已忽略 ${points.length - finitePoints.length} 个含 NaN/Infinity 的非法样本点。`)
+  }
+  points = finitePoints
+  if (points.length === 0) {
     return {
       valid: false,
       warnings: ['样本点为空，无法执行 K-Means 聚类。'],
@@ -571,9 +581,11 @@ export function solveKnapsackDP(items = [], rawCapacity = 0) {
     capacity = 24
   }
 
-  const cleanItems = (Array.isArray(items) ? items : []).map((it, idx) => {
-    const weight = Math.max(1, Math.floor(Number(it.weight) || 1))
-    const value = Math.max(0, Number(it.value) || 0)
+  const cleanItems = (Array.isArray(items) ? items : []).filter(Boolean).map((it, idx) => {
+    const rawW = Number(it.weight)
+    const rawV = Number(it.value)
+    const weight = Number.isFinite(rawW) && rawW >= 1 ? Math.min(1000, Math.floor(rawW)) : 1
+    const value = Number.isFinite(rawV) && rawV >= 0 ? rawV : 0
     return {
       id: it.id || String.fromCharCode(65 + idx),
       name: it.name || `项目 ${idx + 1}`,
@@ -671,12 +683,16 @@ export function solveKnapsackDP(items = [], rawCapacity = 0) {
 
 export function solveKnapsackGreedy(items = [], rawCapacity = 0, strategy = 'ratio') {
   const capacity = Math.max(0, Math.floor(Number(rawCapacity) || 0))
-  const cleanItems = (Array.isArray(items) ? items : []).map((it, idx) => ({
-    id: it.id || String.fromCharCode(65 + idx),
-    name: it.name || `项目 ${idx + 1}`,
-    weight: Math.max(1, Math.floor(Number(it.weight) || 1)),
-    value: Math.max(0, Number(it.value) || 0),
-  }))
+  const cleanItems = (Array.isArray(items) ? items : []).filter(Boolean).map((it, idx) => {
+    const rawW = Number(it.weight)
+    const rawV = Number(it.value)
+    return {
+      id: it.id || String.fromCharCode(65 + idx),
+      name: it.name || `项目 ${idx + 1}`,
+      weight: Number.isFinite(rawW) && rawW >= 1 ? Math.min(1000, Math.floor(rawW)) : 1,
+      value: Number.isFinite(rawV) && rawV >= 0 ? rawV : 0,
+    }
+  })
 
   const ranked = [...cleanItems].sort((a, b) => {
     if (strategy === 'value') return b.value - a.value || a.weight - b.weight
@@ -841,7 +857,10 @@ function reconstructPath(prev, source, target, maxSteps = 20) {
 }
 
 export function runDijkstraTrace(nodes, edges, source = 'S', target = 'T') {
-  const nodeIds = nodes.map((n) => n.id)
+  const safeNodes = Array.isArray(nodes) ? nodes.filter((n) => n && n.id) : []
+  const safeEdges = (Array.isArray(edges) ? edges : []).filter((e) => e && Number.isFinite(Number(e.weight)))
+  edges = safeEdges
+  const nodeIds = safeNodes.map((n) => n.id)
   const dist = {}
   const prev = {}
   for (const id of nodeIds) {
@@ -972,7 +991,10 @@ export function runDijkstraTrace(nodes, edges, source = 'S', target = 'T') {
 }
 
 export function runBellmanFordCheck(nodes, edges, source = 'S', target = 'T') {
-  const nodeIds = nodes.map((n) => n.id)
+  const safeNodes = Array.isArray(nodes) ? nodes.filter((n) => n && n.id) : []
+  const safeEdges = (Array.isArray(edges) ? edges : []).filter((e) => e && Number.isFinite(Number(e.weight)))
+  edges = safeEdges
+  const nodeIds = safeNodes.map((n) => n.id)
   const dist = {}
   const prev = {}
   for (const id of nodeIds) {

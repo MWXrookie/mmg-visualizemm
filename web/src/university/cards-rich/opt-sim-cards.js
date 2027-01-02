@@ -410,7 +410,7 @@ export const RICH_CARDS_OPT_SIM = {
       "source": "E. W. Dijkstra (1959), Numerische Mathematik; L. R. Ford & D. R. Fulkerson (1956), Canadian Journal of Mathematics."
     },
     "formula": {
-      "expr": "\\text{最短路: } d(v) = \\min_{(u,v)\\in E}\\{d(u)+c_{uv}\\};\\quad \\text{流守恒: } \\sum_{v} f_{uv} - \\sum_{v} f_{vu} = b_u,\\; 0 \\le f_{uv} \\le u_{uv}",
+      "expr": "\\begin{aligned} \\text{最短路：} &\\; d(v) = \\min_{(u,v)\\in E}\\{d(u)+c_{uv}\\} \\\\ \\text{流守恒：} &\\; \\sum_{v} f_{uv} - \\sum_{v} f_{vu} = b_u,\\quad 0 \\le f_{uv} \\le u_{uv} \\end{aligned}",
       "symbols": [
         {
           "sym": "c_{uv}",
@@ -693,7 +693,7 @@ export const RICH_CARDS_OPT_SIM = {
       "defaultCollapsed": true,
       "outcomeKind": "failure",
       "prompt": "（选做·可跳过）用显式欧拉法数值求解校园 SIR 模型（γ = 0.2 天^−1, β = 0.48 天^−1）时，为了省算力把时间步长设成 Δt = 5 天，模拟曲线会出现什么异常？",
-      "reasoning": "显式欧拉法步长 Δt = 5 天时 γ·Δt = 1，处于稳定边界，会把感染峰值严重高估至约 2,889 人并推迟到第 40 天（RK4 准确值为第 25.8 天约 2,190 人）；若步长进一步加大或初始感染人数更高，还会出现剧烈振荡甚至负人数。应缩小步长（如 Δt ≤ 0.1 天）或改用 RK4 并做步长减半复核。"
+      "reasoning": "显式欧拉法步长 Δt = 5 天时 γ·Δt = 1，处于稳定边界，会把感染峰值严重高估至约 2,888 人并推迟到第 40 天（RK4 准确值为第 25.8 天约 2,190 人）；若步长进一步加大或初始感染人数更高，还会出现剧烈振荡甚至负人数。应缩小步长（如 Δt ≤ 0.1 天）或改用 RK4 并做步长减半复核。"
     }
   },
   "markov-chain": {
@@ -706,7 +706,7 @@ export const RICH_CARDS_OPT_SIM = {
       "source": "Andrey A. Markov (1906), Izvestiya Fiziko-Matematicheskogo Obshchestva pri Kazanskom Universitete; Markov (1913), \"An Example of Statistical Investigation of the Text Eugene Onegin Concerning the Connection of Samples in Chains\", Bulletin of the Imperial Academy of Sciences of St. Petersburg."
     },
     "formula": {
-      "expr": "\\mathbb{P}(X_{t+1} = j \\mid X_t = i, X_{t-1}, \\dots, X_0) = P_{ij},\\quad \\sum_{j=1}^K P_{ij} = 1,\\quad \\pi^{(t)} = \\pi^{(0)} P^t,\\quad \\pi^* P = \\pi^*",
+      "expr": "\\begin{aligned} \\mathbb{P}(X_{t+1} = j \\mid X_t = i, X_{t-1}, \\dots, X_0) &= P_{ij}, \\qquad \\sum_{j=1}^K P_{ij} = 1 \\\\ \\pi^{(t)} = \\pi^{(0)} P^t, &\\qquad \\pi^* P = \\pi^* \\end{aligned}",
       "symbols": [
         {
           "sym": "P = (P_{ij})_{K\\times K}",
@@ -864,7 +864,7 @@ export const RICH_CARDS_OPT_SIM = {
       "source": "A. K. Erlang (1909), Nyt Tidsskrift for Matematik; J. D. C. Little (1961), Operations Research."
     },
     "formula": {
-      "expr": "L = \\lambda W,\\quad L_q = \\lambda W_q,\\quad W = W_q + \\frac{1}{\\mu};\\qquad \\text{M/M/1 稳态}(\\rho=\\tfrac{\\lambda}{\\mu}<1):\\; W_q = \\frac{\\rho}{\\mu(1 - \\rho)}",
+      "expr": "\\begin{aligned} &L = \\lambda W,\\quad L_q = \\lambda W_q,\\quad W = W_q + \\frac{1}{\\mu} \\\\ &\\text{M/M/1 稳态}(\\rho=\\tfrac{\\lambda}{\\mu}<1):\\; W_q = \\frac{\\rho}{\\mu(1 - \\rho)} \\end{aligned}",
       "symbols": [
         {
           "sym": "\\lambda, \\mu",

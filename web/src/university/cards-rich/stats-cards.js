@@ -495,7 +495,7 @@ export const RICH_CARDS_STATS = {
       "source": "Jacob Bernoulli (1713), Ars Conjectandi, Basel: Thurnisius."
     },
     "formula": {
-      "expr": "P(X = k) = \\binom{n}{k} p^k (1 - p)^{n-k}, \\qquad \\mathbb{E}[X] = np, \\quad \\mathrm{Var}(X) = np(1-p)",
+      "expr": "\\begin{aligned} P(X = k) &= \\binom{n}{k} p^k (1 - p)^{n-k} \\\\ \\mathbb{E}[X] &= np, \\qquad \\mathrm{Var}(X) = np(1-p) \\end{aligned}",
       "symbols": [
         {
           "sym": "n",

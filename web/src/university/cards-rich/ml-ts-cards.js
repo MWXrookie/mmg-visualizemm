@@ -717,7 +717,7 @@ export const RICH_CARDS_ML_TS = {
       "source": "Warren M. Persons (1919), Review of Economic Statistics；Robert B. Cleveland, William S. Cleveland, Jean E. McRae & Irma Terpenning (1990), \"STL: A Seasonal-Trend Decomposition Procedure Based on Loess\", Journal of Official Statistics, Vol. 6, No. 1, pp. 3–73"
     },
     "formula": {
-      "expr": "y_t = T_t + S_t + R_t \\quad (\\text{additive}), \\qquad y_t = T_t \\cdot S_t \\cdot R_t \\iff \\ln y_t = \\ln T_t + \\ln S_t + \\ln R_t",
+      "expr": "\\begin{aligned} y_t &= T_t + S_t + R_t \\quad (\\text{additive}) \\\\ y_t &= T_t \\cdot S_t \\cdot R_t \\iff \\ln y_t = \\ln T_t + \\ln S_t + \\ln R_t \\end{aligned}",
       "symbols": [
         {
           "sym": "T_t",
@@ -859,7 +859,7 @@ export const RICH_CARDS_ML_TS = {
       "source": "G. Udny Yule (1927), \"On a Method of Investigating Periodicities in Disturbed Series, with Special Reference to Wolfer's Sunspot Numbers\", Phil. Trans. R. Soc. A；George E. P. Box & Gwilym M. Jenkins (1970), Time Series Analysis: Forecasting and Control (Holden-Day)"
     },
     "formula": {
-      "expr": "\\phi(B)(1 - B)^d y_t = c + \\theta(B)\\varepsilon_t, \\qquad \\phi(B) = 1 - \\sum_{i=1}^{p}\\phi_i B^i, \\qquad \\theta(B) = 1 + \\sum_{j=1}^{q}\\theta_j B^j",
+      "expr": "\\begin{aligned} \\phi(B)(1 - B)^d y_t &= c + \\theta(B)\\varepsilon_t \\\\ \\phi(B) = 1 - \\sum_{i=1}^{p}\\phi_i B^i, &\\quad \\theta(B) = 1 + \\sum_{j=1}^{q}\\theta_j B^j \\end{aligned}",
       "symbols": [
         {
           "sym": "d",

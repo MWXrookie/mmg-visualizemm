@@ -3,10 +3,31 @@
  * 遵循《MMG 知识卡片板块全局设计总纲》§4：可单元测试复算、随机轨迹由显式种子驱动、显式暴露失败/未收敛/病态边界。
  */
 
-function clamp(value, min, max) {
+export function clamp(value, min, max) {
   const n = Number(value)
-  if (!Number.isFinite(n)) return min
+  if (Number.isNaN(n)) return min
+  if (n === Infinity) return max
+  if (n === -Infinity) return min
   return Math.min(max, Math.max(min, n))
+}
+
+/**
+ * 计算岭回归 MSE U 形曲线的纵轴显示上限与截断状态，避免病态高方差峰值被静默拍平。
+ */
+export function computeRidgeMseAxisBounds(points, cap = 12) {
+  let rawMax = 1.2
+  if (Array.isArray(points)) {
+    for (const pt of points) {
+      const vals = [pt?.mseL2?.train, pt?.mseL2?.val, pt?.mseL1?.val, pt?.mseOls?.val]
+      for (const v of vals) {
+        if (Number.isFinite(v) && v > rawMax) rawMax = v
+      }
+    }
+  }
+  const safeCap = Number.isFinite(Number(cap)) && Number(cap) > 0 ? Number(cap) : 12
+  const truncated = rawMax > safeCap
+  const displayMax = truncated ? safeCap : Math.ceil(rawMax * 10) / 10
+  return { rawMax, displayMax, truncated }
 }
 
 /**
@@ -635,24 +656,36 @@ export function simulateMarkovTrajectories(pi0, matrix, steps = 25, numTrajector
 
 export function computeSteadyState(matrix, maxIter = 400, tol = 1e-6) {
   const P = normalizeMatrix(matrix)
+  const safeMaxIter = Math.max(1, Math.min(5000, Math.round(clamp(maxIter, 1, 5000))))
+  const safeTol = clamp(tol, 1e-12, 1e-1)
   const absorbingStates = []
   for (let i = 0; i < 3; i++) {
-    if (P[i][i] >= 0.999999) absorbingStates.push(i)
+    if (P[i][i] >= 1 - 1e-9) absorbingStates.push(i)
   }
 
   const runFrom = (start) => {
     let cur = normalizeRow(start)
     let convergedAt = null
-    for (let t = 1; t <= maxIter; t++) {
+    let lastDiff = Infinity
+    let prevDiff = Infinity
+    let decreasingStreak = 0
+    for (let t = 1; t <= safeMaxIter; t++) {
       const next = stepDistribution(cur, P)
       const diff = Math.abs(next[0] - cur[0]) + Math.abs(next[1] - cur[1]) + Math.abs(next[2] - cur[2])
+      if (diff <= prevDiff + 1e-12) {
+        decreasingStreak += 1
+      } else {
+        decreasingStreak = 0
+      }
+      prevDiff = diff
+      lastDiff = diff
       cur = next
-      if (diff < tol && convergedAt === null) {
+      if (diff < safeTol && convergedAt === null) {
         convergedAt = t
         break
       }
     }
-    return { pi: cur, convergedAt }
+    return { pi: cur, convergedAt, lastDiff, monotoneTail: decreasingStreak >= Math.min(5, safeMaxIter) }
   }
 
   const from0 = runFrom([1, 0, 0])
@@ -664,13 +697,22 @@ export function computeSteadyState(matrix, maxIter = 400, tol = 1e-6) {
     Math.abs(from0.pi[0] - from1.pi[0]) + Math.abs(from0.pi[1] - from1.pi[1]) + Math.abs(from0.pi[2] - from1.pi[2]),
   )
 
-  const converged = from0.convergedAt !== null && from2.convergedAt !== null
+  const stepConverged = from0.convergedAt !== null && from1.convergedAt !== null && from2.convergedAt !== null
+  const anyStepConverged = from0.convergedAt !== null || from1.convergedAt !== null || from2.convergedAt !== null
+  // 慢混合检测：要么单步差提前低于 tol 但不同初值轨迹仍相距较远（且非多吸收态），要么跑满迭代步数仍在单调缓慢收缩
+  const slowMixing =
+    (anyStepConverged && maxGap >= 1e-3 && absorbingStates.length === 0) ||
+    (!stepConverged && from0.lastDiff < 0.1 && from0.monotoneTail && maxGap >= 1e-3)
+  const converged = stepConverged && !slowMixing
   const isInitialIndependent = converged && maxGap < 1e-3
 
   return {
     steadyState: from0.pi,
     converged,
-    stepsToConverge: from0.convergedAt ?? maxIter,
+    slowMixing,
+    maxInitialGap: maxGap,
+    finalStepDiff: from0.lastDiff,
+    stepsToConverge: from0.convergedAt ?? safeMaxIter,
     isInitialIndependent,
     absorbingStates,
   }

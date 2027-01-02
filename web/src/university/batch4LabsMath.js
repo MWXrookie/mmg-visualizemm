@@ -475,8 +475,29 @@ export const SIR_PRESETS = [
   },
 ]
 
+function sanitizeSirParams(params, minDt) {
+  const p = params && typeof params === 'object' ? params : {}
+  const rawN = Number(p.N ?? 1000)
+  const safeN = Number.isFinite(rawN) && rawN > 0 ? rawN : 0
+  const rawI0 = Number(p.I0 ?? 20)
+  const rawR0 = Number(p.R0Init ?? 0)
+  const safeI0 = safeN > 0 && Number.isFinite(rawI0) ? Math.max(0, Math.min(safeN, rawI0)) : 0
+  const safeR0 = safeN > 0 && Number.isFinite(rawR0) ? Math.max(0, Math.min(safeN - safeI0, rawR0)) : 0
+  const rawBeta = Number(p.beta ?? 0.5)
+  const safeBeta = Number.isFinite(rawBeta) && rawBeta >= 0 ? rawBeta : 0
+  const rawGamma = Number(p.gamma ?? 0.15)
+  const safeGamma = Number.isFinite(rawGamma) && rawGamma >= 0 ? rawGamma : 0
+  const rawHorizon = Number(p.horizon ?? 50)
+  const safeHorizon = Number.isFinite(rawHorizon) && rawHorizon > 0 ? Math.min(1000, rawHorizon) : 50
+  const rawDt = Number(p.dt ?? 1.0)
+  const step = Number.isFinite(rawDt) && rawDt > 0 ? Math.max(minDt, Math.min(safeHorizon, rawDt)) : Math.max(minDt, 1.0)
+  const steps = Math.max(1, Math.min(10000, Math.round(safeHorizon / step)))
+  const r0 = safeGamma > 0 ? safeBeta / safeGamma : (safeBeta > 0 ? null : 0)
+  return { N: safeN, I0: safeI0, R0Init: safeR0, beta: safeBeta, gamma: safeGamma, step, steps, horizon: safeHorizon, r0 }
+}
+
 function sirDeriv(S, I, R, beta, gamma, N) {
-  const inf = (beta * S * I) / N
+  const inf = N > 0 ? (beta * S * I) / N : 0
   const rec = gamma * I
   return {
     dS: -inf,
@@ -485,9 +506,8 @@ function sirDeriv(S, I, R, beta, gamma, N) {
   }
 }
 
-export function solveSirEuler({ N = 1000, I0 = 20, R0Init = 0, beta = 0.5, gamma = 0.15, dt = 1.0, horizon = 50 }) {
-  const step = Math.max(0.05, Number(dt))
-  const steps = Math.max(1, Math.round(horizon / step))
+export function solveSirEuler(params = {}) {
+  const { N, I0, R0Init, beta, gamma, step, steps, r0 } = sanitizeSirParams(params, 0.05)
   let S = N - I0 - R0Init
   let I = I0
   let R = R0Init
@@ -508,7 +528,7 @@ export function solveSirEuler({ N = 1000, I0 = 20, R0Init = 0, beta = 0.5, gamma
     I = I + step * dI
     R = R + step * dR
 
-    if (!Number.isFinite(S) || !Number.isFinite(I) || !Number.isFinite(R) || Math.abs(S) > N * 50 || Math.abs(I) > N * 50) {
+    if (!Number.isFinite(S) || !Number.isFinite(I) || !Number.isFinite(R) || (N > 0 && (Math.abs(S) > N * 50 || Math.abs(I) > N * 50))) {
       diverged = true
       points.push({ t, S: Math.max(-N * 2, Math.min(N * 3, S)), I: Math.max(-N * 2, Math.min(N * 3, I)), R: Math.max(-N * 2, Math.min(N * 3, R)), total: S + I + R, blownUp: true })
       break
@@ -535,7 +555,7 @@ export function solveSirEuler({ N = 1000, I0 = 20, R0Init = 0, beta = 0.5, gamma
   return {
     method: 'euler',
     dt: step,
-    r0: beta / gamma,
+    r0,
     points,
     diverged,
     firstNegativeTime,
@@ -547,9 +567,8 @@ export function solveSirEuler({ N = 1000, I0 = 20, R0Init = 0, beta = 0.5, gamma
   }
 }
 
-export function solveSirRK4({ N = 1000, I0 = 20, R0Init = 0, beta = 0.5, gamma = 0.15, dt = 1.0, horizon = 50 }) {
-  const step = Math.max(0.02, Number(dt))
-  const steps = Math.max(1, Math.round(horizon / step))
+export function solveSirRK4(params = {}) {
+  const { N, I0, R0Init, beta, gamma, step, steps, r0 } = sanitizeSirParams(params, 0.02)
   let S = N - I0 - R0Init
   let I = I0
   let R = R0Init
@@ -574,7 +593,7 @@ export function solveSirRK4({ N = 1000, I0 = 20, R0Init = 0, beta = 0.5, gamma =
     I = I + (step / 6) * (k1.dI + 2 * k2.dI + 2 * k3.dI + k4.dI)
     R = R + (step / 6) * (k1.dR + 2 * k2.dR + 2 * k3.dR + k4.dR)
 
-    if (!Number.isFinite(S) || !Number.isFinite(I) || !Number.isFinite(R) || Math.abs(S) > N * 50) {
+    if (!Number.isFinite(S) || !Number.isFinite(I) || !Number.isFinite(R) || (N > 0 && Math.abs(S) > N * 50)) {
       diverged = true
       break
     }
@@ -596,7 +615,7 @@ export function solveSirRK4({ N = 1000, I0 = 20, R0Init = 0, beta = 0.5, gamma =
   return {
     method: 'rk4',
     dt: step,
-    r0: beta / gamma,
+    r0,
     points,
     diverged,
     firstNegativeTime,
@@ -1302,4 +1321,24 @@ export function computeDepthComplexityCurve(
     })
   }
   return { dataset: ds, rows }
+}
+
+/**
+ * 决策树准确率纵轴自适应下界：当训练/验证准确率低于 40% 时自动下探到 20% 或 0%，防止曲线被硬下界裁切。
+ */
+export function computeAccuracyAxisBounds(rows) {
+  let minAcc = 1
+  if (Array.isArray(rows)) {
+    for (const r of rows) {
+      if (Number.isFinite(r?.trainAcc)) minAcc = Math.min(minAcc, r.trainAcc)
+      if (Number.isFinite(r?.valAcc)) minAcc = Math.min(minAcc, r.valAcc)
+    }
+  }
+  if (minAcc >= 0.4) {
+    return { yMin: 0.4, yMax: 1.0, ticks: [0.4, 0.6, 0.8, 1.0] }
+  }
+  if (minAcc >= 0.2) {
+    return { yMin: 0.2, yMax: 1.0, ticks: [0.2, 0.4, 0.6, 0.8, 1.0] }
+  }
+  return { yMin: 0.0, yMax: 1.0, ticks: [0.0, 0.25, 0.5, 0.75, 1.0] }
 }

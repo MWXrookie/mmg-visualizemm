@@ -373,7 +373,7 @@ export const BATCH2_RICH_CARDS = {
       "summary": "1837 年法国数学家 Siméon Denis Poisson 在研究陪审团判决概率时，将二项分布中“试验次数 n 很大、单次发生概率 p 很小、乘积 np = λ 保持常数”的极限形式写成泊松分布。1898 年 Ladislaus Bortkiewicz 统计了普鲁士军队 10 个骑兵团连续 20 年（共 200 个团·年）被马踢死的罕见事故频数，发现观测频数与 λ ≈ 0.61 的泊松分布高度吻合，使其成为排队、通信、可靠性与流行病计数建模的基石。",
       "source": "S.-D. Poisson (1837), Recherches sur la probabilité des jugements; L. von Bortkiewicz (1898), Das Gesetz der kleinen Zahlen."
     },
-    "formula": "P(N = k) = \\frac{\\lambda^k e^{-\\lambda}}{k!} \\quad (k = 0,1,2,\\dots), \\qquad f_T(t) = \\mu e^{-\\mu t} \\quad (t \\ge 0,\\; \\lambda = \\mu \\Delta t)",
+    "formula": "\\begin{aligned} P(N = k) &= \\frac{\\lambda^k e^{-\\lambda}}{k!} \\quad (k = 0,1,2,\\dots) \\\\ f_T(t) &= \\mu e^{-\\mu t} \\quad (t \\ge 0,\\; \\lambda = \\mu \\Delta t) \\end{aligned}",
     "premises": [
       "事件在连续时间或空间内独立、平稳随机发生，极短窗口内不同时到达。",
       "理论方差等于均值；若观测方差远大于均值（过离散）则泊松假设失效。"
@@ -796,7 +796,7 @@ export const BATCH2_RICH_CARDS = {
       "summary": "1900 年 Karl Pearson 提出 χ² 统计量，用以衡量观测频数与理论期望频数的整体偏离，开启了现代非参数假设检验。1935 年 Ronald Fisher 在《实验设计》一书中以“女士能否尝出奶茶是先倒茶还是先倒奶”为例，在总共仅 8 杯茶、格子频数极小的 2×2 表中，绕过大样本卡方近似，直接用超几何分布穷举所有固定边际下的极端排列，奠定了 Fisher 精确检验。",
       "source": "Karl Pearson (1900), Philosophical Magazine Series 5, 50(302), 157–175; R. A. Fisher (1935), The Design of Experiments."
     },
-    "formula": "\\chi^2 = \\sum_{i=1}^{R}\\sum_{j=1}^{C} \\frac{(O_{ij} - E_{ij})^2}{E_{ij}}, \\qquad E_{ij} = \\frac{R_i C_j}{N}, \\qquad \\mathrm{df} = (R-1)(C-1)",
+    "formula": "\\begin{aligned} \\chi^2 &= \\sum_{i=1}^{R}\\sum_{j=1}^{C} \\frac{(O_{ij} - E_{ij})^2}{E_{ij}} \\\\ E_{ij} &= \\frac{R_i C_j}{N}, \\qquad \\mathrm{df} = (R-1)(C-1) \\end{aligned}",
     "premises": [
       "各观测个体相互独立且落入唯一格，公式须代入原始计数 O_ij 而非百分比。",
       "Pearson 卡方近似常规要求期望频数 E_ij ≥ 5；小样本须改用 Fisher 精确检验。"

@@ -12,6 +12,7 @@ import {
   trainDecisionTree2D,
   evaluateTreeAccuracy,
   computeDepthComplexityCurve,
+  computeAccuracyAxisBounds,
   roundTo,
 } from './batch4LabsMath.js'
 import './batch4-labs.css'
@@ -1649,7 +1650,9 @@ function DecisionTreeLab({ onUseConclusion, reducedMotion }) {
   const cH = 210
   const cPad = { l: 44, r: 18, t: 16, b: 30 }
   const cx = (d) => cPad.l + ((d - 1) / 5) * (cW - cPad.l - cPad.r)
-  const cy = (acc) => cH - cPad.b - ((Math.max(0.4, Math.min(1, acc)) - 0.4) / 0.6) * (cH - cPad.t - cPad.b)
+  const accBounds = useMemo(() => computeAccuracyAxisBounds(curveData.rows), [curveData.rows])
+  const accSpan = Math.max(0.01, accBounds.yMax - accBounds.yMin)
+  const cy = (acc) => cH - cPad.b - ((Math.max(accBounds.yMin, Math.min(accBounds.yMax, acc)) - accBounds.yMin) / accSpan) * (cH - cPad.t - cPad.b)
 
   return (
     <div className="b4-root">
@@ -1946,10 +1949,10 @@ function DecisionTreeLab({ onUseConclusion, reducedMotion }) {
           <svg viewBox={'0 0 ' + cW + ' ' + cH} className="b4-svg" role="img" aria-label="决策树深度与准确率曲线">
             <line x1={cPad.l} y1={cH - cPad.b} x2={cW - cPad.r} y2={cH - cPad.b} className="b4-axis" />
             <line x1={cPad.l} y1={cPad.t} x2={cPad.l} y2={cH - cPad.b} className="b4-axis" />
-            {[0.4, 0.6, 0.8, 1.0].map((a) => (
+            {accBounds.ticks.map((a) => (
               <g key={a}>
                 <line x1={cPad.l} y1={cy(a)} x2={cW - cPad.r} y2={cy(a)} className="b4-grid-line" />
-                <text x={cPad.l - 8} y={cy(a) + (a === 0.4 ? 1 : 4)} textAnchor="end" className="b4-axis-text">{Math.round(a * 100)}%</text>
+                <text x={cPad.l - 8} y={cy(a) + (a === accBounds.yMin ? 1 : 4)} textAnchor="end" className="b4-axis-text">{Math.round(a * 100)}%</text>
               </g>
             ))}
             {curveData.rows.map((r) => (

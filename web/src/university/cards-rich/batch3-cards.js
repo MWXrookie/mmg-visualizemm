@@ -366,7 +366,7 @@ export const RICH_CARDS_BATCH3 = {
       "source": "C. Huygens (1657), De ratiociniis in ludo aleae; H. Markowitz (1952), \"Portfolio Selection\", Journal of Finance, 7(1), 77–91."
     },
     "formula": {
-      "expr": "\\mathbb{E}[aX + bY] = a\\mathbb{E}[X] + b\\mathbb{E}[Y], \\qquad \\mathrm{Var}(aX + bY) = a^2\\mathrm{Var}(X) + b^2\\mathrm{Var}(Y) + 2ab\\,\\mathrm{Cov}(X,Y)",
+      "expr": "\\begin{aligned} \\mathbb{E}[aX + bY] &= a\\mathbb{E}[X] + b\\mathbb{E}[Y] \\\\ \\mathrm{Var}(aX + bY) &= a^2\\mathrm{Var}(X) + b^2\\mathrm{Var}(Y) + 2ab\\,\\mathrm{Cov}(X,Y) \\end{aligned}",
       "conditions": "期望线性可加无须独立性假设（只要各自期望有限）；方差直接相加 Var(X+Y) = Var(X)+Var(Y) 需两两不相关即 Cov(X,Y)=0（独立是更强充分条件），存在相关时必须计入 2ab·Cov(X,Y)。",
       "symbols": [
         {
@@ -1836,7 +1836,7 @@ export const RICH_CARDS_BATCH3 = {
       "source": "A.-L. Lavoisier (1789), Traité élémentaire de chimie; J. D. Sterman (2000), Business Dynamics; 姜启源等，《数学模型》."
     },
     "formula": {
-      "expr": "S_{t+1} = S_t + I_t - O_t + G_t - L_t, \\qquad \\text{稳态条件：}\\; \\Delta S_t = 0 \\iff I_t + G_t = O_t + L_t",
+      "expr": "\\begin{aligned} S_{t+1} &= S_t + I_t - O_t + G_t - L_t \\\\ \\text{稳态条件：}\\; \\Delta S_t &= 0 \\iff I_t + G_t = O_t + L_t \\end{aligned}",
       "conditions": "同一固定边界与步长 Δt 内核算；速率 r（如 箱/小时）须乘 Δt 换算为当期总量。",
       "symbols": [
         {
