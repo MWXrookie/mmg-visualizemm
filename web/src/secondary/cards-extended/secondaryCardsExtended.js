@@ -636,7 +636,7 @@ export const SECONDARY_EXTENDED_CARDS = [
       { labels: ['22℃ 救生次数', '34℃ 救生次数'], values: [2, 14], unit: '次/天', answer: '34 ℃ 时冷饮销量（480 杯）与救生次数（14 次）同时高于 22 ℃（120 杯、2 次），呈现强正相关。' },
       { labels: ['34℃ 正常售卖', '34℃ 限售冷饮'], values: [14, 13], unit: '次/天', answer: '固定气温为 34 ℃ 后，限售冷饮使销量降为 180 杯，但救生次数仍为 13 次，说明冷饮并非原因。' },
     ],
-    context: '教学模拟 / 示例数据：某海滨城市记录了 22 ℃ 凉爽日、34 ℃ 正常酷暑日与 34 ℃ 限售冷饮日的冷饮销量及海滩救生出动次数。',
+    context: '教学模拟 / 示例数据：教学模拟情景：假设某海滨城市记录了 22 ℃ 凉爽日、34 ℃ 正常酷暑日与 34 ℃ 限售冷饮日的冷饮销量及海滩救生出动次数。',
     formulaSpecs: [
       {
         expression: 'Z → X 且 Z → Y  ⇏  X → Y',
@@ -656,7 +656,7 @@ export const SECONDARY_EXTENDED_CARDS = [
     },
     counterexample: {
       title: '凭相关系数高直接出台干预措施',
-      setup: '观测数据显示冷饮销量与海滩救生次数高度正相关。',
+      setup: '教学模拟情景：示例数据显示冷饮销量与海滩救生次数高度正相关。',
       wrongMove: '建议海滩禁止售卖冷饮以降低救生出动次数。',
       whyItFails: '切断非因果的相关变量无法消除真正驱动因素（高温与下海人流）。',
       correction: '看到高相关时先列出可能的第三变量，通过分层对照或小范围控制变量试验检验因果方向。',
@@ -677,7 +677,7 @@ export const SECONDARY_EXTENDED_CARDS = [
     usageScope: 'general',
     curriculum: {
       stage: '高中',
-      gradeBand: '高一至高二（不等式与整数规划思想）',
+      gradeBand: '高一至高二（不等式与整数取整）',
       prerequisites: ['一元一次不等式', '向上取整与向下取整', '约束可行性检验'],
       avoidsUniversityMethods: true,
     },
@@ -699,8 +699,9 @@ export const SECONDARY_EXTENDED_CARDS = [
           { symbol: 'x', meaning: '租用大巴数量', unit: '辆（正整数）' },
           { symbol: '32', meaning: '单车最大载客量', unit: '人/辆' },
           { symbol: '⌈u⌉', meaning: '不小于 u 的最小整数（向上取整）', unit: '不带单位的整数' },
+          { symbol: '⌊u⌋', meaning: '不大于 u 的最大整数（向下取整），例如 ⌊5.56⌋ = 5', unit: '不带单位的整数' },
         ],
-        domain: 'x 为正整数；若约束为上界型（如 18x ≤ 100），则应改用向下取整 ⌊100/18⌋ = 5',
+        domain: 'x 为正整数；⌊u⌋ 表示向下取整，即不大于 u 的最大整数；若约束为上界型（如 18x ≤ 100），则应改用向下取整 ⌊100/18⌋ = 5',
       },
     ],
     workedExample: {
@@ -808,7 +809,7 @@ export const SECONDARY_EXTENDED_LESSONS = {
   'correlation-not-causation': {
     task: '高中',
     prompt: '鞋码越大的学生阅读速度越快，能靠换大码鞋提高阅读吗？',
-    question: '某中小学联合抽样发现，学生鞋码与阅读速度呈明显正相关。可能存在什么第三变量？怎样检验鞋码本身是否影响阅读速度？',
+    question: '教学模拟情景：假设对一所中小学联合学校抽样，示例数据显示学生鞋码与阅读速度呈明显正相关。可能存在什么第三变量？怎样检验鞋码本身是否影响阅读速度？',
     answer: '第三变量是「年龄/年级」：年长学生脚更大，同时识字量和阅读训练更多。应在同龄同年级学生内部（控制年龄不变）重新比较鞋码与阅读速度是否仍相关。',
     skippable: true,
     defaultCollapsed: true,

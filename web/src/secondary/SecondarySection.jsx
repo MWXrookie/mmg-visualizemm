@@ -83,7 +83,7 @@ function TeacherExternalGate({ kind }) {
         MMG 中学工作台面向学生开展五步数学建模。教师教案、核对算例与课堂讲评材料属于外置教师辅助资源，不在学生日常入口中开放，避免干扰建模过程或提前泄露参考数值。
       </p>
       <p>
-        如果你是正在做建模题的学生，请返回「学生建模工作台」继续自己的假设与检验；如果你是授课教师，请从随项目提供的外置教案文档中的专用教师链接（带 <code>?mode=teacher</code> 参数）打开。
+        如果你是正在做建模题的学生，请返回「学生建模工作台」继续自己的假设与检验{__MMG_STUDENT_ONLY__ ? '。' : <>；如果你是授课教师，请从随项目提供的外置教案文档中的专用教师链接（带 <code>?mode=teacher</code> 参数）打开。</>}
       </p>
       <div className="sow-teacher-gate-actions">
         <a className="btn btn-primary" href="#/secondary">返回学生建模工作台</a>

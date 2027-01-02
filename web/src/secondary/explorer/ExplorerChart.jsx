@@ -1,6 +1,6 @@
 import React, { useId, useMemo } from 'react'
 import { niceTicks } from '../charts/scale.js'
-import { MODEL_FAMILIES, evaluateModel, formatNumber } from './explorerMath.js'
+import { MODEL_FAMILIES, arrayMax, arrayMin, evaluateModel, formatNumber } from './explorerMath.js'
 
 export const CHART_W = 680
 export const CHART_H = 370
@@ -10,8 +10,8 @@ export const CHART_PLOT_H = CHART_H - CHART_PAD.top - CHART_PAD.bottom
 
 export function computeSharedXLayout(rows, queryInfo) {
   const xs = (rows || []).map((r) => r.x).filter(Number.isFinite)
-  const obsMinX = xs.length ? Math.min(...xs) : 0
-  const obsMaxX = xs.length ? Math.max(...xs) : 10
+  const obsMinX = xs.length ? arrayMin(xs) : 0
+  const obsMaxX = xs.length ? arrayMax(xs) : 10
   let rawMinX = obsMinX
   let rawMaxX = obsMaxX
   if (queryInfo?.x != null && Number.isFinite(queryInfo.x)) {
@@ -81,8 +81,8 @@ export default function ExplorerChart({
   const layout = useMemo(() => {
     const sharedX = externalXLayout || computeSharedXLayout(rows, queryInfo)
     const ys = rows.map((r) => r.y).filter(Number.isFinite)
-    const obsMinY = ys.length ? Math.min(...ys) : 0
-    const obsMaxY = ys.length ? Math.max(...ys) : 10
+    const obsMinY = ys.length ? arrayMin(ys) : 0
+    const obsMaxY = ys.length ? arrayMax(ys) : 10
 
     // Y 轴以观测数据为主，适度纳入查询点预测值，防止指数爆炸把散点压扁
     let rawMinY = obsMinY

@@ -102,10 +102,10 @@ test('demos.jsx 的组件表与 DEMO_KEYS 一致', () => {
 
 test('既有公式卡片包含显式符号含义、单位/量纲与方向约定', () => {
   const checks = [
-    ['purchase-graph', ['y = k·x + b', '斜率', '单位', 'k > 0']],
+    ['purchase-graph', ['y = k·x + b', 'x 前面的系数 k', '单位', 'k > 0']],
     ['tiered-pricing', ['y = 3x', '4.5', '单位：吨', '单位：元', 'x > 20']],
     ['growth-compare', ['y = y₀ + d·t', 'y = y₀·rᵗ', '不带单位的倍数', 'd > 0', 'r > 1']],
-    ['periodic-phase', ['y = A·sin(2π(t − φ) / T)', '单位', '不带单位的弧度数', 'φ > 0', 'φ < 0']],
+    ['periodic-phase', ['y = A·sin(2π(t − t₀) / T)', '单位', '不带单位的弧度数', 't₀ > 0', 't₀ < 0']],
   ]
   for (const [id, tokens] of checks) {
     const card = findSecondaryCard(id)

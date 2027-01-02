@@ -12,12 +12,30 @@ import {
   formatNumber,
   formatSigned,
   initialParamsForRows,
+  isAllowedDataValue,
+  markStorageRecovery,
+  preservePreviousStorage,
+  sanitizeModelParams,
+  withLoadNotice,
+  MAX_ROWS,
   parseDelimitedData,
   rowsToCsv,
 } from '../explorer/explorerMath.js'
 
 export const OPEN_WORKBENCH_STORAGE_KEY = 'mmg_secondary_open_workbench_v1'
 export const MAX_OPEN_PROBLEMS = 24
+export const MAX_OPEN_PASTE_BYTES = 1024 * 1024
+
+const isRecord = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v))
+const textValue = (v) => (typeof v === 'string' ? v.slice(0, 4000) : '')
+const isKnownModel = (id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(MODEL_FAMILY_MAP, id)
+
+export function isPasteWithinLimit(text) {
+  const value = String(text ?? '')
+  if (value.length > MAX_OPEN_PASTE_BYTES) return false
+  return new TextEncoder().encode(value).length <= MAX_OPEN_PASTE_BYTES
+}
+const PASTE_LIMIT_MESSAGE = '粘贴内容超过 1 MB 上限，请精简后再粘贴（每个问题最多支持 50 行记录）。'
 
 export const OPEN_STEPS = [
   {
@@ -184,22 +202,55 @@ function makeId(prefix = 'open') {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 }
 
-export function normalizeRows(rows) {
+function normalizeRowsWithReport(rows) {
   const list = Array.isArray(rows) ? rows : []
   const cleaned = []
-  list.forEach((row, idx) => {
-    const x = Number(row?.x)
-    const y = Number(row?.y)
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return
+  let outOfRange = 0
+  let discarded = false
+  for (let idx = 0; idx < list.length; idx++) {
+    const row = list[idx]
+    if (!isRecord(row)) {
+      discarded = true
+      continue
+    }
+    let x
+    let y
+    try {
+      x = Number(row.x)
+      y = Number(row.y)
+    } catch {
+      discarded = true
+      continue
+    }
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      discarded = true
+      continue
+    }
+    if (!isAllowedDataValue(x) || !isAllowedDataValue(y)) {
+      outOfRange++
+      discarded = true
+      continue
+    }
+    if (cleaned.length >= MAX_ROWS) {
+      discarded = true
+      break
+    }
+    const id = (typeof row.id === 'string' && row.id) || (typeof row.id === 'number' && Number.isFinite(row.id) && row.id !== 0)
+      ? String(row.id)
+      : `row-${idx + 1}`
     cleaned.push({
-      id: String(row?.id || `row-${idx + 1}`),
+      id,
       x,
       y,
-      holdout: Boolean(row?.holdout),
-      note: String(row?.note || '').slice(0, 60),
+      holdout: Boolean(row.holdout),
+      note: typeof row.note === 'string' || typeof row.note === 'number' ? String(row.note || '').slice(0, 60) : '',
     })
-  })
-  return cleaned
+  }
+  return { cleaned, outOfRange, discarded }
+}
+
+export function normalizeRows(rows) {
+  return normalizeRowsWithReport(rows).cleaned
 }
 
 export function createProblemFromTemplate(templateId = 'starter-charging') {
@@ -241,46 +292,122 @@ export function createProblemFromTemplate(templateId = 'starter-charging') {
 
 export function loadOpenProblems(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
   if (!storage) return []
+  let raw = null
   try {
-    const raw = storage.getItem(OPEN_WORKBENCH_STORAGE_KEY)
+    raw = storage.getItem(OPEN_WORKBENCH_STORAGE_KEY)
     if (!raw) return []
     const parsed = JSON.parse(raw)
-    if (!Array.isArray(parsed)) return []
-    return parsed
-      .filter((item) => item && typeof item === 'object' && typeof item.id === 'string')
-      .map((item) => {
-        const rows = normalizeRows(item.rows)
-        const activeModels = Array.isArray(item.activeModels) && item.activeModels.length
-          ? item.activeModels.filter((id) => Boolean(MODEL_FAMILY_MAP[id]))
-          : ['linear']
-        const primaryModel = MODEL_FAMILY_MAP[item.primaryModel] && activeModels.includes(item.primaryModel)
-          ? item.primaryModel
-          : activeModels[0]
-        const fallbackParams = initialParamsForRows(rows)
-        const modelParams = { ...fallbackParams, ...(item.modelParams && typeof item.modelParams === 'object' ? item.modelParams : {}) }
-        return {
-          ...createProblemFromTemplate('blank'),
-          ...item,
-          level: item.level === 'junior' ? 'junior' : 'senior',
-          rows,
-          activeModels,
-          primaryModel,
-          compareModel: activeModels.includes(item.compareModel) && item.compareModel !== primaryModel
-            ? item.compareModel
-            : (activeModels.find((id) => id !== primaryModel) || ''),
-          modelParams,
-          step: Number.isInteger(item.step) && item.step >= 0 && item.step <= 4 ? item.step : 0,
-          revisions: Array.isArray(item.revisions) ? item.revisions.slice(0, 30) : [],
+    if (!Array.isArray(parsed)) {
+      markStorageRecovery(storage, OPEN_WORKBENCH_STORAGE_KEY, raw)
+      return withLoadNotice([], '无法读取已保存的建模问题，原始记录仍保留。')
+    }
+    const items = []
+    let recover = false
+    for (let i = 0; i < parsed.length; i++) {
+      const item = parsed[i]
+      if (!isRecord(item) || typeof item.id !== 'string') {
+        recover = true
+        continue
+      }
+      if (items.length >= MAX_OPEN_PROBLEMS) {
+        recover = true
+        break
+      }
+      items.push(item)
+    }
+
+    let totalOutOfRange = 0
+    const loaded = items.map((item) => {
+      const report = normalizeRowsWithReport(item.rows)
+      const rows = report.cleaned
+      totalOutOfRange += report.outOfRange
+      if (report.discarded) recover = true
+      const activeModels = Array.isArray(item.activeModels) && item.activeModels.length
+        ? [...new Set(item.activeModels.filter(isKnownModel))]
+        : ['linear']
+      const primaryModel = isKnownModel(item.primaryModel) && activeModels.includes(item.primaryModel)
+        ? item.primaryModel
+        : activeModels[0]
+      const fallbackParams = initialParamsForRows(rows)
+      const modelParams = sanitizeModelParams(item.modelParams, fallbackParams)
+      const revisions = (Array.isArray(item.revisions) ? item.revisions : [])
+      if (!Array.isArray(item.revisions) && item.revisions != null) recover = true
+      const cleanRevisions = []
+      for (let i = 0; i < revisions.length && cleanRevisions.length < 30; i++) {
+        const rev = revisions[i]
+        if (!isRecord(rev)) {
+          recover = true
+          continue
         }
-      })
+        const versionNumber = typeof rev.version === 'string' && rev.version.trim() !== '' ? Number(rev.version) : rev.version
+        cleanRevisions.push({
+          ...rev,
+          id: typeof rev.id === 'string' || (typeof rev.id === 'number' && Number.isFinite(rev.id)) ? String(rev.id) : `rev-${i + 1}`,
+          version: Number.isFinite(versionNumber) ? versionNumber : cleanRevisions.length + 1,
+          reason: textValue(rev.reason),
+          equation: textValue(rev.equation),
+          primaryModelName: textValue(rev.primaryModelName),
+          ...(rev.primaryModel !== undefined ? { primaryModel: isKnownModel(rev.primaryModel) ? rev.primaryModel : '' } : {}),
+          ...Object.fromEntries(['savedAt', 'assumptions', 'conclusion'].filter((k) => rev[k] !== undefined).map((k) => [k, textValue(rev[k])])),
+          ...Object.fromEntries(['trainMae', 'holdoutMae', 'r2'].filter((k) => rev[k] !== undefined).map((k) => [k, Number.isFinite(rev[k]) ? rev[k] : null])),
+        })
+      }
+      if (revisions.length > 30) recover = true
+
+      const base = createProblemFromTemplate('blank')
+      const safeItem = { ...item }
+      delete safeItem.__proto__
+      const otherText = {}
+      for (const field of ['templateId', 'xUnit', 'yUnit', 'initialGuess', 'dataCheckNote', 'modelReason', 'verifyNote', 'limitations', 'createdAt', 'updatedAt']) {
+        if (item[field] !== undefined) otherText[field] = textValue(item[field])
+      }
+      const result = {
+        ...base,
+        ...safeItem,
+        ...otherText,
+        title: typeof item.title === 'string' ? item.title.slice(0, 4000) : '',
+        scenario: typeof item.scenario === 'string' ? item.scenario.slice(0, 4000) : '',
+        xName: typeof item.xName === 'string' ? item.xName.slice(0, 4000) : '',
+        yName: typeof item.yName === 'string' ? item.yName.slice(0, 4000) : '',
+        assumptions: typeof item.assumptions === 'string' ? item.assumptions.slice(0, 4000) : '',
+        conclusion: typeof item.conclusion === 'string' ? item.conclusion.slice(0, 4000) : '',
+        level: item.level === 'junior' ? 'junior' : 'senior',
+        rows,
+        activeModels,
+        primaryModel,
+        compareModel: activeModels.includes(item.compareModel) && item.compareModel !== primaryModel
+          ? item.compareModel
+          : (activeModels.find((id) => id !== primaryModel) || ''),
+        modelParams,
+        queryX: item.queryX === undefined ? base.queryX
+          : (typeof item.queryX === 'number' && Number.isFinite(item.queryX)) || typeof item.queryX === 'string'
+            ? (typeof item.queryX === 'string' ? item.queryX.slice(0, 100) : item.queryX)
+            : '',
+        step: Number.isInteger(item.step) && item.step >= 0 && item.step <= 4 ? item.step : 0,
+        revisions: cleanRevisions,
+      }
+      return result
+    })
+    const notices = []
+    if (totalOutOfRange) notices.push(`已跳过 ${totalOutOfRange} 行绝对值超过 10¹²（1e12）的已保存数据。`)
+    if (recover && !totalOutOfRange) notices.push('部分已保存内容无效或超出数量上限，未载入的原始记录已保留。')
+    else if (recover) notices.push('原始记录已保留。')
+    if (recover) {
+      markStorageRecovery(storage, OPEN_WORKBENCH_STORAGE_KEY, raw)
+      for (const problem of loaded) withLoadNotice(problem, notices.join(''))
+      withLoadNotice(loaded, notices.join(''))
+    }
+    return loaded
   } catch {
-    return []
+    if (raw) markStorageRecovery(storage, OPEN_WORKBENCH_STORAGE_KEY, raw)
+    return withLoadNotice([], raw ? '无法读取已保存的建模问题，原始记录仍保留。' : '')
   }
 }
 
 export function saveOpenProblems(problems, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
   if (!storage) return { ok: false, reason: 'unavailable' }
   try {
+    if (!preservePreviousStorage(storage, OPEN_WORKBENCH_STORAGE_KEY, Array.isArray)) return { ok: false, reason: 'original-storage-preserved' }
     const trimmed = (Array.isArray(problems) ? problems : []).slice(0, MAX_OPEN_PROBLEMS)
     storage.setItem(OPEN_WORKBENCH_STORAGE_KEY, JSON.stringify(trimmed))
     return { ok: true }
@@ -291,7 +418,7 @@ export function saveOpenProblems(problems, storage = typeof localStorage !== 'un
 
 export function computeOpenProblemMetrics(problem) {
   const rows = normalizeRows(problem?.rows)
-  const activeModels = (problem?.activeModels || ['linear']).filter((id) => Boolean(MODEL_FAMILY_MAP[id]))
+  const activeModels = (Array.isArray(problem?.activeModels) ? problem.activeModels : (problem?.activeModels ? [] : ['linear'])).filter(isKnownModel)
   const modelParams = problem?.modelParams || initialParamsForRows(rows)
   const evaluation = computeModelEvaluation(rows, activeModels, modelParams)
   const queryNum = problem?.queryX === '' || problem?.queryX == null ? null : Number(problem.queryX)
@@ -355,7 +482,7 @@ export function recommendCardsForOpenStep(stepIndex, level = 'senior', activeMod
 export function createRevisionSnapshot(problem, reasonText = '') {
   const metrics = computeOpenProblemMetrics(problem)
   const primaryId = problem.primaryModel || problem.activeModels?.[0] || 'linear'
-  const fam = MODEL_FAMILY_MAP[primaryId]
+  const fam = isKnownModel(primaryId) ? MODEL_FAMILY_MAP[primaryId] : null
   const primarySummary = metrics.evaluation?.summary?.[primaryId]
   const nextVersion = (problem.revisions?.length || 0) + 1
   return {
@@ -375,6 +502,9 @@ export function createRevisionSnapshot(problem, reasonText = '') {
 }
 
 export function importCsvIntoProblem(problem, csvText) {
+  if (!isPasteWithinLimit(csvText)) {
+    return { ok: false, error: PASTE_LIMIT_MESSAGE, warnings: [] }
+  }
   const parsed = parseDelimitedData(csvText)
   if (!parsed.rows.length || parsed.rows.length < 2) {
     const detail = (parsed.errors && parsed.errors.length > 0)
@@ -399,7 +529,8 @@ export function importCsvIntoProblem(problem, csvText) {
   const baseParams = initialParamsForRows(rows)
   const fitted = fitModelsToTrainingRows(problem.activeModels || ['linear'], rows, baseParams)
   const extraWarnings = [...(parsed.warnings || [])]
-  if (parsed.errors?.length) extraWarnings.push(`已跳过 ${parsed.errors.length} 行非数值记录：${parsed.errors[0]}`)
+  const invalidErrors = (parsed.errors || []).filter((msg) => !msg.startsWith('已跳过 ') || !msg.includes('1e12'))
+  if (invalidErrors.length) extraWarnings.push(`已跳过 ${invalidErrors.length} 行非数值记录：${invalidErrors[0]}`)
   if (autoHoldoutMarked) extraWarnings.push('已默认将最后一个点标为「检验点」，可在表中随时改选。')
   return {
     ok: true,

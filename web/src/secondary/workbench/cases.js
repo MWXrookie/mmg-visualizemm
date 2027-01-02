@@ -383,7 +383,7 @@ export const SECONDARY_CASES = [
       { id: 'budget', label: '预算上限', unit: '元', role: '限制条件' },
       { id: 'people', label: '全班人数', unit: '人', role: '背景信息' },
     ],
-    relatedCards: ['purchase-variables', 'purchase-graph', 'tiered-pricing', 'budget-constraints'],
+    relatedCards: ['purchase-variables', 'purchase-graph', 'tiered-pricing', 'ordered-enumeration'],
     controls: [
       { id: 'quantity', label: '采购量', unit: '斤', min: 5, max: 50, step: 1, initial: 30 },
       { id: 'budget', label: '预算上限', unit: '元', min: 60, max: 200, step: 5, initial: 120 },
@@ -616,8 +616,8 @@ export const SECONDARY_CASES = [
     version: '1',
     level: 'senior',
     title: '教室敞口杯热水冷却规律检验',
-    summary: '用牛顿指数冷却模型与线性降温模型对照 0–45 分钟水温记录，用留作检验的三点比较误差并分析外推局限。',
-    scenario: '课间在 22 °C 的教室中，向敞口杯倒入刚接好的热水。同学在 0–45 分钟内记录了 10 次水温，其中第 30、38、45 分钟的三次记录留作检验。请分别建立牛顿指数冷却模型和线性降温模型，比较两者在留作检验三点上的偏差，并分析水温落入 45–55 °C 适口饮水区间的时段以及超过 45 分钟外推的局限。',
+    summary: '教学模拟 / 示例数据：用指数降温近似（物理中称牛顿冷却规律）与线性降温模型对照 0–45 分钟水温记录，用留作检验的三点比较误差并分析外推局限。',
+    scenario: '教学模拟情景：课间在 22 °C 的教室中，向敞口杯倒入刚接好的热水。同学在 0–45 分钟内记录了 10 次水温，其中第 30、38、45 分钟的三次记录留作检验。请分别用指数降温近似（物理中称牛顿冷却规律）和线性降温模型，比较两者在留作检验三点上的偏差，并分析水温落入 45–55 °C 适口饮水区间的时段以及超过 45 分钟外推的局限。',
     deliverable: '一份给同学的水温冷却检验说明，写清两种模型的数学表达、参数含义、留作检验三点的「预测减观测」对比、查看时刻的温度估计与外推边界说明。',
     source: '教学模拟数据，不是实测物理实验记录。',
     relatedCards: ['growth-compare', 'water-check', 'tide-check'],
@@ -665,7 +665,7 @@ export const SECONDARY_CASES = [
     ],
     chart: 'cooling',
     manualPlaceholder: '写下代入的 T₀、k、m 与时刻 t，分别手算牛顿冷却和线性降温的预测值，以及「预测减观测」。',
-    modelPlaceholder: '例如分别写出牛顿指数冷却模型与线性降温模型的关系式，说明室温 T_env 与参数 k、m 的物理含义。',
+    modelPlaceholder: '例如分别写出指数降温近似（物理中称牛顿冷却规律）与线性降温模型的关系式，说明室温 T_env 与参数 k、m 的物理含义。',
   },
 ]
 

@@ -5,6 +5,84 @@ export { EXPLORER_DATASETS, findDataset }
 // 所有计算只提供客观读数（预测值、残差、R² / MAE / RMSE、调参区 vs 留作外推检验区对照与复杂度提示），绝不替学生判定模型优劣。
 
 export const MAX_ROWS = 50
+export const MAX_DATA_ABS = 1e12
+
+export function arrayMin(values) {
+  let result = Infinity
+  for (const v of values) result = Math.min(result, v)
+  return result
+}
+export function arrayMax(values) {
+  let result = -Infinity
+  for (const v of values) result = Math.max(result, v)
+  return result
+}
+
+export function isAllowedDataValue(value) {
+  return Number.isFinite(value) && Math.abs(value) <= MAX_DATA_ABS
+}
+
+const storageRecovery = new WeakMap()
+export function markStorageRecovery(storage, key, raw) {
+  if (!storage || typeof storage !== 'object') return
+  if (!storageRecovery.has(storage)) storageRecovery.set(storage, new Map())
+  storageRecovery.get(storage).set(key, raw)
+}
+
+// 覆盖前先把无法完整读取的原始数据另存；另存失败时拒绝覆盖。
+export function preservePreviousStorage(storage, key, isValidStructure) {
+  try {
+    if (typeof storage.getItem !== 'function') return true
+    const raw = storage.getItem(key)
+    if (!raw) return true
+    let preserve = storageRecovery.get(storage)?.get(key) === raw
+    if (!preserve) {
+      try {
+        preserve = !isValidStructure(JSON.parse(raw))
+      } catch {
+        preserve = true
+      }
+    }
+    if (!preserve) return true
+    for (let i = 0; i < 100; i++) {
+      const backupKey = key + ':recovery' + (i === 0 ? '' : ':' + i)
+      const existing = storage.getItem(backupKey)
+      if (existing === raw) return true
+      if (existing == null) {
+        storage.setItem(backupKey, raw)
+        return storage.getItem(backupKey) === raw
+      }
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
+export function sanitizeModelParams(stored, fallback) {
+  const result = {}
+  for (const fam of MODEL_FAMILIES) {
+    const id = fam.id
+    const defaults = fallback[id] || {}
+    const incoming = stored && typeof stored === 'object' && Object.prototype.hasOwnProperty.call(stored, id) ? stored[id] : null
+    const next = {}
+    for (const key of Object.keys(defaults)) {
+      const value = incoming && typeof incoming === 'object' && !Array.isArray(incoming) && Object.prototype.hasOwnProperty.call(incoming, key)
+        ? incoming[key]
+        : undefined
+      next[key] = Number.isFinite(value) ? value : (Number.isFinite(defaults[key]) ? defaults[key] : 0)
+    }
+    result[id] = next
+  }
+  return result
+}
+
+export function withLoadNotice(value, notice) {
+  if (notice && value && typeof value === 'object') {
+    Object.defineProperty(value, 'loadNotice', { value: notice, enumerable: false, configurable: true })
+  }
+  return value
+}
 export const MAX_TAIL_HOLDOUT = 4
 export const STORAGE_KEY = 'mmg_secondary_explorer_v1'
 
@@ -497,13 +575,13 @@ export function computeHoldoutSplitInfo(rows, modelIds = []) {
       trainingCount: train.length,
       maxTailHoldout: maxTail,
       splitX: null,
-      trainMaxX: train.length ? Math.max(...train.map((r) => r.x)) : null,
-      holdoutMinX: hold.length ? Math.min(...hold.map((r) => r.x)) : null,
+      trainMaxX: train.length ? arrayMax(train.map((r) => r.x)) : null,
+      holdoutMinX: hold.length ? arrayMin(hold.map((r) => r.x)) : null,
     }
   }
 
-  const trainMaxX = Math.max(...train.map((r) => r.x))
-  const holdoutMinX = Math.min(...hold.map((r) => r.x))
+  const trainMaxX = arrayMax(train.map((r) => r.x))
+  const holdoutMinX = arrayMin(hold.map((r) => r.x))
   // 当全部留作检验点都严格位于调参区右侧时，视为干净的「调参区 / 留作外推检验区」分割
   const isTailSplit = holdoutMinX > trainMaxX
   const splitX = isTailSplit ? (trainMaxX + holdoutMinX) / 2 : null
@@ -551,7 +629,7 @@ function splitDelimitedLine(line) {
 export function parseDelimitedData(text, options = {}) {
   const maxRows = Number.isInteger(options.maxRows) && options.maxRows > 0 ? options.maxRows : MAX_ROWS
   const rawText = String(text ?? '').replace(/^\uFEFF/, '')
-  const rawLines = rawText.split(/\r?\n/)
+  const rawLines = rawText.split(/\r\n|\r|\n/)
   const nonEmpty = []
   rawLines.forEach((line, index) => {
     const trimmed = line.trim()
@@ -582,6 +660,8 @@ export function parseDelimitedData(text, options = {}) {
   let capped = false
   let omittedErrors = 0
   const MAX_PARSE_ERRORS = 20
+  let outOfRangeCount = 0
+  let firstOutOfRangeLine = 0
   const clipCell = (s) => {
     const str = String(s ?? '')
     return str.length > 40 ? str.slice(0, 40) + '…' : str
@@ -604,6 +684,11 @@ export function parseDelimitedData(text, options = {}) {
       pushError(`第 ${lineNumber} 行包含非有效数值（"${clipCell(parts[0])}", "${clipCell(parts[1])}"）。`)
       continue
     }
+    if (Math.abs(x) > MAX_DATA_ABS || Math.abs(y) > MAX_DATA_ABS) {
+      outOfRangeCount++
+      if (!firstOutOfRangeLine) firstOutOfRangeLine = lineNumber
+      continue
+    }
     if (rows.length >= maxRows) {
       capped = true
       continue
@@ -623,7 +708,13 @@ export function parseDelimitedData(text, options = {}) {
     warnings.push(`单次最多支持 ${maxRows} 行数据，已保留前 ${maxRows} 行有效记录。`)
   }
 
+  const rangeNotice = outOfRangeCount > 0
+    ? `已跳过 ${outOfRangeCount} 行数值过大的记录（首个为第 ${firstOutOfRangeLine} 行）：x 和 y 的绝对值不能超过 10¹²（1e12）。`
+    : ''
+  if (rangeNotice) warnings.push(rangeNotice)
+
   if (rows.length === 0) {
+    if (rangeNotice) errors.unshift(rangeNotice)
     if (errors.length === 0) errors.push('未解析到有效的数值行，请检查输入格式。')
     return { ok: false, rows: [], xLabel, yLabel, errors, warnings, capped }
   }
@@ -640,8 +731,13 @@ export function parseDelimitedData(text, options = {}) {
 }
 
 function sanitizeCsvCell(value) {
-  const str = String(value ?? '').replace(/[\r\n]+/g, ' ')
-  const guarded = /^[=+\-@\t]/.test(str) ? "'" + str : str
+  const original = String(value ?? '')
+  const str = original.replace(/[\r\n]+/g, ' ')
+  const trimmed = str.trim()
+  const normalNegative = /^-?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(trimmed) && trimmed.startsWith('-')
+  const controlPrefix = /^[\t\r\n]/.test(original)
+  const formulaPrefix = /^[=+\-@＝＋－＠]/.test(trimmed)
+  const guarded = controlPrefix || (formulaPrefix && !normalNegative) ? "'" + str : str
   if (/[",]/.test(guarded)) return '"' + guarded.replace(/"/g, '""') + '"'
   return guarded
 }
@@ -854,8 +950,8 @@ export function buildComplexityNote(primaryId, compareId, evaluation, queryInfo)
 export function analyzeQueryPoint(rows, queryX, activeModels, modelParams) {
   const safeRows = Array.isArray(rows) ? rows.filter((r) => Number.isFinite(r.x)) : []
   const xs = safeRows.map((r) => r.x)
-  const xMin = xs.length ? Math.min(...xs) : null
-  const xMax = xs.length ? Math.max(...xs) : null
+  const xMin = xs.length ? arrayMin(xs) : null
+  const xMax = xs.length ? arrayMax(xs) : null
   const validQuery = Number.isFinite(queryX)
   const isExtrapolation = Boolean(validQuery && xMin !== null && xMax !== null && (queryX < xMin || queryX > xMax))
   const predictions = {}
@@ -876,10 +972,10 @@ export function analyzeQueryPoint(rows, queryX, activeModels, modelParams) {
 export function deriveParameterRanges(rows) {
   const xs = (rows || []).map((r) => r.x).filter(Number.isFinite)
   const ys = (rows || []).map((r) => r.y).filter(Number.isFinite)
-  const xMin = xs.length ? Math.min(...xs) : 0
-  const xMax = xs.length ? Math.max(...xs) : 10
-  const yMin = ys.length ? Math.min(...ys) : 0
-  const yMax = ys.length ? Math.max(...ys) : 10
+  const xMin = xs.length ? arrayMin(xs) : 0
+  const xMax = xs.length ? arrayMax(xs) : 10
+  const yMin = ys.length ? arrayMin(ys) : 0
+  const yMax = ys.length ? arrayMax(ys) : 10
   const xSpan = Math.max(xMax - xMin, 1)
   const ySpan = Math.max(yMax - yMin, 1)
   const slopeScale = Math.max((ySpan / xSpan) * 4, 1)
@@ -936,10 +1032,10 @@ export function initialParamsForRows(rows) {
       power: { a: 1, b: 0.5 },
     }
   }
-  const xMin = Math.min(...xs)
-  const xMax = Math.max(...xs)
-  const yMin = Math.min(...ys)
-  const yMax = Math.max(...ys)
+  const xMin = arrayMin(xs)
+  const xMax = arrayMax(xs)
+  const yMin = arrayMin(ys)
+  const yMax = arrayMax(ys)
   const xMid = cleanNumber(xMin / 2 + xMax / 2, 2) ?? 0
   const yMid = cleanNumber(yMin / 2 + yMax / 2, 2) ?? 0
   const sorted = [...rows].filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y)).sort((a, b) => a.x - b.x)
@@ -1087,34 +1183,53 @@ const hasOwnModel = (id) => typeof id === 'string' && Object.prototype.hasOwnPro
 export function loadExplorerState(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
   const fallback = createInitialExplorerState('temperature')
   if (!storage) return fallback
+  let raw = null
   try {
-    const raw = storage.getItem(STORAGE_KEY)
+    raw = storage.getItem(STORAGE_KEY)
     if (!raw) return fallback
     const parsed = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.rows) || parsed.rows.length === 0) {
+      markStorageRecovery(storage, STORAGE_KEY, raw)
       return fallback
     }
-    const cleanRows = parsed.rows
-      .slice(0, MAX_ROWS)
-      .filter((r) => r && Number.isFinite(Number(r.x)) && Number.isFinite(Number(r.y)))
-      .map((r, idx) => ({
-        id: String(r.id || `r${idx + 1}`).slice(0, 32),
-        x: Number(r.x),
-        y: Number(r.y),
+    const cleanRows = []
+    let outOfRange = 0
+    let discarded = 0
+    for (let idx = 0; idx < parsed.rows.length; idx++) {
+      const r = parsed.rows[idx]
+      const x = Number(r?.x)
+      const y = Number(r?.y)
+      if (!r || !Number.isFinite(x) || !Number.isFinite(y)) {
+        discarded++
+        continue
+      }
+      if (!isAllowedDataValue(x) || !isAllowedDataValue(y)) {
+        outOfRange++
+        discarded++
+        continue
+      }
+      if (cleanRows.length >= MAX_ROWS) {
+        discarded += parsed.rows.length - idx
+        break
+      }
+      cleanRows.push({
+        id: String(typeof r.id === 'string' || typeof r.id === 'number' ? (r.id || `r${idx + 1}`) : `r${idx + 1}`).slice(0, 32),
+        x,
+        y,
         holdout: Boolean(r.holdout),
-      }))
-    if (cleanRows.length === 0) return fallback
+      })
+    }
+    const notices = []
+    if (outOfRange) notices.push(`已跳过 ${outOfRange} 行绝对值超过 10¹²（1e12）的已保存数据。`)
+    if (discarded > outOfRange) notices.push(`另有 ${discarded - outOfRange} 行无效或超出 ${MAX_ROWS} 行上限的已保存数据未载入。`)
+    const loadNotice = notices.join('')
+    if (discarded) markStorageRecovery(storage, STORAGE_KEY, raw)
+    if (cleanRows.length === 0) return withLoadNotice(fallback, loadNotice)
     const activeModels = Array.isArray(parsed.activeModels)
       ? parsed.activeModels.filter((id) => hasOwnModel(id))
       : fallback.activeModels
     const defaultParams = initialParamsForRows(cleanRows)
-    const mergedParams = {}
-    for (const fam of MODEL_FAMILIES) {
-      mergedParams[fam.id] = {
-        ...defaultParams[fam.id],
-        ...(parsed.modelParams && typeof parsed.modelParams[fam.id] === 'object' ? parsed.modelParams[fam.id] : {}),
-      }
-    }
+    const mergedParams = sanitizeModelParams(parsed.modelParams, defaultParams)
     const primaryModel = hasOwnModel(parsed.primaryModel)
       ? parsed.primaryModel
       : activeModels[0] || 'linear'
@@ -1125,7 +1240,7 @@ export function loadExplorerState(storage = typeof localStorage !== 'undefined' 
           ? parsed.compareModel
           : activeModels.find((id) => id !== primaryModel) || 'none'
 
-    return {
+    return withLoadNotice({
       version: 2,
       datasetId: typeof parsed.datasetId === 'string' ? parsed.datasetId.slice(0, 64) : 'custom',
       datasetTitle: typeof parsed.datasetTitle === 'string' && parsed.datasetTitle.trim() ? parsed.datasetTitle.trim().slice(0, 120) : '自定义小数据',
@@ -1139,15 +1254,17 @@ export function loadExplorerState(storage = typeof localStorage !== 'undefined' 
       modelParams: mergedParams,
       queryX: Number.isFinite(Number(parsed.queryX)) ? Number(parsed.queryX) : null,
       studentNote: typeof parsed.studentNote === 'string' ? parsed.studentNote.slice(0, 2000) : '',
-    }
+    }, loadNotice)
   } catch {
-    return fallback
+    if (raw) markStorageRecovery(storage, STORAGE_KEY, raw)
+    return withLoadNotice(fallback, raw ? '无法读取已保存的探索数据，原始记录仍保留。' : '')
   }
 }
 
 export function saveExplorerState(state, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
   if (!storage || !state) return false
   try {
+    if (!preservePreviousStorage(storage, STORAGE_KEY, (v) => Boolean(v && typeof v === 'object' && Array.isArray(v.rows) && v.rows.length > 0))) return false
     storage.setItem(STORAGE_KEY, JSON.stringify(state))
     return true
   } catch {

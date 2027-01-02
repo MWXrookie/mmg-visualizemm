@@ -30,6 +30,7 @@ import {
   createRevisionSnapshot,
   exportProblemCsv,
   importCsvIntoProblem,
+  isPasteWithinLimit,
   loadOpenProblems,
   recommendCardsForOpenStep,
   saveOpenProblems,
@@ -128,6 +129,7 @@ export function StudentWorkbenchHome() {
 
   return (
     <div className="sow-home">
+      {problems.loadNotice && <p className="sow-notice" role="status">{problems.loadNotice}</p>}
       <section className="sow-hero-panel" aria-labelledby="sow-start-heading">
         <div className="sow-hero-copy">
           <p className="sow-eyebrow">学生建模工作台 · 零代码后台计算</p>
@@ -240,6 +242,10 @@ export function StudentWorkbenchHome() {
 // 自由实际问题 · 完整五步学生建模工作台
 export default function OpenWorkbench({ problemId, stepFromHash }) {
   const [problems, setProblems] = useState(() => loadOpenProblems())
+  const [loadNotice] = useState(() => {
+    const selected = problems.find((p) => p.id === problemId)
+    return selected?.loadNotice || problems.loadNotice || ''
+  })
   const [csvOpen, setCsvOpen] = useState(false)
   const [csvText, setCsvText] = useState('')
   const [csvNotice, setCsvNotice] = useState(null)
@@ -307,6 +313,10 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
   }
 
   function addRow() {
+    if (current.rows.length >= 50) {
+      setCsvNotice({ kind: 'error', text: '每个问题最多支持 50 行记录。' })
+      return
+    }
     const last = metrics.rows[metrics.rows.length - 1]
     const nextX = last ? Number((last.x + 1).toFixed(2)) : 1
     const nextY = last ? Number((last.y + 1).toFixed(2)) : 1
@@ -455,6 +465,7 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
           <button type="button" className="btn btn-ghost btn-sm" onClick={handleExportMarkdown}>导出建模报告 (.md)</button>
         </div>
       </header>
+      {loadNotice && <p className="sow-notice" role="status">{loadNotice}</p>}
 
       {statusMsg && (
         <div className="sow-toast" role="status" aria-live="polite">
@@ -580,7 +591,24 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
                   <textarea
                     rows={4}
                     value={csvText}
-                    onChange={(e) => setCsvText(e.target.value)}
+                    onChange={(e) => {
+                      if (!isPasteWithinLimit(e.target.value)) {
+                        setCsvNotice({ kind: 'error', text: '粘贴内容超过 1 MB 上限，请精简后再粘贴（每个问题最多支持 50 行记录）。' })
+                        return
+                      }
+                      setCsvText(e.target.value)
+                    }}
+                    onPaste={(e) => {
+                      const pasted = e.clipboardData?.getData('text') || ''
+                      const el = e.currentTarget
+                      const start = el.selectionStart ?? csvText.length
+                      const end = el.selectionEnd ?? csvText.length
+                      const next = csvText.slice(0, start) + pasted + csvText.slice(end)
+                      if (!isPasteWithinLimit(pasted) || !isPasteWithinLimit(next)) {
+                        e.preventDefault()
+                        setCsvNotice({ kind: 'error', text: '粘贴内容超过 1 MB 上限，请精简后再粘贴（每个问题最多支持 50 行记录）。' })
+                      }
+                    }}
                     placeholder={'时间,电量\n0,10\n10,35\n20,61\n30,83'}
                   />
                   <div className="sow-toolbar-btns">

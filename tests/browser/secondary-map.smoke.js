@@ -49,7 +49,8 @@ function collectErrors(page) {
 test('从中学首页进入知识图谱、渲染全部节点与连线、筛选与点击交互正常且零报错', async ({ page }) => {
   const errors = collectErrors(page)
   await page.goto(baseURL + '/#/secondary')
-  await page.locator('.secondary-hub-link', { hasText: '知识图谱与进度' }).click()
+  await page.locator('.secondary-hub-link', { hasText: '我的建模档案' }).click()
+  await page.locator('.sow-subswitch a[href="#/secondary/map"]').click()
   await expect(page).toHaveURL(/#\/secondary\/map$/)
   await expect(page.locator('#scm-title')).toHaveText('中学建模知识图谱与学习进度地图')
 
