@@ -156,6 +156,23 @@ export function baseRateReading({
   const pSickGivenPos = totalPos > 0 ? tp / totalPos : 0
   const pHealthyGivenPos = totalPos > 0 ? fp / totalPos : 0
 
+  // 精确理论条件概率（不经 1000 人整数四舍五入），用于与自然频数取整结果对照。
+  const exactSick = round(total * (prevPct / 100), 2)
+  const exactTp = round(sick * (sensPct / 100), 2)
+  const exactFp = round(healthy * (fpPct / 100), 2)
+  const exactTpRate = (prevPct / 100) * (sensPct / 100)
+  const exactFpRate = (1 - prevPct / 100) * (fpPct / 100)
+  const exactPosRate = exactTpRate + exactFpRate
+  const exactPosGivenSick = sensPct / 100
+  const exactSickGivenPos = exactPosRate > 0 ? exactTpRate / exactPosRate : 0
+  const exactPosGivenSickPct = round(sensPct, 1)
+  const exactSickGivenPosPct = round(exactSickGivenPos * 100, 1)
+  const exactHealthyGivenPosPct = round((1 - exactSickGivenPos) * 100, 1)
+  const isRoundedApprox =
+    Math.abs(tp - sick * (sensPct / 100)) > 1e-6 ||
+    Math.abs(fp - healthy * (fpPct / 100)) > 1e-6 ||
+    Math.abs(sick - total * (prevPct / 100)) > 1e-6
+
   return {
     total,
     prevalencePct: prevPct,
@@ -176,6 +193,15 @@ export function baseRateReading({
     pPosGivenSickPct: round(pPosGivenSick * 100, 1),
     pSickGivenPosPct: round(pSickGivenPos * 100, 1),
     pHealthyGivenPosPct: round(pHealthyGivenPos * 100, 1),
+    exactSick,
+    exactTp,
+    exactFp,
+    exactPosGivenSick,
+    exactSickGivenPos,
+    exactPosGivenSickPct,
+    exactSickGivenPosPct,
+    exactHealthyGivenPosPct,
+    isRoundedApprox,
   }
 }
 
@@ -271,26 +297,34 @@ function buildCoinSeries(id, label, first10Heads, total500Heads, seed) {
   for (let i = 0; i < COIN_MAX_TRIALS; i++) {
     prefixHeads[i + 1] = prefixHeads[i] + flips[i]
   }
-  return { id, label, flips, prefixHeads }
+  return { id, label, kind: 'example', seed, flips, prefixHeads }
 }
 
-export const COIN_SERIES = [
-  buildCoinSeries(0, '第 1 组', 7, 246, 20260401),
-  buildCoinSeries(1, '第 2 组', 3, 255, 20260417),
-  buildCoinSeries(2, '第 3 组', 6, 250, 20260433),
-]
+// 真正独立的公平硬币伪随机试验序列（零终点约束），允许频率随 n 增大出现临时远离 50% 的波动。
+export function buildIndependentCoinSeries(id, label, seed) {
+  const rand = mulberry32(seed)
+  const flips = new Array(COIN_MAX_TRIALS)
+  const prefixHeads = new Array(COIN_MAX_TRIALS + 1)
+  prefixHeads[0] = 0
+  for (let i = 0; i < COIN_MAX_TRIALS; i++) {
+    const flip = rand() < 0.5 ? 1 : 0
+    flips[i] = flip
+    prefixHeads[i + 1] = prefixHeads[i] + flip
+  }
+  return { id, label, kind: 'random', seed, flips, prefixHeads }
+}
 
-export function coinTrialReading(seriesIdx = 0, n = 10) {
-  const idx = clampNum(Math.round(Number(seriesIdx)), 0, COIN_SERIES.length - 1)
+export function evaluateCoinSeries(series, n = 10) {
   const trials = clampNum(Math.round(Number(n)), 1, COIN_MAX_TRIALS)
-  const series = COIN_SERIES[idx]
   const heads = series.prefixHeads[trials]
   const tails = trials - heads
   const freqPct = round((heads / trials) * 100, 1)
   const diffPp = round(freqPct - COIN_THEORY_PCT, 1)
   return {
-    seriesIdx: idx,
+    seriesIdx: series.id,
     label: series.label,
+    kind: series.kind,
+    seed: series.seed,
     n: trials,
     heads,
     tails,
@@ -299,6 +333,17 @@ export function coinTrialReading(seriesIdx = 0, n = 10) {
     diffPp,
     absDiffPp: round(Math.abs(diffPp), 1),
   }
+}
+
+export const COIN_SERIES = [
+  buildCoinSeries(0, '教学示例（算例）', 7, 246, 20260401),
+  buildIndependentCoinSeries(1, '随机组 #101', 101),
+  buildIndependentCoinSeries(2, '随机组 #102', 102),
+]
+
+export function coinTrialReading(seriesIdx = 0, n = 10) {
+  const idx = clampNum(Math.round(Number(seriesIdx)), 0, COIN_SERIES.length - 1)
+  return evaluateCoinSeries(COIN_SERIES[idx], n)
 }
 
 // ---------- 6. extrapolation-boundary（高中） ----------
@@ -322,7 +367,7 @@ export const HEIGHT_OBSERVED_POINTS = [
   { t: 16, h: 175 },
 ]
 
-// 生理参考曲线：13 岁为 159 cm，16 岁为 175 cm，成年后逐渐趋稳于 178 cm。
+// 教学模拟成年趋稳参考曲线（非个案 30 岁纵向实测）：13 岁 159 cm，16 岁 175 cm，成年后逐渐趋稳于 178 cm。
 const HEIGHT_REF_TABLE = {
   10: 140,
   11: 145,

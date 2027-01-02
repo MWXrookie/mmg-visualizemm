@@ -19,7 +19,8 @@ import {
   COIN_MAX_TRIALS,
   COIN_THEORY_PCT,
   COIN_SERIES,
-  coinTrialReading,
+  buildIndependentCoinSeries,
+  evaluateCoinSeries,
   HEIGHT_MODEL,
   HEIGHT_OBSERVED_POINTS,
   heightLinear,
@@ -505,14 +506,14 @@ export function ConditionalProbabilityBaseRateDemo({ option = 0, view = {}, setV
     },
   ]
 
-  // 右侧双比例构成条
+  // 右侧双比例构成条（使用精确理论条件概率，避免低基率取整失真导致 90% 显示为 100%）
   const barTop = 78
   const barH = 122
   const barW = 42
   const bar1X = 294
   const bar2X = 368
-  const bar1TpH = reading.pPosGivenSick * barH
-  const bar2TpH = reading.pSickGivenPos * barH
+  const bar1TpH = reading.exactPosGivenSick * barH
+  const bar2TpH = reading.exactSickGivenPos * barH
 
   const { svgRef, hover, handlers } = useSvgPointer(viewW, viewH, { x0: col1.x, x1: col2.x + col2.w, y0: row1.y, y1: row2.y + row2.h })
   const hoveredCell = hover
@@ -551,11 +552,11 @@ export function ConditionalProbabilityBaseRateDemo({ option = 0, view = {}, setV
       viewBox={'0 0 ' + viewW + ' ' + viewH}
       className="demo-svg sk-interactive"
       role="img"
-      aria-label={'1000 人快筛自然频数：患病 ' + reading.sick + ' 人（真阳性 ' + reading.tp + '、漏检 ' + reading.fn + '），健康 ' + reading.healthy + ' 人（误报 ' + reading.fp + '、真阴性 ' + reading.tn + '）。阳性中真患病占 ' + fmt(reading.pSickGivenPosPct, 1) + '%。'}
+      aria-label={'1000 人快筛取整频数：患病 ' + reading.sick + ' 人（真阳性 ' + reading.tp + '、漏检 ' + reading.fn + '），健康 ' + reading.healthy + ' 人（误报 ' + reading.fp + '、真阴性 ' + reading.tn + '）。理论 P(患病|阳性) = ' + fmt(reading.exactSickGivenPosPct, 1) + '%，取整频数比 ' + fmt(reading.pSickGivenPosPct, 1) + '%。'}
       {...handlers}
     >
-      <text x="163" y="21" textAnchor="middle" className="kc-plot-label sk-axis-title">1000 人自然频数分流（检出率固定 90%）</text>
-      <text x="352" y="21" textAnchor="middle" className="kc-plot-label sk-axis-title">条件比例对照</text>
+      <text x="163" y="21" textAnchor="middle" className="kc-plot-label sk-axis-title">1000 人取整频数分流（设定检出率 90%）</text>
+      <text x="352" y="21" textAnchor="middle" className="kc-plot-label sk-axis-title">理论条件概率 vs 取整频数</text>
 
       {/* 列头 */}
       <text x={col1.x + col1.w / 2} y="44" textAnchor="middle" className="sk-ext-label-fg">患病</text>
@@ -616,7 +617,7 @@ export function ConditionalProbabilityBaseRateDemo({ option = 0, view = {}, setV
 
       {/* 柱 1：P(阳性|患病) */}
       <text x={bar1X + barW / 2} y="68" textAnchor="middle" className="sk-ext-label-primary">
-        {fmt(reading.pPosGivenSickPct, 1)}%
+        {fmt(reading.exactPosGivenSickPct, 1)}%
       </text>
       <rect x={bar1X} y={barTop} width={barW} height={barH} rx="6" className="sk-ext-bar-muted" />
       <rect
@@ -628,11 +629,11 @@ export function ConditionalProbabilityBaseRateDemo({ option = 0, view = {}, setV
         className="sk-bar-fill sk-anim"
       />
       <text x={bar1X + barW / 2} y="216" textAnchor="middle" className="sk-ext-bar-label">P(阳性|患病)</text>
-      <text x={bar1X + barW / 2} y="230" textAnchor="middle" className="sk-tick-label">分母 {reading.sick} 人</text>
+      <text x={bar1X + barW / 2} y="230" textAnchor="middle" className="sk-tick-label">取整 {reading.tp}/{reading.sick}</text>
 
       {/* 柱 2：P(患病|阳性) */}
       <text x={bar2X + barW / 2} y="68" textAnchor="middle" className="sk-ext-label-signal">
-        {fmt(reading.pSickGivenPosPct, 1)}%
+        {fmt(reading.exactSickGivenPosPct, 1)}%
       </text>
       <rect x={bar2X} y={barTop} width={barW} height={barH} rx="6" className="sk-ext-bar-fp" />
       <rect
@@ -644,7 +645,7 @@ export function ConditionalProbabilityBaseRateDemo({ option = 0, view = {}, setV
         className="sk-bar-fill sk-anim"
       />
       <text x={bar2X + barW / 2} y="216" textAnchor="middle" className="sk-ext-bar-label">P(患病|阳性)</text>
-      <text x={bar2X + barW / 2} y="230" textAnchor="middle" className="sk-tick-label">分母 {reading.totalPos} 人</text>
+      <text x={bar2X + barW / 2} y="230" textAnchor="middle" className="sk-tick-label">取整 {reading.tp}/{reading.totalPos}</text>
 
       <text x="352" y="248" textAnchor="middle" className="sk-tick-label">青=真阳性 · 橙=误报 · 灰=漏检</text>
 
@@ -661,8 +662,10 @@ export function ConditionalProbabilityBaseRateDemo({ option = 0, view = {}, setV
     </svg>
     <p className="demo-note" role="status">
       当前高亮分母：{highlightPos ? reading.totalPos + ' 名检出阳性者' : reading.sick + ' 名患病者'}。
-      在 {reading.sick} 名患者中检出 {reading.tp} 人（P(阳性|患病) = {fmt(reading.pPosGivenSickPct, 1)}%）；
-      在全部 {reading.totalPos} 名阳性者中，真患病 {reading.tp} 人（P(患病|阳性) = {fmt(reading.pSickGivenPosPct, 1)}%），健康误报 {reading.fp} 人（占 {fmt(reading.pHealthyGivenPosPct, 1)}%）。
+      理论 P(阳性|患病) = {fmt(reading.exactPosGivenSickPct, 1)}%，理论 P(患病|阳性) = {fmt(reading.exactSickGivenPosPct, 1)}%。
+      {reading.isRoundedApprox
+        ? '（注：1000 人四舍五入取整近似下，' + reading.sick + '×90%=' + fmt(reading.exactTp, 1) + ' 取整为 ' + reading.tp + ' 人，频数比为 ' + reading.tp + '/' + reading.sick + '≈' + fmt(reading.pPosGivenSickPct, 1) + '% 与 ' + reading.tp + '/' + reading.totalPos + '≈' + fmt(reading.pSickGivenPosPct, 1) + '%，与精确理论值存在小幅取整差异。）'
+        : '当前参数下 1000 人人数可整除，理论条件概率与样本频数比完全一致（健康误报 ' + reading.fp + ' 人，占 ' + fmt(reading.exactHealthyGivenPosPct, 1) + '%）。'}
     </p>
   </>
 }
@@ -853,9 +856,15 @@ export function CentralTendencyOutliersDemo({ option = 0, view = {}, setView }) 
 // 严格遵守初中用语：仅称「理论概率 50%」「试验频率」，不使用高中术语。
 export function FrequencyProbabilityEstimateDemo({ option = 0, view = {}, setView }) {
   const n = clamp(Math.round(view.n ?? (option === 1 ? 500 : 10)), 10, COIN_MAX_TRIALS)
+  const isCustom = view.mode === 'custom' && Number.isInteger(view.customSeed)
   const seriesIdx = clamp(Math.round(view.seriesIdx ?? 0), 0, COIN_SERIES.length - 1)
-  const series = COIN_SERIES[seriesIdx]
-  const reading = coinTrialReading(seriesIdx, n)
+  const series = isCustom
+    ? buildIndependentCoinSeries('custom', '随机组 #' + view.customSeed, view.customSeed)
+    : COIN_SERIES[seriesIdx]
+  const reading = evaluateCoinSeries(series, n)
+  const sourceTag = series.kind === 'example'
+    ? '【固定教学示例·对应算例】'
+    : '【独立随机试验·种子 #' + series.seed + '】'
 
   const viewW = 440
   const viewH = 250
@@ -873,11 +882,17 @@ export function FrequencyProbabilityEstimateDemo({ option = 0, view = {}, setVie
   }
 
   const activeD = buildPath(1, n)
-  const previewD = n < COIN_MAX_TRIALS ? buildPath(n, COIN_MAX_TRIALS) : ''
 
   const { svgRef, hover, handlers } = useSvgPointer(viewW, viewH, bounds)
-  const hoverN = hover ? clamp(Math.round(((hover.sx - bounds.x0) / (bounds.x1 - bounds.x0)) * COIN_MAX_TRIALS), 1, COIN_MAX_TRIALS) : null
-  const hoverReading = hoverN !== null ? coinTrialReading(seriesIdx, hoverN) : null
+  const hoverN = hover && hover.sx <= px(n) + 6
+    ? clamp(Math.round(((hover.sx - bounds.x0) / (bounds.x1 - bounds.x0)) * COIN_MAX_TRIALS), 1, n)
+    : null
+  const hoverReading = hoverN !== null ? evaluateCoinSeries(series, hoverN) : null
+
+  const onReroll = () => {
+    const nextSeed = isCustom ? view.customSeed + 1 : 103
+    setView({ ...view, n, mode: 'custom', customSeed: nextSeed })
+  }
 
   return <>
     <div className="demo-controls sk-ext-controls">
@@ -893,18 +908,26 @@ export function FrequencyProbabilityEstimateDemo({ option = 0, view = {}, setVie
         />
         <b>{n} 次</b>
       </label>
-      <div className="sk-ext-series-group" role="group" aria-label="切换重复试验组">
+      <div className="sk-ext-series-group" role="group" aria-label="切换教学示例与独立随机组">
         {COIN_SERIES.map((item) => (
           <button
             key={item.id}
             type="button"
-            aria-pressed={seriesIdx === item.id}
-            className={'btn btn-sm ' + (seriesIdx === item.id ? 'btn-primary' : 'btn-ghost')}
-            onClick={() => setView({ ...view, n, seriesIdx: item.id })}
+            aria-pressed={!isCustom && seriesIdx === item.id}
+            className={'btn btn-sm ' + (!isCustom && seriesIdx === item.id ? 'btn-primary' : 'btn-ghost')}
+            onClick={() => setView({ ...view, n, seriesIdx: item.id, mode: 'preset', customSeed: null })}
           >
             {item.label}
           </button>
         ))}
+        <button
+          type="button"
+          className={'btn btn-sm ' + (isCustom ? 'btn-primary' : 'btn-ghost')}
+          aria-pressed={isCustom}
+          onClick={onReroll}
+        >
+          重抛新组
+        </button>
       </div>
     </div>
     <svg
@@ -912,14 +935,14 @@ export function FrequencyProbabilityEstimateDemo({ option = 0, view = {}, setVie
       viewBox={'0 0 ' + viewW + ' ' + viewH}
       className="demo-svg sk-interactive"
       role="img"
-      aria-label={series.label + '抛硬币累计正面频率轨迹：第 ' + n + ' 次时正面 ' + reading.heads + ' 次，试验频率 ' + fmt(reading.freqPct, 1) + '%，理论概率 50%。'}
+      aria-label={sourceTag + series.label + '抛硬币累计正面频率轨迹：第 ' + n + ' 次时正面 ' + reading.heads + ' 次，试验频率 ' + fmt(reading.freqPct, 1) + '%，理论概率 50%。'}
       {...handlers}
     >
       {/* 顶部独立状态 strip */}
       <rect x="12" y="8" width={viewW - 24} height="22" rx="6" className="sk-ext-stats-bar" />
-      <text x="20" y="23" className="sk-ext-label-fg">{series.label} · n={n}</text>
+      <text x="20" y="23" className="sk-ext-label-fg">{sourceTag}</text>
       <text x={viewW - 20} y="23" textAnchor="end" className="sk-ext-label-primary">
-        正面 {reading.heads} 次 · 试验频率 {fmt(reading.freqPct, 1)}%（{fmtSigned(reading.diffPp, 1)} 个百分点）
+        n={n} · 正面 {reading.heads} 次 · {fmt(reading.freqPct, 1)}%（{fmtSigned(reading.diffPp, 1)} 个百分点）
       </text>
 
       <SketchGrid
@@ -942,10 +965,7 @@ export function FrequencyProbabilityEstimateDemo({ option = 0, view = {}, setVie
         理论概率 50%
       </text>
 
-      {/* 后续预览淡虚线 */}
-      {previewD && <path d={previewD} className="sk-ext-preview-path" />}
-
-      {/* 已试验段累计频率轨迹 */}
+      {/* 仅绘制已执行的 1..n 次累计频率轨迹，不提前透露未运行段 */}
       <path d={activeD} className="sk-curve-glow" />
       <path d={activeD} className="kc-plot-goal" />
 
@@ -971,13 +991,14 @@ export function FrequencyProbabilityEstimateDemo({ option = 0, view = {}, setVie
       )}
     </svg>
     <ul className="secondary-legend secondary-line-legend" aria-label="图例">
-      <li><i className="secondary-line-solid" aria-hidden="true" />青色实线：1..{n} 次累计试验频率</li>
+      <li><i className="secondary-line-solid" aria-hidden="true" />青色实线：已完成 1..{n} 次累计试验频率</li>
       <li><i className="secondary-v5-key secondary-v5-key-curpeak" aria-hidden="true" />橙色虚线：理论概率 50%</li>
-      <li><i className="secondary-v5-key secondary-v5-key-refpeak" aria-hidden="true" />淡虚线：后续试验参考轨迹</li>
     </ul>
     <p className="demo-note" role="status">
-      {series.label}前 {n} 次中正面出现 {reading.heads} 次，试验频率 {fmt(reading.freqPct, 1)}%，与理论概率 50% 相差 {fmt(reading.absDiffPp, 1)} 个百分点。
-      {n <= 30 ? '试验次数较少时，偶然多出或少出几次正面会让试验频率大幅起伏。' : '随着试验次数增加，偶然起伏被摊薄，试验频率逐渐靠近理论概率 50%。'}
+      {sourceTag}前 {n} 次中正面出现 {reading.heads} 次，试验频率 {fmt(reading.freqPct, 1)}%，与理论概率 50% 相差 {fmt(reading.absDiffPp, 1)} 个百分点。
+      {series.kind === 'example'
+        ? '本组为与文字算例对应的固定教学示例（n=10 时 70%，n=500 时 49.2%）；点击「随机组」或「重抛新组」可观察无终点约束的独立随机试验。'
+        : '独立随机试验中，某一次增大 n 后频率仍可能小幅起伏、甚至暂时离 50% 略远；拉大到几百次后整体波动幅度才会逐渐收窄。'}
     </p>
   </>
 }
@@ -1025,7 +1046,7 @@ export function ExtrapolationBoundaryDemo({ option = 0, view = {}, setView }) {
       viewBox={'0 0 ' + viewW + ' ' + viewH}
       className="demo-svg sk-interactive"
       role="img"
-      aria-label={'预测年龄 ' + age + ' 岁（' + reading.zoneLabel + '），线性预测 ' + fmt(reading.linear, 1) + ' 厘米，参考身高 ' + fmt(reading.reference, 1) + ' 厘米，相差 ' + fmtSigned(reading.diff, 1) + ' 厘米。'}
+      aria-label={'教学模拟：预测年龄 ' + age + ' 岁（' + reading.zoneLabel + '），线性预测 ' + fmt(reading.linear, 1) + ' 厘米，教学模拟参考身高 ' + fmt(reading.reference, 1) + ' 厘米，相差 ' + fmtSigned(reading.diff, 1) + ' 厘米。'}
       {...handlers}
     >
       <SketchGrid
@@ -1054,11 +1075,11 @@ export function ExtrapolationBoundaryDemo({ option = 0, view = {}, setView }) {
       ))}
       <text x={bounds.x1} y="246" textAnchor="end" className="kc-plot-label sk-axis-title">年龄 t / 岁（身高单位：厘米）</text>
 
-      {/* 生理参考曲线 */}
+      {/* 教学模拟参考曲线 */}
       <path d={refD} className="sk-curve-glow-b" />
       <path d={refD} className="sk-ext-fit-line" />
       <text x={px(29.5)} y={py(178) + 17} textAnchor="end" className="sk-ext-label-series-b sk-halo-label">
-        参考趋稳 178 cm
+        模拟参考 178 cm
       </text>
 
       {/* 内插实线拟合线 + 外推虚线 */}
@@ -1107,7 +1128,7 @@ export function ExtrapolationBoundaryDemo({ option = 0, view = {}, setView }) {
           title={hoverReading.age + ' 岁 · ' + hoverReading.zoneLabel}
           lines={[
             '线性预测 h(t) = ' + fmt(hoverReading.linear, 1) + ' cm',
-            '参考身高：' + fmt(hoverReading.reference, 1) + ' cm',
+            '教学模拟参考身高：' + fmt(hoverReading.reference, 1) + ' cm',
             '差值：' + fmtSigned(hoverReading.diff, 1) + ' cm',
           ]}
           dots={[
@@ -1120,12 +1141,12 @@ export function ExtrapolationBoundaryDemo({ option = 0, view = {}, setView }) {
     <ul className="secondary-legend secondary-line-legend" aria-label="图例">
       <li><i className="secondary-line-solid" aria-hidden="true" />青色实线：10–16 岁拟合线 h(t) = 6t + 80</li>
       <li><i className="secondary-v5-key secondary-v5-key-curpeak" aria-hidden="true" />橙色虚线：线性外推段</li>
-      <li><i className="secondary-line-dashed" aria-hidden="true" />蓝线：生理参考曲线（成年趋稳 178 cm）</li>
+      <li><i className="secondary-line-dashed" aria-hidden="true" />蓝线：教学模拟参考曲线（成年趋稳 178 cm）</li>
     </ul>
     <p className="demo-note" role="status">
-      当前 {age} 岁（{reading.zoneLabel}）：线性公式预测 {fmt(reading.linear, 1)} cm，参考身高 {fmt(reading.reference, 1)} cm，
+      （教学模拟）当前 {age} 岁（{reading.zoneLabel}）：线性公式预测 {fmt(reading.linear, 1)} cm，教学模拟参考身高 {fmt(reading.reference, 1)} cm，
       偏差 {fmtSigned(reading.diff, 1)} cm（{reading.diff > 0 ? '偏高 ' : reading.diff < 0 ? '偏低 ' : '一致 '}{reading.diff === 0 ? '' : fmt(reading.absDiff, 1) + ' cm'}）。
-      {reading.isExtrapolation ? '已超过 16 岁观测边界，继续沿用匀速增高假设会导致误差迅速放大。' : '处于 10–16 岁观测范围内，线性公式与参考身高接近。'}
+      {reading.isExtrapolation ? '已超过 16 岁观测边界，继续沿用匀速增高假设会导致误差迅速放大。' : '处于 10–16 岁观测范围内，线性公式与模拟参考接近。'}
     </p>
   </>
 }

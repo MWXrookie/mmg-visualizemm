@@ -27,6 +27,8 @@ import {
   centralTendencyReading,
   COIN_MAX_TRIALS,
   COIN_SERIES,
+  buildIndependentCoinSeries,
+  evaluateCoinSeries,
   coinTrialReading,
   heightLinear,
   heightReference,
@@ -338,6 +340,22 @@ test('conditional-probability-base-rate 整数频数守恒与基率变化', () =
   assert.equal(def.pPosGivenSickPct, 90)
   assert.equal(def.pSickGivenPosPct, 26.9)
 
+  // 默认 2% 基率可整除，理论概率与 1000 人整数频数比一致
+  assert.equal(def.isRoundedApprox, false)
+  assert.equal(def.exactPosGivenSickPct, 90)
+  assert.equal(def.exactSickGivenPosPct, 26.9)
+
+  // 低基率 0.5% 边界：明确区分 1000 人四舍五入取整与精确理论条件概率
+  const low = baseRateReading({ prevalencePct: 0.5, falsePositivePct: 5 })
+  assert.equal(low.sick, 5)
+  assert.equal(low.tp, 5)
+  assert.equal(low.fp, 50)
+  assert.equal(low.isRoundedApprox, true)
+  assert.equal(low.pPosGivenSickPct, 100)
+  assert.equal(low.exactPosGivenSickPct, 90)
+  assert.equal(low.pSickGivenPosPct, 9.1)
+  assert.equal(low.exactSickGivenPosPct, 8.3)
+
   // 扫掠全范围基率与误报率，确保四格整数频数严格合计 1000 且非负
   for (let prev = 0.5; prev <= 30; prev += 0.5) {
     for (const fp of [1, 5, 10, 15]) {
@@ -386,7 +404,8 @@ test('frequency-probability-estimate 确定性序列与第 1 组算例严格一�
     }
   }
 
-  // 第 1 组必须严格满足 n=10 -> 7 (70%), n=500 -> 246 (49.2%)
+  // 第 1 组必须标记为教学示例，且严格满足 n=10 -> 7 (70%), n=500 -> 246 (49.2%)
+  assert.equal(COIN_SERIES[0].kind, 'example')
   const s1n10 = coinTrialReading(0, 10)
   assert.equal(s1n10.heads, 7)
   assert.equal(s1n10.freqPct, 70)
@@ -396,6 +415,15 @@ test('frequency-probability-estimate 确定性序列与第 1 组算例严格一�
   assert.equal(s1n500.heads, 246)
   assert.equal(s1n500.freqPct, 49.2)
   assert.equal(s1n500.diffPp, -0.8)
+
+  // 独立随机序列：无终点约束，允许增加 n 后暂时离 50% 略远
+  assert.equal(COIN_SERIES[1].kind, 'random')
+  assert.equal(COIN_SERIES[2].kind, 'random')
+  const ind101 = buildIndependentCoinSeries(1, '随机组 #101', 101)
+  assert.equal(ind101.kind, 'random')
+  const r100 = evaluateCoinSeries(ind101, 100)
+  const r500 = evaluateCoinSeries(ind101, 500)
+  assert.ok(r500.absDiffPp > r100.absDiffPp, '独立随机组 #101 在 n=500 的绝对偏差应允许大于 n=100')
 })
 
 test('extrapolation-boundary 内插与外推参考曲线验算', () => {
