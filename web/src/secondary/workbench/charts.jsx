@@ -683,7 +683,7 @@ export function CommuteChart({ caseData, params, baseline }) {
       {series.map((s) => <polyline key={s.id} points={s.points} className={s.className} />)}
       {(() => {
         const vLines = [x(params.distance), ...(base ? [x(baseline.distance)] : [])]
-        const placed = []
+        const placed = [{ start: right - 130, end: right, ly: y(params.deadline) - 6 }]
         return current.intersections.filter((pt) => pt.time <= yMax).map((pt) => {
           const cx = x(pt.distance)
           const cy = y(pt.time)

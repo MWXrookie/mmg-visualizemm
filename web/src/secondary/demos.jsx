@@ -334,7 +334,7 @@ function BudgetComparison({ budget }) {
       {[0, 40, 80, 120, 160].map((v) => (
         <text key={v} x={px(v)} y={y1 + 17} textAnchor="middle" className="kc-plot-label sk-tick-label">{v}</text>
       ))}
-      <text x={x0} y="18" className="kc-plot-label sk-axis-title">方案（需 ≥ 30 份且 ≤ 预算）</text>
+      <text x={10} y="18" className="kc-plot-label sk-axis-title">方案（需 ≥ 30 份且 ≤ 预算）</text>
       <text x={x1} y={viewH - 6} textAnchor="end" className="sk-axis-title">总价 / 元</text>
 
       {plans.map(({ name, quantity, price }, idx) => {

@@ -89,14 +89,16 @@ export const MODEL_FAMILY_MAP = Object.fromEntries(MODEL_FAMILIES.map((m) => [m.
 export function cleanNumber(value, digits = 4) {
   if (!Number.isFinite(value)) return null
   const factor = 10 ** digits
-  const rounded = Math.round(value * factor) / factor
+  const scaled = value * factor
+  const rounded = Number.isFinite(scaled) ? Math.round(scaled) / factor : value
   return Object.is(rounded, -0) ? 0 : rounded
 }
 
 export function formatNumber(value, digits = 2) {
   if (!Number.isFinite(value)) return '—'
   const factor = 10 ** digits
-  const rounded = Math.round(value * factor) / factor
+  const scaled = value * factor
+  const rounded = Number.isFinite(scaled) ? Math.round(scaled) / factor : value
   const clean = Object.is(rounded, -0) ? 0 : rounded
   return String(clean)
 }
@@ -522,7 +524,11 @@ export function computeHoldoutSplitInfo(rows, modelIds = []) {
 
 function parseStrictFinite(raw) {
   if (raw == null) return NaN
-  const cleaned = String(raw).trim().replace(/^["']|["']$/g, '')
+  const cleaned = String(raw)
+    .replace(/^\uFEFF/, '')
+    .trim()
+    .replace(/^["']|["']$/g, '')
+    .replace(/[\u2212\uFF0D]/g, '-')
   if (!cleaned) return NaN
   const value = Number(cleaned)
   return Number.isFinite(value) ? value : NaN
@@ -544,7 +550,7 @@ function splitDelimitedLine(line) {
 // 解析粘贴的 CSV / TSV / 空格分列文本（2 列 x, y，可选第 3 列表示留作检验）
 export function parseDelimitedData(text, options = {}) {
   const maxRows = Number.isInteger(options.maxRows) && options.maxRows > 0 ? options.maxRows : MAX_ROWS
-  const rawText = String(text ?? '')
+  const rawText = String(text ?? '').replace(/^\uFEFF/, '')
   const rawLines = rawText.split(/\r?\n/)
   const nonEmpty = []
   rawLines.forEach((line, index) => {
@@ -660,26 +666,45 @@ function computeSubsetStats(items, modelId) {
   if (count === 0) {
     return { count: 0, mae: null, rmse: null, r2: null }
   }
-  let absSum = 0
-  let sqSum = 0
-  let ySum = 0
+  let mae = 0
+  let maxAbs = 0
+  let yMean = 0
   for (const v of valid) {
-    absSum += Math.abs(v.res)
-    sqSum += v.res * v.res
-    ySum += v.y
+    const a = Math.abs(v.res)
+    if (a > maxAbs) maxAbs = a
+    mae += a / count
+    yMean += v.y / count
   }
-  const mae = absSum / count
-  const rmse = Math.sqrt(sqSum / count)
+  let rmse = 0
+  if (maxAbs > 0) {
+    let scaledSq = 0
+    for (const v of valid) {
+      const r = v.res / maxAbs
+      scaledSq += r * r
+    }
+    rmse = maxAbs * Math.sqrt(scaledSq / count)
+  }
   let r2 = null
   if (count >= 2) {
-    const yMean = ySum / count
-    let sst = 0
+    let maxDy = 0
     for (const v of valid) {
-      const dy = v.y - yMean
-      sst += dy * dy
+      const ady = Math.abs(v.y - yMean)
+      if (ady > maxDy) maxDy = ady
     }
-    if (sst > 1e-12) {
-      r2 = 1 - sqSum / sst
+    if (maxDy > 1e-9) {
+      const scale = Math.max(maxDy, maxAbs, 1e-12)
+      let sstScaled = 0
+      let sseScaled = 0
+      for (const v of valid) {
+        const dy = (v.y - yMean) / scale
+        const er = v.res / scale
+        sstScaled += dy * dy
+        sseScaled += er * er
+      }
+      if (sstScaled > 1e-12) {
+        const candidate = 1 - sseScaled / sstScaled
+        r2 = Number.isFinite(candidate) ? candidate : null
+      }
     }
   }
   return { count, mae, rmse, r2 }
@@ -915,15 +940,18 @@ export function initialParamsForRows(rows) {
   const xMax = Math.max(...xs)
   const yMin = Math.min(...ys)
   const yMax = Math.max(...ys)
-  const xMid = cleanNumber((xMin + xMax) / 2, 2)
-  const yMid = cleanNumber((yMin + yMax) / 2, 2)
+  const xMid = cleanNumber(xMin / 2 + xMax / 2, 2) ?? 0
+  const yMid = cleanNumber(yMin / 2 + yMax / 2, 2) ?? 0
   const sorted = [...rows].filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y)).sort((a, b) => a.x - b.x)
   const firstPt = sorted[0]
   const lastPt = sorted[sorted.length - 1]
   const dx = lastPt.x - firstPt.x
-  const avgSlope = Math.abs(dx) > 1e-9 ? cleanNumber((lastPt.y - firstPt.y) / dx, 4) : 0
-  const intercept = cleanNumber(firstPt.y - avgSlope * firstPt.x, 2)
-  const baseY0 = cleanNumber(Math.max(firstPt.y, 1), 2)
+  const dy = lastPt.y - firstPt.y
+  const rawSlope = Number.isFinite(dx) && Number.isFinite(dy) && Math.abs(dx) > 1e-9 ? dy / dx : 0
+  const avgSlope = cleanNumber(Number.isFinite(rawSlope) ? rawSlope : 0, 4) ?? 0
+  const rawIntercept = firstPt.y - avgSlope * firstPt.x
+  const intercept = cleanNumber(Number.isFinite(rawIntercept) ? rawIntercept : 0, 2) ?? 0
+  const baseY0 = cleanNumber(Math.max(firstPt.y, 1), 2) ?? 1
 
   return {
     linear: { a: avgSlope, b: intercept },

@@ -143,10 +143,10 @@ export function ExpectedValueVsRiskDemo({ option = 0, view = {}, setView }) {
         {/* 交点 p = 9/13 ≈ 69.2%, 95.4 元 */}
         <line x1={beX} x2={beX} y1={beY} y2={bounds.y1} className="sk-ext-axis-dashed" />
         <circle cx={beX} cy={beY} r="4.6" className="sk-point-b" />
-        <text x={beLabelX} y={beY - 12} textAnchor={beLabelAnchor} className="sk-ext-label-fg sk-halo-label">
+        <text x={beLabelX} y={beY - 19} textAnchor={beLabelAnchor} className="sk-ext-label-fg sk-halo-label">
           交点 69.2%
         </text>
-        <text x={beLabelX} y={beY - 1} textAnchor={beLabelAnchor} className="sk-tick-label sk-halo-label">
+        <text x={beLabelX} y={beY - 3} textAnchor={beLabelAnchor} className="sk-tick-label sk-halo-label">
           (95.4 元)
         </text>
 

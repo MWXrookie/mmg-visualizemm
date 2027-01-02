@@ -84,8 +84,8 @@ export function MonteCarloLab({ SliderField, LabGuidanceSection }) {
             <h2 className="sml-stage-title">随机模拟与大数收敛</h2>
             <p className="sml-stage-sub">
               {isPond
-                ? '100m × 100m 测绘区不规则池塘撒点估算 · 右图阴影带为指定模型下的近似波动范围（非每次必然落入）'
-                : '单位正方形与内切四分之一圆估算 π · 右图阴影带为指定模型下的近似波动范围（非每次必然落入）'}
+                ? '教学模拟 / 示例数据 · 100m × 100m 测绘区不规则池塘撒点估算 · 右图阴影带为指定模型下的近似波动范围（非每次必然落入）'
+                : '教学模拟 / 示例数据 · 单位正方形与内切四分之一圆估算 π · 右图阴影带为指定模型下的近似波动范围（非每次必然落入）'}
             </p>
           </div>
           <div className="sml-submode-tabs" role="tablist" aria-label="选择几何估算对象">
