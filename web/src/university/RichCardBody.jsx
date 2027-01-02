@@ -27,7 +27,7 @@ const UNICODE_SUB_MAP = {
   5: '₅', 6: '₆', 7: '₇', 8: '₈', 9: '₉',
   i: 'ᵢ', j: 'ⱼ', k: 'ₖ', m: 'ₘ', n: 'ₙ', s: 'ₛ', t: 'ₜ', x: 'ₓ',
 }
-const MATH_PROSE_SUB_RE = /(?<![A-Za-z0-9_])([A-Za-zα-ωΑ-Ωŷ])_([0-9ijkmnstx]{1,2})(?![A-Za-z0-9_])/g
+const MATH_PROSE_SUB_RE = /(?<![A-Za-z0-9_])([A-Za-zα-ωΑ-Ωŷℓ])_([0-9ijkmnstx]{1,2})(?![A-Za-z0-9_])/g
 
 export function formatMathProse(value) {
   if (typeof value !== 'string' || !value.includes('_')) return value

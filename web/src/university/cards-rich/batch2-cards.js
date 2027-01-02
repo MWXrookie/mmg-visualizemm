@@ -713,8 +713,8 @@ export const BATCH2_RICH_CARDS = {
     },
     "formula": "d_i = y_i - x_i, \\qquad t = \\frac{\\bar{d} - \\mu_{d,0}}{s_d / \\sqrt{n}} \\sim t_{n-1} \\quad (\\text{在 } H_0:\\,\\mu_d = \\mu_{d,0} \\text{ 下})",
     "premises": [
-      "两列须为同一对象前后测或精准配对（n 为配对数，df = n - 1）。",
-      "正态假设作用于差值 d_i 而非原值，且差值相互独立。"
+      "两列须源于同一对象前后测或 1:1 配对设计（n 为有效配对数，df = n - 1）。",
+      "各对差值 d_i 之间相互独立，小样本下要求 d_i 近似正态（对内正相关并非检验前提，但能减小差值方差、提高功效）。"
     ],
     "symbols": [
       {
@@ -733,7 +733,7 @@ export const BATCH2_RICH_CARDS = {
         "sym": "n - 1",
         "latex": "n - 1",
         "meaning": "自由度 df = n - 1（非 2n）",
-        "scale": "正整数；对内须正相关"
+        "scale": "正整数（n ≥ 2）；对间差值须独立"
       }
     ],
     "boundaries": {
@@ -744,7 +744,7 @@ export const BATCH2_RICH_CARDS = {
       "avoidWhen": [
         "两组独立却强行配对，白损一半自由度。",
         "无对照前后测存时间趋势或练习效应混杂。",
-        "差值强偏态或含离群值（改用符号秩/置换检验）。"
+        "差值含明显离群点或偏离正态：若差值分布仍近似对称可改用 Wilcoxon 符号秩检验；若强偏态不对称，应改用符号检验或配对置换/Bootstrap。"
       ],
       "compareWith": [
         {
@@ -755,7 +755,7 @@ export const BATCH2_RICH_CARDS = {
         {
           "id": "ranks",
           "title": "符号秩检验",
-          "diff": "差值偏态或含离群点时替代配对 t。"
+          "diff": "符号秩检验差值中位数，抗离群点但仍要求差值分布近似对称；强偏态时应改用符号检验或置换检验。"
         }
       ]
     },

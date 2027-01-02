@@ -781,7 +781,7 @@ export const RICH_CARDS_ML_TS = {
       "source": "Robert G. Brown (1956), Exponential Smoothing for Predicting Demand；Charles C. Holt (1957), ONR Research Memorandum No. 52 (reprinted 2004, Int. J. Forecasting)；Peter R. Winters (1960), \"Forecasting Sales by Exponentially Weighted Moving Averages\", Management Science, Vol. 6, No. 3, pp. 324–342"
     },
     "formula": {
-      "expr": "\\ell_t = \\alpha(y_t - s_{t-m}) + (1-\\alpha)(\\ell_{t-1}+b_{t-1}), \\quad b_t = \\beta(\\ell_t-\\ell_{t-1})+(1-\\beta)b_{t-1}, \\quad s_t = \\gamma(y_t-\\ell_t)+(1-\\gamma)s_{t-m}, \\quad \\hat{y}_{t+h\\mid t} = \\ell_t + h b_t + s_{t+h-m(\\lfloor (h-1)/m \\rfloor + 1)}",
+      "expr": "\\begin{aligned} \\ell_t &= \\alpha(y_t - s_{t-m}) + (1-\\alpha)(\\ell_{t-1}+b_{t-1}) \\\\[3pt] b_t &= \\beta(\\ell_t-\\ell_{t-1})+(1-\\beta)b_{t-1} \\\\[3pt] s_t &= \\gamma(y_t-\\ell_t)+(1-\\gamma)s_{t-m} \\\\[3pt] \\hat{y}_{t+h\\mid t} &= \\ell_t + h b_t + s_{t+h-m(\\lfloor (h-1)/m \\rfloor + 1)} \\end{aligned}",
       "symbols": [
         {
           "sym": "α, β, γ",

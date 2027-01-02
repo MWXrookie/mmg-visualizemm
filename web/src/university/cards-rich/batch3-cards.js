@@ -948,7 +948,7 @@ export const RICH_CARDS_BATCH3 = {
     "entryAngle": "problem",
     "judgmentGoal": {
       "decision": "面对前后测或配对数据，选用配对 t 检验而非独立 t 检验，按有效配对数计 df = n - 1。",
-      "evidence": "核对是否一一对应且正相关，比较差值标准差 s_d 是否小于原始组内波动。"
+      "evidence": "核对数据是否来自一一配对设计（对内正相关可减小差值标准差 s_d、提升功效，但非必要前提），并检查对间差值独立性与分布对称/正态性。"
     },
     "origin": {
       "title": "Student 首个 t 检验就是配对数据",
@@ -983,7 +983,7 @@ export const RICH_CARDS_BATCH3 = {
       ],
       "avoidWhen": [
         "两组独立样本却强行按行配对，毫无统计意义。",
-        "差值偏态或含离群值改用符号秩/置换检验；警惕无对照时间趋势。"
+        "差值含离群点或偏离正态：分布仍近似对称时可改用 Wilcoxon 符号秩检验；强偏态不对称时应改用符号检验或配对置换/Bootstrap。警惕无对照时间趋势。"
       ],
       "compareWith": [
         {
@@ -994,7 +994,7 @@ export const RICH_CARDS_BATCH3 = {
         {
           "targetId": "ranks",
           "targetName": "符号秩检验",
-          "diff": "配对 t 看差值均值；符号秩按差值绝对值排序，更稳健。"
+          "diff": "符号秩检验差值中位数，抗离群点但仍要求差值分布近似对称；强偏态不对称时应改用符号检验或置换检验。"
         }
       ]
     },
