@@ -556,6 +556,7 @@ function Significance() {
   const xs = NORMAL_XS
   return (
     <Lab
+      lesson={<p className="u-lab-guide-strip" data-lab-guide="significance"><strong>先看</strong>双侧临界虚线与橙色尾部 p 值面积 → <strong>试着</strong>固定均值 102 克不变、拖动增大样本量或切换 α → <strong>观察</strong>标准误收缩后同一偏差如何跨过显著门槛。</p>}
       stats={[
         ['z 值', z.toFixed(2)],
         ['双侧 p', p.toFixed(4)],
@@ -619,6 +620,7 @@ function Linear() {
   const names = optimum.points.map((t) => '(' + t.join(', ') + ')').join(' 至 ')
   return (
     <Lab
+      lesson={<p className="u-lab-guide-strip" data-lab-guide="linear-programming"><strong>先看</strong>青色多边形可行域与橙色目标等值线 → <strong>试着</strong>推动目标值 z 或将甲的单位收益调为 2 → <strong>观察</strong>最优解如何落在顶点或整条边界线段上。</p>}
       stats={[
         ['目标值', z.toFixed(1)],
         ['最大收益', optimum.z.toFixed(1)],
@@ -760,6 +762,7 @@ function Sensitivity() {
   const [a,b] = compare(w)
   return (
     <Lab
+      lesson={<p className="u-lab-guide-strip" data-lab-guide="sensitivity"><strong>先看</strong>甲、乙两条总分直线与 50% 权重交点 → <strong>试着</strong>左右拖动便利权重滑块（或直接在图中拖动） → <strong>观察</strong>跨过临界点前后首选方案如何翻转及分差变化。</p>}
       stats={[
         ['甲的总分', a.toFixed(1)],
         ['乙的总分', b.toFixed(1)],

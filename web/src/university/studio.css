@@ -1027,6 +1027,21 @@ dialog.u-dialog {
   font-size: 13px;
   line-height: 1.5;
 }
+.u-lab-guide-strip {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--u-teal) 7%, var(--u-paper));
+  border: 1px solid var(--u-rule);
+  border-left: 3px solid var(--u-teal);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--u-ink);
+}
+.u-lab-guide-strip strong {
+  color: var(--u-ink);
+  font-weight: 650;
+}
 .u-median {
   display: grid;
   gap: 12px;
