@@ -18,6 +18,12 @@ export const DEMO_KEYS = [
   'central-tendency-outliers',
   'frequency-probability-estimate',
   'extrapolation-boundary',
+  'range-and-spread',
+  'unit-dimensional-check',
+  'ordered-enumeration',
+  'expected-value-vs-risk',
+  'correlation-not-causation',
+  'discrete-vs-continuous-rounding',
 ]
 
 // 周期卡的教学样本：每隔 2 小时一个观测点。
@@ -67,3 +73,6 @@ export function exponentialValue(month, g = GROWTH) { return g.start * g.ratio *
 export * from './demos-v5.js'
 // 扩展 6 张专属交互概念图的纯数据与计算，集中放在 demos-extended.js。
 export * from './demos-extended.js'
+// 扩展后 6 张专属交互概念图（实现 12/12 扩展卡全专属交互化）。
+export * from './demos-extended-junior2.js'
+export * from './demos-extended-senior2.js'

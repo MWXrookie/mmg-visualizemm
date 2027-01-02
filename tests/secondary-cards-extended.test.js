@@ -33,6 +33,17 @@ import {
   heightLinear,
   heightReference,
   heightReading,
+  SHOOTING_A,
+  SHOOTING_B,
+  shootingC,
+  rangeStats,
+  unitSpeedReading,
+  enumerateCoins,
+  unorderedDemoMissing,
+  EXPECTED_BREAK_EVEN_P,
+  expectedRiskReading,
+  correlationSimReading,
+  roundingConstraintReading,
 } from '../web/src/secondary/demos.js'
 import {
   SECONDARY_BANNED_WORDING,
@@ -259,9 +270,15 @@ const UPGRADED_DEMO_IDS = [
   'central-tendency-outliers',
   'frequency-probability-estimate',
   'extrapolation-boundary',
+  'range-and-spread',
+  'unit-dimensional-check',
+  'ordered-enumeration',
+  'expected-value-vs-risk',
+  'correlation-not-causation',
+  'discrete-vs-continuous-rounding',
 ]
 
-test('6 张升级扩展卡已切换为专属交互 demo 键且均已在 DEMO_KEYS 登记', () => {
+test('全部 12 张扩展卡均已切换为专属交互 demo 键且均已在 DEMO_KEYS 登记', () => {
   for (const id of UPGRADED_DEMO_IDS) {
     const card = findExtendedSecondaryCard(id)
     assert.ok(card, '找不到扩展卡：' + id)
@@ -473,5 +490,75 @@ test('demos-extended.js/jsx 严禁禁用词与越级术语，3 张初中组件�
     for (const term of JUNIOR_FORBIDDEN_JARGON) {
       assert.ok(!slice.includes(term), startMark + ' 越级出现高中术语：' + term)
     }
+  }
+})
+
+test('后 6 张扩展专属交互纯函数确定性验算与边界保护', () => {
+  // 1. range-and-spread
+  const aStats = rangeStats(SHOOTING_A)
+  const bStats = rangeStats(SHOOTING_B)
+  const cStats = rangeStats(shootingC(4))
+  assert.equal(aStats.mean, 8)
+  assert.equal(aStats.range, 2)
+  assert.equal(bStats.mean, 8)
+  assert.equal(bStats.range, 5)
+  assert.equal(cStats.mean, 8)
+  assert.equal(cStats.range, 5)
+
+  // 2. unit-dimensional-check
+  const u = unitSpeedReading(6, 20)
+  assert.equal(u.wrongDisplay, 0.3)
+  assert.equal(u.correctSpeed, 18)
+  assert.equal(u.ratio, 60)
+
+  // 3. ordered-enumeration
+  const e7 = enumerateCoins(7)
+  assert.equal(e7.total, 6)
+  for (const sol of e7.solutions) {
+    assert.equal(5 * sol.a + 2 * sol.b + sol.c, 7)
+    assert.ok(sol.a >= 0 && sol.b >= 0 && sol.c >= 0)
+  }
+  const miss7 = unorderedDemoMissing(7)
+  assert.equal(miss7.total, 6)
+
+  // 4. expected-value-vs-risk
+  const er07 = expectedRiskReading(0.7)
+  assert.equal(er07.expectedA, 96)
+  assert.equal(er07.expectedB, 98)
+  assert.ok(Math.abs(EXPECTED_BREAK_EVEN_P - 9 / 13) < 1e-12)
+
+  // 5. correlation-not-causation
+  const corrCtrl = correlationSimReading(1, 180)
+  assert.ok(corrCtrl.limitedRescues >= 12 && corrCtrl.limitedRescues <= 15)
+
+  // 6. discrete-vs-continuous-rounding
+  const lowR = roundingConstraintReading(0, 135)
+  assert.equal(lowR.floorVal, 4)
+  assert.equal(lowR.ceilVal, 5)
+  assert.equal(lowR.roundedViolates, true)
+  const upR = roundingConstraintReading(1, 100)
+  assert.equal(upR.floorVal, 5)
+  assert.equal(upR.ceilVal, 6)
+  assert.equal(upR.roundedViolates, true)
+})
+
+test('demos-extended-junior2/senior2 严禁禁用词与越级术语', () => {
+  const testDir = dirname(fileURLToPath(import.meta.url))
+  const jrJs = readFileSync(resolve(testDir, '../web/src/secondary/demos-extended-junior2.js'), 'utf8')
+  const jrJsx = readFileSync(resolve(testDir, '../web/src/secondary/demos-extended-junior2.jsx'), 'utf8')
+  const srJs = readFileSync(resolve(testDir, '../web/src/secondary/demos-extended-senior2.js'), 'utf8')
+  const srJsx = readFileSync(resolve(testDir, '../web/src/secondary/demos-extended-senior2.jsx'), 'utf8')
+
+  for (const [name, content] of [['junior2', jrJs + '\n' + jrJsx], ['senior2', srJs + '\n' + srJsx]]) {
+    for (const word of SECONDARY_BANNED_WORDING) {
+      assert.ok(!content.includes(word), `${name} 出现禁用词：${word}`)
+    }
+    for (const term of UNIVERSITY_FORBIDDEN_JARGON) {
+      assert.ok(!content.includes(term), `${name} 越级出现大学术语：${term}`)
+    }
+  }
+  const jrAll = jrJs + '\n' + jrJsx
+  for (const term of JUNIOR_FORBIDDEN_JARGON) {
+    assert.ok(!jrAll.includes(term), `junior2 越级出现高中术语：${term}`)
   }
 })

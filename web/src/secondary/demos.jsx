@@ -8,6 +8,16 @@ import {
   FrequencyProbabilityEstimateDemo,
   ExtrapolationBoundaryDemo,
 } from './demos-extended.jsx'
+import {
+  RangeAndSpreadDemo,
+  UnitDimensionalCheckDemo,
+  OrderedEnumerationDemo,
+} from './demos-extended-junior2.jsx'
+import {
+  ExpectedValueVsRiskDemo,
+  CorrelationNotCausationDemo,
+  DiscreteVsContinuousRoundingDemo,
+} from './demos-extended-senior2.jsx'
 import { DEMO_KEYS, PERIOD_SAMPLES, PERIOD_STEP_HOURS, PERIOD_FIRST_MARK, observedPeaks, describeSecondMark, TIERED, tieredCost, GROWTH, linearValue, exponentialValue } from './demos.js'
 import { SketchGrid, LuminousPoint, CalloutPill, CrosshairOverlay, useSvgPointer, clamp } from './sketches/SketchKit.jsx'
 import './sketches/sketches.css'
@@ -706,6 +716,12 @@ export const DEMO_COMPONENTS = {
   'central-tendency-outliers': CentralTendencyOutliersDemo,
   'frequency-probability-estimate': FrequencyProbabilityEstimateDemo,
   'extrapolation-boundary': ExtrapolationBoundaryDemo,
+  'range-and-spread': RangeAndSpreadDemo,
+  'unit-dimensional-check': UnitDimensionalCheckDemo,
+  'ordered-enumeration': OrderedEnumerationDemo,
+  'expected-value-vs-risk': ExpectedValueVsRiskDemo,
+  'correlation-not-causation': CorrelationNotCausationDemo,
+  'discrete-vs-continuous-rounding': DiscreteVsContinuousRoundingDemo,
 }
 
 export function CardExample({ card }) {

@@ -116,7 +116,7 @@ export const SECONDARY_EXTENDED_CARDS = [
   },
   {
     id: 'range-and-spread',
-    demo: 'comparison',
+    demo: 'range-and-spread',
     level: 'junior',
     title: '极差与数据波动',
     topic: '衡量离散',
@@ -171,7 +171,7 @@ export const SECONDARY_EXTENDED_CARDS = [
   },
   {
     id: 'unit-dimensional-check',
-    demo: 'comparison',
+    demo: 'unit-dimensional-check',
     level: 'junior',
     title: '比例、换算率与单位一致性检查',
     topic: '建模检验',
@@ -226,7 +226,7 @@ export const SECONDARY_EXTENDED_CARDS = [
   },
   {
     id: 'ordered-enumeration',
-    demo: 'comparison',
+    demo: 'ordered-enumeration',
     level: 'junior',
     title: '有序分类与不重不漏枚举',
     topic: '方案计数',
@@ -559,7 +559,7 @@ export const SECONDARY_EXTENDED_CARDS = [
   },
   {
     id: 'expected-value-vs-risk',
-    demo: 'comparison',
+    demo: 'expected-value-vs-risk',
     level: 'senior',
     title: '数学期望与单次风险权衡',
     topic: '决策建模',
@@ -614,7 +614,7 @@ export const SECONDARY_EXTENDED_CARDS = [
   },
   {
     id: 'correlation-not-causation',
-    demo: 'comparison',
+    demo: 'correlation-not-causation',
     level: 'senior',
     title: '相关性与因果关系的区分',
     topic: '归因判断',
@@ -669,7 +669,7 @@ export const SECONDARY_EXTENDED_CARDS = [
   },
   {
     id: 'discrete-vs-continuous-rounding',
-    demo: 'comparison',
+    demo: 'discrete-vs-continuous-rounding',
     level: 'senior',
     title: '连续近似与离散取整检验',
     topic: '模型落地',

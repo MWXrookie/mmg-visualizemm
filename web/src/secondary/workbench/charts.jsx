@@ -117,8 +117,47 @@ export function PurchaseChart({ caseData, params, baseline }) {
     points: qs.map((q) => x(q) + ',' + y(caseData.compute({ ...params, quantity: q }).plans[index].cost)).join(' '),
   }))
   const turnQ = 20, turnCost = 72
-  const nearBudget = Math.abs(params.budget - turnCost) < 18
-  const turnLabelY = nearBudget ? (params.budget >= turnCost ? y(turnCost) + 22 : y(turnCost) - 14) : y(turnCost) + 20
+  const turnLabelText = '丙转折点 20 斤（72 元）'
+  const turnLabelW = estimateTextWidth(turnLabelText, 12) + 8
+  const budgetY = y(params.budget)
+  const guideXs = [x(params.quantity), ...(base ? [x(baseline.quantity)] : [])]
+  const hitsGuide = (xStart, xEnd, pad = 8) => guideXs.some((gx) => gx >= xStart - pad && gx <= xEnd + pad)
+  const rightTurnX = x(turnQ) + 10
+  const leftTurnX = x(turnQ) - 10
+  const rightSafe = rightTurnX + turnLabelW <= right - 2 && !hitsGuide(rightTurnX, rightTurnX + turnLabelW)
+  const leftSafe = leftTurnX - turnLabelW >= left + 2 && !hitsGuide(leftTurnX - turnLabelW, leftTurnX)
+  let turnLabelX = rightTurnX
+  let turnLabelAnchor = 'start'
+  let turnLabelY = y(turnCost) + 22
+  if (rightSafe) {
+    if (Math.abs(budgetY - turnLabelY) < 22) {
+      turnLabelY = Math.min(bottom - 10, Math.max(236, budgetY + 22))
+    }
+  } else if (leftSafe) {
+    turnLabelX = leftTurnX
+    turnLabelAnchor = 'end'
+    // 左侧 x <= 267.6 时三条折线均在 y >= 184 下方，放上方可同时避开折线与竖线。
+    turnLabelY = 169
+    if (Math.abs(budgetY - turnLabelY) < 20) {
+      turnLabelY = Math.max(top + 16, budgetY >= turnLabelY ? budgetY - 18 : budgetY - 14)
+    }
+  } else {
+    // 极端双竖线夹击（如当前量与对照量分列转折点两侧）时，选离所有竖线最远的画布端槽位。
+    const fallbackCandidates = [
+      { x: right - 6, anchor: 'end', start: right - 6 - turnLabelW, end: right - 6, y: 225 },
+      { x: left + 8, anchor: 'start', start: left + 8, end: left + 8 + turnLabelW, y: 169 },
+    ]
+    const minDist = (c) => Math.min(...guideXs.map((gx) => (gx < c.start ? c.start - gx : gx > c.end ? gx - c.end : 0)))
+    const picked = fallbackCandidates.sort((a, b) => minDist(b) - minDist(a))[0]
+    turnLabelX = picked.x
+    turnLabelAnchor = picked.anchor
+    turnLabelY = picked.y
+    if (Math.abs(budgetY - turnLabelY) < 22) {
+      turnLabelY = picked.y >= 200
+        ? Math.min(bottom - 10, Math.max(236, budgetY + 22))
+        : Math.max(top + 16, budgetY >= turnLabelY ? budgetY - 18 : budgetY - 14)
+    }
+  }
   const currentDots = spreadDotOffsets(current.plans.map((plan, index) => ({ id: plan.id, index, value: plan.cost })), y)
   const { pointer, handlers } = useCaseChartPointer({ width, height, left, right, top, bottom })
   let hover = null
@@ -159,7 +198,7 @@ export function PurchaseChart({ caseData, params, baseline }) {
       <text x={right - 4} y={y(params.budget) + 16} textAnchor="end" className="scw-tick scw-halo-text">预算 {fmt(params.budget)} 元</text>
       {series.map((s) => <polyline key={s.id} points={s.points} className={s.className} />)}
       <rect x={x(turnQ) - 5} y={y(turnCost) - 5} width="10" height="10" className="scw-turn-point" transform={'rotate(45 ' + x(turnQ) + ' ' + y(turnCost) + ')'} />
-      <text x={x(turnQ) + 10} y={turnLabelY} className="scw-tick scw-halo-text">丙转折点 20 斤（72 元）</text>
+      <text x={turnLabelX} y={turnLabelY} textAnchor={turnLabelAnchor} className="scw-tick scw-halo-text">{turnLabelText}</text>
       {base && <line x1={x(baseline.quantity)} x2={x(baseline.quantity)} y1={top} y2={bottom} className="scw-baseline-guide" />}
       <line x1={x(params.quantity)} x2={x(params.quantity)} y1={top} y2={bottom} className="scw-guide" />
       {currentDots.map((dot) => <circle key={dot.id} cx={x(params.quantity) + dot.dx} cy={dot.cy} r="5" className={'scw-dot scw-dot-' + dot.index} />)}
@@ -345,11 +384,19 @@ export function WaterChart({ caseData, params, baseline }) {
       {[0, 6, 12, 18, 24, 30, 36, 42].map((q) => <text key={q} x={x(q)} y={bottom + 20} textAnchor="middle" className="scw-tick">{q}</text>)}
       <text x={left} y={14} className="scw-axis-label">月水费 / 元</text>
       <text x={right} y={height - 8} textAnchor="end" className="scw-axis-label">月用水量 / 吨</text>
-      {[18, 30].map((q) => <g key={q}>
-        <line x1={x(q)} x2={x(q)} y1={top} y2={bottom} className="scw-turn" />
-        <rect x={x(q) - 5} y={y(tieredWaterBill(q).total) - 5} width="10" height="10" className="scw-turn-point" transform={'rotate(45 ' + x(q) + ' ' + y(tieredWaterBill(q).total) + ')'} />
-        <text x={x(q) + 6} y={top + 14} className="scw-tick">转折点 {q} 吨</text>
-      </g>)}
+      {[18, 30].map((q) => {
+        const label = '转折点 ' + q + ' 吨'
+        const lw = estimateTextWidth(label, 12) + 6
+        const vLines = [x(params.usage), ...(savedUsage !== params.usage ? [x(savedUsage)] : []), ...(base ? [x(baseline.usage)] : [])]
+        const rightHit = vLines.some((gx) => gx >= x(q) + 2 && gx <= x(q) + 6 + lw + 6)
+        const leftHit = vLines.some((gx) => gx >= x(q) - 6 - lw - 6 && gx <= x(q) - 2)
+        const putLeft = rightHit && !leftHit && x(q) - 6 - lw >= left + 2
+        return <g key={q}>
+          <line x1={x(q)} x2={x(q)} y1={top} y2={bottom} className="scw-turn" />
+          <rect x={x(q) - 5} y={y(tieredWaterBill(q).total) - 5} width="10" height="10" className="scw-turn-point" transform={'rotate(45 ' + x(q) + ' ' + y(tieredWaterBill(q).total) + ')'} />
+          <text x={putLeft ? x(q) - 6 : x(q) + 6} y={top + 14} textAnchor={putLeft ? 'end' : 'start'} className="scw-tick scw-halo-text">{label}</text>
+        </g>
+      })}
       <line x1={left} x2={right} y1={y(params.budget)} y2={y(params.budget)} className="scw-threshold" />
       <text x={right - 4} y={y(params.budget) - 6} textAnchor="end" className="scw-tick scw-halo-text">参考月水费 {fmt(params.budget)} 元</text>
       <polyline points={points.join(' ')} className="scw-line scw-line-0" />
@@ -490,7 +537,18 @@ export function GrowthChart({ caseData, params, baseline }) {
     <svg viewBox={'0 0 ' + width + ' ' + height} role="img" {...handlers}
       aria-label={'累计阅读量记录点与线性、指数模型曲线。参数 y₀ ' + fmt(params.y0) + ' 次，k ' + fmt(params.k) + ' 次/小时，r ' + fmt(params.r) + '%。查看时刻 ' + fmt(params.forecastAt) + ' 小时' + (result.forecast.extrapolated ? '，位于观测范围之外，属于外推。' : '。')}>
       <rect x={x(GROWTH_OBSERVED_END)} y={top} width={Math.max(0, right - x(GROWTH_OBSERVED_END))} height={bottom - top} className="scw-extrap" />
-      <text x={x(GROWTH_OBSERVED_END) + 6} y={top + 14} className="scw-tick">观测范围之外（外推）</text>
+      {(() => {
+        const extrapLabel = '观测范围之外（外推）'
+        const lw = estimateTextWidth(extrapLabel, 12) + 6
+        const vLines = [
+          ...(Number.isFinite(params.forecastAt) ? [x(params.forecastAt)] : []),
+          ...(baseline && Number.isFinite(baseline.forecastAt) ? [x(baseline.forecastAt)] : []),
+        ]
+        const rightEndHit = vLines.some((gx) => gx >= right - 4 - lw - 6 && gx <= right + 2)
+        const leftStartHit = vLines.some((gx) => gx >= x(GROWTH_OBSERVED_END) + 2 && gx <= x(GROWTH_OBSERVED_END) + 6 + lw + 6)
+        const useLeft = rightEndHit && !leftStartHit
+        return <text x={useLeft ? x(GROWTH_OBSERVED_END) + 6 : right - 4} y={top + 14} textAnchor={useLeft ? 'start' : 'end'} className="scw-tick scw-halo-text">{extrapLabel}</text>
+      })()}
       <line x1={left} y1={top} x2={left} y2={bottom} className="scw-axis" />
       <line x1={left} y1={bottom} x2={right} y2={bottom} className="scw-axis" />
       {ticks.map((v) => <g key={v}>
@@ -623,12 +681,32 @@ export function CommuteChart({ caseData, params, baseline }) {
       <line x1={left} x2={right} y1={y(params.deadline)} y2={y(params.deadline)} className="scw-threshold" />
       <text x={right - 4} y={y(params.deadline) - 6} textAnchor="end" className="scw-tick scw-halo-text">到校时限 {fmt(params.deadline)} 分钟</text>
       {series.map((s) => <polyline key={s.id} points={s.points} className={s.className} />)}
-      {current.intersections.filter((pt) => pt.time <= yMax).map((pt) => <g key={pt.id}>
-        <circle cx={x(pt.distance)} cy={y(pt.time)} r="6" className="scw-intersect">
-          <title>{pt.label + '交点：' + fmt(pt.distance) + ' 公里，' + fmt(pt.time) + ' 分钟'}</title>
-        </circle>
-        <text x={x(pt.distance) + 8} y={y(pt.time) - 8} className="scw-tick scw-halo-text">{fmt(pt.distance)} km</text>
-      </g>)}
+      {(() => {
+        const vLines = [x(params.distance), ...(base ? [x(baseline.distance)] : [])]
+        const placed = []
+        return current.intersections.filter((pt) => pt.time <= yMax).map((pt) => {
+          const cx = x(pt.distance)
+          const cy = y(pt.time)
+          const label = fmt(pt.distance) + ' km'
+          const lw = estimateTextWidth(label, 12) + 4
+          const rightHit = cx + 8 + lw > right - 2 || vLines.some((gx) => gx >= cx + 2 && gx <= cx + 8 + lw + 6)
+          const leftHit = cx - 8 - lw < left + 2 || vLines.some((gx) => gx >= cx - 8 - lw - 6 && gx <= cx - 2)
+          const putLeft = rightHit && !leftHit
+          const lx = putLeft ? cx - 8 : cx + 8
+          const lStart = putLeft ? lx - lw : lx
+          let ly = cy - 8
+          if (placed.some((prev) => Math.abs(prev.ly - ly) < 15 && lStart < prev.end + 4 && lStart + lw > prev.start - 4)) {
+            ly = Math.min(bottom - 6, cy + 16)
+          }
+          placed.push({ start: lStart, end: lStart + lw, ly })
+          return <g key={pt.id}>
+            <circle cx={cx} cy={cy} r="6" className="scw-intersect">
+              <title>{pt.label + '交点：' + fmt(pt.distance) + ' 公里，' + fmt(pt.time) + ' 分钟'}</title>
+            </circle>
+            <text x={lx} y={ly} textAnchor={putLeft ? 'end' : 'start'} className="scw-tick scw-halo-text">{label}</text>
+          </g>
+        })
+      })()}
       {base && <line x1={x(baseline.distance)} x2={x(baseline.distance)} y1={top} y2={bottom} className="scw-baseline-guide" />}
       <line x1={x(params.distance)} x2={x(params.distance)} y1={top} y2={bottom} className="scw-guide" />
       {current.options.map((opt, index) => opt.total <= yMax && <circle key={opt.id} cx={x(params.distance)} cy={y(opt.total)} r="5" className={'scw-dot scw-dot-' + index} />)}
@@ -753,7 +831,18 @@ export function CoolingChart({ caseData, params, baseline }) {
       <rect x={left} y={y(COOLING_COMFORT_BAND.high)} width={right - left} height={Math.max(0, y(COOLING_COMFORT_BAND.low) - y(COOLING_COMFORT_BAND.high))} className="scw-comfort-band" />
       <text x={left + 6} y={y(COOLING_COMFORT_BAND.high) + 12} className="scw-tick">适口饮水区间 {COOLING_COMFORT_BAND.low}–{COOLING_COMFORT_BAND.high} °C</text>
       <rect x={x(COOLING_OBSERVED_END)} y={top} width={Math.max(0, right - x(COOLING_OBSERVED_END))} height={bottom - top} className="scw-extrap" />
-      <text x={x(COOLING_OBSERVED_END) + 6} y={top + 14} className="scw-tick">观测范围之外（外推）</text>
+      {(() => {
+        const extrapLabel = '观测范围之外（外推）'
+        const lw = estimateTextWidth(extrapLabel, 12) + 6
+        const vLines = [
+          ...(Number.isFinite(params.forecastAt) ? [x(params.forecastAt)] : []),
+          ...(baseline && Number.isFinite(baseline.forecastAt) ? [x(baseline.forecastAt)] : []),
+        ]
+        const leftStartHit = vLines.some((gx) => gx >= x(COOLING_OBSERVED_END) + 2 && gx <= x(COOLING_OBSERVED_END) + 6 + lw + 6)
+        const rightEndHit = vLines.some((gx) => gx >= right - 4 - lw - 6 && gx <= right + 2)
+        const useRight = leftStartHit && !rightEndHit
+        return <text x={useRight ? right - 4 : x(COOLING_OBSERVED_END) + 6} y={top + 14} textAnchor={useRight ? 'end' : 'start'} className="scw-tick scw-halo-text">{extrapLabel}</text>
+      })()}
       <line x1={left} y1={top} x2={left} y2={bottom} className="scw-axis" />
       <line x1={left} y1={bottom} x2={right} y2={bottom} className="scw-axis" />
       {ticks.map((v) => <g key={v}>
