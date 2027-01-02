@@ -51,7 +51,7 @@ export function RangeAndSpreadDemo({ option = 0, view = {}, setView }) {
 
   const focusRange = option === 1
   const viewW = 440
-  const viewH = 310
+  const viewH = 320
   const x0 = 104
   const x1 = 412
   const minTick = 3
@@ -326,10 +326,10 @@ export function RangeAndSpreadDemo({ option = 0, view = {}, setView }) {
       {[3, 4, 5, 6, 7, 8, 9, 10].map((tick) => (
         <g key={'tick-' + tick}>
           <line x1={px(tick)} x2={px(tick)} y1={275} y2={282} className="sk-axis" />
-          <text x={px(tick)} y={293} textAnchor="middle" className="sk-tick-label">{tick}</text>
+          <text x={px(tick)} y={291} textAnchor="middle" className="sk-tick-label">{tick}</text>
         </g>
       ))}
-      <text x={x1} y={306} textAnchor="end" className="sk-axis-title">射击环数 / 环</text>
+      <text x={x1} y={311} textAnchor="end" className="sk-axis-title">射击环数 / 环</text>
 
       {/* 悬停读数胶囊 */}
       {hoverInfo && (

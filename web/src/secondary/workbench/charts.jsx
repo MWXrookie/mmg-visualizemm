@@ -683,7 +683,8 @@ export function CommuteChart({ caseData, params, baseline }) {
       {series.map((s) => <polyline key={s.id} points={s.points} className={s.className} />)}
       {(() => {
         const vLines = [x(params.distance), ...(base ? [x(baseline.distance)] : [])]
-        const placed = []
+        const deadlineW = Math.max(130, estimateTextWidth('到校时限 ' + fmt(params.deadline) + ' 分钟', 12) + 6)
+        const placed = [{ start: right - deadlineW, end: right, ly: y(params.deadline) - 6 }]
         return current.intersections.filter((pt) => pt.time <= yMax).map((pt) => {
           const cx = x(pt.distance)
           const cy = y(pt.time)

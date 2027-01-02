@@ -31,6 +31,7 @@ import './explorer.css'
 
 export default function DataExplorer() {
   const [state, setState] = useState(() => loadExplorerState())
+  const [loadNotice, setLoadNotice] = useState(() => state.loadNotice || '')
   const [pasteOpen, setPasteOpen] = useState(false)
   const [pasteText, setPasteText] = useState('')
   const [pasteFeedback, setPasteFeedback] = useState(null)
@@ -98,10 +99,12 @@ export default function DataExplorer() {
     setRowError('')
     setExportStatus('')
     setChartExportStatus('')
+    setLoadNotice('')
   }
 
   function resetCurrentDataset() {
     setFitFeedback(null)
+    setLoadNotice('')
     if (state.isBuiltIn) {
       selectDataset(state.datasetId)
     } else {
@@ -332,6 +335,7 @@ export default function DataExplorer() {
       queryX: defaultQuery,
     }))
     setFitFeedback(null)
+    setLoadNotice('')
   }
 
   function applyPastedData() {
@@ -451,6 +455,7 @@ export default function DataExplorer() {
           <a className="btn btn-ghost" href="#/secondary/cases">课堂案例工作台</a>
         </div>
       </header>
+      {loadNotice && <p className="sde-feedback" role="status">{loadNotice}</p>}
 
       {/* 数据集选择条（6 组教学数据集 + 本地上传/粘贴） */}
       <div className="sde-dataset-bar" role="region" aria-label="教学数据集与导入">

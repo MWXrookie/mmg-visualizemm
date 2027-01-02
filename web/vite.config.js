@@ -45,6 +45,9 @@ export default defineConfig({
   root: webDir,
   base: './',
   plugins: [studentOnlyStrip, react(), pythonCore],
+  define: {
+    __MMG_STUDENT_ONLY__: JSON.stringify(studentOnly),
+  },
   server: {
     host: '127.0.0.1',
     port: 5173,

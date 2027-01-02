@@ -5,8 +5,87 @@ export { EXPLORER_DATASETS, findDataset }
 // 所有计算只提供客观读数（预测值、残差、R² / MAE / RMSE、调参区 vs 留作外推检验区对照与复杂度提示），绝不替学生判定模型优劣。
 
 export const MAX_ROWS = 50
+export const MAX_DATA_ABS = 1e12
 export const MAX_TAIL_HOLDOUT = 4
 export const STORAGE_KEY = 'mmg_secondary_explorer_v1'
+
+export function arrayMin(values) {
+  let result = Infinity
+  for (const v of values) {
+    if (Number.isFinite(v) && v < result) result = v
+  }
+  return result
+}
+
+export function arrayMax(values) {
+  let result = -Infinity
+  for (const v of values) {
+    if (Number.isFinite(v) && v > result) result = v
+  }
+  return result
+}
+
+export function isAllowedDataValue(value) {
+  return Number.isFinite(value) && Math.abs(value) <= MAX_DATA_ABS
+}
+
+export function parseStrictFinite(raw) {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) ? raw : NaN
+  }
+  if (typeof raw !== 'string') return NaN
+  let cleaned = raw.replace(/^\uFEFF/, '').trim()
+  if (
+    cleaned.length >= 2 &&
+    ((cleaned.startsWith('"') && cleaned.endsWith('"')) || (cleaned.startsWith("'") && cleaned.endsWith("'")))
+  ) {
+    cleaned = cleaned.slice(1, -1).replace(/^\uFEFF/, '').trim()
+  }
+  cleaned = cleaned.replace(/[\u2212\uFF0D]/g, '-')
+  if (!cleaned) return NaN
+  const value = Number(cleaned)
+  return Number.isFinite(value) ? value : NaN
+}
+
+const storageRecovery = new WeakMap()
+
+export function markStorageRecovery(storage, key, raw) {
+  if (!storage || typeof storage !== 'object' || typeof raw !== 'string') return
+  if (!storageRecovery.has(storage)) storageRecovery.set(storage, new Map())
+  storageRecovery.get(storage).set(key, raw)
+}
+
+// 覆盖前尽力将无法完整读取的原始记录备份到单槽 `${key}:recovery`；备份失败时不阻断后续正常保存。
+export function preservePreviousStorage(storage, key, isValidStructure) {
+  if (!storage || typeof storage.getItem !== 'function' || typeof storage.setItem !== 'function') return
+  try {
+    const raw = storage.getItem(key)
+    if (!raw) return
+    let preserve = storageRecovery.get(storage)?.get(key) === raw
+    if (!preserve) {
+      try {
+        preserve = !isValidStructure(JSON.parse(raw))
+      } catch {
+        preserve = true
+      }
+    }
+    if (!preserve) return
+    const backupKey = `${key}:recovery`
+    if (storage.getItem(backupKey) !== raw) {
+      storage.setItem(backupKey, raw)
+    }
+    storageRecovery.get(storage)?.delete(key)
+  } catch {
+    // 尽力备份失败（如存储配额不足或受限环境）时忽略，不阻断正常保存。
+  }
+}
+
+export function withLoadNotice(value, notice) {
+  if (notice && value && typeof value === 'object') {
+    Object.defineProperty(value, 'loadNotice', { value: notice, enumerable: false, configurable: true })
+  }
+  return value
+}
 
 export const MODEL_FAMILIES = [
   {
@@ -86,17 +165,43 @@ export const MODEL_FAMILIES = [
 
 export const MODEL_FAMILY_MAP = Object.fromEntries(MODEL_FAMILIES.map((m) => [m.id, m]))
 
+export function sanitizeModelParams(stored, fallback) {
+  const result = {}
+  for (const fam of MODEL_FAMILIES) {
+    const id = fam.id
+    const defaults = fallback?.[id] || {}
+    const incoming =
+      stored && typeof stored === 'object' && !Array.isArray(stored) && Object.prototype.hasOwnProperty.call(stored, id)
+        ? stored[id]
+        : null
+    const next = {}
+    for (const key of Object.keys(defaults)) {
+      const value =
+        incoming && typeof incoming === 'object' && !Array.isArray(incoming) && Object.prototype.hasOwnProperty.call(incoming, key)
+          ? incoming[key]
+          : undefined
+      next[key] = typeof value === 'number' && Number.isFinite(value)
+        ? value
+        : (typeof defaults[key] === 'number' && Number.isFinite(defaults[key]) ? defaults[key] : 0)
+    }
+    result[id] = next
+  }
+  return result
+}
+
 export function cleanNumber(value, digits = 4) {
   if (!Number.isFinite(value)) return null
   const factor = 10 ** digits
-  const rounded = Math.round(value * factor) / factor
+  const scaled = value * factor
+  const rounded = Number.isFinite(scaled) ? Math.round(scaled) / factor : value
   return Object.is(rounded, -0) ? 0 : rounded
 }
 
 export function formatNumber(value, digits = 2) {
   if (!Number.isFinite(value)) return '—'
   const factor = 10 ** digits
-  const rounded = Math.round(value * factor) / factor
+  const scaled = value * factor
+  const rounded = Number.isFinite(scaled) ? Math.round(scaled) / factor : value
   const clean = Object.is(rounded, -0) ? 0 : rounded
   return String(clean)
 }
@@ -104,7 +209,8 @@ export function formatNumber(value, digits = 2) {
 export function formatSigned(value, digits = 2) {
   if (!Number.isFinite(value)) return '—'
   const factor = 10 ** digits
-  const rounded = Math.round(value * factor) / factor
+  const scaled = value * factor
+  const rounded = Number.isFinite(scaled) ? Math.round(scaled) / factor : value
   const clean = Object.is(rounded, -0) ? 0 : rounded
   return clean > 0 ? '+' + clean : String(clean)
 }
@@ -257,7 +363,7 @@ function fitModelCore(familyId, rows) {
     .filter((r) => r && !r.holdout && Number.isFinite(r.x) && Number.isFinite(r.y))
     .sort((a, b) => a.x - b.x)
 
-  if (!MODEL_FAMILY_MAP[familyId]) {
+  if (!hasOwnModel(familyId)) {
     return { ok: false, params: null, trainingCount: train.length, reason: '未知模型类型。' }
   }
 
@@ -443,7 +549,7 @@ function fitModelCore(familyId, rows) {
 export function fitModelsToTrainingRows(modelIds, rows, currentParams = {}) {
   const nextParams = structuredClone(currentParams)
   const fitNotes = {}
-  const uniqueIds = [...new Set((modelIds || []).filter((id) => MODEL_FAMILY_MAP[id]))]
+  const uniqueIds = [...new Set((modelIds || []).filter((id) => hasOwnModel(id)))]
   for (const id of uniqueIds) {
     const res = fitModelToTrainingRows(id, rows)
     fitNotes[id] = res
@@ -482,7 +588,7 @@ export function applyTailHoldoutSplit(rows, holdoutCount, modelIds = []) {
 }
 
 export function computeHoldoutSplitInfo(rows, modelIds = []) {
-  const safeRows = (Array.isArray(rows) ? rows : []).filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y))
+  const safeRows = (Array.isArray(rows) ? rows : []).filter((r) => r && Number.isFinite(r.x) && Number.isFinite(r.y))
   const train = safeRows.filter((r) => !r.holdout)
   const hold = safeRows.filter((r) => r.holdout)
   const maxTail = getMaxTailHoldout(safeRows, modelIds)
@@ -495,13 +601,13 @@ export function computeHoldoutSplitInfo(rows, modelIds = []) {
       trainingCount: train.length,
       maxTailHoldout: maxTail,
       splitX: null,
-      trainMaxX: train.length ? Math.max(...train.map((r) => r.x)) : null,
-      holdoutMinX: hold.length ? Math.min(...hold.map((r) => r.x)) : null,
+      trainMaxX: train.length ? arrayMax(train.map((r) => r.x)) : null,
+      holdoutMinX: hold.length ? arrayMin(hold.map((r) => r.x)) : null,
     }
   }
 
-  const trainMaxX = Math.max(...train.map((r) => r.x))
-  const holdoutMinX = Math.min(...hold.map((r) => r.x))
+  const trainMaxX = arrayMax(train.map((r) => r.x))
+  const holdoutMinX = arrayMin(hold.map((r) => r.x))
   // 当全部留作检验点都严格位于调参区右侧时，视为干净的「调参区 / 留作外推检验区」分割
   const isTailSplit = holdoutMinX > trainMaxX
   const splitX = isTailSplit ? (trainMaxX + holdoutMinX) / 2 : null
@@ -520,14 +626,6 @@ export function computeHoldoutSplitInfo(rows, modelIds = []) {
 
 // ---------- CSV / TSV 解析 ----------
 
-function parseStrictFinite(raw) {
-  if (raw == null) return NaN
-  const cleaned = String(raw).trim().replace(/^["']|["']$/g, '')
-  if (!cleaned) return NaN
-  const value = Number(cleaned)
-  return Number.isFinite(value) ? value : NaN
-}
-
 function parseHoldoutCell(raw) {
   if (raw == null) return false
   const text = String(raw).trim().toLowerCase()
@@ -544,8 +642,8 @@ function splitDelimitedLine(line) {
 // 解析粘贴的 CSV / TSV / 空格分列文本（2 列 x, y，可选第 3 列表示留作检验）
 export function parseDelimitedData(text, options = {}) {
   const maxRows = Number.isInteger(options.maxRows) && options.maxRows > 0 ? options.maxRows : MAX_ROWS
-  const rawText = String(text ?? '')
-  const rawLines = rawText.split(/\r?\n/)
+  const rawText = String(text ?? '').replace(/^\uFEFF/, '')
+  const rawLines = rawText.split(/\r\n|\r|\n/)
   const nonEmpty = []
   rawLines.forEach((line, index) => {
     const trimmed = line.trim()
@@ -553,7 +651,7 @@ export function parseDelimitedData(text, options = {}) {
   })
 
   if (nonEmpty.length === 0) {
-    return { ok: false, rows: [], xLabel: null, yLabel: null, errors: ['未检测到有效数据，请输入至少 2 行两列数值（例如：x, y）。'], warnings: [], capped: false }
+    return { ok: false, rows: [], xLabel: null, yLabel: null, errors: ['未检测到有效数据，请输入至少 2 行两列数值（例如：x, y）。'], warnings: [], capped: false, skippedOutOfRangeCount: 0 }
   }
 
   let xLabel = null
@@ -576,6 +674,8 @@ export function parseDelimitedData(text, options = {}) {
   let capped = false
   let omittedErrors = 0
   const MAX_PARSE_ERRORS = 20
+  let outOfRangeCount = 0
+  let firstOutOfRangeLine = 0
   const clipCell = (s) => {
     const str = String(s ?? '')
     return str.length > 40 ? str.slice(0, 40) + '…' : str
@@ -598,6 +698,11 @@ export function parseDelimitedData(text, options = {}) {
       pushError(`第 ${lineNumber} 行包含非有效数值（"${clipCell(parts[0])}", "${clipCell(parts[1])}"）。`)
       continue
     }
+    if (Math.abs(x) > MAX_DATA_ABS || Math.abs(y) > MAX_DATA_ABS) {
+      outOfRangeCount++
+      if (!firstOutOfRangeLine) firstOutOfRangeLine = lineNumber
+      continue
+    }
     if (rows.length >= maxRows) {
       capped = true
       continue
@@ -617,10 +722,17 @@ export function parseDelimitedData(text, options = {}) {
     warnings.push(`单次最多支持 ${maxRows} 行数据，已保留前 ${maxRows} 行有效记录。`)
   }
 
+  const rangeNotice = outOfRangeCount > 0
+    ? `已跳过 ${outOfRangeCount} 行数值过大的记录（首个为第 ${firstOutOfRangeLine} 行）：x 和 y 的绝对值不能超过 10¹²（1e12）。`
+    : ''
+
   if (rows.length === 0) {
+    if (rangeNotice) errors.unshift(rangeNotice)
     if (errors.length === 0) errors.push('未解析到有效的数值行，请检查输入格式。')
-    return { ok: false, rows: [], xLabel, yLabel, errors, warnings, capped }
+    return { ok: false, rows: [], xLabel, yLabel, errors, warnings, capped, skippedOutOfRangeCount: outOfRangeCount }
   }
+
+  if (rangeNotice) warnings.push(rangeNotice)
 
   return {
     ok: errors.length === 0,
@@ -630,12 +742,18 @@ export function parseDelimitedData(text, options = {}) {
     errors,
     warnings,
     capped,
+    skippedOutOfRangeCount: outOfRangeCount,
   }
 }
 
 function sanitizeCsvCell(value) {
-  const str = String(value ?? '').replace(/[\r\n]+/g, ' ')
-  const guarded = /^[=+\-@\t]/.test(str) ? "'" + str : str
+  const original = String(value ?? '')
+  const str = original.replace(/[\r\n]+/g, ' ')
+  const trimmed = str.trim()
+  const normalNegative = trimmed.startsWith('-') && /^-(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(trimmed)
+  const controlPrefix = /^[\t\r\n]/.test(original)
+  const formulaPrefix = /^[=+\-@＝＋－＠]/.test(trimmed)
+  const guarded = controlPrefix || (formulaPrefix && !normalNegative) ? "'" + str : str
   if (/[",]/.test(guarded)) return '"' + guarded.replace(/"/g, '""') + '"'
   return guarded
 }
@@ -660,26 +778,44 @@ function computeSubsetStats(items, modelId) {
   if (count === 0) {
     return { count: 0, mae: null, rmse: null, r2: null }
   }
-  let absSum = 0
-  let sqSum = 0
-  let ySum = 0
-  for (const v of valid) {
-    absSum += Math.abs(v.res)
-    sqSum += v.res * v.res
-    ySum += v.y
+  let mae = 0
+  let maxAbs = 0
+  let yMean = 0
+  for (let i = 0; i < count; i++) {
+    const v = valid[i]
+    const a = Math.abs(v.res)
+    if (a > maxAbs) maxAbs = a
+    mae += a / count
+    yMean += (v.y - yMean) / (i + 1)
   }
-  const mae = absSum / count
-  const rmse = Math.sqrt(sqSum / count)
+  let rmse = 0
+  if (maxAbs > 0) {
+    let scaledSq = 0
+    for (const v of valid) {
+      const r = v.res / maxAbs
+      scaledSq += r * r
+    }
+    rmse = maxAbs * Math.sqrt(scaledSq / count)
+  }
   let r2 = null
   if (count >= 2) {
-    const yMean = ySum / count
-    let sst = 0
+    let maxDy = 0
     for (const v of valid) {
-      const dy = v.y - yMean
-      sst += dy * dy
+      const ady = Math.abs(v.y - yMean)
+      if (ady > maxDy) maxDy = ady
     }
-    if (sst > 1e-12) {
-      r2 = 1 - sqSum / sst
+    if (maxDy > 1e-9) {
+      let dyScaledSq = 0
+      for (const v of valid) {
+        const dy = (v.y - yMean) / maxDy
+        dyScaledSq += dy * dy
+      }
+      const rmseY = maxDy * Math.sqrt(dyScaledSq / count)
+      if (rmseY > 0 && Number.isFinite(rmseY) && Number.isFinite(rmse)) {
+        const ratio = rmse / rmseY
+        const candidate = 1 - ratio * ratio
+        r2 = Number.isFinite(candidate) ? candidate : null
+      }
     }
   }
   return { count, mae, rmse, r2 }
@@ -688,7 +824,7 @@ function computeSubsetStats(items, modelId) {
 // 计算每个数据点在各启用模型下的预测值、「预测减观测」，以及调参区 / 留作检验区的 MAE、RMSE、R²
 export function computeModelEvaluation(rows, activeModels, modelParams) {
   const safeRows = Array.isArray(rows) ? rows : []
-  const models = Array.isArray(activeModels) ? activeModels.filter((id) => MODEL_FAMILY_MAP[id]) : []
+  const models = Array.isArray(activeModels) ? activeModels.filter((id) => hasOwnModel(id)) : []
 
   const pointResults = safeRows.map((row) => {
     const predictions = {}
@@ -735,8 +871,8 @@ export function computeModelEvaluation(rows, activeModels, modelParams) {
 
 // 克制、非指令性的复杂度与泛化提示（不替学生做决定）
 export function buildComplexityNote(primaryId, compareId, evaluation, queryInfo) {
-  const famA = MODEL_FAMILY_MAP[primaryId]
-  const sumA = evaluation?.summary?.[primaryId]
+  const famA = hasOwnModel(primaryId) ? MODEL_FAMILY_MAP[primaryId] : null
+  const sumA = hasOwnModel(primaryId) ? evaluation?.summary?.[primaryId] : null
   if (!famA || !sumA) {
     return {
       tone: 'neutral',
@@ -745,7 +881,7 @@ export function buildComplexityNote(primaryId, compareId, evaluation, queryInfo)
     }
   }
 
-  const famB = compareId && compareId !== 'none' && compareId !== primaryId ? MODEL_FAMILY_MAP[compareId] : null
+  const famB = compareId && compareId !== 'none' && compareId !== primaryId && hasOwnModel(compareId) ? MODEL_FAMILY_MAP[compareId] : null
   const sumB = famB ? evaluation?.summary?.[compareId] : null
 
   if (!famB || !sumB) {
@@ -827,15 +963,15 @@ export function buildComplexityNote(primaryId, compareId, evaluation, queryInfo)
 
 // 检验点 / 查询点分析：判断是否处于观测范围 [xMin, xMax] 之外（外推）
 export function analyzeQueryPoint(rows, queryX, activeModels, modelParams) {
-  const safeRows = Array.isArray(rows) ? rows.filter((r) => Number.isFinite(r.x)) : []
+  const safeRows = Array.isArray(rows) ? rows.filter((r) => r && Number.isFinite(r.x)) : []
   const xs = safeRows.map((r) => r.x)
-  const xMin = xs.length ? Math.min(...xs) : null
-  const xMax = xs.length ? Math.max(...xs) : null
+  const xMin = xs.length ? arrayMin(xs) : null
+  const xMax = xs.length ? arrayMax(xs) : null
   const validQuery = Number.isFinite(queryX)
   const isExtrapolation = Boolean(validQuery && xMin !== null && xMax !== null && (queryX < xMin || queryX > xMax))
   const predictions = {}
   for (const modelId of activeModels || []) {
-    if (!MODEL_FAMILY_MAP[modelId]) continue
+    if (!hasOwnModel(modelId)) continue
     predictions[modelId] = validQuery ? evaluateModel(modelId, modelParams?.[modelId], queryX) : null
   }
   return {
@@ -849,12 +985,13 @@ export function analyzeQueryPoint(rows, queryX, activeModels, modelParams) {
 
 // 根据当前数据范围自动推算滑块合理区间，避免自定义数据时滑块越界或粒度过粗
 export function deriveParameterRanges(rows) {
-  const xs = (rows || []).map((r) => r.x).filter(Number.isFinite)
-  const ys = (rows || []).map((r) => r.y).filter(Number.isFinite)
-  const xMin = xs.length ? Math.min(...xs) : 0
-  const xMax = xs.length ? Math.max(...xs) : 10
-  const yMin = ys.length ? Math.min(...ys) : 0
-  const yMax = ys.length ? Math.max(...ys) : 10
+  const validRows = Array.isArray(rows) ? rows.filter(Boolean) : []
+  const xs = validRows.map((r) => r.x).filter(Number.isFinite)
+  const ys = validRows.map((r) => r.y).filter(Number.isFinite)
+  const xMin = xs.length ? arrayMin(xs) : 0
+  const xMax = xs.length ? arrayMax(xs) : 10
+  const yMin = ys.length ? arrayMin(ys) : 0
+  const yMax = ys.length ? arrayMax(ys) : 10
   const xSpan = Math.max(xMax - xMin, 1)
   const ySpan = Math.max(yMax - yMin, 1)
   const slopeScale = Math.max((ySpan / xSpan) * 4, 1)
@@ -900,37 +1037,42 @@ export function deriveParameterRanges(rows) {
 
 // 为自定义数据生成一套温和的初始参数（基于数据范围的简单中点，不做自动择优）
 export function initialParamsForRows(rows) {
-  const xs = (rows || []).map((r) => r.x).filter(Number.isFinite)
-  const ys = (rows || []).map((r) => r.y).filter(Number.isFinite)
-  if (!xs.length || !ys.length) {
-    return {
-      linear: { a: 1, b: 0 },
-      piecewise: { x0: 5, y0: 5, k1: 1, k2: 1 },
-      quadratic: { a: 0, h: 5, c: 5 },
-      exponential: { y0: 1, r: 0.05 },
-      power: { a: 1, b: 0.5 },
-    }
+  const defaults = {
+    linear: { a: 1, b: 0 },
+    piecewise: { x0: 5, y0: 5, k1: 1, k2: 1 },
+    quadratic: { a: 0, h: 5, c: 5 },
+    exponential: { y0: 1, r: 0.05 },
+    power: { a: 1, b: 0.5 },
   }
-  const xMin = Math.min(...xs)
-  const xMax = Math.max(...xs)
-  const yMin = Math.min(...ys)
-  const yMax = Math.max(...ys)
-  const xMid = cleanNumber((xMin + xMax) / 2, 2)
-  const yMid = cleanNumber((yMin + yMax) / 2, 2)
-  const sorted = [...rows].filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y)).sort((a, b) => a.x - b.x)
+  const validRows = (Array.isArray(rows) ? rows : []).filter(
+    (r) => r && typeof r === 'object' && Number.isFinite(r.x) && Number.isFinite(r.y)
+  )
+  if (validRows.length === 0) return defaults
+  const xs = validRows.map((r) => r.x)
+  const ys = validRows.map((r) => r.y)
+  const xMin = arrayMin(xs)
+  const xMax = arrayMax(xs)
+  const yMin = arrayMin(ys)
+  const yMax = arrayMax(ys)
+  const xMid = cleanNumber(xMin / 2 + xMax / 2, 2) ?? 0
+  const yMid = cleanNumber(yMin / 2 + yMax / 2, 2) ?? 0
+  const sorted = validRows.sort((a, b) => a.x - b.x)
   const firstPt = sorted[0]
   const lastPt = sorted[sorted.length - 1]
   const dx = lastPt.x - firstPt.x
-  const avgSlope = Math.abs(dx) > 1e-9 ? cleanNumber((lastPt.y - firstPt.y) / dx, 4) : 0
-  const intercept = cleanNumber(firstPt.y - avgSlope * firstPt.x, 2)
-  const baseY0 = cleanNumber(Math.max(firstPt.y, 1), 2)
+  const dy = lastPt.y - firstPt.y
+  const rawSlope = Number.isFinite(dx) && Number.isFinite(dy) && Math.abs(dx) > 1e-9 ? dy / dx : 0
+  const avgSlope = cleanNumber(Number.isFinite(rawSlope) ? rawSlope : 0, 4) ?? 0
+  const rawIntercept = firstPt.y - avgSlope * firstPt.x
+  const intercept = cleanNumber(Number.isFinite(rawIntercept) ? rawIntercept : 0, 2) ?? 0
+  const baseY0 = cleanNumber(Math.max(firstPt.y, 1), 2) ?? 1
 
   return {
     linear: { a: avgSlope, b: intercept },
     piecewise: { x0: xMid, y0: yMid, k1: avgSlope, k2: avgSlope },
     quadratic: { a: 0, h: xMid, c: yMid },
     exponential: { y0: baseY0, r: 0.03 },
-    power: { a: cleanNumber(Math.max(yMin, 1), 2), b: 0.5 },
+    power: { a: cleanNumber(Math.max(yMin, 1), 2) ?? 1, b: 0.5 },
   }
 }
 
@@ -967,7 +1109,7 @@ export function buildExplorerMarkdown(state) {
     lines.push('- （当前未启用任何模型）')
   } else {
     for (const id of activeModels) {
-      const fam = MODEL_FAMILY_MAP[id]
+      const fam = hasOwnModel(id) ? MODEL_FAMILY_MAP[id] : null
       if (!fam) continue
       const roleTag = id === primaryModel ? ' [主模型 A]' : id === compareModel ? ' [对照模型 B]' : ''
       lines.push(`- **${fam.name}${roleTag}**（k = ${fam.paramCount}）：\`${formatModelEquation(id, modelParams[id])}\``)
@@ -982,7 +1124,7 @@ export function buildExplorerMarkdown(state) {
     lines.push('| 模型 | 参数数 k | 调参区 R² | 调参区 MAE | 调参区 RMSE | 检验区 MAE | 检验区 RMSE |')
     lines.push('| --- | ---: | ---: | ---: | ---: | ---: | ---: |')
     for (const id of activeModels) {
-      const fam = MODEL_FAMILY_MAP[id]
+      const fam = hasOwnModel(id) ? MODEL_FAMILY_MAP[id] : null
       const s = evalResult.summary[id]
       if (!fam || !s) continue
       lines.push(
@@ -1001,7 +1143,7 @@ export function buildExplorerMarkdown(state) {
     lines.push(`## 三、查询点预测（${xLabel} = ${formatNumber(queryInfo.x, 3)}）`)
     lines.push(`- 区间位置：${scopeText}`)
     for (const id of activeModels) {
-      const fam = MODEL_FAMILY_MAP[id]
+      const fam = hasOwnModel(id) ? MODEL_FAMILY_MAP[id] : null
       if (!fam) continue
       lines.push(`- ${fam.name}预测值：${formatNumber(queryInfo.predictions[id], 3)}`)
     }
@@ -1011,7 +1153,7 @@ export function buildExplorerMarkdown(state) {
   lines.push('## 四、逐点观测值与「预测减观测」读数')
   const headerCols = [xLabel, yLabel, '用途']
   for (const id of activeModels) {
-    const fam = MODEL_FAMILY_MAP[id]
+    const fam = hasOwnModel(id) ? MODEL_FAMILY_MAP[id] : null
     if (!fam) continue
     headerCols.push(`${fam.name}预测`, `${fam.name}(预测减观测)`)
   }
@@ -1059,34 +1201,63 @@ const hasOwnModel = (id) => typeof id === 'string' && Object.prototype.hasOwnPro
 export function loadExplorerState(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
   const fallback = createInitialExplorerState('temperature')
   if (!storage) return fallback
+  let raw = null
   try {
-    const raw = storage.getItem(STORAGE_KEY)
+    raw = storage.getItem(STORAGE_KEY)
     if (!raw) return fallback
     const parsed = JSON.parse(raw)
-    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.rows) || parsed.rows.length === 0) {
-      return fallback
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray(parsed.rows) || parsed.rows.length === 0) {
+      markStorageRecovery(storage, STORAGE_KEY, raw)
+      return withLoadNotice(fallback, '无法读取已保存的探索数据，原始记录已尽力备份。')
     }
-    const cleanRows = parsed.rows
-      .slice(0, MAX_ROWS)
-      .filter((r) => r && Number.isFinite(Number(r.x)) && Number.isFinite(Number(r.y)))
-      .map((r, idx) => ({
-        id: String(r.id || `r${idx + 1}`).slice(0, 32),
-        x: Number(r.x),
-        y: Number(r.y),
-        holdout: Boolean(r.holdout),
-      }))
-    if (cleanRows.length === 0) return fallback
-    const activeModels = Array.isArray(parsed.activeModels)
-      ? parsed.activeModels.filter((id) => hasOwnModel(id))
-      : fallback.activeModels
-    const defaultParams = initialParamsForRows(cleanRows)
-    const mergedParams = {}
-    for (const fam of MODEL_FAMILIES) {
-      mergedParams[fam.id] = {
-        ...defaultParams[fam.id],
-        ...(parsed.modelParams && typeof parsed.modelParams[fam.id] === 'object' ? parsed.modelParams[fam.id] : {}),
+    const cleanRows = []
+    let outOfRange = 0
+    let discarded = 0
+    for (let idx = 0; idx < parsed.rows.length; idx++) {
+      const r = parsed.rows[idx]
+      const x = r && typeof r === 'object' ? parseStrictFinite(r.x) : NaN
+      const y = r && typeof r === 'object' ? parseStrictFinite(r.y) : NaN
+      if (!r || !Number.isFinite(x) || !Number.isFinite(y)) {
+        discarded++
+        continue
       }
+      if (!isAllowedDataValue(x) || !isAllowedDataValue(y)) {
+        outOfRange++
+        discarded++
+        continue
+      }
+      if (cleanRows.length >= MAX_ROWS) {
+        discarded += parsed.rows.length - idx
+        break
+      }
+      const idVal =
+        typeof r.id === 'string' && r.id
+          ? r.id
+          : typeof r.id === 'number' && Number.isFinite(r.id)
+            ? String(r.id)
+            : `r${idx + 1}`
+      cleanRows.push({
+        id: idVal.slice(0, 32),
+        x,
+        y,
+        holdout: Boolean(r.holdout),
+      })
     }
+    const notices = []
+    if (outOfRange) notices.push(`已跳过 ${outOfRange} 行绝对值超过 10¹²（1e12）的已保存数据。`)
+    if (discarded > outOfRange) notices.push(`另有 ${discarded - outOfRange} 行无效或超出 ${MAX_ROWS} 行上限的已保存数据未载入。`)
+    const loadNotice = notices.join('')
+    if (discarded) markStorageRecovery(storage, STORAGE_KEY, raw)
+    if (cleanRows.length === 0) return withLoadNotice(fallback, loadNotice || '无法读取已保存的探索数据，原始记录已尽力备份。')
+    const filteredModels = Array.isArray(parsed.activeModels)
+      ? [...new Set(parsed.activeModels.filter((id) => hasOwnModel(id)))]
+      : fallback.activeModels
+    const activeModels = filteredModels.length > 0 ? filteredModels : ['linear']
+    if (Array.isArray(parsed.activeModels) && filteredModels.length === 0) {
+      markStorageRecovery(storage, STORAGE_KEY, raw)
+    }
+    const defaultParams = initialParamsForRows(cleanRows)
+    const mergedParams = sanitizeModelParams(parsed.modelParams, defaultParams)
     const primaryModel = hasOwnModel(parsed.primaryModel)
       ? parsed.primaryModel
       : activeModels[0] || 'linear'
@@ -1096,8 +1267,10 @@ export function loadExplorerState(storage = typeof localStorage !== 'undefined' 
         : hasOwnModel(parsed.compareModel) && parsed.compareModel !== primaryModel
           ? parsed.compareModel
           : activeModels.find((id) => id !== primaryModel) || 'none'
+    const parsedQueryX = parseStrictFinite(parsed.queryX)
+    const queryX = isAllowedDataValue(parsedQueryX) ? parsedQueryX : null
 
-    return {
+    return withLoadNotice({
       version: 2,
       datasetId: typeof parsed.datasetId === 'string' ? parsed.datasetId.slice(0, 64) : 'custom',
       datasetTitle: typeof parsed.datasetTitle === 'string' && parsed.datasetTitle.trim() ? parsed.datasetTitle.trim().slice(0, 120) : '自定义小数据',
@@ -1109,17 +1282,23 @@ export function loadExplorerState(storage = typeof localStorage !== 'undefined' 
       primaryModel,
       compareModel,
       modelParams: mergedParams,
-      queryX: Number.isFinite(Number(parsed.queryX)) ? Number(parsed.queryX) : null,
+      queryX,
       studentNote: typeof parsed.studentNote === 'string' ? parsed.studentNote.slice(0, 2000) : '',
-    }
+    }, loadNotice)
   } catch {
-    return fallback
+    if (raw) markStorageRecovery(storage, STORAGE_KEY, raw)
+    return withLoadNotice(fallback, raw ? '无法读取已保存的探索数据，原始记录已尽力备份。' : '')
   }
 }
 
 export function saveExplorerState(state, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
   if (!storage || !state) return false
   try {
+    preservePreviousStorage(
+      storage,
+      STORAGE_KEY,
+      (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v.rows) && v.rows.length > 0)
+    )
     storage.setItem(STORAGE_KEY, JSON.stringify(state))
     return true
   } catch {
@@ -1155,7 +1334,7 @@ export const SWEEP_RATIOS = [-0.2, -0.15, -0.1, -0.05, 0, 0.05, 0.1, 0.15, 0.2]
 // 确定性 ±20% 单参数敏感性扫描（9 个等距点）：
 // 仅客观展示拟合点与留作检验点平均绝对偏差的变化曲线，绝不自动推荐或判定模型优劣。
 export function computeParameterSensitivitySweep(rows, modelId, paramKey, modelParams) {
-  const fam = MODEL_FAMILY_MAP[modelId]
+  const fam = hasOwnModel(modelId) ? MODEL_FAMILY_MAP[modelId] : null
   if (!fam || !fam.params.some((p) => p.key === paramKey)) {
     return { modelId, paramKey, baseValue: null, usedFallbackSpan: false, points: [] }
   }

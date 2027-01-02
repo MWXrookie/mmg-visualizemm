@@ -66,7 +66,7 @@ export function expectedRiskReading(pSunny = 0.7) {
 // ---------- 2. correlation-not-causation（高中） ----------
 // 教学模拟：第三变量 Z（日最高气温）同时驱动 X（冷饮日销量）与 Y（海滩救生次数），X ⇏ Y。
 // 固定 34℃ 控制变量对比下，限售冷饮销量 xLimit ∈ [120, 480]（步长 20，默认 180 杯）：
-// 救生次数在基线 14 次附近仅按确定性教学模拟公式波动 ±1 次（取 13 或 14 次），无因果斜率。
+// 救生次数在基线 14 次附近仅按预设的 0 或 −1 次扰动（由限售档位奇偶性决定），无因果斜率。
 //   stepIdx = (xLimit − 120) / 20
 //   fluctuation = xLimit === 480 ? 0 : (stepIdx % 2 === 1 ? −1 : 0)
 //   limitedRescues = 14 + fluctuation  （xLimit = 180 ⇒ stepIdx = 3 ⇒ 13 次；xLimit = 480 ⇒ 14 次）
@@ -104,7 +104,7 @@ export function correlationSimReading(option = 0, xLimit = 180) {
     fluctuation,
     drinkChange: mode === 1 ? snappedLimit - hotNormal.drinks : hotNormal.drinks - cool.drinks,
     rescueChange: mode === 1 ? limitedRescues - hotNormal.rescues : hotNormal.rescues - cool.rescues,
-    formulaNote: '教学模拟：固定 34℃ 下无因果斜率，仅按限售档位产生 0 / −1 次小幅起伏（稳定在 13–14 次）',
+    formulaNote: '教学模拟：固定 34℃ 下无因果斜率，仅按限售档位产生预设的 0 或 −1 次扰动（由限售档位奇偶性决定，稳定在 13–14 次）；模拟中预置无因果斜率仅用于演示混杂变量，不等于真实世界仅控制气温就已证明无因果',
   }
 }
 

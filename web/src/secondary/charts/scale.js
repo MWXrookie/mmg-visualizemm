@@ -101,12 +101,33 @@ export function niceTicks(min, max, count = 5) {
     lo -= pad
     hi += pad
   }
-  const step = niceStep((hi - lo) / (target - 1))
+  const fallbackTicks = () => {
+    const ticks = [...new Set([lo, lo / 2 + hi / 2, hi])].filter(Number.isFinite)
+    if (ticks.length >= 2) {
+      const fallbackStep = Math.abs(hi / (ticks.length - 1) - lo / (ticks.length - 1))
+      if (Number.isFinite(fallbackStep) && fallbackStep > 0) {
+        return { ticks, domain: [ticks[0], ticks[ticks.length - 1]], step: fallbackStep }
+      }
+      return { ticks, domain: [ticks[0], ticks[ticks.length - 1]], step: Number.MAX_VALUE }
+    }
+    return { ticks: [0, 1], domain: [0, 1], step: 1 }
+  }
+  const span = hi - lo
+  if (!Number.isFinite(span)) return fallbackTicks()
+  const rawStep = span / (target - 1)
+  if (!Number.isFinite(rawStep) || rawStep <= 0) return fallbackTicks()
+  const step = niceStep(rawStep)
+  if (!Number.isFinite(step) || step <= 0) return fallbackTicks()
   const start = cleanFloat(Math.floor(lo / step + 1e-9) * step)
   const end = cleanFloat(Math.ceil(hi / step - 1e-9) * step)
-  const ticks = []
   const total = Math.round((end - start) / step)
-  for (let i = 0; i <= total && i < 1000; i++) ticks.push(cleanFloat(start + i * step))
+  if (!Number.isFinite(start) || !Number.isFinite(end) || !Number.isFinite(total) || total < 0 || total >= 1000) return fallbackTicks()
+  const ticks = []
+  for (let i = 0; i <= total; i++) {
+    const tick = cleanFloat(start + i * step)
+    if (!Number.isFinite(tick)) return fallbackTicks()
+    ticks.push(tick)
+  }
   return { ticks, domain: [start, end], step }
 }
 

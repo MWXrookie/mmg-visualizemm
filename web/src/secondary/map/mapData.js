@@ -16,7 +16,7 @@ export const MAP_COLUMNS = [
   { id: 'foundation', index: 0, code: '01', title: '描述数量与抽样', subtitle: '量、单位与样本来源', x: 18 },
   { id: 'relations', index: 1, code: '02', title: '关系与变化', subtitle: '线性、分段与增长规律', x: 240 },
   { id: 'modeling', index: 2, code: '03', title: '权衡、误差与周期', subtitle: '约束、波动与预测边界', x: 462 },
-  { id: 'practice', index: 3, code: '04', title: '课堂案例实战', subtitle: '真实情境与小数据检验', x: 684 },
+  { id: 'practice', index: 3, code: '04', title: '课堂案例实战', subtitle: '教学模拟情境与示例数据检验', x: 684 },
 ]
 
 export const MAP_FILTERS = [
@@ -55,7 +55,7 @@ const CARD_COLUMN_PLACEMENT = {
 
 const CONCEPT_LINKS = [
   { from: 'purchase-variables', to: 'purchase-graph', label: '从变量到关系' },
-  { from: 'ratio-scale', to: 'purchase-graph', label: '比例与线性斜率' },
+  { from: 'ratio-scale', to: 'purchase-graph', label: '正比例到一次函数变化率' },
   { from: 'sample-bias', to: 'water-check', label: '样本与估计偏差' },
   { from: 'purchase-graph', to: 'tiered-pricing', label: '单段到分段' },
   { from: 'purchase-graph', to: 'budget-constraints', label: '关系到约束' },
@@ -63,12 +63,15 @@ const CONCEPT_LINKS = [
   { from: 'water-check', to: 'tide-check', label: '误差到阈值边界' },
   { from: 'budget-constraints', to: 'optimization-tradeoff', label: '单约束到双目标' },
   { from: 'tide-cycle', to: 'periodic-phase', label: '周期到相位叠加' },
-  { from: 'purchase-variables', to: 'unit-dimensional-check', label: '单位到量纲校验' },
+  { from: 'purchase-variables', to: 'unit-dimensional-check', label: '单位到换算与一致检验' },
   { from: 'sample-bias', to: 'central-tendency-outliers', label: '样本与代表值' },
   { from: 'central-tendency-outliers', to: 'range-and-spread', label: '代表值到波动' },
   { from: 'purchase-graph', to: 'quadratic-domain-extremum', label: '线性到二次最值' },
   { from: 'water-check', to: 'linear-trend-and-residual', label: '误差到残差检验' },
   { from: 'linear-trend-and-residual', to: 'extrapolation-boundary', label: '拟合到外推边界' },
+  { from: 'growth-compare', to: 'extrapolation-boundary', label: '趋势模型到外推边界' },
+  { from: 'purchase-variables', to: 'ordered-enumeration', label: '明确变量到有序枚举' },
+  { from: 'ordered-enumeration', to: 'frequency-probability-estimate', label: '列举计数到随机频率' },
   { from: 'linear-trend-and-residual', to: 'correlation-not-causation', label: '相关与因果辨析' },
   { from: 'budget-constraints', to: 'discrete-vs-continuous-rounding', label: '约束到离散取整' },
   { from: 'frequency-probability-estimate', to: 'conditional-probability-base-rate', label: '频率到条件概率' },
@@ -353,8 +356,8 @@ export function buildConceptGraph({ cards = SECONDARY_CARDS, cases = SECONDARY_C
     levelLabel: LEVEL_TEXT.both,
     topic: '自由探索工坊',
     title: '小数据探索工坊',
-    summary: '录入或粘贴小数据表，手动调节并同屏对比一次线性、分段折线、二次函数与指数增长模型。',
-    extraHint: exp.started && exp.datasetTitle ? '当前保存数据集：' + exp.datasetTitle + '（' + exp.activeModelCount + ' 条模型曲线）' : '内置 3 组教学数据集，支持勾选留作检验点并导出 Markdown 实验记录。',
+    summary: '选用教学模拟数据集，或录入、粘贴小数据表，手动调节并同屏对比一次线性、分段折线、二次函数与指数增长模型。',
+    extraHint: exp.started && exp.datasetTitle ? '当前保存数据集：' + exp.datasetTitle + '（' + exp.activeModelCount + ' 条模型曲线）' : '内置 6 组教学模拟数据集（示例数据），支持勾选留作检验点并导出 Markdown 实验记录。',
     href: '#/secondary/explorer',
     secondaryHref: null,
     statusBadges: expBadges,

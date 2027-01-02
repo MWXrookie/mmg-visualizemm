@@ -23,17 +23,17 @@ export const BASE_SECONDARY_CARDS = [
       { labels: ['甲', '乙'], values: [4, 3], unit: '元/斤', answer: '同一口径下，乙每斤少 1 元。' },
       { labels: ['甲', '乙'], values: [80, 90], unit: '元', answer: '考虑 30 元配送费后，甲少付 10 元。' },
     ],
-    context: '以采购 20 斤为例。甲每斤 4 元，免配送费。乙每斤 3 元，配送费 30 元。',
+    context: '教学模拟 / 示例数据：以采购 20 斤为例。甲每斤 4 元，免配送费。乙每斤 3 元，配送费 30 元。',
   },
   {
     id: 'purchase-graph', demo: 'purchase-graph', level: 'junior', title: '一次函数与图像交点', topic: '理解关系',
-    definition: '一个量每增加 1，另一个量总增加同样多或减少同样多，这种关系可写作一次函数 y = k·x + b（k ≠ 0）：x 为自变量，y 为因变量，斜率 k 表示 x 每增加 1 个单位时 y 的变化量（单位为「y 的单位/x 的单位」，k > 0 表示上升、k < 0 表示下降），截距 b 为 x = 0 时的起始值（单位与 y 相同）。两条直线相交时，在同一横坐标 x 上对应的纵坐标 y 相等。',
+    definition: '一个量每增加 1，另一个量总增加同样多或减少同样多，这种关系可写作一次函数 y = k·x + b（k ≠ 0）：x 为自变量，y 为因变量，变化率 k（x 每增加 1 个单位时 y 增加或减少多少，例如每多买 1 斤多花的钱，高中称斜率；单位为「y 的单位/x 的单位」，k > 0 表示上升、k < 0 表示下降），初始值 b（x = 0 时的起始值，例如 0 斤时的费用，高中称截距；单位与 y 相同）。两条直线相交时，在同一横坐标 x 上对应的纵坐标 y 相等。',
     applications: '每分钟匀速注水、按固定速度行驶、按固定单价计费，都可以在各自适用的范围内用直线描述。',
     boundary: '速度或单价分段变化时，要分段画图。图上的交点也要落在两个关系都适用的范围内，才有实际含义。',
     example: '同一个输入，两条直线',
     activity: '移动横坐标，比较两个标记点的高度。经过交点时，它们的高度相同。',
     control: { label: '采购量', unit: '斤', min: 10, max: 50, initial: 20 },
-    context: '采购示例中，设采购量 x（单位：斤，x ≥ 0），总价 y（单位：元）。甲：y = 4x（单价 4 元/斤，免配送费）；乙：y = 3x + 30（单价 3 元/斤，配送费 30 元）。在同一采购量 x 下比较总价 y。',
+    context: '教学模拟 / 示例数据：采购示例中，设采购量 x（单位：斤，x ≥ 0），总价 y（单位：元）。甲：y = 4x（单价 4 元/斤，免配送费）；乙：y = 3x + 30（单价 3 元/斤，配送费 30 元）。在同一采购量 x 下比较总价 y。',
   },
   {
     id: 'water-check', demo: 'comparison', level: 'junior', title: '估计值、实测值与误差', topic: '比较结果',
@@ -47,17 +47,17 @@ export const BASE_SECONDARY_CARDS = [
       { labels: ['估计', '实际'], values: [30, 32], unit: '升', answer: '估计比实测少 2 升，误差为 −2 升。' },
       { labels: ['估计', '实际'], values: [30, 51], unit: '升', answer: '估计比实测少 21 升，误差为 −21 升。' },
     ],
-    context: '按旧记录估计每天用水 30 升。两条对照记录此前未用于估计。',
+    context: '教学模拟 / 示例数据：按旧记录估计每天用水 30 升。两条模拟对照记录此前未用于估计。',
   },
   {
     id: 'tiered-pricing', demo: 'tiered-pricing', level: 'junior', title: '分段计费与转折点', topic: '分段关系',
-    definition: '分段计费把用量 x（如吨、千瓦时，x ≥ 0）按阈值 x₀ 分成几段，每段按各自单价 k₁、k₂（单位：元/用量单位）计算总价 y（单位：元）：当 0 ≤ x ≤ x₀ 时 y = k₁·x；当 x > x₀ 时 y = k₁·x₀ + k₂·(x − x₀)。分段点 x₀ 即转折点，超出量 (x − x₀) 仅在 x > x₀ 时生效，图像在此处改变斜率。',
+    definition: '分段计费把用量 x（如吨、千瓦时，x ≥ 0）按分界点 x₀（也称阈值）分成几段，每段按各自单价 k₁、k₂（单位：元/用量单位）计算总价 y（单位：元）：当 0 ≤ x ≤ x₀ 时 y = k₁·x；当 x > x₀ 时 y = k₁·x₀ + k₂·(x − x₀)。分界点 x₀ 即转折点，超出量 (x − x₀) 仅在 x > x₀ 时生效，图像在此处改变倾斜程度（斜率变化）。',
     applications: '居民阶梯电价、出租车分段计价、超过一定数量后的批发折扣，都可以用分段计费描述。',
     boundary: '超过转折点后，新的单价只适用于超出的那一部分，不是全部用量都按新单价计算。比较两段的单价时，要说清每一段从哪里开始、到哪里结束。',
     example: '两段计价的用水量',
     activity: '拖动用水量，观察总价在转折点前后怎样变化，以及超出部分单独算了多少钱。',
     control: { label: '用水量', unit: '吨', min: 0, max: 40, initial: 15 },
-    context: '某地居民用水，设月用水量 x（单位：吨，x ≥ 0），总水费 y（单位：元）：0 ≤ x ≤ 20 时 y = 3x；x > 20 时 y = 60 + 4.5·(x − 20)（转折点 x₀ = 20 吨，两段单价分别为 3 元/吨与 4.5 元/吨）。',
+    context: '教学模拟 / 示例数据：某地居民用水，设月用水量 x（单位：吨，x ≥ 0），总水费 y（单位：元）：0 ≤ x ≤ 20 时 y = 3x；x > 20 时 y = 60 + 4.5·(x − 20)（转折点 x₀ = 20 吨，两段单价分别为 3 元/吨与 4.5 元/吨）。',
   },
   {
     id: 'ratio-scale', demo: 'ratio-scale', level: 'junior', title: '比例缩放与地图尺', topic: '比例与缩放',
@@ -67,7 +67,7 @@ export const BASE_SECONDARY_CARDS = [
     example: '教室平面图的边长与面积',
     activity: '拖动缩放倍数，比较边长倍数和面积倍数，并看放大后的平面图与原图相差多少。',
     control: { label: '缩放倍数 k', unit: '倍', min: 0.5, max: 3, step: 0.5, initial: 1 },
-    context: '一间教室长 8 米、宽 6 米，面积 48 平方米。缩放后的平面图与原图形状相同，各边长都乘以 k。',
+    context: '教学模拟 / 示例数据：一间教室长 8 米、宽 6 米，面积 48 平方米。缩放后的平面图与原图形状相同，各边长都乘以 k。',
   },
   {
     id: 'sample-bias', demo: 'sample-bias', level: 'junior', title: '抽样方式与样本偏差', topic: '用样本认识整体',
@@ -77,7 +77,7 @@ export const BASE_SECONDARY_CARDS = [
     example: '60 名学生的到校方式',
     activity: '选择一种抽取方式，再拖动样本量，比较样本中步行上学的比例与全班的比例。',
     control: { label: '样本量', unit: '人', min: 4, max: 24, step: 2, initial: 12 },
-    context: '教学模拟数据：某班 60 名学生，座位排成 6 排 10 列。记录每名学生是否步行上学，全班共有 24 人步行上学。',
+    context: '教学模拟 / 示例数据：某班 60 名学生，座位排成 6 排 10 列。记录每名学生是否步行上学，全班共有 24 人步行上学。',
   },
   {
     id: 'budget-constraints', demo: 'budget-constraints', level: 'senior', title: '约束与可行解', topic: '理解限制',
@@ -87,7 +87,7 @@ export const BASE_SECONDARY_CARDS = [
     example: '两个约束同时生效',
     activity: '拖动预算，观察哪些方案改变了可行状态，哪些仍受另一个条件限制。',
     control: { label: '预算', unit: '元', min: 90, max: 160, initial: 120 },
-    context: '至少买到 30 份。三份报价的数量、总价均已确认。',
+    context: '教学模拟 / 示例数据：至少买到 30 份。三份报价的数量、总价均已确认。',
   },
   {
     id: 'tide-cycle', demo: 'tide-cycle', level: 'senior', title: '周期和周期性', topic: '识别重复规律',
@@ -97,7 +97,7 @@ export const BASE_SECONDARY_CARDS = [
     example: '固定重复和不等间隔起伏',
     activity: '在两种曲线间切换，拖动标线比较同类峰值的间隔。',
     control: { label: '标线间隔', unit: '小时', min: 4, max: 12, initial: 6 },
-    context: '这是简化的教学样本。圆点表示每隔 2 小时观测一次的潮高。',
+    context: '教学模拟 / 示例数据：这是简化的教学样本。圆点表示每隔 2 小时观测一次的潮高。',
   },
   {
     id: 'tide-check', demo: 'comparison', level: 'senior', title: '误差与阈值判断', topic: '理解预测边界',
@@ -111,7 +111,7 @@ export const BASE_SECONDARY_CARDS = [
       { labels: ['预测', '观测'], values: [2.4, 2.2], unit: '米', threshold: 2, answer: '两者均达到题设的 2 米。' },
       { labels: ['预测', '观测'], values: [2.1, 1.9], unit: '米', threshold: 2, answer: '预测达标，实测未达标。' },
     ],
-    context: '以水位为例，本例以不低于 2 米为界线（注意：潮汐案例的活动条件是低于 2 米，方向相反）。两次预测都比实测高 0.2 米。',
+    context: '教学模拟 / 示例数据：以水位为例，本例以不低于 2 米为界线（注意：潮汐案例的活动条件是低于 2 米，方向相反）。两次预测都比实测高 0.2 米。',
   },
   {
     id: 'growth-compare', demo: 'growth-compare', level: 'senior', title: '线性增长与指数增长', topic: '比较增长方式',
@@ -121,7 +121,7 @@ export const BASE_SECONDARY_CARDS = [
     example: '同样起点的两种增长',
     activity: '拖动时间，比较两种增长在各个时刻的数值，并记录两者大小关系发生变化的位置。',
     control: { label: '时间', unit: '月', min: 0, max: 24, initial: 6 },
-    context: '设时间 t（单位：月，t ≥ 0），两方案初始值均为 y₀ = 100：方案甲（线性）y = 100 + 25t（每月增加 d = 25）；方案乙（指数）y = 100 × 1.15ᵗ（每月乘以不带单位的倍数 r = 1.15）。',
+    context: '教学模拟 / 示例数据：设时间 t（单位：月，t ≥ 0），两方案初始值均为 y₀ = 100：方案甲（线性）y = 100 + 25t（每月增加 d = 25）；方案乙（指数）y = 100 × 1.15ᵗ（每月乘以不带单位的倍数 r = 1.15）。',
   },
   {
     id: 'optimization-tradeoff', demo: 'optimization-tradeoff', level: 'senior', title: '双目标权衡与可行域', topic: '权衡与优化',
@@ -131,7 +131,7 @@ export const BASE_SECONDARY_CARDS = [
     example: '时间与材料限制下的两种展品',
     activity: '拖动目标线的倾斜程度，观察目标线与可行域最后接触的位置，并比较可行点、不可行点和边界上的点。',
     control: { label: '手册权重 w', unit: '倍', min: 0.25, max: 4, step: 0.25, initial: 1 },
-    context: '制作海报和手册两种展品。每张海报需要 2 小时、1 份材料，每本手册需要 1 小时、2 份材料。时间不超过 12 小时，材料不超过 12 份。数量按连续量处理。',
+    context: '教学模拟 / 示例数据：制作海报和手册两种展品。每张海报需要 2 小时、1 份材料，每本手册需要 1 小时、2 份材料。时间不超过 12 小时，材料不超过 12 份。数量按连续量处理。',
   },
   {
     id: 'periodic-phase', demo: 'periodic-phase', level: 'senior', title: '相位平移与叠加波动', topic: '描述周期变化',
@@ -141,7 +141,7 @@ export const BASE_SECONDARY_CARDS = [
     example: '参照波与平移后的波',
     activity: '分别拖动振幅、周期和相位平移，比较当前波与参照波的波峰时刻；再打开叠加曲线，看同一时刻两波相加的结果。',
     control: { label: '相位平移 φ', unit: '小时', min: -6, max: 6, step: 0.5, initial: 0 },
-    context: '参照波：振幅 1 米，周期 12 小时，相位平移 0 小时，可看作简化的潮高曲线。时间从 0 小时开始。',
+    context: '教学模拟 / 示例数据：参照波：振幅 1 米，周期 12 小时，相位平移 0 小时，可看作简化的潮高曲线。时间从 0 小时开始。',
   },
 ]
 
@@ -155,7 +155,7 @@ export const BASE_SECONDARY_LESSONS = {
   'purchase-graph': {
     task: '初中', prompt: '从哪一个数量起，另一种报价更省？',
     question: '两条价格线在 30 斤处相交。买第 31 斤时，该看哪一个数？',
-    answer: '在交点处总价相同。若报价规则不变，斜率较小的一方每多一斤涨得更少，因而更便宜。',
+    answer: '在交点处总价相同。若报价规则不变，变化率（每多买一斤增加的钱，高中称斜率）较小的一方每多一斤涨得更少，因而更便宜。',
   },
   'water-check': {
     task: '初中', prompt: '差了 2 升，算不算估得准？',

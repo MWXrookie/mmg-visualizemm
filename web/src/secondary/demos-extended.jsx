@@ -323,7 +323,7 @@ export function LinearTrendResidualDemo({ option = 0, view = {}, setView }) {
 
       {/* 顶部独立读数栏，避免与曲线文字重叠 */}
       <rect x="12" y="8" width={viewW - 24} height="28" rx="7" className="sk-ext-stats-bar" />
-      <text x="22" y="26" className="sk-ext-label-fg">eᵢ = 实测 yᵢ − 预测 ŷᵢ</text>
+      <text x="22" y="26" className="sk-ext-label-fg">eᵢ = 示例观测 yᵢ − 预测 ŷᵢ</text>
       <text x={viewW - 22} y="26" textAnchor="end" className="sk-ext-label-primary">
         SSE = {fmt(reading.sse, 3)} 道² · 最大 |eᵢ| = {fmt(reading.maxAbsE, 2)} 道
       </text>
@@ -380,7 +380,7 @@ export function LinearTrendResidualDemo({ option = 0, view = {}, setView }) {
         })}
       </g>
 
-      {/* 5 个实测散点 */}
+      {/* 5 个示例观测散点（教学模拟示例散点） */}
       {reading.rows.map((row) => {
         const isHover = hoveredRow && hoveredRow.index === row.index
         return (
@@ -415,7 +415,7 @@ export function LinearTrendResidualDemo({ option = 0, view = {}, setView }) {
           showHorizontal={false}
           title={'第 ' + (hoveredRow.index + 1) + ' 点 (x=' + hoveredRow.x + ')'}
           lines={[
-            '实测 yᵢ = ' + hoveredRow.y + ' · 预测 ŷᵢ = ' + fmt(hoveredRow.yHat, 2),
+            '示例观测 yᵢ = ' + hoveredRow.y + ' · 预测 ŷᵢ = ' + fmt(hoveredRow.yHat, 2),
             '残差 eᵢ = ' + fmtSigned(hoveredRow.e, 2) + (hoveredRow.sign === 'pos' ? '（估低）' : hoveredRow.sign === 'neg' ? '（估高）' : '（命中）'),
             '平方项 eᵢ² = ' + fmt(hoveredRow.eSq, 4) + ' 道²',
           ]}
@@ -426,12 +426,13 @@ export function LinearTrendResidualDemo({ option = 0, view = {}, setView }) {
       )}
     </svg>
     <ul className="secondary-legend secondary-line-legend" aria-label="图例">
-      <li><i className="secondary-line-solid" aria-hidden="true" />青色竖线：eᵢ &gt; 0（实测高于预测，估低）</li>
-      <li><i className="secondary-v5-key secondary-v5-key-curpeak" aria-hidden="true" />橙色竖线：eᵢ &lt; 0（实测低于预测，估高）</li>
+      <li><i className="secondary-line-solid" aria-hidden="true" />青色竖线：eᵢ &gt; 0（示例观测高于预测，估低）</li>
+      <li><i className="secondary-v5-key secondary-v5-key-curpeak" aria-hidden="true" />橙色竖线：eᵢ &lt; 0（示例观测低于预测，估高）</li>
       <li><i className="secondary-line-dashed" aria-hidden="true" />蓝线：当前直线 ŷ = kx + b</li>
+      <li><i aria-hidden="true" style={{ width: '9px', height: '9px', border: '0', borderRadius: '50%', background: 'var(--primary-strong)' }} />圆点：示例观测 yᵢ（教学模拟示例散点）</li>
     </ul>
     <p className="demo-note" role="status">
-      当前直线 ŷ = {fmt(k, 2)}x + {fmt(b, 2)}：SSE = {fmt(reading.sse, 3)} 道²，最大 |eᵢ| = {fmt(reading.maxAbsE, 2)} 道，残差代数和 Σeᵢ = {fmtSigned(reading.sumE, 2)} 道（正负会抵消，需结合平方和评估贴合度）。
+      当前直线 ŷ = {fmt(k, 2)}x + {fmt(b, 2)}：SSE = {fmt(reading.sse, 3)} 道²，最大 |eᵢ| = {fmt(reading.maxAbsE, 2)} 道，残差代数和（各项 eᵢ 相加）Σeᵢ = {fmtSigned(reading.sumE, 2)} 道（正负会抵消，需结合平方和评估贴合度）。
     </p>
   </>
 }

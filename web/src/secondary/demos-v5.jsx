@@ -325,9 +325,9 @@ export function OptimizationTradeoffDemo({ value }) {
             {isBest && <circle cx={px(v.x)} cy={py(v.y)} r="11" className="sk-point-halo-signal sk-anim" />}
             <circle cx={px(v.x)} cy={py(v.y)} r={isBest ? 6.5 : 4} className={isBest ? 'secondary-v5-best sk-anim' : 'kc-plot-hollow'} />
             <text
-              x={v.y === 6 ? px(v.x) - 8 : px(v.x) + 9}
-              y={v.y === 6 ? py(v.y) - 9 : v.x === 6 ? py(v.y) + 4 : py(v.y) - 10}
-              textAnchor={v.y === 6 ? 'end' : 'start'}
+              x={px(v.x) + 10}
+              y={v.y === 6 ? py(v.y) - 10 : v.x === 6 ? py(v.y) + 4 : py(v.y) - 10}
+              textAnchor="start"
               className="kc-plot-label sk-halo-label"
             >
               ({v.x}, {v.y})

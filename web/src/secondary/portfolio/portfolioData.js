@@ -27,6 +27,9 @@ import {
   MODEL_FAMILY_MAP,
   STORAGE_KEY as EXPLORER_STORAGE_KEY,
   createInitialExplorerState,
+  isAllowedDataValue,
+  parseStrictFinite,
+  sanitizeModelParams,
 } from '../explorer/explorerMath.js'
 import {
   TEACHER_CHECKLIST_ITEMS,
@@ -125,35 +128,35 @@ export function savePortfolioMeta(meta, storage) {
   }
 }
 
+const hasOwnModel = (id) => typeof id === 'string' && Object.prototype.hasOwnProperty.call(MODEL_FAMILY_MAP, id)
+
 // 规范化探索工坊存储对象；仅保留白名单字段与合法数值行。
 function normalizeExplorerPayload(raw) {
   if (!isPlainObject(raw) || !Array.isArray(raw.rows) || raw.rows.length === 0) return null
-  const cleanRows = raw.rows
-    .slice(0, EXPLORER_MAX_ROWS)
-    .filter((r) => isPlainObject(r) && Number.isFinite(Number(r.x)) && Number.isFinite(Number(r.y)))
-    .map((r, idx) => ({
-      id: cleanShortText(String(r.id || `r${idx + 1}`), 32) || `r${idx + 1}`,
-      x: Number(r.x),
-      y: Number(r.y),
+  const cleanRows = []
+  for (let idx = 0; idx < raw.rows.length && cleanRows.length < EXPLORER_MAX_ROWS; idx++) {
+    const r = raw.rows[idx]
+    if (!isPlainObject(r)) continue
+    const x = parseStrictFinite(r.x)
+    const y = parseStrictFinite(r.y)
+    if (!isAllowedDataValue(x) || !isAllowedDataValue(y)) continue
+    const idRaw = typeof r.id === 'string' ? r.id : (typeof r.id === 'number' && Number.isFinite(r.id) ? String(r.id) : '')
+    cleanRows.push({
+      id: cleanShortText(idRaw, 32) || `r${idx + 1}`,
+      x,
+      y,
       holdout: Boolean(r.holdout),
-    }))
+    })
+  }
   if (cleanRows.length === 0) return null
 
   const fallback = createInitialExplorerState('temperature')
   const activeModels = Array.isArray(raw.activeModels)
-    ? [...new Set(raw.activeModels.filter((id) => typeof id === 'string' && Boolean(MODEL_FAMILY_MAP[id])))]
+    ? [...new Set(raw.activeModels.filter(hasOwnModel))]
     : []
-  const modelParams = {}
-  for (const modelId of Object.keys(MODEL_FAMILY_MAP)) {
-    const baseParams = fallback.modelParams[modelId] || {}
-    const incomingParams = isPlainObject(raw.modelParams?.[modelId]) ? raw.modelParams[modelId] : {}
-    const merged = {}
-    for (const [k, defVal] of Object.entries(baseParams)) {
-      const val = Number(incomingParams[k])
-      merged[k] = Number.isFinite(val) ? val : defVal
-    }
-    modelParams[modelId] = merged
-  }
+  const modelParams = sanitizeModelParams(raw.modelParams, fallback.modelParams)
+  const parsedQueryX = parseStrictFinite(raw.queryX)
+  const queryX = isAllowedDataValue(parsedQueryX) ? parsedQueryX : cleanRows[cleanRows.length - 1].x
 
   return {
     version: 1,
@@ -165,7 +168,7 @@ function normalizeExplorerPayload(raw) {
     rows: cleanRows,
     activeModels: activeModels.length ? activeModels : ['linear'],
     modelParams,
-    queryX: Number.isFinite(Number(raw.queryX)) ? Number(raw.queryX) : cleanRows[cleanRows.length - 1].x,
+    queryX,
     studentNote: cleanLongText(raw.studentNote, 4000),
   }
 }

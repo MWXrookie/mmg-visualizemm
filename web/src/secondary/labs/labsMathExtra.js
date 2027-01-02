@@ -200,7 +200,10 @@ function factorial(n) {
 export function computeMMcMetrics(lambda, mu, c) {
   const capacity = c * mu
   const rho = lambda / capacity
-  if (rho >= 1) {
+  if (
+    !Number.isFinite(lambda) || !Number.isFinite(mu) || !Number.isFinite(c) ||
+    lambda < 0 || mu <= 0 || c < 1 || !Number.isInteger(c) || rho >= 1
+  ) {
     return {
       stable: false,
       rho,
@@ -210,6 +213,18 @@ export function computeMMcMetrics(lambda, mu, c) {
       wq: Infinity,
       w: Infinity,
       driftPerMin: lambda - capacity,
+    }
+  }
+  if (lambda === 0) {
+    return {
+      stable: true,
+      rho: 0,
+      capacity,
+      pWait: 0,
+      lq: 0,
+      wq: 0,
+      w: 1 / mu,
+      driftPerMin: 0,
     }
   }
   const a = lambda / mu // offered load

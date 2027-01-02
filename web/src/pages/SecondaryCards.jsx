@@ -201,7 +201,7 @@ export default function SecondaryCards() {
                       <ul className="secondary-symbol-list">
                         {spec.symbols.map((sym, i) => (
                           <li key={i}>
-                            <strong>{sym.symbol}</strong>：{sym.meaning}{sym.unit ? `（单位：${sym.unit}）` : ''}
+                            <strong>{sym.symbol}</strong>：{sym.meaning}{sym.unit ? (sym.unit === '运算符号' ? '（运算符号）' : `（单位：${sym.unit}）`) : ''}
                           </li>
                         ))}
                       </ul>

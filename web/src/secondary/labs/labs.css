@@ -834,3 +834,60 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* 平板与手机窄屏适配：主舞台全宽在上，参数面板在下 */
+@media (max-width: 900px) {
+  .sml-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .sml-callout-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .sml-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .sml-header h1 {
+    font-size: 24px;
+  }
+  .sml-switcher {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .sml-stage-top {
+    padding: 12px 14px 10px;
+  }
+  .sml-submode-tabs {
+    width: 100%;
+    flex-wrap: wrap;
+    border-radius: 12px;
+  }
+  .sml-submode-btn {
+    flex: 1 1 auto;
+    text-align: center;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .sml-callout-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 10px 14px;
+  }
+  .sml-canvas-wrap {
+    padding: 12px 12px 10px;
+  }
+  .sml-banner {
+    margin: 0 14px 10px;
+  }
+  .sml-legend-row {
+    padding: 10px 14px 12px;
+    gap: 10px;
+  }
+  .sml-select-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

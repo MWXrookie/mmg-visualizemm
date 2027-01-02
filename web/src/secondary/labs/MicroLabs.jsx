@@ -439,7 +439,7 @@ function SimpsonLab() {
         <div className="sml-stage-top">
           <div>
             <h2 className="sml-stage-title">阅读打卡方案 A vs B · 分组达标率与加权总计</h2>
-            <p className="sml-stage-sub">总样本量各 200 人 · 拖动两方案中进阶班占比，实时观察加权支点移动与合并总计翻转</p>
+            <p className="sml-stage-sub">教学模拟 / 示例数据 · 总样本量各 200 人 · 拖动两方案中进阶班占比，实时观察分组加权反转（又称辛普森悖论）与加权支点移动</p>
           </div>
         </div>
 
@@ -781,7 +781,7 @@ function WaveGrowthLab() {
           <div className="sml-callout">
             <span className="sml-callout-label">后 10 步振幅</span>
             <span className="sml-callout-val">{logState.summary.tailSwing}</span>
-            <span className="sml-callout-sub">{logState.params.r <= 1.0 ? '单调趋近稳定' : logState.params.r <= 2.0 ? (logState.summary.tailSwing / logState.params.K < 0.01 ? '已趋于稳定' : '阻尼衰减中') : '持续波动/分叉'}</span>
+            <span className="sml-callout-sub">{logState.params.r <= 1.0 ? '单调趋近稳定' : logState.params.r <= 2.0 ? (logState.summary.tailSwing / logState.params.K < 0.01 ? '已趋于稳定' : '阻尼衰减中') : '交替振荡/波动（高中拓展）'}</span>
           </div>
           <div className="sml-callout">
             <span className="sml-callout-label">环境容纳量 K</span>
@@ -823,7 +823,7 @@ function WaveGrowthLab() {
         {/* 确定性分叉扫频条 */}
         <div className="sml-subpanel">
           <p className="sml-subpanel-title">
-            稳态分叉全景条（r ∈ [1.4, 2.85] · r 越大，长期数量从稳定变成来回跳，最后变得没有规律）
+            稳态交替振荡全景条（高中拓展 · r ∈ [1.4, 2.85] · r 越大，长期数量从稳定变成来回跳，最后变得没有规律）
             <span>竖线指示当前 r = {logState.params.r}</span>
           </p>
           <svg className="sml-svg" viewBox={`0 0 ${bW} ${bH}`} role="img" aria-label="Logistic 方程随增长率 r 变化的稳态分叉图">
@@ -857,8 +857,8 @@ function WaveGrowthLab() {
             <h2 className="sml-stage-title">{subMode === 'wave' ? '双周期波相位叠加干涉' : '有上限的增长（S 型与波动）'}</h2>
             <p className="sml-stage-sub">
               {subMode === 'wave'
-                ? 'y(t) = A₁ sin(2πt/T₁) + A₂ sin(2πt/T₂ + Δφ) · 移动鼠标查看任意时刻合成值'
-                : 'N(t+1) = N(t) + r·N(t)·(1 − N(t)/K) · 对比无上限指数增长，观察从平稳饱和到波动分叉的转变'}
+                ? '教学模拟 / 示例数据 · y(t) = A₁ sin(2πt/T₁) + A₂ sin(2πt/T₂ + Δφ) · Δφ 为角度相位差（不同于知识卡中的时间平移）'
+                : '教学模拟 / 示例数据 · N(t+1) = N(t) + r·N(t)·(1 − N(t)/K) · r 为每步增长系数（不同于知识卡增长倍数），观察平稳饱和到交替振荡（高中拓展）'}
             </p>
           </div>
           <div className="sml-submode-tabs" role="tablist" aria-label="演化模式切换">

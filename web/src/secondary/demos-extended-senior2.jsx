@@ -143,10 +143,10 @@ export function ExpectedValueVsRiskDemo({ option = 0, view = {}, setView }) {
         {/* 交点 p = 9/13 ≈ 69.2%, 95.4 元 */}
         <line x1={beX} x2={beX} y1={beY} y2={bounds.y1} className="sk-ext-axis-dashed" />
         <circle cx={beX} cy={beY} r="4.6" className="sk-point-b" />
-        <text x={beLabelX} y={beY - 12} textAnchor={beLabelAnchor} className="sk-ext-label-fg sk-halo-label">
+        <text x={beLabelX} y={beY - 19} textAnchor={beLabelAnchor} className="sk-ext-label-fg sk-halo-label">
           交点 69.2%
         </text>
-        <text x={beLabelX} y={beY - 1} textAnchor={beLabelAnchor} className="sk-tick-label sk-halo-label">
+        <text x={beLabelX} y={beY - 3} textAnchor={beLabelAnchor} className="sk-tick-label sk-halo-label">
           (95.4 元)
         </text>
 
@@ -280,8 +280,8 @@ export function CorrelationNotCausationDemo({ option = 0, view = {}, setView }) 
   const { svgRef, hover, handlers } = useSvgPointer(viewW, viewH, bounds)
   const hoverPts = isControlled
     ? [
-        { x: reading.hotDrinks, y: reading.hotRescues, title: '34℃ 正常售卖（教学模拟）', note: '基线观测值' },
-        { x: reading.limitedDrinks, y: reading.limitedRescues, title: '34℃ 限售冷饮（教学模拟）', note: '无因果影响，仅 ' + fmtSigned(reading.fluctuation, 0) + ' 次起伏' },
+        { x: reading.hotDrinks, y: reading.hotRescues, title: '34℃ 正常售卖（教学模拟）', note: '基线模拟值' },
+        { x: reading.limitedDrinks, y: reading.limitedRescues, title: '34℃ 限售冷饮（教学模拟）', note: '预设的 0 或 −1 次扰动（当前 ' + (reading.fluctuation === 0 ? '0' : fmtSigned(reading.fluctuation, 0)) + ' 次）' },
       ]
     : [
         { x: reading.coolDrinks, y: reading.coolRescues, title: '22℃ 凉爽日（教学模拟）', note: '气温 Z 较低' },
@@ -324,8 +324,8 @@ export function CorrelationNotCausationDemo({ option = 0, view = {}, setView }) 
       className="demo-svg sk-interactive"
       role="img"
       aria-label={isControlled
-        ? '教学模拟：固定 34℃ 控制变量对比。限售冷饮日销量 ' + reading.limitedDrinks + ' 杯，救生次数 ' + reading.limitedRescues + ' 次；正常售卖 480 杯、救生 14 次。第三变量气温同时影响冷饮与救生，冷饮不导致救生。'
-        : '教学模拟：跨气温混看 22℃（冷饮 120 杯，救生 2 次）与 34℃（冷饮 480 杯，救生 14 次），呈现表面正相关，背后由第三变量日最高气温共同驱动。'}
+        ? '教学模拟：固定 34℃ 控制变量对比。限售冷饮日销量 ' + reading.limitedDrinks + ' 杯，救生次数 ' + reading.limitedRescues + ' 次；正常售卖 480 杯、救生 14 次（基线模拟值，含预设的 0 或 −1 次扰动，由限售档位奇偶性决定）。模拟中预置无因果斜率仅用于演示混杂变量，不等于真实世界仅控制气温就已证明无因果。'
+        : '教学模拟：跨气温混看 22℃（冷饮 120 杯，救生 2 次）与 34℃（冷饮 480 杯，救生 14 次），呈现表面正相关，模拟中预置由第三变量日最高气温共同驱动以演示混杂变量，不等于真实世界仅控制气温就已证明无因果。'}
       {...handlers}
     >
       <defs>
@@ -488,9 +488,9 @@ export function CorrelationNotCausationDemo({ option = 0, view = {}, setView }) 
 
       {/* X ⇏ Y 非因果标识 */}
       <line x1="346" y1="177" x2="362" y2="177" className="sk-threshold-line" />
-      <text x="354" y="217" textAnchor="middle" className="sk-ext-label-signal">X ⇏ Y（无直接因果）</text>
-      <text x="354" y="236" textAnchor="middle" className="sk-tick-label">教学模拟：无因果斜率</text>
-      <text x="354" y="250" textAnchor="middle" className="sk-tick-label">仅 ±1 次随机起伏</text>
+      <text x="354" y="217" textAnchor="middle" className="sk-ext-label-signal">X ⇏ Y（预置无因果）</text>
+      <text x="354" y="236" textAnchor="middle" className="sk-tick-label">模拟演示混杂变量</text>
+      <text x="354" y="250" textAnchor="middle" className="sk-tick-label">预设 0 或 −1 次扰动</text>
 
       {hoveredPt && (
         <CalloutPill
@@ -513,8 +513,8 @@ export function CorrelationNotCausationDemo({ option = 0, view = {}, setView }) 
     </ul>
     <p className="demo-note" role="status">
       【教学模拟】{isControlled
-        ? '固定气温 34℃ 后，限售冷饮使销量从 480 杯降至 ' + reading.limitedDrinks + ' 杯（变化 ' + fmtSigned(reading.drinkChange, 0) + ' 杯），但救生次数仍为 ' + reading.limitedRescues + ' 次（相对正常 14 次仅变化 ' + (reading.rescueChange === 0 ? '0' : fmtSigned(reading.rescueChange, 0)) + ' 次）。模拟公式无因果斜率，仅含 ±1 次随机起伏。'
-        : '跨气温混看时，22℃ 凉爽日（120 杯、2 次）与 34℃ 酷暑日（480 杯、14 次）同时升高，呈现表面正相关假象；真正共同驱动因素是第三变量 Z（日最高气温）。'}
+        ? '固定气温 34℃ 后，限售冷饮使销量从 480 杯降至 ' + reading.limitedDrinks + ' 杯（变化 ' + fmtSigned(reading.drinkChange, 0) + ' 杯），救生次数为 ' + reading.limitedRescues + ' 次（相对基线模拟值 14 次变化 ' + (reading.rescueChange === 0 ? '0' : fmtSigned(reading.rescueChange, 0)) + ' 次）。此处采用预设的 0 或 −1 次扰动（由限售档位奇偶性决定）；模拟中预置无因果斜率仅用于演示混杂变量，不等于真实世界仅控制气温就已证明无因果。'
+        : '跨气温混看时，22℃ 凉爽日（120 杯、2 次）与 34℃ 酷暑日（480 杯、14 次）同时升高，呈现表面正相关假象；教学模拟中预置第三变量 Z（日最高气温）同时驱动两者，仅用于演示混杂变量，不等于真实世界仅控制气温就已证明无因果。'}
     </p>
   </>
 }

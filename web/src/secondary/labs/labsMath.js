@@ -19,7 +19,7 @@ export const LAB_DEFINITIONS = [
     id: 'simpson',
     title: '抽样偏差与辛普森悖论反转',
     eyebrow: '抽样与权重 · 分组对照',
-    summary: '拖动基础班与进阶班的样本占比与达标率，观察「每组内部 B 都高于 A，但合并总计却是 A 高于 B」的加权反转现象。',
+    summary: '教学模拟 / 示例数据：拖动基础班与进阶班的样本占比与达标率，观察「每组内部 B 都高于 A，但合并总计却是 A 高于 B」的分组加权反转（又称辛普森悖论）现象。',
     relatedCards: [
       { id: 'sample-bias', title: '抽样方式与样本偏差', level: '初中' },
     ],
@@ -33,22 +33,22 @@ export const LAB_DEFINITIONS = [
     id: 'wave-growth',
     title: '双波叠加与容量受限增长',
     eyebrow: '高中核心 · 周期叠加与有上限演化',
-    summary: '在同一微实验室中切换探索两类经典演化：双周期波的相位差 Δφ 叠加，以及有上限的增长（每步增长系数 r 决定从平稳 S 型饱和到振荡波动的变化；分叉现象属高中建模拓展）。',
+    summary: '教学模拟 / 示例数据：在同一微实验室中切换探索两类经典演化——双周期波的相位差 Δφ 叠加，以及有上限的增长（每步增长系数 r 决定从平稳 S 型饱和到交替振荡的变化；周期分裂现象属高中建模拓展）。',
     relatedCards: [
       { id: 'periodic-phase', title: '相位平移与叠加波动', level: '高中' },
       { id: 'growth-compare', title: '线性增长与指数增长', level: '高中' },
     ],
     prompts: [
-      '在双波叠加中，先令 T₁ = T₂ = 12 小时，拖动相位差 Δφ（两波步调错开的角度，单位：度）从 0° 到 180°，记录合成波峰振幅的变化幅度。',
+      '在双波叠加中，先令 T₁ = T₂ = 12 小时，拖动相位差 Δφ（两波步调错开的角度，单位：度；不同于《相位平移与叠加波动》卡片中按时间轴平移的量）从 0° 到 180°，记录合成波峰振幅的变化幅度。',
       '切换到「周期相近时的合成起伏波」（T₁ = 12 小时, T₂ = 13.5 小时），对比合成波在前半段与后半段的波峰高度为何不再保持一致。',
-      '切换到「有上限的增长（S 型与波动）」，将每步增长系数 r 从 0.55 依次调到 1.6、2.2、2.7，观察曲线从 S 型饱和演变为振荡和分叉的临界区间。',
+      '切换到「有上限的增长（S 型与波动）」，将每步增长系数 r（不同于《线性增长与指数增长》卡片中指数公式底数的增长倍数，无上限对照的底数对应 1 + r）从 0.55 依次调到 1.6、2.2、2.7，观察曲线从 S 型饱和演变为交替振荡（高中拓展）和敏感波动的临界区间。',
     ],
   },
   {
     id: 'monte-carlo',
     title: '随机模拟与大数收敛',
     eyebrow: '初中起步 / 高中进阶 · 频率趋稳与误差收窄',
-    summary: '用第 1~5 组可复现模拟试验撒点估算圆周率 π 或不规则池塘面积：先观察采样点数 N 增大时频率趋稳的过程，再对照指定模型下的近似波动范围（非每次必然落入），定量感受误差随样本量增大而收窄的规律。',
+    summary: '教学模拟 / 示例数据：用第 1~5 组可复现模拟试验撒点估算圆周率 π 或不规则池塘面积：先观察采样点数 N 增大时频率趋稳的过程，再对照指定模型下的近似波动范围（非每次必然落入），定量感受误差随样本量增大而收窄的规律。',
     relatedCards: [
       { id: 'frequency-probability-estimate', title: '频率稳定性与概率估计', level: '初中' },
       { id: 'water-check', title: '估计值、实测值与误差', level: '初中' },
@@ -450,7 +450,7 @@ export const LOGISTIC_PRESETS = [
   },
   {
     id: 'period-2',
-    label: '周期 2 分叉振荡（r = 2.25）',
+    label: '周期 2 交替振荡（r = 2.25，高中拓展）',
     params: { r: 2.25, K: 800, n0: 60, steps: 30 },
   },
   {
@@ -463,8 +463,8 @@ export const LOGISTIC_PRESETS = [
 export function classifyLogisticRegime(r) {
   if (r <= 1.0) return { code: 'monotonic', label: '单调 S 型趋近容纳量 K' }
   if (r <= 2.0) return { code: 'damped', label: '阻尼振荡后收敛到 K' }
-  if (r < 2.4495) return { code: 'period-2', label: '周期 2 稳定分叉振荡' }
-  if (r < 2.5699) return { code: 'multi-period', label: '高阶多周期倍周期分叉' }
+  if (r < 2.4495) return { code: 'period-2', label: '周期 2 交替振荡（高中拓展）' }
+  if (r < 2.5699) return { code: 'multi-period', label: '多周期交替振荡（高中拓展）' }
   return { code: 'chaotic', label: '非周期波动（对初值高度敏感）' }
 }
 

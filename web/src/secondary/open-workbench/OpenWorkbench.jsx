@@ -3,6 +3,7 @@ import { findSecondaryCard, levelLabel } from '../catalog.js'
 import ExplorerChart, { computeSharedXLayout } from '../explorer/ExplorerChart.jsx'
 import ExplorerResidualChart from '../explorer/ExplorerResidualChart.jsx'
 import {
+  MAX_ROWS,
   MODEL_FAMILIES,
   MODEL_FAMILY_MAP,
   fitModelsToTrainingRows,
@@ -24,12 +25,14 @@ import {
   OPEN_STARTER_TEMPLATES,
   OPEN_STEPS,
   OPEN_WORKBENCH_STORAGE_KEY,
+  PASTE_LIMIT_MESSAGE,
   buildOpenProblemMarkdown,
   computeOpenProblemMetrics,
   createProblemFromTemplate,
   createRevisionSnapshot,
   exportProblemCsv,
   importCsvIntoProblem,
+  isPasteWithinLimit,
   loadOpenProblems,
   recommendCardsForOpenStep,
   saveOpenProblems,
@@ -128,6 +131,7 @@ export function StudentWorkbenchHome() {
 
   return (
     <div className="sow-home">
+      {problems.loadNotice && <p className="sow-notice" role="status">{problems.loadNotice}</p>}
       <section className="sow-hero-panel" aria-labelledby="sow-start-heading">
         <div className="sow-hero-copy">
           <p className="sow-eyebrow">学生建模工作台 · 零代码后台计算</p>
@@ -240,6 +244,10 @@ export function StudentWorkbenchHome() {
 // 自由实际问题 · 完整五步学生建模工作台
 export default function OpenWorkbench({ problemId, stepFromHash }) {
   const [problems, setProblems] = useState(() => loadOpenProblems())
+  const [loadNotice, setLoadNotice] = useState(() => {
+    const selected = problems.find((p) => p.id === problemId)
+    return selected?.loadNotice || ''
+  })
   const [csvOpen, setCsvOpen] = useState(false)
   const [csvText, setCsvText] = useState('')
   const [csvNotice, setCsvNotice] = useState(null)
@@ -247,6 +255,12 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
   const [statusMsg, setStatusMsg] = useState('')
 
   const current = useMemo(() => problems.find((p) => p.id === problemId) || null, [problems, problemId])
+
+  useEffect(() => {
+    const selected = problems.find((p) => p.id === problemId)
+    setLoadNotice(selected?.loadNotice || '')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [problemId])
 
   useEffect(() => {
     const sync = (event) => {
@@ -307,10 +321,15 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
   }
 
   function addRow() {
+    if (current.rows.length >= MAX_ROWS) {
+      setCsvNotice({ kind: 'error', text: `每个问题最多支持 ${MAX_ROWS} 行记录。` })
+      return
+    }
     const last = metrics.rows[metrics.rows.length - 1]
     const nextX = last ? Number((last.x + 1).toFixed(2)) : 1
     const nextY = last ? Number((last.y + 1).toFixed(2)) : 1
     updateCurrent((prev) => {
+      if (prev.rows.length >= MAX_ROWS) return prev
       const nextRows = [...prev.rows, { id: `r-${Date.now().toString(36)}`, x: nextX, y: nextY, holdout: false, note: '' }]
       return { ...prev, rows: nextRows }
     })
@@ -341,6 +360,7 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
       return
     }
     updateCurrent(() => res.problem)
+    setLoadNotice('')
     const warnSuffix = res.warnings?.length ? `（${res.warnings.join('；')}）` : ''
     setCsvNotice({ kind: 'ok', text: `已导入 ${res.problem.rows.length} 个数据点${warnSuffix}。` })
     setCsvOpen(false)
@@ -455,6 +475,7 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
           <button type="button" className="btn btn-ghost btn-sm" onClick={handleExportMarkdown}>导出建模报告 (.md)</button>
         </div>
       </header>
+      {loadNotice && <p className="sow-notice" role="status">{loadNotice}</p>}
 
       {statusMsg && (
         <div className="sow-toast" role="status" aria-live="polite">
@@ -580,7 +601,24 @@ export default function OpenWorkbench({ problemId, stepFromHash }) {
                   <textarea
                     rows={4}
                     value={csvText}
-                    onChange={(e) => setCsvText(e.target.value)}
+                    onChange={(e) => {
+                      if (!isPasteWithinLimit(e.target.value)) {
+                        setCsvNotice({ kind: 'error', text: PASTE_LIMIT_MESSAGE })
+                        return
+                      }
+                      setCsvText(e.target.value)
+                    }}
+                    onPaste={(e) => {
+                      const pasted = e.clipboardData?.getData('text') || ''
+                      const el = e.currentTarget
+                      const start = el.selectionStart ?? csvText.length
+                      const end = el.selectionEnd ?? csvText.length
+                      const next = csvText.slice(0, start) + pasted + csvText.slice(end)
+                      if (!isPasteWithinLimit(pasted) || !isPasteWithinLimit(next)) {
+                        e.preventDefault()
+                        setCsvNotice({ kind: 'error', text: PASTE_LIMIT_MESSAGE })
+                      }
+                    }}
                     placeholder={'时间,电量\n0,10\n10,35\n20,61\n30,83'}
                   />
                   <div className="sow-toolbar-btns">
