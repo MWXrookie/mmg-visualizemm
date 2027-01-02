@@ -1,5 +1,13 @@
 import React, { useState } from 'react'
 import { RatioScaleDemo, SampleBiasDemo, OptimizationTradeoffDemo, PeriodicPhaseDemo } from './demos-v5.jsx'
+import {
+  QuadraticDomainExtremumDemo,
+  LinearTrendResidualDemo,
+  ConditionalProbabilityBaseRateDemo,
+  CentralTendencyOutliersDemo,
+  FrequencyProbabilityEstimateDemo,
+  ExtrapolationBoundaryDemo,
+} from './demos-extended.jsx'
 import { DEMO_KEYS, PERIOD_SAMPLES, PERIOD_STEP_HOURS, PERIOD_FIRST_MARK, observedPeaks, describeSecondMark, TIERED, tieredCost, GROWTH, linearValue, exponentialValue } from './demos.js'
 import { SketchGrid, LuminousPoint, CalloutPill, CrosshairOverlay, useSvgPointer, clamp } from './sketches/SketchKit.jsx'
 import './sketches/sketches.css'
@@ -692,6 +700,12 @@ export const DEMO_COMPONENTS = {
   'sample-bias': SampleBiasDemo,
   'optimization-tradeoff': OptimizationTradeoffDemo,
   'periodic-phase': PeriodicPhaseDemo,
+  'quadratic-domain-extremum': QuadraticDomainExtremumDemo,
+  'linear-trend-and-residual': LinearTrendResidualDemo,
+  'conditional-probability-base-rate': ConditionalProbabilityBaseRateDemo,
+  'central-tendency-outliers': CentralTendencyOutliersDemo,
+  'frequency-probability-estimate': FrequencyProbabilityEstimateDemo,
+  'extrapolation-boundary': ExtrapolationBoundaryDemo,
 }
 
 export function CardExample({ card }) {
@@ -710,7 +724,7 @@ export function CardExample({ card }) {
     {card.options && <div className="demo-controls" role="group" aria-label={card.activity}>
       {card.options.map((label, index) => (
         <button key={label} type="button" aria-pressed={option === index}
-          className={'btn btn-sm ' + (option === index ? 'btn-primary' : 'btn-ghost')} onClick={() => setOption(index)}>{label}</button>
+          className={'btn btn-sm ' + (option === index ? 'btn-primary' : 'btn-ghost')} onClick={() => { setOption(index); setView({}) }}>{label}</button>
       ))}
     </div>}
     {control && <div className="demo-controls">

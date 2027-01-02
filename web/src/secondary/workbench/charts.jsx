@@ -4,6 +4,101 @@ import { tideHeight, tieredWaterBill, linearGrowth, exponentialGrowth, WATER_TIE
 
 const fmt = (value) => (Number.isFinite(value) ? String(Math.abs(value) > 0 && Math.abs(value) < 0.2 ? Math.round(value * 1000) / 1000 : Math.round(value * 100) / 100) : '—')
 
+function estimateTextWidth(text, fontSize = 11.5) {
+  let width = 0
+  for (const ch of String(text)) {
+    width += ch.charCodeAt(0) > 255 ? fontSize * 1.02 : fontSize * 0.6
+  }
+  return width
+}
+
+// 共享指针钩子：桌面悬停跟随、移动端轻触定位、移出收起；初始未交互时不渲染额外 SVG 节点。
+function useCaseChartPointer({ width, height, left, right, top, bottom }) {
+  const [pointer, setPointer] = React.useState(null)
+  const updateFromEvent = (event) => {
+    const rect = event.currentTarget.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    const svgX = ((event.clientX - rect.left) / rect.width) * width
+    const svgY = ((event.clientY - rect.top) / rect.height) * height
+    if (svgX < left - 10 || svgX > right + 10 || svgY < top - 10 || svgY > bottom + 10) {
+      setPointer(null)
+      return
+    }
+    const clampedX = Math.max(left, Math.min(right, svgX))
+    const clampedY = Math.max(top, Math.min(bottom, svgY))
+    setPointer({ x: clampedX, y: clampedY })
+  }
+  const handlers = {
+    onPointerMove: (event) => {
+      if (event.pointerType === 'touch') return
+      updateFromEvent(event)
+    },
+    onPointerDown: updateFromEvent,
+    onPointerLeave: () => setPointer(null),
+  }
+  return { pointer, handlers }
+}
+
+// SVG 内部防裁切读数浮层；打印时由 .scw-hover-layer 隐藏。
+function CaseHoverCallout({ x, y, left, right, top, bottom, title, lines, dots = [] }) {
+  const padX = 10
+  const padY = 8
+  const titleSize = 12
+  const lineSize = 11.5
+  const titleH = 17
+  const lineH = 16
+  const maxTextW = Math.max(
+    estimateTextWidth(title, titleSize),
+    ...lines.map((item) => estimateTextWidth(typeof item === 'string' ? item : item.text, lineSize)),
+  )
+  const boxW = Math.min(Math.max(140, Math.ceil(maxTextW + padX * 2)), Math.max(140, right - left - 8))
+  const boxH = padY * 2 + titleH + lines.length * lineH
+  let boxX = x + 12
+  if (boxX + boxW > right - 2) boxX = x - 12 - boxW
+  boxX = Math.max(left + 2, Math.min(right - boxW - 2, boxX))
+  const anchorY = Number.isFinite(y) ? y - boxH / 2 : top + 10
+  const boxY = Math.max(top + 2, Math.min(bottom - boxH - 2, anchorY))
+  return <g className="scw-hover-layer" pointerEvents="none" aria-hidden="true">
+    <line x1={x} x2={x} y1={top} y2={bottom} className="scw-hover-line" />
+    {dots.map((dot, idx) => Number.isFinite(dot.cy) && dot.cy >= top && dot.cy <= bottom
+      ? <circle key={dot.key || idx} cx={dot.cx ?? x} cy={dot.cy} r="3.8" className={'scw-hover-dot ' + (dot.className || '')} />
+      : null)}
+    <rect x={boxX} y={boxY} width={boxW} height={boxH} rx="7" className="scw-hover-box" />
+    <text x={boxX + padX} y={boxY + padY + 12} className="scw-hover-title">{title}</text>
+    {lines.map((item, idx) => {
+      const text = typeof item === 'string' ? item : item.text
+      const isMuted = typeof item === 'object' && item?.muted
+      return <text key={idx} x={boxX + padX} y={boxY + padY + titleH + idx * lineH + 12} className={isMuted ? 'scw-hover-muted' : 'scw-hover-text'}>{text}</text>
+    })}
+  </g>
+}
+
+// 计算同价重叠圆点的水平对称错开偏移（纵坐标相差 <= 3px 归为一组）。
+function spreadDotOffsets(items, yFn) {
+  const dots = items.map((item, index) => ({ ...item, index, cy: yFn(item.value), dx: 0 }))
+  const sorted = [...dots].sort((a, b) => a.cy - b.cy || a.index - b.index)
+  const groups = []
+  for (const dot of sorted) {
+    const last = groups[groups.length - 1]
+    if (last && Math.abs(dot.cy - last[last.length - 1].cy) <= 3) last.push(dot)
+    else groups.push([dot])
+  }
+  for (const group of groups) {
+    const size = group.length
+    if (size > 1) {
+      group.forEach((dot, idxInGroup) => {
+        dot.dx = (idxInGroup - (size - 1) / 2) * 10
+      })
+    }
+  }
+  return dots
+}
+
+function formatComfortWindow(win) {
+  if (!win || !win.reachable) return '在当前参数下不会落入 45–55 °C 区间'
+  return fmt(win.start) + '–' + fmt(win.end) + ' 分钟（持续约 ' + fmt(win.duration) + ' 分钟）'
+}
+
 // 初中采购：三家总价随采购量变化的折线。只画客观数值，不标出「最佳方案」。
 export function PurchaseChart({ caseData, params, baseline }) {
   const width = 640, height = 340
@@ -21,8 +116,34 @@ export function PurchaseChart({ caseData, params, baseline }) {
     className: 'scw-line scw-line-' + index,
     points: qs.map((q) => x(q) + ',' + y(caseData.compute({ ...params, quantity: q }).plans[index].cost)).join(' '),
   }))
+  const turnQ = 20, turnCost = 72
+  const nearBudget = Math.abs(params.budget - turnCost) < 18
+  const turnLabelY = nearBudget ? (params.budget >= turnCost ? y(turnCost) + 22 : y(turnCost) - 14) : y(turnCost) + 20
+  const currentDots = spreadDotOffsets(current.plans.map((plan, index) => ({ id: plan.id, index, value: plan.cost })), y)
+  const { pointer, handlers } = useCaseChartPointer({ width, height, left, right, top, bottom })
+  let hover = null
+  if (pointer) {
+    const rawQ = qMin + ((pointer.x - left) / (right - left)) * (qMax - qMin)
+    const q = Math.max(qMin, Math.min(qMax, Math.round(rawQ)))
+    const hoverData = caseData.compute({ ...params, quantity: q })
+    const hoverDots = spreadDotOffsets(hoverData.plans.map((plan, index) => ({ key: plan.id, index, value: plan.cost })), y)
+    hover = {
+      x: x(q),
+      y: pointer.y,
+      title: '采购量 ' + q + ' 斤',
+      lines: hoverData.plans.map((plan) => {
+        const cmp = plan.cost === params.budget
+          ? '等于预算'
+          : plan.overBudget
+            ? '高于预算 ' + fmt(plan.cost - params.budget) + ' 元'
+            : '低于预算 ' + fmt(params.budget - plan.cost) + ' 元'
+        return plan.name + '：' + fmt(plan.cost) + ' 元（' + cmp + '）'
+      }),
+      dots: hoverDots.map((dot) => ({ key: dot.key, cx: x(q) + dot.dx, cy: dot.cy, className: 'scw-dot-' + dot.index })),
+    }
+  }
   return <figure className="scw-chart">
-    <svg viewBox={'0 0 ' + width + ' ' + height} role="img"
+    <svg viewBox={'0 0 ' + width + ' ' + height} role="img" {...handlers}
       aria-label={'三家总价随采购量变化的折线图。采购 ' + params.quantity + ' 斤时，' + current.plans.map((p) => p.name + ' ' + fmt(p.cost) + ' 元').join('，')}>
       <line x1={left} y1={top} x2={left} y2={bottom} className="scw-axis" />
       <line x1={left} y1={bottom} x2={right} y2={bottom} className="scw-axis" />
@@ -33,15 +154,20 @@ export function PurchaseChart({ caseData, params, baseline }) {
       {[0, 10, 20, 30, 40, 50].map((q) => <text key={q} x={x(q)} y={bottom + 20} textAnchor="middle" className="scw-tick">{q}</text>)}
       <text x={left} y={14} className="scw-axis-label">总价 / 元</text>
       <text x={right} y={height - 8} textAnchor="end" className="scw-axis-label">采购量 / 斤</text>
+      <line x1={x(turnQ)} x2={x(turnQ)} y1={top} y2={bottom} className="scw-turn" />
       <line x1={left} x2={right} y1={y(params.budget)} y2={y(params.budget)} className="scw-threshold" />
-      <text x={right - 4} y={y(params.budget) - 6} textAnchor="end" className="scw-tick">预算 {fmt(params.budget)} 元</text>
+      <text x={right - 4} y={y(params.budget) + 16} textAnchor="end" className="scw-tick scw-halo-text">预算 {fmt(params.budget)} 元</text>
       {series.map((s) => <polyline key={s.id} points={s.points} className={s.className} />)}
+      <rect x={x(turnQ) - 5} y={y(turnCost) - 5} width="10" height="10" className="scw-turn-point" transform={'rotate(45 ' + x(turnQ) + ' ' + y(turnCost) + ')'} />
+      <text x={x(turnQ) + 10} y={turnLabelY} className="scw-tick scw-halo-text">丙转折点 20 斤（72 元）</text>
       {base && <line x1={x(baseline.quantity)} x2={x(baseline.quantity)} y1={top} y2={bottom} className="scw-baseline-guide" />}
       <line x1={x(params.quantity)} x2={x(params.quantity)} y1={top} y2={bottom} className="scw-guide" />
-      {current.plans.map((plan, index) => <circle key={plan.id} cx={x(params.quantity)} cy={y(plan.cost)} r="5" className={'scw-dot scw-dot-' + index} />)}
+      {currentDots.map((dot) => <circle key={dot.id} cx={x(params.quantity) + dot.dx} cy={dot.cy} r="5" className={'scw-dot scw-dot-' + dot.index} />)}
+      {hover && <CaseHoverCallout {...hover} left={left} right={right} top={top} bottom={bottom} />}
     </svg>
     <figcaption className="scw-legend">
       {series.map((s) => <span key={s.id}><i className={s.className} aria-hidden="true" />{s.name}</span>)}
+      <span><i className="scw-turn-point" aria-hidden="true" />丙批发 20 斤转折点</span>
       <span><i className="scw-threshold" aria-hidden="true" />预算上限</span>
       <span><i className="scw-guide" aria-hidden="true" />当前采购量</span>
       {base && <span><i className="scw-baseline-guide" aria-hidden="true" />对照采购量 {baseline.quantity} 斤</span>}
@@ -89,8 +215,29 @@ export function TideChart({ caseData, params, baseline }) {
     }
     return pts.join(' ')
   }
+  const { pointer, handlers } = useCaseChartPointer({ width, height, left, right, top, bottom })
+  let hover = null
+  if (pointer) {
+    const rawT = ((pointer.x - left) / (right - left)) * 24
+    const t = Math.max(0, Math.min(24, Math.round(rawT * 2) / 2))
+    const pred = tideHeight(params, t)
+    const obs = caseData.observations.find((o) => Math.abs(o.t - t) < 1e-9)
+    const lines = ['模型预测：' + fmt(pred) + ' 米']
+    if (obs) {
+      lines.push('观测潮高：' + fmt(obs.h) + ' 米' + (obs.holdout ? '（检验点）' : ''))
+      lines.push('预测减观测：' + fmt(pred === null ? null : pred - obs.h) + ' 米')
+    }
+    if (t >= params.windowStart && t <= params.windowEnd) lines.push({ text: '在计划活动时段内', muted: true })
+    hover = {
+      x: x(t),
+      y: pointer.y,
+      title: '时刻 ' + fmt(t) + ' 时',
+      lines,
+      dots: pred !== null ? [{ key: 'tide', cy: y(pred), className: 'scw-dot-0' }] : [],
+    }
+  }
   return <figure className="scw-chart">
-    <svg viewBox={'0 0 ' + width + ' ' + height} role="img"
+    <svg viewBox={'0 0 ' + width + ' ' + height} role="img" {...handlers}
       aria-label={'潮高观测点与模型曲线。当前参数 D ' + fmt(params.mean) + ' 米，A ' + fmt(params.amplitude) + ' 米，T ' + fmt(params.period) + ' 小时，t₀ ' + fmt(params.peak) + ' 小时。'}>
       <rect x={x(params.windowStart)} y={top} width={Math.max(0, x(params.windowEnd) - x(params.windowStart))} height={bottom - top} className="scw-window" />
       <line x1={left} y1={top} x2={left} y2={bottom} className="scw-axis" />
@@ -103,12 +250,13 @@ export function TideChart({ caseData, params, baseline }) {
       <text x={left} y={14} className="scw-axis-label">潮高 / 米</text>
       <text x={right} y={height - 8} textAnchor="end" className="scw-axis-label">时刻 / 时</text>
       <line x1={left} x2={right} y1={y(params.threshold)} y2={y(params.threshold)} className="scw-threshold" />
-      <text x={right - 4} y={y(params.threshold) + 16} textAnchor="end" className="scw-tick">活动条件 {fmt(params.threshold)} 米</text>
+      <text x={right - 4} y={y(params.threshold) + 16} textAnchor="end" className="scw-tick scw-halo-text">活动条件 {fmt(params.threshold)} 米</text>
       {baseline && <polyline points={curve(baseline)} className="scw-line scw-line-base" />}
       <polyline points={curve(params)} className="scw-line scw-line-0" />
       {caseData.observations.map((obs) => obs.holdout
         ? <rect key={obs.t} x={x(obs.t) - 5} y={y(obs.h) - 5} width="10" height="10" className="scw-holdout" />
         : <circle key={obs.t} cx={x(obs.t)} cy={y(obs.h)} r="4.5" className="scw-obs" />)}
+      {hover && <CaseHoverCallout {...hover} left={left} right={right} top={top} bottom={bottom} />}
     </svg>
     <figcaption className="scw-legend">
       <span><i className="scw-obs" aria-hidden="true" />观测点</span>
@@ -166,8 +314,27 @@ export function WaterChart({ caseData, params, baseline }) {
   for (let q = 0; q <= qMax; q += 0.5) points.push(x(q) + ',' + y(tieredWaterBill(q).total))
   const ticks = axisTicks(0, yMax, 30)
   const savedUsage = current.savedUsage
+  const { pointer, handlers } = useCaseChartPointer({ width, height, left, right, top, bottom })
+  let hover = null
+  if (pointer) {
+    const rawQ = ((pointer.x - left) / (right - left)) * qMax
+    const q = Math.max(0, Math.min(qMax, Math.round(rawQ * 2) / 2))
+    const bill = tieredWaterBill(q)
+    const tier = bill ? WATER_TIERS[bill.tierIndex] : null
+    hover = {
+      x: x(q),
+      y: pointer.y,
+      title: '月用水量 ' + fmt(q) + ' 吨',
+      lines: bill ? [
+        '对应水费：' + fmt(bill.total) + ' 元',
+        '所在阶梯：' + tier.name,
+        '该档单价：' + fmt(bill.marginal) + ' 元/吨',
+      ] : ['无效用水量'],
+      dots: bill ? [{ key: 'water', cy: y(bill.total), className: 'scw-dot-0' }] : [],
+    }
+  }
   return <figure className="scw-chart scw-chart-water">
-    <svg viewBox={'0 0 ' + width + ' ' + height} role="img"
+    <svg viewBox={'0 0 ' + width + ' ' + height} role="img" {...handlers}
       aria-label={'阶梯水费随月用水量变化的折线图，转折点在 18 吨和 30 吨。月用水量 ' + fmt(params.usage) + ' 吨时水费 ' + fmt(current.current?.total) + ' 元；每月节约 ' + fmt(params.saving) + ' 吨后为 ' + fmt(savedUsage) + ' 吨，水费 ' + fmt(current.saved?.total) + ' 元。'}>
       <line x1={left} y1={top} x2={left} y2={bottom} className="scw-axis" />
       <line x1={left} y1={bottom} x2={right} y2={bottom} className="scw-axis" />
@@ -184,7 +351,7 @@ export function WaterChart({ caseData, params, baseline }) {
         <text x={x(q) + 6} y={top + 14} className="scw-tick">转折点 {q} 吨</text>
       </g>)}
       <line x1={left} x2={right} y1={y(params.budget)} y2={y(params.budget)} className="scw-threshold" />
-      <text x={right - 4} y={y(params.budget) - 6} textAnchor="end" className="scw-tick">参考月水费 {fmt(params.budget)} 元</text>
+      <text x={right - 4} y={y(params.budget) - 6} textAnchor="end" className="scw-tick scw-halo-text">参考月水费 {fmt(params.budget)} 元</text>
       <polyline points={points.join(' ')} className="scw-line scw-line-0" />
       {base && <line x1={x(baseline.usage)} x2={x(baseline.usage)} y1={top} y2={bottom} className="scw-baseline-guide" />}
       {savedUsage !== params.usage && <>
@@ -193,6 +360,7 @@ export function WaterChart({ caseData, params, baseline }) {
       </>}
       <line x1={x(params.usage)} x2={x(params.usage)} y1={top} y2={bottom} className="scw-guide" />
       {current.current && <circle cx={x(params.usage)} cy={y(current.current.total)} r="5.5" className="scw-dot scw-dot-0" />}
+      {hover && <CaseHoverCallout {...hover} left={left} right={right} top={top} bottom={bottom} />}
     </svg>
     <figcaption className="scw-legend">
       <span><i className="scw-line scw-line-0" aria-hidden="true" />阶梯水费</span>
@@ -293,8 +461,33 @@ export function GrowthChart({ caseData, params, baseline }) {
     return pts.join(' ')
   }
   const result = caseData.compute(params)
+  const { pointer, handlers } = useCaseChartPointer({ width, height, left, right, top, bottom })
+  let hover = null
+  if (pointer) {
+    const rawT = ((pointer.x - left) / (right - left)) * tMax
+    const t = Math.max(0, Math.min(tMax, Math.round(rawT * 2) / 2))
+    const lin = linearGrowth(params, t)
+    const exp = exponentialGrowth(params, t)
+    const obs = observations.find((o) => Math.abs(o.t - t) < 1e-9)
+    const lines = [
+      '线性预测：' + fmt(lin) + ' 次',
+      '指数预测：' + fmt(exp) + ' 次',
+    ]
+    if (obs) lines.push('实测记录：' + fmt(obs.h) + ' 次' + (obs.holdout ? '（检验点）' : ''))
+    if (t > GROWTH_OBSERVED_END) lines.push({ text: '超过 ' + GROWTH_OBSERVED_END + ' 小时（外推）', muted: true })
+    const dots = []
+    if (lin !== null && lin >= 0) dots.push({ key: 'lin', cy: y(lin), className: 'scw-dot-0' })
+    if (exp !== null && exp >= 0) dots.push({ key: 'exp', cy: y(exp), className: 'scw-dot-1' })
+    hover = {
+      x: x(t),
+      y: pointer.y,
+      title: '发布后 ' + fmt(t) + ' 小时',
+      lines,
+      dots,
+    }
+  }
   return <figure className="scw-chart scw-chart-growth">
-    <svg viewBox={'0 0 ' + width + ' ' + height} role="img"
+    <svg viewBox={'0 0 ' + width + ' ' + height} role="img" {...handlers}
       aria-label={'累计阅读量记录点与线性、指数模型曲线。参数 y₀ ' + fmt(params.y0) + ' 次，k ' + fmt(params.k) + ' 次/小时，r ' + fmt(params.r) + '%。查看时刻 ' + fmt(params.forecastAt) + ' 小时' + (result.forecast.extrapolated ? '，位于观测范围之外，属于外推。' : '。')}>
       <rect x={x(GROWTH_OBSERVED_END)} y={top} width={Math.max(0, right - x(GROWTH_OBSERVED_END))} height={bottom - top} className="scw-extrap" />
       <text x={x(GROWTH_OBSERVED_END) + 6} y={top + 14} className="scw-tick">观测范围之外（外推）</text>
@@ -317,6 +510,7 @@ export function GrowthChart({ caseData, params, baseline }) {
       {observations.map((obs) => obs.holdout
         ? <rect key={obs.t} x={x(obs.t) - 5} y={y(obs.h) - 5} width="10" height="10" className="scw-holdout" />
         : <circle key={obs.t} cx={x(obs.t)} cy={y(obs.h)} r="4.5" className="scw-obs" />)}
+      {hover && <CaseHoverCallout {...hover} left={left} right={right} top={top} bottom={bottom} />}
     </svg>
     <figcaption className="scw-legend">
       <span><i className="scw-obs" aria-hidden="true" />记录点</span>
@@ -395,8 +589,27 @@ export function CommuteChart({ caseData, params, baseline }) {
     }).filter(Boolean).join(' '),
   }))
   const deadlineText = (opt) => opt.overDeadline ? '超时 ' + fmt(opt.total - params.deadline) + ' 分钟' : '余量 ' + fmt(params.deadline - opt.total) + ' 分钟'
+  const { pointer, handlers } = useCaseChartPointer({ width, height, left, right, top, bottom })
+  let hover = null
+  if (pointer) {
+    const rawD = dMin + ((pointer.x - left) / (right - left)) * (dMax - dMin)
+    const d = Math.max(dMin, Math.min(dMax, Math.round(rawD * 4) / 4))
+    const details = COMMUTE_OPTIONS.map((opt, index) => ({
+      id: opt.id,
+      name: opt.name,
+      index,
+      detail: commuteOptionTime(opt, d, params.busWait),
+    }))
+    hover = {
+      x: x(d),
+      y: pointer.y,
+      title: '家校距离 ' + fmt(d) + ' 公里',
+      lines: details.map((item) => item.name + '：' + fmt(item.detail?.total) + ' 分钟'),
+      dots: details.filter((item) => item.detail && item.detail.total <= yMax).map((item) => ({ key: item.id, cy: y(item.detail.total), className: 'scw-dot-' + item.index })),
+    }
+  }
   return <figure className="scw-chart scw-chart-commute">
-    <svg viewBox={'0 0 ' + width + ' ' + height} role="img"
+    <svg viewBox={'0 0 ' + width + ' ' + height} role="img" {...handlers}
       aria-label={'三种通勤方式总耗时随距离变化的直线图。距离 ' + fmt(params.distance) + ' 公里、候车 ' + fmt(params.busWait) + ' 分钟时，' + current.options.map((o) => o.name + ' ' + fmt(o.total) + ' 分钟（' + deadlineText(o) + '）').join('，')}>
       <line x1={left} y1={top} x2={left} y2={bottom} className="scw-axis" />
       <line x1={left} y1={bottom} x2={right} y2={bottom} className="scw-axis" />
@@ -408,17 +621,18 @@ export function CommuteChart({ caseData, params, baseline }) {
       <text x={left} y={14} className="scw-axis-label">总耗时 / 分钟</text>
       <text x={right} y={height - 8} textAnchor="end" className="scw-axis-label">家校距离 / 公里</text>
       <line x1={left} x2={right} y1={y(params.deadline)} y2={y(params.deadline)} className="scw-threshold" />
-      <text x={right - 4} y={y(params.deadline) - 6} textAnchor="end" className="scw-tick" style={{ paintOrder: 'stroke', stroke: 'var(--surface, #fff)', strokeWidth: '3px', strokeLinejoin: 'round' }}>到校时限 {fmt(params.deadline)} 分钟</text>
+      <text x={right - 4} y={y(params.deadline) - 6} textAnchor="end" className="scw-tick scw-halo-text">到校时限 {fmt(params.deadline)} 分钟</text>
       {series.map((s) => <polyline key={s.id} points={s.points} className={s.className} />)}
       {current.intersections.filter((pt) => pt.time <= yMax).map((pt) => <g key={pt.id}>
         <circle cx={x(pt.distance)} cy={y(pt.time)} r="6" className="scw-intersect">
           <title>{pt.label + '交点：' + fmt(pt.distance) + ' 公里，' + fmt(pt.time) + ' 分钟'}</title>
         </circle>
-        <text x={x(pt.distance) + 8} y={y(pt.time) - 8} className="scw-tick" style={{ paintOrder: 'stroke', stroke: 'var(--surface, #fff)', strokeWidth: '3px', strokeLinejoin: 'round' }}>{fmt(pt.distance)} km</text>
+        <text x={x(pt.distance) + 8} y={y(pt.time) - 8} className="scw-tick scw-halo-text">{fmt(pt.distance)} km</text>
       </g>)}
       {base && <line x1={x(baseline.distance)} x2={x(baseline.distance)} y1={top} y2={bottom} className="scw-baseline-guide" />}
       <line x1={x(params.distance)} x2={x(params.distance)} y1={top} y2={bottom} className="scw-guide" />
       {current.options.map((opt, index) => opt.total <= yMax && <circle key={opt.id} cx={x(params.distance)} cy={y(opt.total)} r="5" className={'scw-dot scw-dot-' + index} />)}
+      {hover && <CaseHoverCallout {...hover} left={left} right={right} top={top} bottom={bottom} />}
     </svg>
     <figcaption className="scw-legend">
       {series.map((s) => <span key={s.id}><i className={s.className} aria-hidden="true" />{s.name}</span>)}
@@ -507,8 +721,34 @@ export function CoolingChart({ caseData, params, baseline }) {
     return pts.join(' ')
   }
   const result = caseData.compute(params)
+  const { pointer, handlers } = useCaseChartPointer({ width, height, left, right, top, bottom })
+  let hover = null
+  if (pointer) {
+    const rawT = ((pointer.x - left) / (right - left)) * tMax
+    const t = Math.max(0, Math.min(tMax, Math.round(rawT)))
+    const nVal = newtonCooling(params, t)
+    const lVal = linearCooling(params, t)
+    const obs = observations.find((o) => Math.abs(o.t - t) < 1e-9)
+    const inBand = (v) => v !== null && v >= COOLING_COMFORT_BAND.low && v <= COOLING_COMFORT_BAND.high
+    const lines = [
+      '牛顿预测：' + fmt(nVal) + ' °C' + (inBand(nVal) ? '（45–55 °C 内）' : ''),
+      '线性预测：' + fmt(lVal) + ' °C' + (inBand(lVal) ? '（45–55 °C 内）' : ''),
+    ]
+    if (obs) lines.push('测温记录：' + fmt(obs.h) + ' °C' + (obs.holdout ? '（检验点）' : ''))
+    if (t > COOLING_OBSERVED_END) lines.push({ text: '超过 ' + COOLING_OBSERVED_END + ' 分钟（外推）', muted: true })
+    const dots = []
+    if (nVal !== null && nVal >= yMin && nVal <= yMax) dots.push({ key: 'newton', cy: y(nVal), className: 'scw-dot-0' })
+    if (lVal !== null && lVal >= yMin && lVal <= yMax) dots.push({ key: 'linear', cy: y(lVal), className: 'scw-dot-1' })
+    hover = {
+      x: x(t),
+      y: pointer.y,
+      title: '经过 ' + fmt(t) + ' 分钟',
+      lines,
+      dots,
+    }
+  }
   return <figure className="scw-chart scw-chart-cooling">
-    <svg viewBox={'0 0 ' + width + ' ' + height} role="img"
+    <svg viewBox={'0 0 ' + width + ' ' + height} role="img" {...handlers}
       aria-label={'敞口杯水温测温记录与牛顿冷却、线性降温曲线。参数 T₀ ' + fmt(params.t0) + ' °C，k ' + fmt(params.k) + '，m ' + fmt(params.m) + ' °C/分钟。查看时刻 ' + fmt(params.forecastAt) + ' 分钟' + (result.forecast.extrapolated ? '，位于观测范围之外，属于外推。' : '。')}>
       <rect x={left} y={y(COOLING_COMFORT_BAND.high)} width={right - left} height={Math.max(0, y(COOLING_COMFORT_BAND.low) - y(COOLING_COMFORT_BAND.high))} className="scw-comfort-band" />
       <text x={left + 6} y={y(COOLING_COMFORT_BAND.high) + 12} className="scw-tick">适口饮水区间 {COOLING_COMFORT_BAND.low}–{COOLING_COMFORT_BAND.high} °C</text>
@@ -524,7 +764,7 @@ export function CoolingChart({ caseData, params, baseline }) {
       <text x={left} y={14} className="scw-axis-label">水温 / °C</text>
       <text x={right} y={height - 8} textAnchor="end" className="scw-axis-label">经过时间 / 分钟</text>
       <line x1={left} x2={right} y1={y(tEnv)} y2={y(tEnv)} className="scw-threshold" />
-      <text x={right - 4} y={y(tEnv) - 5} textAnchor="end" className="scw-tick">室温 {tEnv} °C</text>
+      <text x={right - 4} y={y(tEnv) - 5} textAnchor="end" className="scw-tick scw-halo-text">室温 {tEnv} °C</text>
       {baseline && <>
         <polyline points={curve(newtonCooling, baseline)} className="scw-line scw-line-base" />
         <polyline points={curve(linearCooling, baseline)} className="scw-line scw-line-base" />
@@ -535,6 +775,7 @@ export function CoolingChart({ caseData, params, baseline }) {
       {observations.map((obs) => obs.holdout
         ? <rect key={obs.t} x={x(obs.t) - 5} y={y(obs.h) - 5} width="10" height="10" className="scw-holdout"><title>{obs.t + ' 分钟：' + obs.h + ' °C（留作检验）'}</title></rect>
         : <circle key={obs.t} cx={x(obs.t)} cy={y(obs.h)} r="4.5" className="scw-obs"><title>{obs.t + ' 分钟：' + obs.h + ' °C'}</title></circle>)}
+      {hover && <CaseHoverCallout {...hover} left={left} right={right} top={top} bottom={bottom} />}
     </svg>
     <figcaption className="scw-legend">
       <span><i className="scw-obs" aria-hidden="true" />调参记录点</span>
@@ -580,6 +821,10 @@ export function CoolingReadings({ caseData, params, baseline }) {
       {base ? '；对照参数下分别为 ' + fmt(base.forecast.newton) + ' °C、' + fmt(base.forecast.linear) + ' °C' : ''}。
       {f.linearBelowEnv && ' 注意：当前线性模型预测已低于室温 ' + current.tEnv + ' °C，与敞口冷却的物理边界矛盾。'}
       {f.extrapolated && <strong className="scw-extrap-note"> 这个时刻在已有测温范围（0–{COOLING_OBSERVED_END} 分钟）之外，属于外推，实际水温会受室温波动与杯盖开合影响。</strong>}
+    </p>
+    <p className="scw-reading scw-comfort-reading">
+      45–55 °C 适饮时间区间：牛顿冷却模型 {formatComfortWindow(current.comfortWindow?.newton)}；线性降温模型 {formatComfortWindow(current.comfortWindow?.linear)}。
+      {base && <> 对照参数下：牛顿冷却模型 {formatComfortWindow(base.comfortWindow?.newton)}；线性降温模型 {formatComfortWindow(base.comfortWindow?.linear)}。</>}
     </p>
   </>
 }

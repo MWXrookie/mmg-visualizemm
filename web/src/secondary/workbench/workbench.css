@@ -56,7 +56,7 @@
 .scw-compare-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .scw-baseline-note { color: var(--muted); font-size: 12.5px; }
 .scw-chart { margin: 8px 0 12px; }
-.scw-chart svg { display: block; width: 100%; height: auto; }
+.scw-chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
 .scw-axis { stroke: var(--muted); stroke-width: 1.2; }
 .scw-grid { stroke: var(--border); stroke-width: 1; }
 .scw-tick, .scw-axis-label { fill: var(--muted); font-size: 12px; }
@@ -65,9 +65,18 @@
 .scw-line-1 { stroke: #c2410c; stroke-dasharray: 7 4; }
 .scw-line-2 { stroke: #6d28d9; stroke-dasharray: 2 4; }
 .scw-line-base { stroke: var(--muted); stroke-dasharray: 4 4; stroke-width: 2; }
+.scw-dot { stroke: var(--surface); stroke-width: 1.8; }
 .scw-dot-0 { fill: var(--primary-strong); }
 .scw-dot-1 { fill: #c2410c; }
 .scw-dot-2 { fill: #6d28d9; }
+.scw-halo-text { paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+.scw-hover-line { stroke: var(--primary); stroke-width: 1; stroke-dasharray: 3 3; opacity: 0.75; }
+.scw-hover-dot { stroke: var(--surface); stroke-width: 1.5; }
+.scw-hover-box { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.2; filter: drop-shadow(0 4px 10px rgb(0 0 0 / 12%)); }
+.scw-hover-title { fill: var(--primary-strong); font-size: 12px; font-weight: 600; }
+.scw-hover-text { fill: var(--fg); font-size: 11.5px; }
+.scw-hover-muted { fill: var(--muted); font-size: 11px; }
+:root[data-theme='dark'] .scw-hover-box { filter: drop-shadow(0 6px 14px rgb(0 0 0 / 45%)); }
 .scw-threshold { stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .scw-guide { stroke: var(--primary); stroke-width: 1.5; stroke-dasharray: 3 3; }
 .scw-baseline-guide { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 8 4; }
@@ -275,6 +284,9 @@
   .scw-worksheet .scw-grid { stroke: #ccc; }
   .scw-worksheet .scw-obs { fill: #111; }
   .scw-worksheet .scw-holdout { fill: #fff; stroke: #c2410c; }
+  .scw-worksheet .scw-dot { stroke: #fff; }
+  .scw-worksheet .scw-halo-text { stroke: #fff; }
+  .scw-worksheet .scw-hover-layer, .scw-hover-layer { display: none !important; }
   .scw-worksheet .scw-legend { color: #333; }
   .scw-ws-step { break-inside: avoid; margin-bottom: 3mm; }
   .scw-ws-hint { color: #333; }

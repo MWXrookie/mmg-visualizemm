@@ -297,6 +297,33 @@ export function linearCooling(params, t) {
   return t0 - m * t
 }
 
+// 计算两种冷却模型落入 45–55 °C 适饮区间的时间窗口。
+export function coolingComfortWindow(params) {
+  const tEnv = Number.isFinite(params?.tEnv) ? params.tEnv : COOLING_ENV_TEMP
+  const { t0, k, m } = params || {}
+  const { low, high } = COOLING_COMFORT_BAND
+
+  let newton = { reachable: false }
+  if (Number.isFinite(t0) && Number.isFinite(tEnv) && Number.isFinite(k) && k > 0 && t0 > low && tEnv < low) {
+    const tHigh = t0 <= high ? 0 : (1 / k) * Math.log((t0 - tEnv) / (high - tEnv))
+    const tLow = (1 / k) * Math.log((t0 - tEnv) / (low - tEnv))
+    if (Number.isFinite(tHigh) && Number.isFinite(tLow) && tLow >= tHigh) {
+      newton = { reachable: true, start: round2(tHigh), end: round2(tLow), duration: round2(tLow - tHigh) }
+    }
+  }
+
+  let linear = { reachable: false }
+  if (Number.isFinite(t0) && Number.isFinite(m) && m > 0 && t0 > low) {
+    const tHigh = t0 <= high ? 0 : (t0 - high) / m
+    const tLow = (t0 - low) / m
+    if (Number.isFinite(tHigh) && Number.isFinite(tLow) && tLow >= tHigh) {
+      linear = { reachable: true, start: round2(tHigh), end: round2(tLow), duration: round2(tLow - tHigh) }
+    }
+  }
+
+  return { newton, linear }
+}
+
 function coolingCompute(params) {
   const tEnv = Number.isFinite(params.tEnv) ? params.tEnv : COOLING_ENV_TEMP
   const rows = COOLING_OBSERVATIONS.map((obs) => {
@@ -316,6 +343,7 @@ function coolingCompute(params) {
   return {
     tEnv,
     comfortBand: COOLING_COMFORT_BAND,
+    comfortWindow: coolingComfortWindow(params),
     rows,
     forecast: {
       t: params.forecastAt,

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  SECONDARY_CASES, CASE_STEPS, findSecondaryCase, initialParams, tideHeight, casesUsingCard,
+  SECONDARY_CASES, CASE_STEPS, findSecondaryCase, initialParams, tideHeight, casesUsingCard, coolingComfortWindow,
 } from '../web/src/secondary/workbench/cases.js'
 import {
   draftKey, emptyDraft, normalizeDraft, loadCaseDraft, saveCaseDraft, clearCaseDraft, buildCaseReport,
@@ -173,4 +173,40 @@ test('中学地址解析：学生工作台默认首页、知识卡目录、卡�
   assert.equal(parseSecondaryHash('#/secondary/tide-cycle?from=case:missing').fromCase, null)
   assert.equal(parseSecondaryHash('#/secondary/unknown-card').kind, 'workbench')
   assert.equal(parseSecondaryHash('#/university').kind, 'other')
+})
+
+test('coolingComfortWindow：默认参数精确计算 45–55 °C 适饮区间并覆盖边界条件', () => {
+  const cooling = findSecondaryCase('senior-cooling')
+  const defaults = initialParams(cooling)
+  const win = coolingComfortWindow(defaults)
+  assert.deepEqual(win, {
+    newton: { reachable: true, start: 28.92, end: 43.36, duration: 14.44 },
+    linear: { reachable: true, start: 28, end: 36, duration: 8 },
+  })
+  assert.deepEqual(cooling.compute(defaults).comfortWindow, win)
+
+  // 初始水温已在 45–55 °C 区间内（T0 = 50）
+  const midStart = coolingComfortWindow({ ...defaults, t0: 50 })
+  assert.equal(midStart.newton.reachable, true)
+  assert.equal(midStart.newton.start, 0)
+  assert.equal(midStart.newton.end, Math.round(((1 / 0.025) * Math.log(28 / 23)) * 100) / 100)
+  assert.equal(midStart.newton.duration, midStart.newton.end)
+  assert.deepEqual(midStart.linear, { reachable: true, start: 0, end: 4, duration: 4 })
+
+  // 初始水温低于 45 °C（T0 = 40）
+  assert.deepEqual(coolingComfortWindow({ ...defaults, t0: 40 }), {
+    newton: { reachable: false },
+    linear: { reachable: false },
+  })
+
+  // 系数为 0（k = 0 或 m = 0）
+  assert.deepEqual(coolingComfortWindow({ ...defaults, k: 0 }).newton, { reachable: false })
+  assert.deepEqual(coolingComfortWindow({ ...defaults, k: 0 }).linear, { reachable: true, start: 28, end: 36, duration: 8 })
+  assert.deepEqual(coolingComfortWindow({ ...defaults, m: 0 }).linear, { reachable: false })
+  assert.deepEqual(coolingComfortWindow({ ...defaults, m: 0 }).newton, { reachable: true, start: 28.92, end: 43.36, duration: 14.44 })
+
+  // 室温不低于 45 °C（tEnv >= 45）
+  assert.deepEqual(coolingComfortWindow({ ...defaults, tEnv: 45 }).newton, { reachable: false })
+  assert.deepEqual(coolingComfortWindow({ ...defaults, tEnv: 48 }).newton, { reachable: false })
+  assert.deepEqual(coolingComfortWindow({ ...defaults, tEnv: 48 }).linear, { reachable: true, start: 28, end: 36, duration: 8 })
 })

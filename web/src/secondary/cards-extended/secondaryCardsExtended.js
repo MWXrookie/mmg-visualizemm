@@ -61,7 +61,7 @@ export const SECONDARY_EXTENDED_CARDS = [
   // ==================== 初中（6 张） ====================
   {
     id: 'central-tendency-outliers',
-    demo: 'comparison',
+    demo: 'central-tendency-outliers',
     level: 'junior',
     title: '平均数、中位数与众数的选型',
     topic: '统计描述',
@@ -281,7 +281,7 @@ export const SECONDARY_EXTENDED_CARDS = [
   },
   {
     id: 'frequency-probability-estimate',
-    demo: 'comparison',
+    demo: 'frequency-probability-estimate',
     level: 'junior',
     title: '频率稳定性与概率估计',
     topic: '随机现象',
@@ -336,7 +336,7 @@ export const SECONDARY_EXTENDED_CARDS = [
   },
   {
     id: 'quadratic-domain-extremum',
-    demo: 'comparison',
+    demo: 'quadratic-domain-extremum',
     level: 'junior',
     title: '二次函数最值与现实取值范围约束',
     topic: '函数建模',
@@ -393,7 +393,7 @@ export const SECONDARY_EXTENDED_CARDS = [
   // ==================== 高中（6 张） ====================
   {
     id: 'linear-trend-and-residual',
-    demo: 'comparison',
+    demo: 'linear-trend-and-residual',
     level: 'senior',
     title: '散点趋势、经验直线与残差检查',
     topic: '数据拟合',
@@ -409,11 +409,11 @@ export const SECONDARY_EXTENDED_CARDS = [
     applications: '分析学习时长与完成题数、气温与日用电量、弹簧拉力与伸长量等近似呈直线关系的观测数据。',
     boundary: '只穿过首尾两点的直线往往会牺牲中间点的拟合质量；若残差按横坐标呈现明显的「先正后负再正」弯曲规律，说明数据本身可能不是线性关系。',
     example: '首尾连线与顾及全部 5 点的经验直线对比',
-    activity: '切换残差衡量指标，比较两条备选直线对全部 5 组数据的贴合程度。',
-    options: ['看最大单点残差绝对值', '看残差平方和（SSE）'],
+    activity: '切换两条备选直线或拖动斜率、截距滑块，观察各点残差与 SSE 的变化。',
+    options: ['首尾连线 A（y = 3.75x + 2.25）', '整体经验直线 B（y = 3.5x + 2.5）'],
     results: [
-      { labels: ['首尾连线 A', '整体直线 B'], values: [2.25, 1.5], unit: '道', answer: '直线 A 强行过首尾两点，第 4 点残差达 −2.25 道；直线 B 最大偏差降至 1.5 道。' },
-      { labels: ['首尾连线 A', '整体直线 B'], values: [5.375, 3.5], unit: '道²', answer: '整体直线 B 的残差平方和（3.50）明显小于首尾连线 A（5.375），整体更均衡。' },
+      { labels: ['首尾连线 A', '整体直线 B'], values: [5.375, 3.5], unit: '道²', answer: '首尾连线 A（y = 3.75x + 2.25）强行过首尾两点，第 4 点残差达 −2.25 道，SSE = 5.375 道²。' },
+      { labels: ['首尾连线 A', '整体直线 B'], values: [5.375, 3.5], unit: '道²', answer: '整体经验直线 B（y = 3.5x + 2.5）最大 |eᵢ| 为 1.50 道，SSE 降至 3.50 道²，整体更均衡。' },
     ],
     context: '5 组观测数据 (学习小时 x, 完成题数 y)：(1,6), (2,10), (3,13), (4,15), (5,21)。对比首尾连线 A（y = 3.75x + 2.25）与整体直线 B（y = 3.5x + 2.5）。',
     formulaSpecs: [
@@ -449,7 +449,7 @@ export const SECONDARY_EXTENDED_CARDS = [
   },
   {
     id: 'extrapolation-boundary',
-    demo: 'comparison',
+    demo: 'extrapolation-boundary',
     level: 'senior',
     title: '内插与外推的适用边界',
     topic: '预测判断',
@@ -504,7 +504,7 @@ export const SECONDARY_EXTENDED_CARDS = [
   },
   {
     id: 'conditional-probability-base-rate',
-    demo: 'comparison',
+    demo: 'conditional-probability-base-rate',
     level: 'senior',
     title: '条件概率与基率效应',
     topic: '随机决策',
